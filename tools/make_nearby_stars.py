@@ -21,7 +21,9 @@
   - 半径・表面温度・自転周期は各星の文献値（Kervella et al. 2017、Ribas et al. 2018 など）。分からない値は推定
   - プロキオン A・B: Bond et al. 2015 (ApJ 813, 106) の軌道・質量。重心は Hipparcos 新整約の A（ほぼ A の光の中心）から求める
   - くじら座タウ星、アルタイル: Hipparcos 新整約（明るすぎて Gaia DR3 の値がないか不確か）。
-    アルタイルは速い自転でつぶれた形（赤道半径 2.03、極半径 1.63 太陽半径。Monnier et al. 2007）
+    アルタイルは速い自転でつぶれた形。質量・赤道半径・扁平率・自転周期（7 時間 46 分）と自転軸の向き（視線とのなす角
+    50.65°、天球での向き 301.13°）は、干渉計の観測に合わせた Bouchaud et al. 2020 (A&A 633, A78) の値。自転の向き（見えて
+    いる極が北極か南極か）は分からないので、見えている極を北極とする
   - インディアン座イプシロン星 A、エリダヌス座 40 番星 A・B・C、ティーガーデン星、ロス 128: Gaia DR3
   - エリダヌス座 40 番星 B・C: Mason et al. 2017 (AJ 154, 200) の軌道。重心は Gaia DR3 の B と C の位置・固有運動を質量で平均
   - はくちょう座 61 番星 A・B: Shakht, Gorshanov & Vasilkova 2017 (Astrophysics 60, 507) の軌道（Sixth Catalog of Orbits of
@@ -220,7 +222,7 @@ SYSTEMS["wise0855"] = dict(ra=133.795125, dec=-7.2451389, epoch=2010.5, plx=439.
 # ---------------------------------------------------------------- 星
 # 系, 連星の何番目 (0: 単独, 1: 主星, 2: 伴星), 日本語名, 英語名, 種類 (0: 恒星, 1: 白色矮星, 2: 褐色矮星), スペクトル型,
 # 質量 [太陽], 半径 [太陽], 表面温度 [K], 実視等級 V（太陽から）, 色指数 B−V, 自転周期 [日], 推定の値があるか,
-# 扁平率（省略は 0）
+# 扁平率（省略は 0）, 自転軸の視線とのなす角・天球での向き（北から東回り。見えている極の向き）[deg]（省略は分からない）
 STARS = [
     ("acen", 1, "ケンタウルス座アルファ星 A", "Alpha Centauri A", 0, "G2V", 1.0788, 1.2175, 5790, 0.01, 0.71, 22.0, False),
     ("acen", 2, "ケンタウルス座アルファ星 B", "Alpha Centauri B", 0, "K1V", 0.9092, 0.8591, 5260, 1.33, 0.88, 36.7, False),
@@ -249,7 +251,7 @@ STARS = [
     ("eri40a", 0, "エリダヌス座 40 番星 A", "40 Eridani A", 0, "K0.5V", 0.78, 0.81, 5126, 4.43, 0.82, 43.0, False),
     ("eri40bc", 1, "エリダヌス座 40 番星 B", "40 Eridani B", 1, "DA2.9", 0.573, 0.0136, 17200, 9.52, 0.04, 1.0, True),
     ("eri40bc", 2, "エリダヌス座 40 番星 C", "40 Eridani C", 0, "M4.5Ve", 0.2036, 0.31, 3100, 11.24, 1.67, 1.0, True),
-    ("altair", 0, "アルタイル", "Altair", 0, "A7V", 1.86, 1.84, 7550, 0.76, 0.22, 0.3237, False, 0.197),
+    ("altair", 0, "アルタイル", "Altair", 0, "A7V", 1.86, 2.008, 7550, 0.76, 0.22, 0.3237, False, 0.220, 50.65, 301.13),
 ]
 
 
@@ -315,6 +317,7 @@ def main():
     rows = []
     for sysk, comp, jp, en, kind, sp, m, r, teff, V, bv, rot, est, *rest in STARS:
         flat = rest[0] if rest else 0.0
+        poleI, polePA = rest[1:3] if len(rest) > 1 else (-1.0, 0.0)
         s = SYSTEMS[sysk]
         el, k = ORBITS.get(sysk), 0.0
         if comp:
@@ -322,9 +325,9 @@ def main():
             k = -other / (m + other) if comp == 1 else other / (m + other)
         absV = V + 5 + 5 * math.log10(s["plx"] / 1000) if V < 90 else 99.0
         orbit = "%.4f, %.4f, %.5f, %.4f, %.3f, %.3f, %.3f, %.5f" % (*el, k) if el else "0, 0, 0, 0, 0, 0, 0, 0"
-        rows.append('    {"%s", "%s", %d, "%s", %d, %.9f, %.9f, %.3f, %.4f, %.4f, %.4f, %.3f,\n     %s,\n     %.5g, %.5g, %.0f, %.2f, %.2f, %.4g, %s, %.3f},'
+        rows.append('    {"%s", "%s", %d, "%s", %d, %.9f, %.9f, %.3f, %.4f, %.4f, %.4f, %.3f,\n     %s,\n     %.5g, %.5g, %.0f, %.2f, %.2f, %.4g, %s, %.3f, %.2f, %.2f},'
                     % (jp, en, kind, sp, list(SYSTEMS).index(sysk), s["ra"], s["dec"], s["epoch"], s["plx"], s["pmra"], s["pmdec"], s["rv"],
-                       orbit, m, r, teff, absV, bv, rot, "true" if est else "false", flat))
+                       orbit, m, r, teff, absV, bv, rot, "true" if est else "false", flat, poleI, polePA))
         report("%-28s %6.3f ly" % (en, 3.26156 / (s["plx"] / 1000)))
     text = """// Solar System Voyager — Copyright (c) 2026 hubstacksea
 // MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
@@ -347,6 +350,7 @@ struct NearbyStar {
     double rotPeriod;           // 自転周期 [日]
     bool estimated;             // 質量・半径・自転周期などに推定の値を含む
     double flattening;          // 扁平率（速く自転してつぶれた星）
+    double poleI, polePA;       // 自転軸の視線とのなす角・天球での向き（北から東回り。見えている極）[deg]。分からない星は poleI < 0
 };
 
 static const NearbyStar NEARBY_STARS[] = {

@@ -76,7 +76,9 @@ SHOTS = {
                                    "--photo", "1"], None),   # 2028 年 12 月 31 日の皆既月食の最大（天体の名前が月に重なるので表示を隠す）
     # プロキシマ・ケンタウリ（番号 102）のフレア（明るさが最大の 13:50:12 に撮る）と、プロキシマ・ケンタウリ b の地上（都市 39）
     "red_dwarf_flare": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 13:50:08.667"), "--target", "102", "--warp"], None),
-    "proxima_b_ground": (lambda: ["--frames", "200", "--hours", hours("2026-11-05 22:23:09"), "--city", "39"], None),
+    # 速い自転でつぶれたアルタイル（番号 126）。光は楕円の縁から広がる
+    "altair": (lambda: ["--frames", "200", "--hours", hours("2026-11-28 20:40"), "--target", "126", "--warp"], None),
+    "proxima_b_ground":(lambda: ["--frames", "200", "--hours", hours("2026-11-05 22:23:09"), "--city", "39"], None),
     # 歴史上の天文現象（イベント一覧の 4 ページ目。並びは固定）: 1054 年の超新星（明け方）と、ガリレオの見た木星（夕方）
     "supernova_1054": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "5"], None),
     "galileo_1610": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "12"], None),

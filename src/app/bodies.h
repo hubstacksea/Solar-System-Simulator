@@ -1147,11 +1147,14 @@ static void SunspotActivity(double y, double* ssn, double* x) {
     *ssn = amp * CycleShape(*x);
 }
 
-// 恒星の明るさ（太陽 = 1）: 半径² × (表面温度 / 5772 K)⁴
+// 恒星の明るさ（太陽 = 1）: 半径² × (表面温度 / 5772 K)⁴。つぶれた星（アルタイル）は、表面積が同じ球の半径で
+// （回転楕円体の表面積 2πa²(1 + (1 − e²) artanh(e) / e)、e は離心率。表面温度は表面全体の平均）
 static double StarLuminosity(const BodyDef& d) {
     if (d.star < 0) return 1;
     const NearbyStar& ns = NEARBY_STARS[d.star];
-    return ns.radius * ns.radius * std::pow(ns.teff / 5772.0, 4);
+    double r2 = ns.radius * ns.radius, q = 1 - ns.flattening, e = std::sqrt(1 - q * q);
+    if (e > 1e-6) r2 *= 0.5 * (1 + q * q * std::atanh(e) / e);
+    return r2 * std::pow(ns.teff / 5772.0, 4);
 }
 // ハビタブルゾーン（水が液体でいられる範囲）の内側・外側の半径 km。Kopparapu et al. (2013) の保守的な範囲の目安
 static double HabitableInner(const BodyDef& d) { return std::sqrt(StarLuminosity(d) / 1.1) * AU_KM; }

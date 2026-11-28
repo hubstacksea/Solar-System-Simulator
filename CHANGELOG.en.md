@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.75.3 (2026-11-29)
+
+- The glow of a star flattened by fast rotation (Altair) now spreads from the star's apparent edge (an ellipse) (since 2.74.0). Before, it spread from a circle of the equatorial radius, leaving a black crescent between the star's edge and the glow on the polar sides
+- Altair's spin axis now points the way interferometry found (50.65° from the line of sight, position angle 301.13° east of north; Bouchaud et al. 2020, A&A 633, A78). Before, it pointed to the celestial north pole. The sense of rotation (whether the visible pole is the north or south pole) is unknown, so the visible pole is taken as north
+- Altair's equatorial radius is now 2.008 solar radii instead of 1.84, and its flattening 0.220 instead of 0.197 (same paper; the mass and rotation period already came from it). The old 1.84 was used as the equatorial radius but was smaller than the observed one (about 2.0 solar radii)
+- The luminosity of a flattened star (used for the habitable zone) now uses the radius of a sphere with the same surface area (Altair: 10.1 times the Sun, close to the paper's 10.6)
+- The README image of Altair was retaken
+
 ## 2.75.2 (2026-11-28)
 
 - Fixed the glare of a Sun that has set behind the horizon being drawn over the ground and sea (since 2.75.1). From inside the atmosphere, the glare now weakens with the fraction of the disk above the horizon, comparing the Sun's altitude with the dip of the horizon at the camera's height. Before, occlusion was tested against a sphere of the equatorial radius, so on the ground at mid latitudes (a few km inside that sphere) the horizon was not counted

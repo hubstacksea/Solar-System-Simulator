@@ -573,7 +573,8 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         for (const auto& st : STYLES)
             if (std::strcmp(d.en, st.en) == 0) d.style = st.style;
 
-    // 太陽系の外の恒星（配列の最後）。自転軸の向きは分からないので、連星は軌道面に垂直、ほかは天の北極に
+    // 太陽系の外の恒星（配列の最後）。自転軸は観測で分かった星（アルタイル）はその向き、分からない星は、連星は軌道面に
+    // 垂直、ほかは天の北極に
     for (size_t k = 0; k < sizeof NEARBY_STARS / sizeof NEARBY_STARS[0]; k++) {
         const NearbyStar& ns = NEARBY_STARS[k];
         BodyDef d{};
@@ -596,7 +597,10 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         float hot = (float)std::max(0.0, std::min(1.0, (ns.teff - 5772) / 3000.0)) * 0.85f;
         d.c1 = c1;
         d.c2 = {(c2.r + (c1.r - c2.r) * hot) * 0.9f, (c2.g + (c1.g - c2.g) * hot) * 0.9f, (c2.b + (c1.b - c2.b) * hot) * 0.9f};
-        if (ns.P > 0) OrbitPole(ns.ra, ns.dec, ns.i, ns.node, &d.poleRA, &d.poleDec);
+        // 視線とのなす角 i・天球での向き PA の見えている極は、天球の北・東・奥の向きで (sin i cos PA, sin i sin PA, −cos i)。
+        // 軌道の極の式（傾斜角 180° − i、昇交点 PA + 90°）と同じ形
+        if (ns.poleI >= 0) OrbitPole(ns.ra, ns.dec, 180 - ns.poleI, ns.polePA + 90, &d.poleRA, &d.poleDec);
+        else if (ns.P > 0) OrbitPole(ns.ra, ns.dec, ns.i, ns.node, &d.poleRA, &d.poleDec);
         v.push_back(d);
     }
 

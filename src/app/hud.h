@@ -292,16 +292,54 @@ struct Appearance {
 };
 static Appearance SeenFromPoint(const App& app, int i, V3 O);
 
-// 円盤の縁 r0 から r1 まで外へ薄れる光（加算で描く。中は円盤が隠すので描かない）
-static void DrawGlowRing(Vector2 c, float r0, float r1, Color in, Color out) {
-    const int N = 96;
+// 天体の円盤の見かけの縁（画面の点 N 個、一周の順）。速く自転してつぶれた星（アルタイル）は楕円になる。回転楕円体を
+// 自転軸の向きに赤道半径 / 極半径 倍に伸ばすと球になるので、伸ばした空間でカメラから見た球の縁（円）を求めて縮め戻す
+// （近くから見た時の遠近も正しい）。カメラが中にいる・縁が画面の後ろに回る時は false
+static const int OUTLINE_N = 96;
+static bool BodyOutline(const App& app, size_t i, Vector2 out[OUTLINE_N]) {
+    const Body& b = app.B[i];
+    double a = b.d.radius, k = 1 / (1 - b.d.flattening);
+    V3 d = app.cam.pos - b.pos, ax = b.pole;
+    double dy = Dot(d, ax);
+    V3 D = d + ax * (dy * (k - 1));   // 伸ばした空間のカメラ
+    double L2 = Dot(D, D);
+    if (L2 <= a * a * 1.0001) return false;
+    V3 n = D * (1 / std::sqrt(L2)), u = Norm(Cross(n, std::fabs(n.y) < 0.9 ? V3(0, 1, 0) : V3(1, 0, 0))), v = Cross(n, u);
+    V3 o = D * (a * a / L2);
+    double rho = a * std::sqrt(1 - a * a / L2);
+    for (int j = 0; j < OUTLINE_N; j++) {
+        double t = 2 * PI * j / OUTLINE_N;
+        V3 q = o + u * (rho * std::cos(t)) + v * (rho * std::sin(t));
+        q = q + ax * (Dot(q, ax) * (1 / k - 1));   // 縮め戻す
+        if (!Project(app.cam, ViewRel(app, b.pos + q), &out[j])) return false;
+    }
+    return true;
+}
+
+// 円盤の縁 r0 から r1 まで外へ薄れる光（加算で描く。中は円盤が隠すので描かない）。edge があれば、縁はその形
+// （BodyOutline）で、光はそこから中心 c と反対の向きへ r1 − r0 の幅で広がる
+static void DrawGlowRing(Vector2 c, float r0, float r1, Color in, Color out, const Vector2* edge = nullptr) {
+    const int N = OUTLINE_N;
+    auto at = [&](int j, Vector2* pi, Vector2* po) {
+        j %= N;
+        if (edge) {
+            Vector2 e = edge[j];
+            float dx = e.x - c.x, dy = e.y - c.y, l = std::max(1e-3f, std::sqrt(dx * dx + dy * dy)), w = (r1 - r0) / l;
+            *pi = e;
+            *po = {e.x + dx * w, e.y + dy * w};
+        } else {
+            float t = (float)(2 * PI * j / N);
+            *pi = {c.x + std::cos(t) * r0, c.y + std::sin(t) * r0};
+            *po = {c.x + std::cos(t) * r1, c.y + std::sin(t) * r1};
+        }
+    };
     rlDrawRenderBatchActive();
     rlDisableBackfaceCulling();
     rlBegin(RL_TRIANGLES);
     for (int i = 0; i < N; i++) {
-        float a0 = (float)(2 * PI * i / N), a1 = (float)(2 * PI * (i + 1) / N);
-        Vector2 i0 = {c.x + std::cos(a0) * r0, c.y + std::sin(a0) * r0}, i1 = {c.x + std::cos(a1) * r0, c.y + std::sin(a1) * r0};
-        Vector2 o0 = {c.x + std::cos(a0) * r1, c.y + std::sin(a0) * r1}, o1 = {c.x + std::cos(a1) * r1, c.y + std::sin(a1) * r1};
+        Vector2 i0, o0, i1, o1;
+        at(i, &i0, &o0);
+        at(i + 1, &i1, &o1);
         rlColor4ub(in.r, in.g, in.b, in.a); rlVertex2f(i0.x, i0.y);
         rlColor4ub(out.r, out.g, out.b, out.a); rlVertex2f(o0.x, o0.y);
         rlColor4ub(in.r, in.g, in.b, in.a); rlVertex2f(i1.x, i1.y);
@@ -371,11 +409,14 @@ static void DrawStarGlare(const App& app, size_t i, Vector2 p, double px, double
                                {tint(255, tc.r / sc.r), tint(246, tc.g / sc.g), tint(236, tc.b / sc.b), 0});
         // 光は円盤の縁から外へ薄れる。円盤が大きく見える時は、縁のすぐ外を周辺減光で暗い縁（中心の 3〜4 割）より明るくしない
         float edge = (float)(1.0 - 0.55 * std::max(0.0, std::min(1.0, (px - 3.0) / 12.0)));
+        // つぶれた星は、光も見かけの縁（楕円）から広がる
         float rr = (float)std::max(px, 0.0);
+        Vector2 outline[OUTLINE_N];
+        const Vector2* ol = b.d.flattening > 0.01 && BodyOutline(app, i, outline) ? outline : nullptr;
         DrawGlowRing(p, rr, r, {tint(255, tc.r / sc.r), tint(246, tc.g / sc.g), tint(236, tc.b / sc.b), (unsigned char)(200 * g * edge)},
-                     {tint(255, tc.r / sc.r), tint(236, tc.g / sc.g), tint(214, tc.b / sc.b), 0});
+                     {tint(255, tc.r / sc.r), tint(236, tc.g / sc.g), tint(214, tc.b / sc.b), 0}, ol);
         DrawGlowRing(p, rr, r * 3, {tint(255, tc.r / sc.r), tint(240, tc.g / sc.g), tint(222, tc.b / sc.b), (unsigned char)(35 * g)},
-                     {tint(255, tc.r / sc.r), tint(228, tc.g / sc.g), tint(200, tc.b / sc.b), 0});
+                     {tint(255, tc.r / sc.r), tint(228, tc.g / sc.g), tint(200, tc.b / sc.b), 0}, ol);
         EndBlendMode();
     }
 }
