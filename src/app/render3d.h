@@ -2143,7 +2143,7 @@ static void DrawBodies(App& app) {
     }
 }
 
-static bool Occluded(const App& app, V3 from, V3 to, int self);
+static bool Occluded(const App& app, V3 from, V3 to, int self, int skip = -1);
 
 // 一番明るく見える恒星（太陽系の中では太陽）
 static int BrightestStar(const App& app, V3 from, double* mag) {

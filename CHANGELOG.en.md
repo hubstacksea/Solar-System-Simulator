@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.75.2 (2026-11-28)
+
+- Fixed the glare of a Sun that has set behind the horizon being drawn over the ground and sea (since 2.75.1). From inside the atmosphere, the glare now weakens with the fraction of the disk above the horizon, comparing the Sun's altitude with the dip of the horizon at the camera's height. Before, occlusion was tested against a sphere of the equatorial radius, so on the ground at mid latitudes (a few km inside that sphere) the horizon was not counted
+- The README images of the sunset, the sunset over the sea and the Martian daytime sky were retaken
+
 ## 2.75.1 (2026-11-28)
 
 - Fixed solar eclipses seen from the ground. The Sun's glare seen from inside the atmosphere is now drawn over the 3D scene, including the Moon (glare forms in the eye or lens). Before, the Moon's disk (the color of the sky) showed as a round hole in the glare before and after the eclipse

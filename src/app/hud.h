@@ -206,12 +206,12 @@ static void DrawAsteroids(App& app) {
 }
 
 // 天体が他の天体に隠れていないか（太陽のグロー用）
-static bool Occluded(const App& app, V3 from, V3 to, int self) {
+static bool Occluded(const App& app, V3 from, V3 to, int self, int skip) {
     V3 d = to - from;
     double L = Len(d);
     d = d * (1.0 / L);
     for (size_t i = 0; i < app.B.size(); i++) {
-        if ((int)i == self) continue;
+        if ((int)i == self || (int)i == skip) continue;
         V3 oc = app.B[i].pos - from;
         double t = Dot(oc, d);
         if (t < 0 || t > L) continue;
@@ -396,7 +396,8 @@ static void DrawSunGlowAndDots(const App& app) {
                 cover = SunCover(app, c.pos);
                 double k = std::max(0.0, std::min(1.0, (cover - 0.985) / 0.015));
                 if (k > 0) DrawCorona(p, (float)px, (float)k);
-                if (cover > 0.9999) continue;   // 月・地球などにすっかり隠れた（一部が隠れている時は、隠れた割合で弱める）
+                // 月にすっかり隠れた時（一部が隠れている時は隠れた割合で弱める）と、地球などに中心が隠れた時（地平線の下）は描かない
+                if (cover > 0.9999 || Occluded(app, c.pos, b.pos, (int)i, B_MOON)) continue;
             } else if (Occluded(app, c.pos, b.pos, (int)i)) continue;
             // まぶしさ: −3 等より明るい時（惑星から見た太陽、恒星のすぐそば）。大気の中から見た太陽は 3D の後（DrawSunGlareOver）
             float mag;
@@ -463,7 +464,8 @@ static void DrawSunGlowAndDots(const App& app) {
     }
 }
 
-// 大気の中から見た太陽のまぶしさ（3D の後に重ねる。SunGlareOver）
+// 大気の中から見た太陽のまぶしさ（3D の後に重ねる。SunGlareOver）。地平線（その高さから見下ろす角度の分だけ下がる）より上に
+// 出ている円盤の割合で弱め、沈んだら描かない（3D の後なので、地面や海には隠れない）
 static void DrawSunGlareOver(const App& app) {
     if (!SunGlareOver(app)) return;
     const Cam& c = app.cam;
@@ -471,7 +473,14 @@ static void DrawSunGlareOver(const App& app) {
     V3 rel = ViewRel(app, b.pos);
     Vector2 p;
     if (!Project(c, rel, &p)) return;
-    double cover = SunCover(app, c.pos), dist = Len(rel);
+    double density, sunEl;
+    V3 up;
+    const SkyAtmosphere* a = CameraAtmosphere(app, &density, &up, &sunEl);
+    const Body& g = app.B[a->body];
+    double alt = std::max(0.0, Len(c.pos - g.pos) - SurfaceRadius(g, up)), R = SurfaceRadius(g, up);
+    double dip = std::acos(R / (R + alt)), rs = std::asin(std::min(1.0, b.d.radius / Len(rel)));
+    double above = std::max(0.0, std::min(1.0, (std::asin(std::max(-1.0, std::min(1.0, sunEl))) + dip + rs) / (2 * rs)));
+    double cover = 1 - (1 - SunCover(app, c.pos)) * above, dist = Len(rel);
     if (cover > 0.9999) return;
     float mag;
     if (StarGlare(app, B_SUN, dist, &mag) > 0) DrawStarGlare(app, B_SUN, p, b.d.radius / dist * c.focal, dist, cover);
