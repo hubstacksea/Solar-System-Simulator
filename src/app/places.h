@@ -172,11 +172,14 @@ static std::string ShareQuery(const App& app) {
 // 探査機の旅の中の場面: 知らせを出している場面なら場面の番号（到着は arrive）、ほかは時刻で
 static std::string VoyageQuery(const App& app) {
     char q[200];
-    if (app.apolloMission >= 0) {   // アポロ計画: ?apollo=11&scene=場面
-        std::string n = APOLLO_MISSIONS[app.apolloMission].name;
+    if (app.apolloMission >= 0) {   // アポロ計画: ?apollo=11&scene=場面。アルテミス計画: ?artemis=2&scene=場面（号はローマ数字を数に）
+        const ApolloMission& m = APOLLO_MISSIONS[app.apolloMission];
+        std::string n = m.name;
         n = n.substr(n.find(' ') + 1);
-        if (app.voyCard >= 0) snprintf(q, sizeof q, "?apollo=%s&scene=%d", n.c_str(), app.voyCard + 1);
-        else snprintf(q, sizeof q, "?apollo=%s&t=%.6f", n.c_str(), app.tDays);
+        const char* key = m.program == PROG_ARTEMIS ? "artemis" : "apollo";
+        if (m.program == PROG_ARTEMIS) n = std::to_string(RomanValue(n));
+        if (app.voyCard >= 0) snprintf(q, sizeof q, "?%s=%s&scene=%d", key, n.c_str(), app.voyCard + 1);
+        else snprintf(q, sizeof q, "?%s=%s&t=%.6f", key, n.c_str(), app.tDays);
         return q;
     }
     std::string name = UrlEncode(app.B[app.voyProbe].d.en);
@@ -241,8 +244,8 @@ static std::map<std::string, std::string> ParseQuery(std::string q) {
 // 共有リンクの場面にする（起動時に一度）。読めた項目だけ使う。場面の項目が無ければ false
 static bool ApplyShareQuery(App& app, std::string q, UiId msgId = UI_SHARE_OPENED) {
     std::map<std::string, std::string> kv = ParseQuery(q);
-    if (kv.count("apollo")) {   // アポロ計画: 天体の一覧ができてから StartPendingVoyage で始める
-        app.pendingApollo = kv["apollo"];
+    if (kv.count("apollo") || kv.count("artemis")) {   // アポロ計画・アルテミス計画: 天体の一覧ができてから StartPendingVoyage で始める
+        app.pendingApollo = kv.count("apollo") ? kv["apollo"] : "Artemis " + RomanNumeral(atoi(kv["artemis"].c_str()));
         app.pendingScene = kv["scene"];
         if (kv.count("t")) app.pendingVoyageT = atof(kv["t"].c_str());
         return true;

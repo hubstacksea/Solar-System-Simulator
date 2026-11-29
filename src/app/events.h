@@ -1177,7 +1177,8 @@ static void OpenEventsPage(App& app) {
         return;
     }
     app.events = app.eventsPage == 1 ? app.cometEvents : app.eventsPage == 3 ? app.historyEvents
-                 : app.eventsPage == 4 ? app.voyageEvents : app.eventsPage == 5 ? app.apolloEvents : app.probeEvents;
+                 : app.eventsPage == 4 ? app.voyageEvents : app.eventsPage == 5 ? app.apolloEvents
+                 : app.eventsPage == 6 ? app.artemisEvents : app.probeEvents;
     app.eventSel = 0;
     if (app.eventsPage >= 4) return;
     for (size_t i = 0; i < app.events.size(); i++)

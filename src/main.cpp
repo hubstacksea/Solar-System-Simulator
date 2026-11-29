@@ -119,6 +119,7 @@ static void LoadStep(double) {}
 #include "app/ship_settings.h"
 #include "app/app_state.h"
 #include "app/apollo.h"
+#include "app/artemis.h"
 #include "app/places.h"
 #include "app/events.h"
 #include "app/voyage.h"
@@ -164,7 +165,7 @@ int main(int argc, char** argv) {
             {"earth_color.jpg", EarthColorJpg()}, {"earth_data.png", EarthDataPng()}, {"earth_months.jpg", EarthMonthsJpg()},
             {"earth_clouds.jpg", EarthCloudsJpg()}, {"earth_detail.bin", EarthDetailBin()}, {"moon_detail.bin", MoonDetailBin()}, {"mars_detail.bin", MarsDetailBin()}, {"mars_detail2.bin", MarsDetail2Bin()}, {"mars_patches.bin", MarsPatchesBin()}, {"earth_patches.bin", EarthPatchesBin()}, {"moon_patches.bin", MoonPatchesBin()}, {"moon_south.bin", MoonSouthBin()}, {"moon_north.bin", MoonNorthBin()}, {"mars_south.bin", MarsSouthBin()}, {"mars_north.bin", MarsNorthBin()}, {"moon_color.jpg", MoonColorJpg()}, {"moon_data.png", MoonDataPng()},
             {"moon_rock.png", MoonRockPng()}, {"mars_ti.png", MarsTiPng()}, {"place_names.txt", PlaceNamesTxt()},
-            {"icon.png", IconPng()}, {"stars.bin", StarsBin()}, {"probes.bin", ProbesBin()}, {"apollo.bin", ApolloBin()}, {"landers.bin", LandersBin()}, {"sky.txt", SkyTxt()},
+            {"icon.png", IconPng()}, {"stars.bin", StarsBin()}, {"probes.bin", ProbesBin()}, {"apollo.bin", ApolloBin()}, {"artemis.bin", ArtemisBin()}, {"landers.bin", LandersBin()}, {"sky.txt", SkyTxt()},
             {"shapes.bin", ShapesBin()}, {"maps.bin", MapsBin()}, {"asteroids.bin", AsteroidsBin()},
             {"saturn_rings.png", SaturnRingsPng()}, {"milkyway.jpg", MilkyWayJpg()}};
         int missing = 0;
@@ -622,6 +623,7 @@ int main(int argc, char** argv) {
     LoadStep(0.84);
     app.voyageEvents = FindVoyages(app);
     app.apolloEvents = FindApolloFlights(app);
+    app.artemisEvents = FindArtemisFlights(app);
     StartPendingVoyage(app);
     LoadStep(0.93);   // 残りは最初の画面を描くまで
     app.sl9Dirs = Sl9FixedDirs(app.B);
@@ -688,7 +690,8 @@ int main(int argc, char** argv) {
         if (opt.saveBookmark && frame == 1) SaveBookmark(app);
         if (opt.gotoEvent > 0 && frame == 60) {
             app.events = app.eventsPage == 0 ? FindEvents(app, app.tDays) : app.eventsPage == 1 ? app.cometEvents
-                       : app.eventsPage == 3 ? app.historyEvents : app.eventsPage == 4 ? app.voyageEvents : app.probeEvents;
+                       : app.eventsPage == 3 ? app.historyEvents : app.eventsPage == 4 ? app.voyageEvents
+                       : app.eventsPage == 5 ? app.apolloEvents : app.eventsPage == 6 ? app.artemisEvents : app.probeEvents;
             if (opt.gotoEvent <= (int)app.events.size()) {
                 const AstroEvent& ev = app.events[opt.gotoEvent - 1];
                 StartWarp(app, EventBody(ev), false);

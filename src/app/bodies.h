@@ -1309,7 +1309,8 @@ struct ApolloSeg {
     std::vector<V3> p, v;     // 慣性: 描画座標 km, km/日。天体固定: その座標 km, km/日
 };
 // 噴射（点火から停止まで）。dir が空なら天体固定の区間の動力飛行（打ち上げ・月面への降下と上昇）
-enum { AP_ENG_MAIN = 0, AP_ENG_RCS, AP_ENG_LM_DPS, AP_ENG_LM_RCS };   // 主エンジン、小さな噴射口、つながった月着陸船のそれぞれ
+enum { AP_ENG_MAIN = 0, AP_ENG_RCS, AP_ENG_LM_DPS, AP_ENG_LM_RCS, AP_ENG_AUX };   // 主エンジン、小さな噴射口、つながった月着陸船のそれぞれ、
+                                                                              // オリオンの補助エンジン（主エンジンと同じく向きを変えて噴く）
 struct ApolloBurn {
     double t0, t1;              // J2000 からの日数（UTC）
     int engine;
@@ -1324,8 +1325,13 @@ struct ApolloTrack {
 static std::vector<ApolloTrack> g_apollo;
 static const double APOLLO_BLEND_DAYS = 0.25, APOLLO_FRAME_BLEND_DAYS = 120.0 / 86400;
 
+// アルテミス計画のオリオンの軌跡 assets/artemis.bin（tools/make_artemis_assets.py）も同じ形式で、続けて読む
+static void LoadApolloTracks(EmbeddedFile f);
 static void LoadApolloTracks() {
-    EmbeddedFile f = ApolloBin();
+    LoadApolloTracks(ApolloBin());
+    LoadApolloTracks(ArtemisBin());
+}
+static void LoadApolloTracks(EmbeddedFile f) {
     const unsigned char* q = f.data;
     const unsigned char* end = f.data + f.size;
     auto rd = [&](void* dst, size_t n) {

@@ -115,6 +115,7 @@ EmbeddedFile IconPng() { return Load("icon.png"); }
 EmbeddedFile StarsBin() { return Load("stars.bin"); }
 EmbeddedFile ProbesBin() { return Load("probes.bin"); }
 EmbeddedFile ApolloBin() { return Load("apollo.bin"); }
+EmbeddedFile ArtemisBin() { return Load("artemis.bin"); }
 EmbeddedFile LandersBin() { return Load("landers.bin"); }
 EmbeddedFile SkyTxt() { return Load("sky.txt"); }
 EmbeddedFile MilkyWayJpg() { return Load("milkyway.jpg"); }

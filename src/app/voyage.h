@@ -671,13 +671,14 @@ static std::string VoyageTargetName(const App& app, int i, int leg, int body) {
 }
 
 // アポロ: 機体の形に合わせたカメラの離れ方の倍率（サターン V は 110 m、月着陸船は 7 m）と、見る点の機体の底からの高さ km
-// （原点が機体の底の形では中ほど）
+// （原点が機体の底の形では中ほど。アルテミスの形は原点が上の端なので負）
 static void ApolloCamFit(const App& app, double* k, double* mid) {
     int mission, vehicle;
     int model = ApolloVehicleOf(app, app.voyProbe, &mission, &vehicle) ? ApolloModel(APOLLO_MISSIONS[mission], vehicle, app.tDays) : PM_APOLLO_CSM;
     double outer = model >= 0 ? app.probeOuter[model] : 0.006;
-    *k = std::max(1.0, outer / 0.008);
     *mid = model == PM_SATURN_V || model == PM_APOLLO_LM || model == PM_LM_STOWED || model == PM_LM_ASCENT ? outer * 0.45 : 0.0;
+    ArtemisFrame(app, model, mid, &outer);   // アルテミスの形は原点が上の端（司令船の底）なので、真ん中は後ろ（負）
+    *k = std::max(1.0, outer / 0.008);
 }
 
 // アポロ: 地面の近くの見方へ移す割合。天体固定の区間（打ち上げ・月面への降下と上昇・着水）で、高度 600 m から 100 m の間に
@@ -710,7 +711,7 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         const Body& b = app.B[app.voyProbe];
         double k = app.voyCamK;
         V3 mid = V3();
-        if (app.voyCamMid > 0) {
+        if (app.voyCamMid != 0) {
             int mission, vehicle;
             int model = ApolloVehicleOf(app, app.voyProbe, &mission, &vehicle) ? ApolloModel(APOLLO_MISSIONS[mission], vehicle, app.tDays) : -1;
             if (model >= 0) mid = FromF(Vector3RotateByQuaternion({0, 0, -1}, ApolloPose(app, app.voyProbe, model))) * app.voyCamMid;
@@ -952,6 +953,7 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
             if (app.tDays > t0 - EVA_FADE / day && app.tDays < t1 + EVA_FADE / day) rate = std::min(rate, EVA_RATE);
         }
     }
+    rate = std::min(rate, ArtemisRateCap(app));   // アルテミス II の手動操縦の試験の間
     if (app.apolloMission >= 0 && app.voyProbe >= 0) {
         // 主エンジンの噴射（場面になっていない回避や軌道修正も）: 機体は噴射の前後 4 分かけて噴射の向きと回り合うので、
         // 噴射の始まりと終わりの前後は場面と同じように時間をゆっくりにする（速めたままだと 1 フレームで何十度も振り回される）
@@ -1137,7 +1139,7 @@ static bool StartApollo(App& app, int mission, int scene, double t) {
 
 // URL の voyage= と scene= から始める（起動時に一度）。scene: launch / arrive / 場面の番号（1 から）
 static void StartPendingVoyage(App& app) {
-    if (!app.pendingApollo.empty()) {   // アポロ計画: apollo=11 など
+    if (!app.pendingApollo.empty()) {   // アポロ計画: apollo=11 など。アルテミス計画は ApplyShareQuery で "Artemis II" などにしてある
         int mission = -1;
         for (int k = 0; k < APOLLO_COUNT; k++)
             if ("Apollo " + app.pendingApollo == APOLLO_MISSIONS[k].name || app.pendingApollo == APOLLO_MISSIONS[k].name) mission = k;
@@ -1790,7 +1792,8 @@ static void DrawVoyageHud(const App& app) {
     float panelH = lh * (nextIdx >= 0 ? 5 : 4) + 34;
     DrawRectangleRounded({6, 6, 460, panelH}, 0.06f, 6, {0, 10, 25, 170});
     float x = 16, y = 12;
-    snprintf(b, sizeof b, T(app.apolloMission >= 0 ? UI_APOLLO_HEAD : UI_VOY_HEAD), VoyageName(app, app.voyProbe, app.voyLeg).c_str());
+    UiId head = app.apolloMission < 0 ? UI_VOY_HEAD : APOLLO_MISSIONS[app.apolloMission].program == PROG_ARTEMIS ? UI_ARTEMIS_HEAD : UI_APOLLO_HEAD;
+    snprintf(b, sizeof b, T(head), VoyageName(app, app.voyProbe, app.voyLeg).c_str());
     Txt(b, x, y, fs + 3, {255, 220, 120, 255}); y += lh + 6;
     double elapsed = std::max(0.0, app.tDays - app.voySteps.front().t);
     snprintf(b, sizeof b, T(UI_VOY_DATE), FmtDate(app.tDays).c_str());

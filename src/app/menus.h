@@ -1137,9 +1137,9 @@ static void DrawModalPanels(const App& app) {
         DrawRectangleRounded({x, y, w, h}, 0.04f, 6, {0, 8, 20, 230});
         DrawRectangleRoundedLinesEx({x, y, w, h}, 0.04f, 6, 1.5f, {90, 130, 180, 255});
         static const UiId TITLE[EV_PAGES] = {UI_EV_TITLE, UI_EV_COMET_TITLE, UI_EV_PROBE_TITLE, UI_EV_HISTORY_TITLE, UI_EV_VOYAGE_TITLE,
-                                             UI_EV_APOLLO_TITLE};
+                                             UI_EV_APOLLO_TITLE, UI_EV_ARTEMIS_TITLE};
         static const UiId NOTE[EV_PAGES] = {UI_EV_NOTE, UI_EV_COMET_NOTE, UI_EV_PROBE_NOTE, UI_EV_HISTORY_NOTE, UI_EV_VOYAGE_NOTE,
-                                            UI_EV_APOLLO_NOTE};
+                                            UI_EV_APOLLO_NOTE, UI_EV_ARTEMIS_NOTE};
         TxtC(T(TITLE[app.eventsPage]), c.W * 0.5f, y + 10, 22, {255, 220, 120, 255});
         TxtC(T(UI_EV_KEYS), c.W * 0.5f, y + 40, 15, {170, 200, 230, 255});
         if (n == 0) TxtC(T(UI_EV_NONE), c.W * 0.5f, y + 72, 18, {215, 228, 245, 255});

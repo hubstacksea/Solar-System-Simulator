@@ -260,7 +260,15 @@ enum ProbeModel {
     PM_MER_ENTRY, PM_MER_CHUTE, PM_MER_BACKSHELL, PM_MER_BRIDLE, PM_MER_AIRBAG_DESC, PM_AIRBAG, PM_MER_ROVER,
     // フェニックス・インサイト（-Z が上、原点は脚の下の端）: 大気に入る時の形、パラシュート、前面シールドを捨てた後、
     // 背面カバーから離れてエンジンで降りる着陸機、太陽電池を開いた着陸機（フェニックス、インサイト）
-    PM_LEG_ENTRY, PM_LEG_CHUTE, PM_LEG_BACKSHELL, PM_LEG_POWERED, PM_PHX_LANDED, PM_INSIGHT_LANDED, PM_COUNT
+    PM_LEG_ENTRY, PM_LEG_CHUTE, PM_LEG_BACKSHELL, PM_LEG_POWERED, PM_PHX_LANDED, PM_INSIGHT_LANDED,
+    // アルテミス計画（原点はオリオンの司令船の底、-Z が前）: 発射台の SLS、固体ロケットを切り離した後、機械船のフェアリングを捨てた後
+    // （脱出塔はまだ）、脱出塔も捨てた後、中央の段を切り離した後の上段とオリオン（太陽電池をたたんだ形と開いた形）、オリオン
+    // （83 は天体の定義で使う番号）、司令船、ドローグ・パラシュート、主パラシュート
+    PM_SLS, PM_SLS_CORE, PM_SLS_CORE_LAS, PM_SLS_CORE_OPEN, PM_ICPS_ORION, PM_ICPS_ORION_SA, PM_ORION, PM_ORION_CM, PM_ORION_DROGUE,
+    PM_ORION_MAIN,
+    // 切り離した部品（どれも切り離す前と同じ座標）: 固体ロケット 1 本（x の正の側）、中央の段と段間アダプター、脱出塔、フェアリングの板
+    // 1 枚、上段とオリオン用アダプター、機械船
+    PM_SRB_SPENT, PM_CORE_SPENT, PM_LAS_SPENT, PM_SAJ_PANEL, PM_ICPS_SPENT, PM_ESM_SPENT, PM_COUNT
 };
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -415,6 +423,145 @@ inline void SlaPanel(ShipMeshBuilder& mb) {
         C.push_back(std::vector<Color>(row.size(), white));
     }
     mb.Grid(P, false, C, SM_PAINT);
+}
+
+// アルテミス計画の機体。原点はオリオンの司令船の底（耐熱シールドの面）で、-Z が前。打ち上げから着水までどの形も同じ原点なので、
+// 段を切り離しても残る機体の位置は跳ばない（切り離した部品も、切り離す前と同じ座標の形）。寸法は SLS Reference Guide（Artemis II）
+// と Orion Reference Guide: 中央の段 64.6 m（エンジンの噴射口まで、直径 8.41 m）、段間アダプター 8.38 m（直径 8.38 → 5.03 m）、
+// 上段 ICPS 14 m（直径 5.09 m）、オリオン用アダプター 1.5 m（直径 5.5 m）、固体ロケット 53.9 m（直径 3.7 m）、全高 98.27 m。
+// 司令船は高さ 3.35 m（11 ft）・直径 5.03 m（16.5 ft）、機械船は長さ 4.8 m（15.7 ft）、太陽電池は 4 枚で差し渡し約 19 m（62 ft）、
+// 脱出塔は 13.4 m（44 ft）。上段が段間アダプターから出ている長さ（5.6 m）は全高から逆算。細部の形と色は写真から（推定）
+const float ART_ESM_END = 4.8f;     // 機械船の後ろの端（ここからオリオン用アダプター）
+const float ART_OSA_END = 6.3f;     // オリオン用アダプターの後ろの端（ここから上段）
+const float ART_LVSA_TOP = 11.9f;   // 段間アダプターの上の端
+const float ART_CORE_TOP = 20.3f;   // 中央の段の上の端（段間アダプターの下の端）
+const float ART_CORE_END = 84.9f;   // 中央の段のエンジンの噴射口（発射台では、ここが地面）
+const float ART_SRB_X = 6.4f;       // 固体ロケットの中心の、機体の中心からの距離
+// 司令船（高さ 3.35 m。耐熱シールドが z 0、先端が -3.35）
+inline void OrionCM(ShipMeshBuilder& mb) {
+    const Color shell = {196, 198, 202, 255}, shield = {120, 98, 76, 255}, dark = {40, 42, 46, 255};
+    mb.Revolve(0, 0, {{0.22f, 0.0f}, {0.18f, 1.4f}, {0.08f, 2.3f}, {0.0f, 2.515f}}, 36, shield, SM_PAINT);
+    mb.Revolve(0, 0, {{0.0f, 2.515f}, {-0.12f, 2.47f}, {-2.75f, 0.82f}, {-2.9f, 0.78f}, {-3.0f, 0.62f}, {-3.35f, 0.6f}, {-3.36f, 0.0f}}, 36,
+               shell, SM_METAL);
+    for (int k = 0; k < 4; k++) {   // 窓（推定の位置）
+        float a = 0.35f + 0.42f * k, z = -1.15f, r = 2.515f - (0.12f + 1.03f) * 0.62f;
+        mb.OBox({cosf(a) * (r + 0.02f), sinf(a) * (r + 0.02f), z}, {cosf(a) * 0.01f, sinf(a) * 0.01f, 0.0f},
+                {-sinf(a) * 0.16f, cosf(a) * 0.16f, 0.0f}, {0, 0, 0.16f}, dark, SM_GLASS);
+    }
+}
+// 機械船（乗員モジュールアダプターと欧州の機械船、主エンジン）。arrays: 太陽電池を開いた形（false はたたんだ形で描かない）
+inline void OrionESM(ShipMeshBuilder& mb, bool arrays) {
+    const Color white = {228, 228, 224, 255}, metal = {150, 152, 158, 255}, dark = {38, 38, 42, 255}, panel = {30, 40, 84, 255};
+    mb.Revolve(0, 0, {{0.0f, 2.515f}, {0.55f, 2.1f}}, 36, white, SM_PAINT);                    // 乗員モジュールアダプター
+    mb.Tube({0, 0, 0.55f}, {0, 0, 4.0f}, 2.05f, 36, white, SM_PAINT);                          // 機械船
+    for (int k = 0; k < 6; k++) {   // 放熱板
+        float a = 2 * PI * k / 6 + 0.26f;
+        mb.OBox({cosf(a) * 2.06f, sinf(a) * 2.06f, 1.6f}, {cosf(a) * 0.01f, sinf(a) * 0.01f, 0}, {-sinf(a) * 0.5f, cosf(a) * 0.5f, 0},
+                {0, 0, 0.8f}, {205, 207, 212, 255}, SM_METAL);
+    }
+    mb.Revolve(0, 0, {{4.0f, 2.05f}, {4.25f, 1.6f}, {4.3f, 0.5f}}, 32, metal, SM_METAL);
+    mb.Revolve(0, 0, {{4.3f, 0.3f}, {4.7f, 0.45f}, {5.2f, 0.58f}}, 20, dark, SM_NOZZLE);       // 主エンジン（OMS-E）
+    for (int k = 0; k < 8; k++) {   // 補助エンジン 8 基
+        float a = 2 * PI * k / 8 + PI / 8;
+        mb.Revolve(cosf(a) * 1.55f, sinf(a) * 1.55f, {{4.2f, 0.06f}, {4.45f, 0.11f}}, 8, dark, SM_NOZZLE);
+    }
+    if (!arrays) return;
+    for (int k = 0; k < 4; k++) {   // 太陽電池 4 枚（3 枚のパネルをつないだ翼。X 字に開く）
+        float a = PI / 4 + PI / 2 * k;
+        Vector3 rad = {cosf(a), sinf(a), 0}, tan = {-sinf(a), cosf(a), 0};
+        mb.Tube(Vector3Scale(rad, 2.05f), Vector3Add(Vector3Scale(rad, 2.75f), {0, 0, 0}), 0.05f, 6, metal, SM_METAL);
+        for (int p = 0; p < 3; p++) {
+            Vector3 c = Vector3Add(Vector3Scale(rad, 2.75f + 1.2f + 2.35f * p), {0, 0, 3.0f});
+            c.z = 3.0f;
+            mb.OBox(c, Vector3Scale(rad, 1.15f), Vector3Scale(tan, 1.0f), {0, 0, 0.02f}, panel, SM_GLASS);
+        }
+    }
+}
+// 機械船を覆うフェアリングの板（3 枚のうち、角度 a0 から 120°）
+inline void OrionSaj(ShipMeshBuilder& mb, float a0) {
+    const Color white = {236, 236, 232, 255};
+    std::vector<std::vector<Vector3>> P;
+    std::vector<std::vector<Color>> C;
+    for (float z : {0.0f, 2.4f, ART_ESM_END}) {
+        std::vector<Vector3> row;
+        for (int s = 0; s <= 12; s++) {
+            float a = a0 + 2 * PI / 3 * s / 12;
+            row.push_back({cosf(a) * 2.62f, sinf(a) * 2.62f, z});
+        }
+        P.push_back(row);
+        C.push_back(std::vector<Color>(row.size(), white));
+    }
+    mb.Grid(P, false, C, SM_PAINT);
+}
+// 脱出塔（司令船を覆うフェアリングと、上の塔）
+inline void OrionLas(ShipMeshBuilder& mb) {
+    const Color white = {236, 236, 232, 255}, grey = {150, 152, 158, 255}, dark = {40, 40, 44, 255}, red = {176, 54, 40, 255};
+    mb.Revolve(0, 0, {{0.1f, 2.63f}, {-1.0f, 2.45f}, {-2.6f, 1.45f}, {-3.7f, 0.62f}, {-4.1f, 0.46f}}, 36, white, SM_PAINT);
+    mb.Tube({0, 0, -4.1f}, {0, 0, -9.8f}, 0.457f, 16, grey, SM_METAL);
+    for (int k = 0; k < 4; k++) {   // 脱出用モーターの噴射口（斜め後ろへ）
+        float a = PI / 4 + PI / 2 * k;
+        mb.Tube({cosf(a) * 0.4f, sinf(a) * 0.4f, -4.9f}, {cosf(a) * 0.85f, sinf(a) * 0.85f, -4.4f}, 0.16f, 8, dark, SM_METAL);
+    }
+    mb.Tube({0, 0, -9.0f}, {0, 0, -9.6f}, 0.5f, 16, red, SM_PAINT);   // 姿勢制御モーター
+    mb.Revolve(0, 0, {{-9.8f, 0.457f}, {-12.4f, 0.26f}, {-13.4f, 0.0f}}, 16, white, SM_PAINT);
+}
+// オリオン用アダプター、上段 ICPS（液体水素のタンク、液体酸素のタンク、RL10。extended: 噴射口を伸ばした形）
+inline void SlsIcps(ShipMeshBuilder& mb, bool extended) {
+    const Color white = {226, 226, 222, 255}, foil = {180, 150, 90, 255}, metal = {140, 142, 148, 255}, dark = {40, 40, 44, 255};
+    mb.Tube({0, 0, ART_ESM_END}, {0, 0, ART_OSA_END}, 2.75f, 36, {214, 214, 210, 255}, SM_METAL);
+    mb.Tube({0, 0, ART_OSA_END}, {0, 0, 12.6f}, 2.545f, 36, white, SM_PAINT);
+    mb.Revolve(0, 0, {{12.6f, 2.545f}, {13.3f, 2.0f}, {13.6f, 1.0f}}, 32, white, SM_PAINT);
+    mb.Revolve(0, 0, {{13.4f, 0.0f}, {13.6f, 1.1f}, {14.4f, 1.6f}, {15.2f, 1.1f}, {15.4f, 0.0f}}, 24, foil, SM_METAL);
+    for (int k = 0; k < 6; k++) {   // タンクをつなぐ骨組み
+        float a = 2 * PI * k / 6;
+        mb.Tube({cosf(a) * 2.3f, sinf(a) * 2.3f, 12.7f}, {cosf(a) * 1.2f, sinf(a) * 1.2f, 15.6f}, 0.05f, 4, metal, SM_METAL);
+    }
+    mb.Revolve(0, 0, {{15.4f, 0.35f}, {16.0f, 0.45f}}, 12, metal, SM_METAL);
+    if (extended) mb.Revolve(0, 0, {{16.0f, 0.42f}, {17.5f, 0.75f}, {19.9f, 1.07f}}, 24, dark, SM_NOZZLE);
+    else mb.Revolve(0, 0, {{16.0f, 0.42f}, {17.4f, 0.72f}}, 24, dark, SM_NOZZLE);
+}
+// 段間アダプターと中央の段（オレンジの断熱材、4 基の RS-25）
+inline void SlsCore(ShipMeshBuilder& mb) {
+    const Color white = {236, 236, 232, 255}, orange = {196, 112, 46, 255}, dark = {40, 40, 44, 255};
+    mb.Revolve(0, 0, {{ART_LVSA_TOP, 2.52f}, {ART_CORE_TOP, 4.205f}}, 40, white, SM_PAINT);
+    mb.Tube({0, 0, ART_CORE_TOP}, {0, 0, 79.4f}, 4.205f, 40, orange, SM_PAINT);
+    mb.Tube({0, 0, ART_CORE_TOP}, {0, 0, 23.0f}, 4.215f, 40, {210, 120, 52, 255}, SM_PAINT);   // 前のスカート
+    mb.Revolve(0, 0, {{79.4f, 4.205f}, {80.4f, 4.0f}, {80.6f, 3.0f}}, 40, white, SM_PAINT);  // エンジン部の覆い
+    for (int k = 0; k < 4; k++) {
+        float a = PI / 4 + PI / 2 * k;
+        mb.Revolve(cosf(a) * 1.75f, sinf(a) * 1.75f, {{80.6f, 0.45f}, {82.2f, 0.85f}, {ART_CORE_END, 1.2f}}, 20, dark, SM_NOZZLE);
+    }
+}
+// 固体ロケット 1 本（x の正の側。sx = -1 で反対側）
+inline void SlsSrb(ShipMeshBuilder& mb, float sx) {
+    const Color white = {236, 236, 232, 255}, dark = {40, 40, 44, 255}, black = {28, 28, 30, 255};
+    float x = ART_SRB_X * sx;
+    mb.Revolve(x, 0, {{31.0f, 0.0f}, {32.0f, 0.55f}, {35.8f, 1.83f}}, 24, white, SM_PAINT);
+    mb.Tube({x, 0, 35.8f}, {x, 0, 81.6f}, 1.83f, 24, white, SM_PAINT);
+    mb.Tube({x, 0, 37.0f}, {x, 0, 38.2f}, 1.845f, 24, black, SM_PAINT);
+    mb.Revolve(x, 0, {{81.6f, 1.83f}, {84.2f, 2.6f}}, 24, white, SM_PAINT);   // 後ろのスカート
+    mb.Revolve(x, 0, {{83.6f, 0.8f}, {84.8f, 1.3f}, {86.0f, 1.9f}}, 20, dark, SM_NOZZLE);
+    mb.Tube({x - 1.83f * sx, 0, 40.0f}, {x - 1.83f * sx - 0.4f * sx, 0, 40.0f}, 0.15f, 6, white, SM_PAINT);   // 前の取り付け
+}
+// パラシュート（オリオン: ドローグ 2 つ直径 7.0 m（23 ft）、主パラシュート 3 つ直径 35.4 m（116 ft）。Orion Reference Guide）
+inline void OrionChutes(ShipMeshBuilder& mb, bool mains) {
+    const Color canopy = {232, 112, 48, 255}, white2 = {236, 236, 232, 255}, line = {200, 200, 196, 255};
+    int n = mains ? 3 : 2;
+    float R = mains ? 17.7f : 3.5f, L = mains ? 48.0f : 25.0f, tip = -3.3f;
+    for (int i = 0; i < n; i++) {
+        float a = 2 * PI * i / n + 0.3f, off = mains ? R * 1.05f : R * 1.1f;
+        float cx = cosf(a) * off, cy = sinf(a) * off, cz = tip - L;
+        std::vector<Vector2> dome;
+        for (int k = 0; k <= 6; k++) {
+            float u = PI / 2 * k / 6;
+            dome.push_back({cz - sinf(u) * R * 0.45f, cosf(u) * R + 0.001f});
+        }
+        mb.Revolve(cx, cy, dome, 28, (i & 1) ? white2 : canopy, SM_PAINT);
+        for (int k = 0; k < 6; k++) {   // 吊りひも
+            float b = 2 * PI * k / 6;
+            mb.Tube({0, 0, tip}, {cx + cosf(b) * R, cy + sinf(b) * R, cz}, 0.04f, 3, line, SM_PAINT);
+        }
+    }
 }
 
 // 直径 2.65 m の 70° の円錐の前面シールドと背面カバー（スピリット・オポチュニティ・フェニックス・インサイトで同じ大きさ）。
@@ -1146,6 +1293,52 @@ inline Mesh GenProbeMesh(int model) {
         }
         break;
     }
+    case PM_SLS:
+    case PM_SLS_CORE:
+    case PM_SLS_CORE_LAS:
+    case PM_SLS_CORE_OPEN:
+    case PM_ICPS_ORION:
+    case PM_ICPS_ORION_SA:
+    case PM_ORION:
+        OrionCM(mb);
+        OrionESM(mb, model == PM_ICPS_ORION_SA || model == PM_ORION);
+        if (model == PM_ORION) break;
+        SlsIcps(mb, model == PM_ICPS_ORION || model == PM_ICPS_ORION_SA);
+        if (model == PM_ICPS_ORION || model == PM_ICPS_ORION_SA) break;
+        SlsCore(mb);
+        if (model == PM_SLS) {
+            SlsSrb(mb, 1);
+            SlsSrb(mb, -1);
+        }
+        if (model == PM_SLS || model == PM_SLS_CORE) {
+            for (int k = 0; k < 3; k++) OrionSaj(mb, 2 * PI / 3 * k);
+        }
+        if (model != PM_SLS_CORE_OPEN) OrionLas(mb);
+        break;
+    case PM_ORION_CM:
+    case PM_ORION_DROGUE:
+    case PM_ORION_MAIN:
+        OrionCM(mb);
+        if (model != PM_ORION_CM) OrionChutes(mb, model == PM_ORION_MAIN);
+        break;
+    case PM_SRB_SPENT:
+        SlsSrb(mb, 1);
+        break;
+    case PM_CORE_SPENT:
+        SlsCore(mb);
+        break;
+    case PM_LAS_SPENT:
+        OrionLas(mb);
+        break;
+    case PM_SAJ_PANEL:
+        OrionSaj(mb, 0);
+        break;
+    case PM_ICPS_SPENT:
+        SlsIcps(mb, true);
+        break;
+    case PM_ESM_SPENT:
+        OrionESM(mb, true);
+        break;
     case PM_SATURN_V:
     case PM_SATURN_SII_RING:
     case PM_SATURN_SII_LES:

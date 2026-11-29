@@ -99,7 +99,9 @@ struct ApolloMission {
     const char* simDoor = nullptr;
     double simDoorV = 0;
     const ApolloEva* eva = nullptr;   // 地球へ戻る途中の船外活動（無ければ nullptr）
+    int program = 0;                  // 0: アポロ計画、1: アルテミス計画（src/app/artemis.h）
 };
+enum { PROG_APOLLO = 0, PROG_ARTEMIS = 1 };
 
 static const ApolloEvent APOLLO11_EVENTS[] = {
     {"0:00:00.63", 0, AP_LOOK_FWD, "打ち上げ", "Liftoff",
@@ -846,6 +848,146 @@ static const ApolloEvaKey APOLLO17_EVA_KEYS[] = {
     {"255:47:23", EVA_IN}};
 static const ApolloEva APOLLO17_EVA = {"255:00:39", "255:49:11", APOLLO17_EVA_KEYS, (int)(sizeof APOLLO17_EVA_KEYS / sizeof APOLLO17_EVA_KEYS[0])};
 
+// ---------------------------------------------------------------- アルテミス計画
+// 時刻は NASA のブログ・プレスキット・Horizons の説明と、Horizons の軌道（tools/make_artemis_assets.py）。打ち上げは 39B 発射台。
+// 太陽電池は開き始めた時刻に開いた形にする（開き終わるまでの約 12 分は描き分けない）
+static const ApolloEvent ARTEMIS1_EVENTS[] = {
+    {"0:00:00", 0, AP_LOOK_FWD, "打ち上げ", "Liftoff",
+     "ケネディ宇宙センター 39B 発射台から、SLS（スペース・ローンチ・システム）の初めての打ち上げ。無人の宇宙船オリオンの\n船長の席には、宇宙服を着た人形「ムーニキン・カンポス」が乗る",
+     "The first launch of the Space Launch System (SLS), from Launch Complex 39B at Kennedy Space Center. The uncrewed Orion\ncarried a suited manikin, \"Commander Moonikin Campos,\" in the commander's seat"},
+    {"0:02:12", 0, AP_LOOK_FWD, "固体ロケットを切り離す", "Booster separation",
+     "高度 約 48 km（158,000 ft）で、燃え尽きた 2 本の固体ロケットを切り離した。中央の段の 4 基の RS-25 エンジンは噴射を続ける",
+     "At about 48 km (158,000 ft) the two spent solid rocket boosters separated. The core stage's four RS-25 engines kept firing"},
+    {"0:03:16", 0, AP_LOOK_FWD, "脱出塔を捨てる", "Launch abort system jettison",
+     "機械船を覆うフェアリング（3 分 11 秒）に続いて、事故の時に宇宙船を引き離す脱出塔を捨てた",
+     "After the service module fairings (3 min 11 s), the launch abort system, which would pull the spacecraft away in an emergency, was jettisoned"},
+    {"0:08:01", 0, B_EARTH, "中央の段のエンジン停止", "Core stage engine cutoff",
+     "高度 161.7 km、地面に対して秒速 7.80 km で 4 基のエンジンを止めた。軌道は 29 × 1,801 km で、12 秒後に中央の段を切り離した",
+     "The four engines shut down at 161.7 km and 7.80 km/s relative to the ground, in a 29 x 1,801 km orbit.\nThe core stage separated 12 seconds later"},
+    {"0:18:09", 0, AP_LOOK_FWD, "太陽電池を開く", "Solar arrays deploy",
+     "オリオンの機械船の 4 枚の太陽電池の翼を、約 12 分かけて開いた（差し渡し 約 19 m）",
+     "Orion's service module unfolded its four solar array wings over about 12 minutes (about 19 m across)"},
+    {"0:52:55", 0, B_EARTH, "近地点を上げる噴射", "Perigee raise",
+     "上段 ICPS の RL10 エンジンを約 22 秒噴射し、大気をかすめる軌道の低い所を上げた",
+     "The ICPS upper stage fired its RL10 engine for about 22 seconds, raising the low point of an orbit that dipped into the atmosphere"},
+    {"1:26:57", 0, B_MOON, "月へ向かう噴射（TLI）", "Translunar injection",
+     "上段 ICPS を約 18 分噴射し（RL10 で最も長い噴射）、秒速 約 10 km で月へ向かう軌道に",
+     "The ICPS fired for about 18 minutes, the longest RL10 burn ever, sending Orion toward the Moon at about 10 km/s"},
+    {"1:57:36", 0, B_MOON, "上段から離れる", "Separation from the ICPS",
+     "オリオンが上段 ICPS から離れた。上段はこの後 10 機の超小型衛星を放ち、月の近くを通って太陽を回る軌道へ",
+     "Orion separated from the ICPS. The stage then released ten CubeSats and flew past the Moon into an orbit around the Sun"},
+    {"7:47:31", 0, B_MOON, "最初の軌道修正", "First course correction",
+     "機械船の補助エンジンで初めて噴射した（軌道の変化から求めた速度の変化は 秒速 約 35 m）",
+     "The first firing of the service module's auxiliary engines (about 35 m/s, from the change in the trajectory)"},
+    {"125:56:16", 0, B_MOON, "月の近くを通る噴射", "Outbound powered flyby",
+     "月の裏側へ回り込みながら、主エンジンを 2 分 30 秒噴射した。月の重力も使って、遠い逆行軌道へ向かう",
+     "Swinging behind the Moon, Orion fired its main engine for 2 min 30 s, using the Moon's gravity to head for a distant retrograde orbit"},
+    {"126:10:16", 0, B_MOON, "月に最も近づく", "Closest approach to the Moon",
+     "月の裏側の上空 約 130 km（81 mi）。地球からは見えない側で、交信が途絶えている間",
+     "About 130 km (81 mi) above the far side of the Moon, out of contact with Earth"},
+    {"231:04:26", 0, B_MOON, "遠い逆行軌道に入る", "Distant retrograde orbit insertion",
+     "主エンジンを 1 分 28 秒噴射し（秒速 110.6 m）、月から 約 9 万 km 離れて、月の公転と逆向きに回る軌道に入った",
+     "A 1 min 28 s burn (110.6 m/s) put Orion into an orbit about 90,000 km from the Moon, circling opposite to the Moon's motion"},
+    {"246:54:16", 0, B_EARTH, "アポロ 13 号の記録を超える", "Passing the Apollo 13 record",
+     "人が乗るための宇宙船で、アポロ 13 号の記録（地球から 400,171 km）を超えた",
+     "Orion passed Apollo 13's record distance for a spacecraft built for humans (400,171 km from Earth)"},
+    {"302:18:16", 0, B_EARTH, "地球から最も遠く", "Farthest from Earth",
+     "地球から 432,194 km（268,563 mi）、月の向こう 約 7 万 km（43,471 mi）",
+     "432,194 km (268,563 mi) from Earth and about 70,000 km (43,471 mi) beyond the Moon"},
+    {"375:05:16", 0, B_EARTH, "遠い逆行軌道を離れる", "Distant retrograde orbit departure",
+     "主エンジンを 1 分 45 秒噴射し（秒速 138 m）、もう一度月の近くを通る道に", "A 1 min 45 s burn (138 m/s) set Orion on course for a second close lunar flyby"},
+    {"465:55:16", 0, B_MOON, "月の近くを通る帰りの噴射", "Return powered flyby",
+     "月の上空 約 130 km を通りながら主エンジンを 3 分 27 秒噴射し（秒速 約 293 m。軌道の変化から）、地球へ向かう軌道に",
+     "Passing about 130 km above the Moon, Orion fired its main engine for 3 min 27 s (about 293 m/s, from the change in the trajectory)\nonto a course for Earth"},
+    {"610:12:26", 0, B_EARTH, "機械船を切り離す", "Service module separation",
+     "大気に入るため、司令船から機械船を切り離した。機械船は大気の中で燃え尽きる",
+     "The service module separated from the crew module before entry and burned up in the atmosphere"},
+    {"610:32:30", 0, AP_LOOK_FWD, "大気圏に突入（スキップ突入）", "Skip entry",
+     "高度 122 km、秒速 11.0 km で大気に入り、揚力で一度大気の上層へ跳ね上がってから（最も高く 約 88 km）、再び降りた。\n人が乗るための宇宙船で初めてのスキップ突入",
+     "Entering at 122 km and 11.0 km/s, the capsule used its lift to skip back up to about 88 km before descending again,\nthe first skip entry by a spacecraft built for humans"},
+    {"610:48:22", 0, AP_LOOK_FWD, "パラシュートを開く", "Parachutes",
+     "高度 約 6.8 km（22,274 ft）で 2 つのドローグ・パラシュートを、約 1.9 km で 3 つの主パラシュート（直径 35 m）を開いた",
+     "Two drogue parachutes opened at about 6.8 km (22,274 ft), then the three 35-m main parachutes at about 1.9 km"},
+    {"610:52:46", 0, AP_LOOK_FWD, "着水", "Splashdown",
+     "メキシコのバハ・カリフォルニアの沖、グアダルーペ島の近くの太平洋（北緯 27.35°・西経 118.10°）に着水し、\n揚陸艦ポートランドが回収した。打ち上げから 25 日 10 時間 53 分の飛行",
+     "Splashdown in the Pacific off Baja California near Guadalupe Island (27.35° N, 118.10° W); the USS Portland recovered Orion.\nThe flight lasted 25 days 10 hours 53 minutes"},
+};
+static const ApolloShape ARTEMIS1_SHAPES[] = {
+    {"-3:00:00", 0, PM_SLS}, {"0:02:12", 0, PM_SLS_CORE}, {"0:03:11", 0, PM_SLS_CORE_LAS}, {"0:03:16", 0, PM_SLS_CORE_OPEN},
+    {"0:08:13", 0, PM_ICPS_ORION}, {"0:18:09", 0, PM_ICPS_ORION_SA}, {"1:57:36", 0, PM_ORION}, {"610:12:26", 0, PM_ORION_CM},
+    {"610:48:22", 0, PM_ORION_DROGUE}, {"610:49:42", 0, PM_ORION_MAIN}, {"610:52:46", 0, PM_ORION_CM},
+};
+
+static const ApolloEvent ARTEMIS2_EVENTS[] = {
+    {"0:00:00", 0, AP_LOOK_FWD, "打ち上げ", "Liftoff",
+     "ケネディ宇宙センター 39B 発射台から打ち上げ。アポロ 17 号から 53 年ぶりに人が月へ向かう。乗員はリード・ワイズマン船長、\nビクター・グローバー操縦士、クリスティーナ・コック、カナダ宇宙庁のジェレミー・ハンセン。宇宙船の名は「インテグリティ」",
+     "Liftoff from Launch Complex 39B: the first crew bound for the Moon since Apollo 17, 53 years earlier. Commander Reid Wiseman, Pilot\nVictor Glover, Christina Koch and the Canadian Space Agency's Jeremy Hansen flew Orion \"Integrity\""},
+    {"0:02:08", 0, AP_LOOK_FWD, "固体ロケットを切り離す", "Booster separation",
+     "燃え尽きた 2 本の固体ロケットを切り離した。中央の段の 4 基の RS-25 エンジンは噴射を続ける",
+     "The two spent solid rocket boosters separated. The core stage's four RS-25 engines kept firing"},
+    {"0:03:18", 0, AP_LOOK_FWD, "脱出塔を捨てる", "Launch abort system jettison",
+     "機械船を覆うフェアリングに続いて、事故の時に乗員を引き離す脱出塔を捨てた",
+     "After the service module fairings, the launch abort system, which would pull the crew away in an emergency, was jettisoned"},
+    {"0:08:06", 0, B_EARTH, "中央の段のエンジン停止", "Core stage engine cutoff",
+     "高度 約 156 km で 4 基のエンジンを止め、12 秒後に中央の段を切り離した。軌道は 27 × 2,223 km（17 × 1,381 mi）",
+     "The four engines shut down at about 156 km and the core stage separated 12 seconds later, leaving a 27 x 2,223 km (17 x 1,381 mi) orbit"},
+    {"0:20:00", 0, AP_LOOK_FWD, "太陽電池を開く", "Solar arrays deploy",
+     "オリオンの機械船の 4 枚の太陽電池の翼を開いた（差し渡し 約 19 m）", "Orion's service module unfolded its four solar array wings (about 19 m across)"},
+    {"0:49:50", 0, B_EARTH, "近地点を上げる噴射", "Perigee raise",
+     "上段 ICPS の RL10 エンジンを噴射し、軌道の低い所を 185 km に上げた", "The ICPS upper stage fired its RL10 engine, raising the low point of the orbit to 185 km"},
+    {"1:46:44", 0, B_EARTH, "遠地点を上げる噴射", "Apogee raise",
+     "上段 ICPS を約 18〜20 分噴射し、軌道の高い所を 70,377 km に上げた。低い所は地表の高さで、上段はこの後、大気に落ちる。\nオリオンはこの細長い軌道を 1 周しながら、宇宙船の働きを確かめる",
+     "The ICPS fired for about 18-20 minutes, raising the orbit's high point to 70,377 km. Its low point was at the surface, so the stage\nwould fall back into the atmosphere. Orion spent one revolution on this long orbit checking out the spacecraft"},
+    {"3:24:18", 0, AP_LOOK_FWD, "上段から離れ、手動で操縦する", "Separation and proximity operations",
+     "オリオンが上段から離れた。乗員が手動でオリオンを操縦し、上段に近づいたり離れたりする試験を約 70 分行った\n（ほかの宇宙船とのドッキングに向けた練習。上段には触れない）",
+     "Orion separated from the ICPS, and the crew flew Orion by hand for about 70 minutes, approaching and backing away from the stage\n(practice for docking with other spacecraft, without touching the stage)"},
+    {"4:49:48", 0, B_EARTH, "上段から離れる噴射", "Departure burn",
+     "機械船の補助エンジンを約 2 分噴射し、上段から離れた（秒速 約 15 m。軌道の変化から）。上段はこの後、太平洋に落ちる道へ",
+     "The service module's auxiliary engines fired for about 2 minutes (about 15 m/s, from the change in the trajectory) to move away from\nthe stage, which was later sent toward the Pacific"},
+    {"13:33:28", 0, B_EARTH, "近地点を上げる噴射", "Perigee raise burn",
+     "オリオンの機械船で 43 秒噴射し、軌道の低い所を大気の外へ上げた", "Orion's service module fired for 43 seconds, lifting the low point of its orbit out of the atmosphere"},
+    {"25:14:27", 0, B_MOON, "月へ向かう噴射（TLI）", "Translunar injection",
+     "オリオンの主エンジンを 5 分 50 秒噴射し（秒速 388 m）、月の裏を回って地球へ戻る自由帰還の軌道に乗った",
+     "Orion's main engine fired for 5 min 50 s (388 m/s), putting the crew on a free-return path around the Moon and back to Earth"},
+    {"100:28:05", 0, B_MOON, "軌道の修正", "Course correction",
+     "補助エンジンを 18 秒噴射し、秒速 3 m 速さを変えた（月へ向かう途中の修正のうち、ほかの 2 回は取りやめた）",
+     "An 18-second firing of the auxiliary engines changed the speed by 3 m/s (two other outbound corrections were cancelled)"},
+    {"115:21:48", 0, B_MOON, "アポロ 13 号の記録を超える", "Passing the Apollo 13 record",
+     "人が行った最も遠い所の記録（アポロ 13 号、地球から 400,171 km）を超えた。この日、乗員は月の裏側の名前のない 2 つのクレーターに、\n宇宙船の名の「インテグリティ」と、ワイズマン船長の亡き妻の名の「キャロル」を提案した",
+     "The crew passed Apollo 13's record for the farthest humans have traveled (400,171 km from Earth). That day they proposed\nnaming two unnamed far-side craters \"Integrity,\" after their spacecraft, and \"Carroll,\" after Commander Wiseman's late wife"},
+    {"120:05:48", 0, B_EARTH, "地球が月に沈む", "Earthset",
+     "月の裏側へ回り込み、地球が月の縁に沈んだ。月の陰で 約 40 分、地球との交信が途絶える", "Orion swung behind the Moon and Earth set below the lunar horizon; contact was lost for about 40 minutes"},
+    {"120:25:48", 0, B_MOON, "月に最も近づく", "Closest approach to the Moon",
+     "月面から 6,545 km（4,067 mi）。地球に対して時速 約 98,000 km、月に対して秒速 約 1.4 km",
+     "6,545 km (4,067 mi) above the lunar surface, moving at about 98,000 km/h relative to Earth but only 1.4 km/s relative to the Moon"},
+    {"120:29:48", 0, B_EARTH, "人類が最も遠くへ", "Farthest humans have traveled",
+     "地球から 406,771 km（252,756 mi）。人が行った最も遠い所の新しい記録", "406,771 km (252,756 mi) from Earth, a new record for human spaceflight"},
+    {"120:48:48", 0, B_EARTH, "地球が昇る", "Earthrise", "月の縁から地球が昇り、交信が戻った", "Earth rose over the lunar limb and contact was restored"},
+    {"121:59:48", 0, B_SUN, "月による日食", "Solar eclipse by the Moon",
+     "月が太陽を隠し、約 1 時間の日食の中で太陽のコロナを観測した。月面に隕石が当たる光を 6 回見た",
+     "The Moon hid the Sun for about an hour, and the crew studied the solar corona. They saw six flashes of meteoroids striking the Moon"},
+    {"145:28:18", 0, B_EARTH, "帰りの軌道修正", "Return course correction", "15 秒の噴射で、秒速 0.49 m だけ速さを変えた", "A 15-second burn changed the speed by 0.49 m/s"},
+    {"196:17:48", 0, B_EARTH, "帰りの軌道修正", "Return course correction", "9 秒の噴射で、秒速 1.62 m だけ速さを変えた", "A 9-second burn changed the speed by 1.62 m/s"},
+    {"212:17:48", 0, B_EARTH, "最後の軌道修正", "Final course correction", "8 秒の噴射で、秒速 1.28 m だけ速さを変えた", "An 8-second burn changed the speed by 1.28 m/s"},
+    {"216:57:48", 0, B_EARTH, "機械船を切り離す", "Service module separation",
+     "大気に入るため、司令船から機械船を切り離した。司令船はこの後、19 秒噴射して突入の角度を整える",
+     "The service module separated before entry; the crew module then fired its thrusters for 19 seconds to set up the entry angle"},
+    {"217:18:18", 0, AP_LOOK_FWD, "大気圏に突入", "Atmospheric entry",
+     "高度 122 km、秒速 11.0 km（音の速さの約 35 倍）で大気に入った。突入の後 約 6 分は、電波が途絶える",
+     "Entering at 122 km and 11.0 km/s, about 35 times the speed of sound; communications were blacked out for about 6 minutes"},
+    {"217:27:48", 0, AP_LOOK_FWD, "パラシュートを開く", "Parachutes",
+     "高度 約 7.1 km（23,400 ft）でドローグ・パラシュートを、約 1.6 km（5,400 ft）で 3 つの主パラシュートを開いた",
+     "The drogue parachutes opened at about 7.1 km (23,400 ft), then the three main parachutes at about 1.6 km (5,400 ft)"},
+    {"217:31:48", 0, AP_LOOK_FWD, "着水", "Splashdown",
+     "サンディエゴ沖の太平洋に着水し、揚陸艦ジョン・P・マーサが回収した。打ち上げから 9 日 1 時間 32 分の飛行",
+     "Splashdown in the Pacific off San Diego; the USS John P. Murtha recovered the crew. The flight lasted 9 days 1 hour 32 minutes"},
+};
+static const ApolloShape ARTEMIS2_SHAPES[] = {
+    {"-3:00:00", 0, PM_SLS}, {"0:02:08", 0, PM_SLS_CORE}, {"0:03:13", 0, PM_SLS_CORE_LAS}, {"0:03:18", 0, PM_SLS_CORE_OPEN},
+    {"0:08:18", 0, PM_ICPS_ORION}, {"0:20:00", 0, PM_ICPS_ORION_SA}, {"3:24:18", 0, PM_ORION}, {"216:57:48", 0, PM_ORION_CM},
+    {"217:27:48", 0, PM_ORION_DROGUE}, {"217:28:48", 0, PM_ORION_MAIN}, {"217:31:48", 0, PM_ORION_CM},
+};
+
 static const ApolloMission APOLLO_MISSIONS[] = {
     {"Apollo 8", "アポロ8号", "Apollo 8", 1968, 12, 21, 12, 51, 0.0, {"Apollo 8", nullptr},
      "人類が初めて月を回った", "First crewed flight around the Moon",
@@ -886,8 +1028,39 @@ static const ApolloMission APOLLO_MISSIONS[] = {
      APOLLO17_EVENTS, (int)(sizeof APOLLO17_EVENTS / sizeof APOLLO17_EVENTS[0]),
      APOLLO17_SHAPES, (int)(sizeof APOLLO17_SHAPES / sizeof APOLLO17_SHAPES[0]), 20.19080, 30.77168, "185:21:37", &APOLLO17_TDE, 8, &APOLLO17_LUNAR, 13507, 25, 2,
      "81:32:40", 4.18, &APOLLO17_EVA},
+    {"Artemis I", "アルテミス I", "Artemis I", 2022, 11, 16, 6, 47, 44.0, {"Artemis I Orion", nullptr},
+     "無人のオリオンが月を遠くから逆向きに回る軌道へ", "Uncrewed Orion to a distant retrograde orbit around the Moon",
+     ARTEMIS1_EVENTS, (int)(sizeof ARTEMIS1_EVENTS / sizeof ARTEMIS1_EVENTS[0]),
+     ARTEMIS1_SHAPES, (int)(sizeof ARTEMIS1_SHAPES / sizeof ARTEMIS1_SHAPES[0]), NAN, NAN, nullptr, nullptr, 8, nullptr, 0, 0, 0,
+     nullptr, 0, nullptr, PROG_ARTEMIS},
+    {"Artemis II", "アルテミス II", "Artemis II", 2026, 4, 1, 22, 35, 12.0, {"Artemis II Integrity", nullptr},
+     "4 人が乗り、月の裏を回って帰還", "Four astronauts loop around the far side of the Moon and return",
+     ARTEMIS2_EVENTS, (int)(sizeof ARTEMIS2_EVENTS / sizeof ARTEMIS2_EVENTS[0]),
+     ARTEMIS2_SHAPES, (int)(sizeof ARTEMIS2_SHAPES / sizeof ARTEMIS2_SHAPES[0]), NAN, NAN, nullptr, nullptr, 8, nullptr, 0, 0, 0,
+     nullptr, 0, nullptr, PROG_ARTEMIS},
 };
 static const int APOLLO_COUNT = (int)(sizeof APOLLO_MISSIONS / sizeof APOLLO_MISSIONS[0]);
+
+// アルテミス計画の号のローマ数字（"II"）と数（2）。URL の artemis= は数で書く
+static int RomanValue(const std::string& s) {
+    int v = 0, prev = 0;
+    for (int k = (int)s.size() - 1; k >= 0; k--) {
+        int d = s[k] == 'I' ? 1 : s[k] == 'V' ? 5 : s[k] == 'X' ? 10 : 0;
+        v += d < prev ? -d : d;
+        prev = std::max(prev, d);
+    }
+    return v;
+}
+static std::string RomanNumeral(int n) {
+    static const struct { int v; const char* s; } R[] = {{10, "X"}, {9, "IX"}, {5, "V"}, {4, "IV"}, {1, "I"}};
+    std::string out;
+    for (const auto& r : R)
+        while (n >= r.v) {
+            out += r.s;
+            n -= r.v;
+        }
+    return out;
+}
 
 // "hhh:mm:ss.s"（先頭に - で打ち上げ前）→ 秒
 static double ApolloGetSec(const char* s) {
@@ -1165,7 +1338,12 @@ static Quaternion ApolloCoastPose(const App& app, int i, int model, double t) {
         Quaternion qr = QuaternionFromAxisAngle(ToF(axis), (float)(PI * w - yaw * north));
         return QuaternionMultiply(qr, q0);
     };
-    if (model == PM_SATURN_V || model == PM_SATURN_SII_RING || model == PM_SATURN_SII_LES || model == PM_SATURN_SII || model == PM_SATURN_SIVB) {
+    bool launch = model == PM_SATURN_V || model == PM_SATURN_SII_RING || model == PM_SATURN_SII_LES || model == PM_SATURN_SII ||
+                  model == PM_SATURN_SIVB || model == PM_SLS || model == PM_SLS_CORE || model == PM_SLS_CORE_LAS || model == PM_SLS_CORE_OPEN ||
+                  model == PM_ICPS_ORION || model == PM_ICPS_ORION_SA;
+    bool cm = model == PM_APOLLO_CM || model == PM_CM_DROGUE || model == PM_CM_MAIN || model == PM_ORION_CM || model == PM_ORION_DROGUE ||
+              model == PM_ORION_MAIN;
+    if (launch) {
         if (fixedBody >= 0) {
             V3 vi = v + ApolloSpinVel(o, rel) * ApolloSmooth((Len(rel) - o.d.radius - 20) / 80);   // 高度 20〜100 km で慣性の速度へ
             fwd = blend(up, Len(vi) > 1e-9 ? Norm(vi) : up, std::min(1.0, speed / 0.05));   // 発射台では真上
@@ -1187,16 +1365,16 @@ static Quaternion ApolloCoastPose(const App& app, int i, int model, double t) {
         // 横は進む向きへ（月面では水平に進む向き。止まっている間に速度の誤差で回らないように）
         V3 side = fixedBody >= 0 ? ApolloGroundDir(app, i, t, v, up) : vdir;
         hint = Len(Cross(fwd, side)) > 1e-6 ? side : V3(1, 0, 0);
-    } else if (model == PM_APOLLO_CM || model == PM_CM_DROGUE || model == PM_CM_MAIN) {
+    } else if (cm) {
         int mission, vehicle;
         double since = ApolloVehicleOf(app, i, &mission, &vehicle) ? (t - ApolloModelSince(APOLLO_MISSIONS[mission], vehicle, t)) * 86400 : 1e9;
-        if (model != PM_APOLLO_CM || (fixedBody >= 0 && speed < 0.05)) {
+        if ((model != PM_APOLLO_CM && model != PM_ORION_CM) || (fixedBody >= 0 && speed < 0.05)) {
             fwd = up;   // パラシュートでは先端が上
             Quaternion qs = shieldFwd(1);
             if (Len(Cross(fwd, hint)) < 1e-6) hint = Len(Cross(fwd, Y_UP)) > 1e-6 ? Y_UP : V3(1, 0, 0);
             Quaternion q = QuatFromBasis(fwd, hint);
             // ドローグが開いた時は、耐熱シールドを前へ向けた向きから 8 秒かけて立てる
-            if (model == PM_CM_DROGUE && since < 8) q = QuaternionSlerp(qs, q, (float)ApolloSmooth(since / 8));
+            if ((model == PM_CM_DROGUE || model == PM_ORION_DROGUE) && since < 8) q = QuaternionSlerp(qs, q, (float)ApolloSmooth(since / 8));
             return q;
         }
         if (fixedBody >= 0) return shieldFwd(1.0);
@@ -1418,8 +1596,10 @@ static Quaternion ApolloRdvPose(const App& app, int i, int model, double t, Quat
 // 機体の向き（描画の回転）。主エンジンの噴射の間はエンジンを推力の反対へ向ける（減速の噴射では先端が後ろを向く）。
 // 噴射の 4 分前から向きを変え始め、噴射の後 4 分かけて元の向きへ戻る（宇宙船は噴射の前に噴射の向きへ回っておく）。
 // 打ち上げ・月面への降下と上昇は、その動きの向き（ApolloCoastPose）の始まりと終わりへ同じようにつなぐ
+static Quaternion ArtemisPose(const App& app, int i, int model, double t, Quaternion q);   // src/app/artemis.h
 static Quaternion ApolloPose(const App& app, int i, int model, double t) {
     Quaternion q = ApolloRdvPose(app, i, model, t, ApolloTdePose(app, i, model, t, ApolloCoastPose(app, i, model, t)));
+    q = ArtemisPose(app, i, model, t, q);
     const BodyDef& d = app.B[i].d;
     if (d.apollo < 0 || d.apollo >= (int)g_apollo.size()) return q;
     const double turn = 240.0 / 86400, sec = 1.0 / 86400;
@@ -1902,8 +2082,10 @@ static bool ApolloEvaCmp(const ApolloMission& m, double t, ApolloEvaPose* pose, 
 // ほかは 5 分描く）。13 号の月着陸船は ApolloDockPort の位置で、0.15〜0.4 km 離れる間に戻す（月を回る軌道での切り離しと同じ）。
 // 月を回る軌道での上昇段の切り離しも同じ見方（上昇段は ApolloAscJettPos の位置）。15・16 号の子衛星も、司令船と子衛星を入れる。
 // 見方の割合を返す（out があれば、見方と機械船を入れる）
+static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces* out);   // src/app/artemis.h
 static double ApolloSepView(const App& app, int mission, double t, ApolloPieces* out) {
     const ApolloMission& m = APOLLO_MISSIONS[mission];
+    if (m.program == PROG_ARTEMIS) return ArtemisSepView(app, mission, t, out);
     int c = ApolloBody(app, mission, 0);
     if (c < 0) return 0;
     const double lead = 20.0 / 86400;
@@ -2180,6 +2362,7 @@ static bool ApolloDescentStage(const App& app, int mission, V3* pos, V3* up) {
 static std::vector<AstroEvent> FindApolloFlights(const App& app) {
     std::vector<AstroEvent> out;
     for (int k = 0; k < APOLLO_COUNT; k++) {
+        if (APOLLO_MISSIONS[k].program != PROG_APOLLO) continue;   // アルテミス計画は別のページ（FindArtemisFlights）
         int b = ApolloBody(app, k, 0);
         if (b < 0 || app.B[b].d.apollo < 0) continue;
         AstroEvent ev;

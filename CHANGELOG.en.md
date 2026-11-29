@@ -4,6 +4,15 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.0 (2026-11-29)
+
+- Added the Artemis program. On the new "Artemis program" page of the event list (K), separate from the Apollo page, pick a flight to follow Orion from liftoff to splashdown: Artemis I (2022, uncrewed, to a distant retrograde orbit around the Moon) and Artemis II (2026, four astronauts around the far side of the Moon and back), with 20 and 25 captioned scenes. The URL is `?artemis=2&scene=<number>`
+- For most of each flight the trajectory is NASA's as-flown navigation data (JPL Horizons). The jumps where orbit determinations meet (up to about 25 km) and the interpolation ripples around burns are smoothed by recomputing the path with the gravity of Earth, the Moon and the Sun through clean positions (the resulting burn velocity changes mostly agree with published values within 2%). The launch and upper-stage burns are reconstructed from the SLS Reference Guide, JANNAF 2024 and Mehta et al. 2024, and entry from the equations of motion: a skip entry with the values in NASA's paper (AAS 24-174) for Artemis I, and to a splashdown point at the published distance for Artemis II (with estimates; `tools/make_artemis_assets.py`)
+- The vehicles (SLS, the ICPS upper stage, Orion, parachutes) are drawn, along with the separation of the boosters, fairings, launch abort system, core stage, upper stage and service module, and Artemis II's roughly 70-minute proximity operations demonstration with the upper stage (dimensions from the SLS and Orion Reference Guides; details of shape and color, separation speeds and most times and distances of the demonstration are estimates)
+- While following an Apollo or Artemis flight, the orbit lines of Earth satellites and the tracks of other spacecraft are no longer drawn (in the 2026 scenes dozens of lines crossed behind the spacecraft)
+- With two new bodies, the indices of the bodies after them shifted by two (Proxima Centauri is now 104, Altair 128)
+- README: added an Artemis program section and images (the Artemis II launch, the proximity operations demonstration, the far side of the Moon, and Artemis I over the lunar far side)
+
 ## 2.75.3 (2026-11-29)
 
 - The glow of a star flattened by fast rotation (Altair) now spreads from the star's apparent edge (an ellipse) (since 2.74.0). Before, it spread from a circle of the equatorial radius, leaving a black crescent between the star's edge and the glow on the polar sides

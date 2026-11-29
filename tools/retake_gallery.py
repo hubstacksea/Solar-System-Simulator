@@ -74,10 +74,10 @@ SHOTS = {
     "triton_cantaloupe": (lambda: ["--frames", "300", *COCKPIT, "--share", at("Triton", 1353.4, 22, -15, 150, 270, -45, 9832.9)], None),
     "lunar_eclipse": (lambda: ["--frames", "200", "--hours", hours("2028-12-31 16:52"), "--target", "10", "--warp", "--face",
                                    "--photo", "1"], None),   # 2028 年 12 月 31 日の皆既月食の最大（天体の名前が月に重なるので表示を隠す）
-    # プロキシマ・ケンタウリ（番号 102）のフレア（明るさが最大の 13:50:12 に撮る）と、プロキシマ・ケンタウリ b の地上（都市 39）
-    "red_dwarf_flare": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 13:50:08.667"), "--target", "102", "--warp"], None),
-    # 速い自転でつぶれたアルタイル（番号 126）。光は楕円の縁から広がる
-    "altair": (lambda: ["--frames", "200", "--hours", hours("2026-11-28 20:40"), "--target", "126", "--warp"], None),
+    # プロキシマ・ケンタウリ（番号 104）のフレア（明るさが最大の 13:50:12 に撮る）と、プロキシマ・ケンタウリ b の地上（都市 39）
+    "red_dwarf_flare": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 13:50:08.667"), "--target", "104", "--warp"], None),
+    # 速い自転でつぶれたアルタイル（番号 128）。光は楕円の縁から広がる
+    "altair": (lambda: ["--frames", "200", "--hours", hours("2026-11-28 20:40"), "--target", "128", "--warp"], None),
     "proxima_b_ground":(lambda: ["--frames", "200", "--hours", hours("2026-11-05 22:23:09"), "--city", "39"], None),
     # 歴史上の天文現象（イベント一覧の 4 ページ目。並びは固定）: 1054 年の超新星（明け方）と、ガリレオの見た木星（夕方）
     "supernova_1054": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "5"], None),
@@ -86,6 +86,12 @@ SHOTS = {
     "apollo15_landing": (lambda: ["--frames", "600", "--photo", "2", "--share", "?apollo=15&scene=12"], None),
     # 深宇宙での船外活動（飛行士がハッチの外に出たところ）
     "apollo15_eva": (lambda: ["--frames", "4200", "--photo", "2", "--share", "?apollo=15&scene=24"], None),
+    # アルテミス計画: アルテミス II の固体ロケットの切り離しの直前、手動操縦の試験で上段に近づいたところ（離れて 40 分後）、
+    # 月の裏を回るところ（地球から最も遠い時）、アルテミス I の月の裏側の上空（最接近）
+    "artemis2_launch": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=2&scene=2"], None),
+    "artemis2_prox": (lambda: ["--frames", "200", "--photo", "2", "--share", "?artemis=2&t=9587.6100"], None),
+    "artemis2_flyby": (lambda: ["--frames", "400", "--photo", "2", "--share", "?artemis=2&scene=16"], None),
+    "artemis1_flyby": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=1&scene=11"], None),
     # スカイクレーン: 着地の 8.5 秒前のパーシビアランス（中心から 3391.6015 km）の南 69 m・上 55.5 m から北へ 36° 見下ろす
     # （着陸機は地形の上に降ろすので、地表の高さが変わると合わせ直す）
     "perseverance_skycrane": (lambda: ["--frames", "200", "--zoom", "12", "--dpi", "2", *COCKPIT, "--share",

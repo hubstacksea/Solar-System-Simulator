@@ -112,8 +112,10 @@ static void DrawOrbits(App& app) {
         }
         rlEnd();
     }
-    // 地球を回る人工衛星の軌道（今の軌道要素で 1 周分。地球の近く 10 万 km 以内でだけ）
-    for (size_t i = 0; i < app.B.size(); i++) {
+    // 地球を回る人工衛星の軌道（今の軌道要素で 1 周分。地球の近く 10 万 km 以内でだけ）。アポロ計画・アルテミス計画を追っている間は
+    // 人工衛星の軌道もほかの探査機の軌跡も描かない（名前も太陽・地球・月と宇宙船だけにしている。2026 年のアルテミス II では、
+    // 地球や月を回る何十本もの線が宇宙船の後ろを横切る）
+    for (size_t i = 0; i < app.B.size() && app.apolloMission < 0; i++) {
         const Body& b = app.B[i];
         if (b.d.tleN <= 0 || !b.active || Len(c.pos - app.B[B_EARTH].pos) > 1e5) continue;
         if (Len(c.pos - b.pos) < 0.1) continue;
@@ -136,7 +138,7 @@ static void DrawOrbits(App& app) {
     // 惑星中心の区間は今の惑星の位置を中心に前後 60 日分を描く（周回中の何年分もの軌道が重ならないように）
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
-        if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size()) continue;
+        if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない
         if (Len(c.pos - b.pos) < 0.1) continue;  // 寄り添っている時は、軌跡が視界の中央を貫くので描かない
         bool tgt = (int)i == app.target;
         auto planetAt = [&](int k) { return app.B[k].pos; };
@@ -2295,10 +2297,44 @@ static void PlumeCone(V3 o, V3 ax, double r0, double r1, double len, Color c) {
 // アポロの噴射: エンジンの出口（モデル座標 m）と噴流の種類。返り値はエンジンの数
 // 種類 0: F-1（ケロシンと液体酸素。明るい炎）, 1: J-2（液体水素と液体酸素。ほとんど透明）, 2: 自己着火性の推進剤（機械船・月着陸船。
 // 真空ではかすか）, 3: 姿勢制御の小さな噴射口（向きは推力の反対）。*axis は噴流の向き（+Z か -Z）
-struct ApolloNozzle { float x, y, z, r; };
+struct ApolloNozzle { float x, y, z, r; int kind = -1; };   // kind: その噴射口だけの噴流の種類（-1 は共通の種類）
 static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, float* axis) {
     *axis = 1;
     int n = 0;
+    // アルテミス（ship_model.h の組み立てと同じ位置）: 打ち上げは固体ロケット 2 本（0）と RS-25 4 基（1）、中央の段だけは RS-25、
+    // 上段 ICPS の RL10（1）、オリオンの主エンジン（2）、補助エンジン 8 基と姿勢制御の噴射口（3）
+    if (model >= PM_SLS && model <= PM_ORION_MAIN) {
+        auto rs25 = [&]() {
+            for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 4 + PI / 2 * k) * 1.75f, sinf(PI / 4 + PI / 2 * k) * 1.75f, ART_CORE_END, 1.2f, 1};
+        };
+        if (engine == AP_ENG_RCS || engine == AP_ENG_AUX) {
+            *kind = 3;
+            if (model == PM_ORION_CM) {
+                for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 4 + PI / 2 * k) * 1.6f, sinf(PI / 4 + PI / 2 * k) * 1.6f, -1.6f, 0.06f};
+            } else if (engine == AP_ENG_AUX) {
+                for (int k = 0; k < 8; k++) out[n++] = {cosf(2 * PI * k / 8 + PI / 8) * 1.55f, sinf(2 * PI * k / 8 + PI / 8) * 1.55f, 4.45f, 0.11f};
+            } else {
+                for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 2 * k) * 2.1f, sinf(PI / 2 * k) * 2.1f, 2.0f, 0.06f};
+            }
+            return n;
+        }
+        if (model == PM_SLS) {
+            *kind = 0;
+            out[n++] = {ART_SRB_X, 0, 86.0f, 1.9f};
+            out[n++] = {-ART_SRB_X, 0, 86.0f, 1.9f};
+            rs25();
+        } else if (model == PM_SLS_CORE || model == PM_SLS_CORE_LAS || model == PM_SLS_CORE_OPEN) {
+            *kind = 1;
+            rs25();
+        } else if (model == PM_ICPS_ORION || model == PM_ICPS_ORION_SA) {
+            *kind = 1;
+            out[n++] = {0, 0, 19.9f, 1.07f};
+        } else if (model == PM_ORION) {
+            *kind = 2;
+            out[n++] = {0, 0, 5.2f, 0.58f};
+        }
+        return n;
+    }
     auto quads = [&](float rad, float z) {
         for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 4 + PI / 2 * k) * rad, sinf(PI / 4 + PI / 2 * k) * rad, z, 0.08f};
     };
@@ -2347,12 +2383,13 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
     float axis;
     int n = ApolloNozzles(model, bn->engine, nz, &kind, &axis);
     if (n == 0) return;
+    const int kind0 = kind;
     // 点火と停止: 0.4 秒で立ち上がり、消える
     double e = std::min(1.0, std::min(app.tDays - bn->t0, bn->t1 - app.tDays) * 86400 / 0.4);
     e = std::max(0.25, e);
     double alt = SurfaceDist(app.B[B_EARTH], b.pos);
     double thin = 1 - std::exp(-std::max(0.0, alt) / 7.2);
-    double len = ApolloPlumeLen(kind, alt);
+    double len0 = ApolloPlumeLen(kind, alt);
     float tm = (float)GetTime();
     V3 jet = V3(0, 0, axis);
     if (kind == 3 && !bn->dir.empty()) {   // 小さな噴射口: 推力の反対へ（モデル座標で）
@@ -2370,6 +2407,8 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
     for (int k = 0; k < n; k++) {
         V3 o(nz[k].x, nz[k].y, nz[k].z);
         double r = nz[k].r, fl = 1 + 0.05 * std::sin(tm * 41.0f + k * 1.7f) + 0.03 * std::sin(tm * 67.0f + k);
+        int kind = nz[k].kind >= 0 ? nz[k].kind : kind0;
+        double len = nz[k].kind >= 0 ? ApolloPlumeLen(kind, alt) : len0;
         if (kind == 3) {
             V3 out = Norm(V3(nz[k].x, nz[k].y, 0));
             if (Dot(out, jet) < -0.3) continue;   // 機体の内側へ向く噴射口は使わない

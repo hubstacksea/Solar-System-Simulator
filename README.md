@@ -52,6 +52,19 @@
 </tr>
 </table>
 
+**アルテミス計画**
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/artemis2_launch.jpg" alt="アルテミス II の打ち上げ" width="100%"><br>2026 年 4 月 1 日、固体ロケットを切り離す直前の SLS（アルテミス II）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/artemis2_prox.jpg" alt="手動操縦の試験" width="100%"><br>上段から離れたオリオンが、手動の操縦で上段に約 10 m まで近づく試験（アルテミス II。時刻と距離の多くは推定）</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/artemis2_flyby.jpg" alt="月の裏を回るアルテミス II" width="100%"><br>2026 年 4 月 6 日、月の裏を回るオリオン「インテグリティ」（地球から 406,771 km、人が行った最も遠い所）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/artemis1_flyby.jpg" alt="月の裏側の上空のアルテミス I" width="100%"><br>2022 年 11 月 21 日、月の裏側の上空 約 130 km を通るアルテミス I のオリオン</td>
+</tr>
+</table>
+
 **惑星と衛星**
 
 <table>
@@ -464,6 +477,16 @@ Xbox / PlayStation / Switch Pro など、SDL のコントローラ DB に載っ�
 - 軌道は NASA の飛行記録（Apollo by the Numbers と各号の Mission Report）にある時刻ごとの位置と速度から、地球・月・太陽の重力で計算してつないだものです（宇宙船そのものの軌道の暦は公開されていません）。記録の位置を通るように噴射の時刻で速度を合わせ、月の重力のむら（計算に入れていない）の分は区間全体で少しずつ埋めています。打ち上げは上昇の記録の点を通り、月面への降下と上昇は記録の時刻・高度・速さを通るようにつなぎ（降下の途中の目安は 11 号の記録）、大気圏突入は記録の最大加速度・パラシュートを開く時刻と場所に合うよう運動方程式で解いています
 - **リンクで開く**: URL に `?apollo=11` を付けるとその飛行を打ち上げから、`&scene=番号` でその場面から始めます。PC 版は `--share "?apollo=11"`
 
+## アルテミス計画
+
+イベント一覧（K）の「アルテミス計画」のページで飛行を選んで Enter を押すと、打ち上げから着水までをオリオンのすぐそばから追えます（これまでに飛んだアルテミス I（2022 年、無人で月を遠くから逆向きに回る軌道へ）とアルテミス II（2026 年、4 人が月の裏を回って帰還））。
+
+- 見せ方はアポロ計画と同じで、できごとごとに時間を等倍まで落として説明を出します。アポロ計画とアルテミス計画を追っている間は、地球を回る人工衛星の軌道の線を描きません
+- 機体の形は時刻に応じて変わります（発射台の SLS、固体ロケット・機械船のフェアリング・脱出塔・中央の段の切り離し、上段 ICPS とオリオン、太陽電池を開いたオリオン、機械船の切り離し、パラシュート。寸法は SLS Reference Guide と Orion Reference Guide、細部の形と色は写真からの推定）。切り離した部品は、切り離した時の機体の速さに離れる速さ（推定）を足して地球の重力で進め、機体と部品を横から見る見方で描きます。アルテミス II の上段から離れた後の手動操縦の試験（約 70 分）は、SLS Reference Guide の手順の図に沿って、オリオンが向きを変えて上段に近づいたり離れたりするところを描きます（発表の距離は約 300 ft と約 30 ft で止まることだけで、ほかの時刻と距離は推定）
+- 軌道は、飛行の大部分が NASA ジョンソン宇宙センターの航法チームの求めた実際の軌道（JPL Horizons のアルテミス I・II）です。数日ごとの軌道決定のつなぎ目の跳び（最大 25 km ほど）と噴射の前後の補間の揺れは、揺れていない時刻の位置（約 3 時間ごと）を通るように地球・月・太陽の重力で計算し直して滑らかにし、噴射は前後の状態をつないでいます（求めた噴射の速度の変化は、発表の値と多くは 2% 以内で一致。アルテミス I の遠い逆行軌道に入る噴射は 110.6 m/s、アルテミス II の月へ向かう噴射は 382 m/s（発表 388 m/s））
+- Horizons の軌道が始まる前（打ち上げから上段の噴射まで）と大気圏突入は、発表の値から組み立てています（推定を含む）。打ち上げは発射台からの高度・距離・速さの表（アルテミス II は SLS Reference Guide、アルテミス I は Mehta ほか 2024 と JANNAF 2024 の値）を通り、上段の噴射は RL10 の推力と比推力で、発表の軌道（近地点・遠地点）と Horizons の軌道の始まりにつながるように噴射の時刻・長さ・向きを求めています（アルテミス I の中央の段のエンジン停止の時の速さは、計算 7,794 m/s、発表 7,796.74 m/s）。大気圏突入は揚抗比 0.27 と空気抵抗から運動方程式で解き、アルテミス I は大気の上層で一度跳ね上がるスキップ突入（最も高く 約 88 km）で NASA の論文（AAS 24-174）の着水点へ、アルテミス II は突入点から発表の距離（1,956 statute miles）先の着水点へ届かせています（突入の質量と揚抗比は推定）
+- **リンクで開く**: URL に `?artemis=2` を付けるとアルテミス II を打ち上げから、`&scene=番号` でその場面から始めます。PC 版は `--share "?artemis=2"`
+
 ## 仕組み
 
 - **天体位置**: 水星〜海王星は惑星の位置の級数 VSOP87（Bretagnon & Francou 1988。約 5,700 項に間引いたもの）で計算します。JPL Horizons（DE441）との差は 1500〜2500 年で水星〜土星 1.5″ 以内・天王星と海王星 8″ 以内、紀元前 3000 年〜西暦 3000 年の全体で 4.4′ 以内です（遠い昔ほど VSOP87 そのものの誤差で大きくなります）。軌道の線は今の位置と速度から求めた楕円で、惑星をちょうど通ります。冥王星は JPL の平均軌道要素とその変化率からケプラー方程式で計算します。地球の自転の遅れ（ΔT。紀元前 500 年〜西暦 2150 年は NASA の日食表と同じ Espenak & Meeus の式、その外は Morrison & Stephenson 2004 の式。紀元前 500 年で約 4.8 時間）と地球の自転軸の歳差（IAU 1976）も入れています。月は Meeus『Astronomical Algorithms』47 章の式（ELP-2000/82 を縮めた周期項）に、JPL Horizons（DE441）の月の位置に合わせた長期の補正を足して、実際の位置と満ち欠けを再現します。月の向きは IAU の月の自転の式で、地球から見て経度方向に ±8°、緯度方向に ±7° ほど首を振り（秤動）、縁の向こう側も少し見えます。紀元前 763 年〜西暦 2950 年の日食は、NASA の日食表と時刻 4 分・食の中心 2° 以内で一致します（`tools/run_checks.py` で確かめています）。ほかの衛星は JPL の平均軌道要素の軌道面に円軌道で置き、公転の位置を JPL Horizons の 1980〜2070 年の位置に合わせてあります（多くは誤差 1° 以内、最大でも数度。ミマスはテティスとの共鳴による ±43° の揺れも再現）。木星の衛星の影が木星に落ちる時刻も実際とほぼ一致します
@@ -511,6 +534,7 @@ Xbox / PlayStation / Switch Pro など、SDL のコントローラ DB に載っ�
 - タイタンの湖と海の範囲: Birch・Hayes の [極域の地形区分の図](https://doi.org/10.5281/zenodo.21685404)（Birch ほか 2017、CC BY 4.0）
 - ホイヘンスの降下の軌道: NASA PDS 大気ノードの Huygens DTWG による再構成の軌道（[HP-SSA-DTWG-6-TRAJECTORY-V1.0](https://atmos.nmsu.edu/PDS/data/hpdtwg_0001/)、B. Kazeminejad, D. H. Atkinson ほか）から `tools/make_lander_tracks.py` で作成。パラシュートの段階の時刻は Lebreton ほか（2005, Nature 438）。切り離しから大気に入るまでは JPL Horizons
 - 火星の着陸機の降下の軌道と走行: NAIF の再構成の EDL 軌道の SPK（[msl_edl_v01](https://naif.jpl.nasa.gov/pub/naif/MSL/kernels/spk/)・[m2020_edl_v01](https://naif.jpl.nasa.gov/pub/naif/MARS2020/kernels/spk/)。MSL・M2020 EDL Team, JPL。[mer1/mer2_edl_rcb_v1](https://naif.jpl.nasa.gov/pub/naif/MER/kernels/spk/)。R. C. Blanchard。[phx_edl_rec_traj](https://naif.jpl.nasa.gov/pub/naif/PHOENIX/kernels/spk/)。PHX GNC Team, JPL。[insight_edl_rec_v1](https://naif.jpl.nasa.gov/pub/naif/INSIGHT/kernels/spk/)。InSight EDL Team）と、ローバーの走行の位置の SPK（msl・m2020_surf_rover_loc、mer1・mer2_surf_roverrl）から `tools/make_lander_tracks.py` で作成。パーシビアランスの段階の時刻は Karlgaard ほか（[MEDLI2 の再構成](https://ntrs.nasa.gov/citations/20210024320)）
+- アルテミス計画のオリオンの軌跡: NASA/JPL Horizons（-1023・-1024。NASA ジョンソン宇宙センターの航法による実際の軌道）。打ち上げ・上段の噴射・大気圏突入は、NASA のプレスキットとブログ、SLS Reference Guide（Artemis II）、Orion Reference Guide、AAS 24-174（Orion Artemis I Entry Performance）、JANNAF 2024（Artemis I の SLS の性能）、Mehta ほか 2024（SciTech）の値から `tools/make_artemis_assets.py` で計算
 - アポロ計画の宇宙船の軌跡: NASA の飛行記録（R. W. Orloff, *Apollo by the Numbers*, NASA SP-2000-4029 と各号の Mission Report）の位置と速度から `tools/make_apollo_assets.py` で計算（月と太陽の位置は JPL Horizons）
 - 星空: ヒッパルコス星表（ESA）の恒星と、88 星座の星座線・名前（日本語・学名）・恒星の固有名。星の距離と固有運動はヒッパルコス新整約（van Leeuwen 2007）の年周視差と固有運動（ESA Gaia アーカイブから取得）。[d3-celestial](https://github.com/ofrohn/d3-celestial)（Olaf Frohn, BSD 3-Clause）のデータを `tools/make_sky_assets.py` で変換
 - 近くの恒星: Gaia DR3（ESA/Gaia/DPAC）・ヒッパルコス新整約（van Leeuwen 2007）の位置天文データと、連星の軌道・質量の論文（Akeson et al. 2021、Bond et al. 2017、Kervella et al. 2016、Lazorenko & Sahlmann 2018）など。出典の一覧と値は `tools/make_nearby_stars.py`（`src/nearby_stars.h` を作る）。惑星: NASA Exoplanet Archive（Suárez Mascareño et al. 2025、Basant et al. 2025、Hurt et al. 2022、Thompson et al. 2025）

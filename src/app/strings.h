@@ -102,8 +102,11 @@
     X(EV_VOYAGE_D, "→ %s  %d 年", "to %s  %d") \
     X(EV_APOLLO_TITLE, "アポロ計画", "Apollo program") \
     X(EV_APOLLO_NOTE, "打ち上げから着水まで宇宙船のそばで追います（Enter で開始）。軌道は NASA の飛行記録の位置と速度から計算したもの", "Follow the spacecraft from liftoff to splashdown (Enter to start). Trajectories are computed from the positions and velocities in NASA's flight records") \
+    X(EV_ARTEMIS_TITLE, "アルテミス計画", "Artemis program") \
+    X(EV_ARTEMIS_NOTE, "打ち上げから着水まで宇宙船のそばで追います（Enter で開始）。軌道は NASA の航法の実際の軌道（JPL Horizons）と、発表の値から組み立てたもの", "Follow the spacecraft from liftoff to splashdown (Enter to start). Trajectories are NASA's as-flown navigation data (JPL Horizons) and reconstructions from published values") \
     X(VOY_HEAD, "探査機の旅: %s", "Voyage of %s") \
     X(APOLLO_HEAD, "アポロ計画: %s", "Apollo program: %s") \
+    X(ARTEMIS_HEAD, "アルテミス計画: %s", "Artemis program: %s") \
     X(APOLLO_GET, "打ち上げから %s%d:%02d:%02d  %s", "%s%d:%02d:%02d since launch  %s") \
     X(VOY_DATE, "日時 %s", "Date %s") \
     X(VOY_ELAPSED, "出発から %d 年 %d 日", "%d y %d d since launch") \

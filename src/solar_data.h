@@ -434,7 +434,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         d.tleNode = st.node; d.tleArgp = st.argp; d.tleM = st.M;
         v.push_back(d);
     }
-    // ---- アポロ計画の宇宙船（人工衛星の後ろ）。軌跡は tools/make_apollo_assets.py で NASA の飛行記録から計算したもの。
+    // ---- アポロ計画とアルテミス計画の宇宙船（人工衛星の後ろ）。軌跡は tools/make_apollo_assets.py で NASA の飛行記録から計算したもの。
     //   機体の形: 22 司令・機械船（時刻に応じてサターン V ロケットや月着陸船とつないだ形に）, 23 月着陸船
     static const struct { const char* jp; const char* en; const char* track; int model; } APOLLO[] = {
         {"アポロ8号", "Apollo 8", "Apollo 8/Apollo 8", 22},
@@ -454,6 +454,9 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"アポロ16号 月着陸船オリオン", "Apollo 16 Orion", "Apollo 16/Orion", 23},
         {"アポロ17号 司令船アメリカ", "Apollo 17 America", "Apollo 17/America", 22},
         {"アポロ17号 月着陸船チャレンジャー", "Apollo 17 Challenger", "Apollo 17/Challenger", 23},
+        // アルテミス計画（assets/artemis.bin、tools/make_artemis_assets.py）。83 はオリオン（時刻に応じて SLS や上段とつないだ形に）
+        {"アルテミス I オリオン", "Artemis I Orion", "Artemis I/Orion", 83},
+        {"アルテミス II オリオン「インテグリティ」", "Artemis II Integrity", "Artemis II/Orion", 83},
     };
     for (const auto& ap : APOLLO) {
         BodyDef d{};
