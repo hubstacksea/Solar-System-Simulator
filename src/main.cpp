@@ -800,6 +800,19 @@ int main(int argc, char** argv) {
                     }
                     printf(" get=%.1f probe=%d model=%d nose=%.1f elev=%.1f dnose=%.2f dside=%.2f speed=%.4f earth=%.0f", get, app.voyProbe, model, nose, elev, dnose, dside,
                            Len(v) / 86400, Len(app.B[app.voyProbe].pos - app.B[B_EARTH].pos));
+                    if (model >= 0) {   // 画面の上の機体の見た目の真ん中（画素）と、見かけの大きさ（原点から最も遠い頂点までの画素）
+                        double mid = 0, size = app.probeOuter[model];
+                        ArtemisFrame(app, model, &mid, &size);
+                        V3 cen = app.B[app.voyProbe].pos + FromF(Vector3RotateByQuaternion({0, 0, -1}, ApolloPose(app, app.voyProbe, model))) * mid;
+                        V3 rel = ViewRel(app, cen);
+                        Vector2 sp;
+                        if (Project(app.cam, rel, &sp))
+                            printf(" sx=%.0f sy=%.0f spx=%.1f", sp.x, sp.y, app.probeOuter[model] / Len(rel) * app.cam.focal);
+                        else
+                            printf(" sx=nan sy=nan spx=0");
+                        ApolloPieces tv;   // 機体と部品が入る見方の割合と大きさ
+                        if (ApolloPiecesAt(app, app.apolloMission, &tv)) printf(" camW=%.3f camSize=%.4f", tv.camW, tv.camSize);
+                    }
                     int other = vehicle >= 0 ? ApolloBody(app, app.apolloMission, 1 - vehicle) : -1;   // もう一方の機体との距離（km）と、その機体の形
                     if (other >= 0 && Len(app.B[other].pos) < 1e12)
                         printf(" other=%d omodel=%d sep=%.4f", other, ApolloModel(APOLLO_MISSIONS[mission], 1 - vehicle, app.tDays), Len(app.B[other].pos - app.B[app.voyProbe].pos));

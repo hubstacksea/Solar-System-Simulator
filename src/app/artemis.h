@@ -27,7 +27,7 @@ static V3 ArtemisFree(const App& app, int c, double t0, double t, V3 dv) {
         r = r + (k1r + k2r * 2 + k3r * 2 + k4r) * (dt / 6);
         v = v + (k1v + k2v * 2 + k3v * 2 + k4v) * (dt / 6);
     }
-    return app.B[B_EARTH].pos + r;
+    return PosAt(app.B, B_EARTH, t) + r;   // その時刻の地球の位置に（切り離す前に、切り離す時刻の位置を求める時も合うように）
 }
 
 // 部品の置き方: 部品の形は切り離す前の機体と同じ座標なので、切り離した時の機体の原点 o0（向き q0）から、部品の重心 cm
@@ -88,15 +88,16 @@ static double ArtemisProxGap(double s) {
     return e.gap + (s - e.s) * 0.27;   // 終わりの後は秒速 0.27 m で離れ続ける（噴射までの漂い）
 }
 
-// オリオンの向き（ApolloPose から）: 手動操縦の試験の間は、先端を上段へ向ける（離れて 4 分後から 3 分で 180° 回り、手で離れ終わった後、
-// 噴射の向きへは ApolloPose の噴射の前の回り方で）。ほかは q のまま
+// オリオンの向き（ApolloPose から）: 手動操縦の試験の間は、離れた時の向きを保ち（上段も同じ向きのまま）、離れて 4 分後から 3 分で
+// 180° 回って先端を上段へ向ける。手で離れ終わった後、4 分かけて普段の向きへ戻す（噴射の向きへは ApolloPose の噴射の前の回り方で）。
+// ほかは q のまま
 static Quaternion ArtemisPose(const App& app, int i, int model, double t, Quaternion q) {
     int mission, vehicle;
     if (model != PM_ORION || !ApolloVehicleOf(app, i, &mission, &vehicle)) return q;
     const ApolloMission& m = APOLLO_MISSIONS[mission];
     if (!IsArtemis(m) || !ArtemisProx(m)) return q;
     double ts = ArtemisIcpsSepT(m), s = (t - ts) * 86400;
-    if (!(s > PROX_TURN0 && s < PROX_END + 240)) return q;
+    if (!(s > 0 && s < PROX_END + 240)) return q;
     Quaternion q0 = ApolloPose(app, i, PM_ICPS_ORION_SA, ts);
     V3 up = FromF(Vector3RotateByQuaternion({0, 1, 0}, q0));
     // 半回転は決まった軸（機体の上）のまわりに（両端を球面補間すると、ちょうど逆向きなので回る側が定まらない）
@@ -112,17 +113,22 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
     if (c < 0) return 0;
     double best = 0;
     // 1 つの切り離し: t0 の lead 秒前から見方へ移り、部品が gap0〜gap1 km 離れる間に機体だけの見方へ戻し、show 秒描く。
-    // place(s) は切り離してから s 秒の部品を out に入れ、部品の真ん中を返す
-    auto sep = [&](double t0, int before, double lead, double show, double gap0, double gap1, auto place) {
+    // psize は部品の長さ km（見方に入れる大きさに足す）。place(s) は切り離してから s 秒の部品を out に入れ、部品の真ん中を返す
+    // tight: 離れた後 30 秒で、2 つがちょうど入る大きさまで寄る（長く続く上段からの離脱と手動操縦の試験）
+    auto sep = [&](double t0, int before, double lead, double show, double gap0, double gap1, double psize, auto place, bool tight = false) {
         if (!std::isfinite(t0) || t < t0 - lead / 86400 || t > t0 + show / 86400) return;
         int after = ApolloModel(m, 0, t0 + 1e-6);
-        double amid = 0, asize = app.probeOuter[after];
+        double amid = 0, asize = app.probeOuter[after], bmid = 0, bsize = app.probeOuter[before];
         ArtemisFrame(app, after, &amid, &asize);
+        ArtemisFrame(app, before, &bmid, &bsize);
         Quaternion q0 = ApolloPose(app, c, before, t0);
         V3 cp = PosAt(app.B, c, t), fwd = FromF(Vector3RotateByQuaternion({0, 0, -1}, q0));
         double s = (t - t0) * 86400;
         ApolloPieces tmp;
         V3 pc = place(std::max(0.0, s), q0, s >= 0 && out ? out : &tmp);
+        // 切り離す前は、切り離す時の機体と部品の位置の関係を今の機体の位置に置く（切り離す時刻の位置のままだと、秒速数 km で動く
+        // 打ち上げの間は何 km も先を見ることになり、切り離した瞬間に見方が跳ぶ）
+        if (s < 0) pc = cp + (pc - PosAt(app.B, c, t0));
         V3 center = cp + fwd * amid;   // 残る機体の真ん中
         double gap = Len(pc - center);
         double near = 1 - ApolloSmooth((gap - gap0) / (gap1 - gap0));
@@ -132,7 +138,13 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
             out->axis = q0;
             out->camW = w;
             out->camTarget = center + (pc - center) * (0.5 * near);
-            out->camSize = asize + (gap + 0.01) * near;
+            // 入れる大きさ: 普段の見方（ApolloCamFit の大きさ / 0.008 の離れ方）と同じ離れ方になる大きさ（× 0.034 / 1.3 / 0.008）を基に、
+            // 切り離す時は切り離す前の機体の大きさ（普段の見方からつながる）、部品が離れていく間は 2 つが入る大きさ、遠ざかった後は
+            // 残る機体の大きさ（普段の見方へつながる）
+            const double K = 0.034 / 1.3 / 0.008;
+            double pair = K * std::max(bsize, asize + 0.5 * (gap + psize));
+            if (tight && s > 0) pair += (std::max(asize, 0.5 * (gap + asize + psize)) * 1.4 - pair) * ApolloSmooth(s / 30);
+            out->camSize = K * asize * (1 - near) + pair * near;
             out->pair = false;
         }
         best = std::max(best, w);
@@ -141,7 +153,7 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
     // 固体ロケット: 燃え尽きて推力のない 2 本が、加速を続ける中央の段から遅れていく。切り離し用のモーターで外へ秒速 5 m（推定）、
     // 先端を外へ 1 秒に 3°（推定）倒れる
     double tB = smodel(PM_SLS, PM_SLS_CORE);
-    sep(tB, PM_SLS, 8, 40, 0.06, 0.25, [&](double s, Quaternion q0, ApolloPieces* o) {
+    sep(tB, PM_SLS, 8, 40, 0.06, 0.25, 0.054, [&](double s, Quaternion q0, ApolloPieces* o) {
         V3 mid;
         for (int k = 0; k < 2; k++) {
             Quaternion qk = QuaternionMultiply(q0, QuaternionFromAxisAngle({0, 0, 1}, k ? PI : 0.0f));   // 2 本目は半回転した形
@@ -154,7 +166,7 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
     });
     // 機械船のフェアリングの板 3 枚: 外へ秒速 4 m で離れ、下の端のまわりに 1 秒に 25° 開く（推定）
     double tS = smodel(PM_SLS_CORE, PM_SLS_CORE_LAS);
-    sep(tS, PM_SLS_CORE, 6, 20, 0.03, 0.1, [&](double s, Quaternion q0, ApolloPieces* o) {
+    sep(tS, PM_SLS_CORE, 6, 20, 0.03, 0.1, 0.005, [&](double s, Quaternion q0, ApolloPieces* o) {
         V3 mid;
         for (int k = 0; k < 3; k++) {
             float a = 2 * PI / 3 * k;
@@ -170,7 +182,7 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
     });
     // 脱出塔: 投棄用のモーターで前へ秒速 30 m、横へ 8 m（推定）。1 秒に 8° 向きを変える（推定）
     double tL = smodel(PM_SLS_CORE_LAS, PM_SLS_CORE_OPEN);
-    sep(tL, PM_SLS_CORE_LAS, 6, 20, 0.05, 0.2, [&](double s, Quaternion q0, ApolloPieces* o) {
+    sep(tL, PM_SLS_CORE_LAS, 6, 20, 0.05, 0.2, 0.0134, [&](double s, Quaternion q0, ApolloPieces* o) {
         V3 fwd = FromF(Vector3RotateByQuaternion({0, 0, -1}, q0)), side = FromF(Vector3RotateByQuaternion({0, 1, 0}, q0));
         V3 p = ArtemisFree(app, c, tL, tL + s / 86400, fwd * 0.03 + side * 0.008);
         o->parts.push_back(ArtemisPlace(PM_LAS_SPENT, p, q0, V3(0, 0, -6), QuaternionFromAxisAngle({1, 0, 0}, (float)(8 * DEG * s))));
@@ -178,7 +190,7 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
     });
     // 中央の段: エンジンを止めた後、上段とオリオンから後ろへ秒速 1 m で離れ（推定）、ゆっくり回る
     double tC = smodel(PM_SLS_CORE_OPEN, PM_ICPS_ORION);
-    sep(tC, PM_SLS_CORE_OPEN, 8, 300, 0.1, 0.3, [&](double s, Quaternion q0, ApolloPieces* o) {
+    sep(tC, PM_SLS_CORE_OPEN, 8, 300, 0.1, 0.3, 0.073, [&](double s, Quaternion q0, ApolloPieces* o) {
         V3 aft = FromF(Vector3RotateByQuaternion({0, 0, 1}, q0));
         V3 p = ArtemisFree(app, c, tC, tC + s / 86400, aft * 0.001);
         o->parts.push_back(ArtemisPlace(PM_CORE_SPENT, p, q0, V3(0, 0, 50), QuaternionFromAxisAngle({1, 0, 0}, (float)(0.3 * DEG * s))));
@@ -188,7 +200,7 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
     // アルテミス II は手動操縦の試験（ARTEMIS2_PROX）
     double tI = ArtemisIcpsSepT(m);
     bool prox = ArtemisProx(m);
-    sep(tI, PM_ICPS_ORION_SA, 20, prox ? 5700 : 600, prox ? 0.25 : 0.1, prox ? 0.6 : 0.3, [&](double s, Quaternion q0, ApolloPieces* o) {
+    sep(tI, PM_ICPS_ORION_SA, 20, prox ? 5700 : 600, prox ? 0.25 : 0.1, prox ? 0.6 : 0.3, 0.016, [&](double s, Quaternion q0, ApolloPieces* o) {
         V3 aft = FromF(Vector3RotateByQuaternion({0, 0, 1}, q0));
         // 上段の噴射は 10 秒かけて秒速 4.7 m 加わる
         double x = s - 82, soft = x > 10 ? x - 5 : x > 0 ? x * x / 20 : 0;
@@ -199,10 +211,10 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
         if (prox && s > 5070) p = ArtemisFree(app, c, tI + 5070.0 / 86400, tI + s / 86400, V3()) + aft * (ArtemisProxGap(5070) * 0.001);
         o->parts.push_back({PM_ICPS_SPENT, p, q0});
         return p + aft * 0.013;
-    });
+    }, true);
     // 機械船: 司令船から後ろへ秒速 0.5 m で離れ（推定）、1 秒に 2° 回る（推定）
     double tM = smodel(PM_ORION, PM_ORION_CM);
-    sep(tM, PM_ORION, 20, 300, 0.05, 0.15, [&](double s, Quaternion q0, ApolloPieces* o) {
+    sep(tM, PM_ORION, 20, 300, 0.05, 0.15, 0.0048, [&](double s, Quaternion q0, ApolloPieces* o) {
         V3 aft = FromF(Vector3RotateByQuaternion({0, 0, 1}, q0));
         V3 p = PosAt(app.B, c, tM + s / 86400) + aft * (0.0005 * s);
         o->parts.push_back(ArtemisPlace(PM_ESM_SPENT, p, q0, V3(0, 0, 2.5), QuaternionFromAxisAngle({1, 0, 0}, (float)(2 * DEG * s))));

@@ -1309,9 +1309,14 @@ static void UpdateVoyage(App& app, double dt) {
                 // アポロで回っている天体（地球か月）を見ている時は、周回の動き（1 フレームで 10° まで）を制限しない（時間を
                 // 速めると毎秒 100° 以上動き、追いつけないと見る向きが真下を外れて、画面が回ってしまう）。打ち上げ・着陸の後で
                 // 見方が変わる時の飛びは、下で滑らかに詰める
+                // アルテミス: 切り離しの見方（機体と部品を横から見る）へ移る間と戻る間は、見たい向きの変わりもその移り方なので制限する
+                // （制限しないと、見方が戻る間に 1 フレームで 9° 回る）
                 int ref = -1;
                 if (app.apolloMission >= 0) ApolloVel(app, app.voyProbe, app.tDays, &ref);
-                double a = aimBody == ref && moved < 10 * DEG ? moved : std::min(moved, 20 * DEG * dt);
+                ApolloPieces tv;
+                bool sepView = app.apolloMission >= 0 && APOLLO_MISSIONS[app.apolloMission].program == PROG_ARTEMIS &&
+                               ApolloPiecesAt(app, app.apolloMission, &tv) && tv.camW > 0;
+                double a = aimBody == ref && moved < 10 * DEG && !sepView ? moved : std::min(moved, 20 * DEG * dt);
                 aim = aim * std::cos(a) + Cross(axis, aim) * std::sin(a) + axis * (Dot(axis, aim) * (1 - std::cos(a)));
                 aim = Norm(aim);
             }
@@ -1342,7 +1347,14 @@ static void UpdateVoyage(App& app, double dt) {
         // 機体の形が変わった時（段の切り離し・ドッキングなど）、離れ方と見る点を 1 秒ほどかけて移す
         double k, mid, f = 1 - std::exp(-dt / 0.6);
         ApolloCamFit(app, &k, &mid);
-        app.voyCamK += (k - app.voyCamK) * f;
+        if (APOLLO_MISSIONS[app.apolloMission].program == PROG_ARTEMIS && app.voyCamK > 0 && k > 0) {
+            // アルテミス: 離れ方は 1 秒に 2 倍までで変える（パラシュートが開いた時と着水で消えた時に、10〜20 倍の大きさの違いを
+            // 一気に寄ったり引いたりしないように）
+            double lk = std::log(app.voyCamK), step = (std::log(k) - lk) * f, lim = std::log(2.0) * dt;
+            app.voyCamK = std::exp(lk + std::max(-lim, std::min(lim, step)));
+        } else {
+            app.voyCamK += (k - app.voyCamK) * f;
+        }
         app.voyCamMid += (mid - app.voyCamMid) * f;
         // 追う機体が変わった時（月面の月着陸船から上空の司令船へなど）は、すぐその機体の見方にする。地面の近くの見方を
         // 上空の機体に混ぜると、真下の月を見ていて水平の向きが定まらず、カメラがフレームごとに飛ぶ

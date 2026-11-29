@@ -4,6 +4,15 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.1 (2026-11-29)
+
+- Fixed the camera at Artemis separations. Before a separation, the parts' positions were computed hundreds of kilometers off (by Earth's orbital motion), so the vehicle left the screen for about 1.5 s at core stage separation and the camera jumped when Orion left the upper stage and at service module separation. The size of the two-craft view now also joins the normal views before and after
+- The camera no longer turns up to 10° in a single frame when returning from a separation view
+- The 10-20x zooms when the parachutes open and when they disappear at splashdown are now smooth, at most 2x per second
+- Artemis II proximity operations: fixed a 7° attitude jump when Orion starts turning around (it now holds its attitude after separating), and the two craft, which looked small for 70 minutes, are now framed to fit
+- Fixed the vehicle's attitude during ascent. The "distance traveled" in the SLS Reference Guide table was treated as ground distance, so the nose stayed at 45° from 20 to 50 s after liftoff, and between 55 and 71 s it swung back and forth while the speed dipped. The table gives the distance flown along the path, so the ascent is rebuilt from the climb angles given by path length and altitude (pitching over steadily from vertical; altitudes pass the table and speeds are within 5%)
+- README: retook the images of the Artemis II launch and proximity operations
+
 ## 2.76.0 (2026-11-29)
 
 - Added the Artemis program. On the new "Artemis program" page of the event list (K), separate from the Apollo page, pick a flight to follow Orion from liftoff to splashdown: Artemis I (2022, uncrewed, to a distant retrograde orbit around the Moon) and Artemis II (2026, four astronauts around the far side of the Moon and back), with 20 and 25 captioned scenes. The URL is `?artemis=2&scene=<number>`

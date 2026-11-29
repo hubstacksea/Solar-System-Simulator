@@ -193,10 +193,12 @@ PAD_39B = (28.6272, -80.6209)   # 39B 発射台（測地緯度・経度）
 
 
 def sls_ascent(F, trk, rows, get_meco, r_meco, v_meco, hold_from=-3 * 3600.0):
-    """発射台から中央の段のエンジン停止まで。rows: [(打ち上げからの秒, 高度 km, 発射台からの距離 km, 地面に対する速さ km/s)]
-    （速さは水平の速さ = √(速さ² − 上昇率²) を距離の補間の傾きにする。距離は発表の値の割合として
-    使い、エンジン停止の地点までの道のりに合わせる）。道は地表に沿って、エンジン停止の地点で地面に対する速度の向きに接する
-    （GroundPath）。高度と距離は単調な 3 次補間で、エンジン停止の時の高度・上昇率・水平の速さに合わせる"""
+    """発射台から中央の段のエンジン停止まで。rows: [(打ち上げからの秒, 高度 km, 進んだ道のり km, 地面に対する速さ km/s)]。
+    SLS Reference Guide の表の「進んだ距離」は道のり（55 秒で 8.2 km・高度 7.85 km。その後の増え方も表の速さと合う）。
+    行どうしの高度の差と道のりの差から区間ごとの平均の上昇角を求め、上昇角を時間に対して単調に補間して（打ち上げは真上、
+    エンジン停止はその時の経路角）、表の速さと掛けて高度と地表に沿った距離を積分する。エンジン停止の高度と地点までの距離との
+    差は、両端で速さが変わらない形で全体に割り振る。道は地表に沿って、エンジン停止の地点で地面に対する速度の向きに接する
+    （GroundPath）"""
     rf1, vf1 = to_fixed(F, E, get_meco, r_meco, v_meco)
     up1 = rf1 / np.linalg.norm(rf1)
     vh1 = vf1 - up1 * np.dot(vf1, up1)
@@ -206,19 +208,42 @@ def sls_ascent(F, trk, rows, get_meco, r_meco, v_meco, hold_from=-3 * 3600.0):
     lat1 = math.asin(up1[2]) / DEG
     R1 = earth_radius(lat1)
     h1 = float(np.linalg.norm(rf1)) - R1
-    d_last = rows[-1][2]
-    ts = [0.0] + [r[0] for r in rows[:-1]] + [get_meco]
-    hs = [0.0] + [r[1] for r in rows[:-1]] + [h1]
-    ds = [0.0] + [r[2] / d_last * path.L for r in rows[:-1]] + [path.L]
-    hf = pchip(ts, hs, [0.0] + [None] * (len(ts) - 2) + [float(np.dot(vf1, up1))])
-    dh = lambda t: (hf(t + 0.5) - hf(t - 0.5))
-    scale = path.L / (d_last / 1.0)
-    sd = [0.0] + [math.sqrt(max(0.0, r[3] ** 2 - dh(r[0]) ** 2)) * scale / (path.L / d_last) for r in rows[:-1]] + [float(np.linalg.norm(vh1))]
-    sf = pchip(ts, ds, sd)
-    report("ascent: MECO lat %.3f lon %.3f alt %.1f km, ground speed %.3f km/s (inertial %.3f), downrange %.0f km (table %.0f)" % (
-        lat1, math.atan2(up1[1], up1[0]) / DEG, h1, np.linalg.norm(vf1), np.linalg.norm(v_meco), path.L, d_last))
-    for t, h, d in zip(ts, hs, ds):
-        report("   ascent knot %6.1f s  alt %7.2f km  downrange %7.1f km" % (t, h, d))
+    # 発射塔を離れる 7 秒までは真上（表の 7 秒の道のりは 0.1 マイルに丸めてあり、角度を決められない）
+    knots = [(r[0], r[1], r[2]) for r in rows[:-1] if r[0] >= 7]
+    gt, gv = [0.0, knots[0][0]], [math.pi / 2, math.pi / 2]
+    for (ta, ha, pa), (tb, hb, pb) in zip(knots, knots[1:]):
+        gt.append((ta + tb) / 2)
+        gv.append(math.asin(max(-1.0, min(1.0, (hb - ha) / max(pb - pa, 1e-9)))))
+    gt.append(get_meco)
+    gv.append(math.atan2(float(np.dot(vf1, up1)), float(np.linalg.norm(vh1))))
+    for k in range(1, len(gv)):   # 上昇角は減るだけ（表の丸めで増える区間は前の値に）
+        gv[k] = min(gv[k], gv[k - 1])
+    gf = pchip(gt, gv, [0.0] + [None] * (len(gt) - 1))
+    vt = [0.0] + [r[0] for r in rows[:-1] if r[3] is not None] + [get_meco]
+    vs = [0.0] + [r[3] for r in rows[:-1] if r[3] is not None] + [float(np.linalg.norm(vf1))]
+    vf = pchip(vt, vs, [0.0] + [None] * (len(vt) - 1))
+    grid = np.linspace(0.0, get_meco, int(get_meco * 4) + 1)
+    vv = np.array([vf(t) for t in grid])
+    gg = np.array([gf(t) for t in grid])
+    integ = lambda y: np.concatenate([[0.0], np.cumsum((y[1:] + y[:-1]) / 2 * np.diff(grid))])
+    hh, dd = integ(vv * np.sin(gg)), integ(vv * np.cos(gg))
+    u = grid / get_meco
+    w = 3 * u * u - 2 * u ** 3
+    herr, derr = h1 - hh[-1], path.L - dd[-1]
+    dd = dd + derr * w
+    # 高度は表の各行の高度を通るように、行ごとの差を単調な 3 次補間でつないで足す（両端は上昇率を変えない）
+    et = [0.0] + [r[0] for r in rows[:-1] if r[0] >= 20] + [get_meco]
+    ev = [0.0] + [r[1] - float(np.interp(r[0], grid, hh)) for r in rows[:-1] if r[0] >= 20] + [herr]
+    ef = pchip(et, ev, [0.0] + [None] * (len(et) - 2) + [0.0])
+    hh = hh + np.array([ef(x) for x in grid])
+    hf = lambda t: float(np.interp(t, grid, hh))
+    sf = lambda t: float(np.interp(t, grid, dd))
+    report("ascent: MECO lat %.3f lon %.3f alt %.1f km, ground speed %.3f km/s (inertial %.3f), downrange %.0f km; "
+           "integration missed the altitude by %.1f km and the downrange by %.1f km" % (
+               lat1, math.atan2(up1[1], up1[0]) / DEG, h1, np.linalg.norm(vf1), np.linalg.norm(v_meco), path.L, herr, derr))
+    for r in rows[:-1]:
+        report("   ascent %6.1f s  alt %7.2f km (table %7.2f)  downrange %7.1f km  climb %.0f deg" % (
+            r[0], hf(r[0]), r[1], sf(r[0]), math.degrees(gf(r[0]))))
 
     def r_of(t):
         u = path.unit(path.L - sf(t))
@@ -234,7 +259,7 @@ def sls_ascent(F, trk, rows, get_meco, r_meco, v_meco, hold_from=-3 * 3600.0):
     # 確かめ: 途中の地面に対する速さ
     for row in rows[:-1]:
         k = min(range(len(pts)), key=lambda j: abs(pts[j][0] - row[0]))
-        report("   check %6.1f s: speed %.3f km/s (table %.3f)" % (row[0], np.linalg.norm(pts[k][2]), row[3]))
+        report("   check %6.1f s: speed %.3f km/s (table %s)" % (row[0], np.linalg.norm(pts[k][2]), "%.3f" % row[3] if row[3] else "-"))
 
 
 # ---------------------------------------------------------------- 大気圏への突入
@@ -675,10 +700,12 @@ def artemis1(work):
     ascent_report(F, rm, vm, meco)
     # 上昇: Mehta ほか 2024 の値（最大動圧 43,000 ft、固体ロケットの切り離し T+132 秒 158,000 ft、脱出塔を捨てる T+210 秒 288,000 ft）。
     # 発射台からの距離は、同じ SLS のアルテミス II の表（SLS Reference Guide）の、その時刻の値（推定）
-    # 速さもアルテミス II の表のその時刻の値（推定。固体ロケットの切り離しの直前の「約 4,000 mph」は NASA の発表）
+    # 速さもアルテミス II の表のその時刻の値、421 秒の行（最大の加速度）は高度・道のりも含めてアルテミス II の表の値（推定。
+    # 固体ロケットの切り離しの直前の「約 4,000 mph」は NASA の発表）
     MPH = MI / 3600
     rows = [(7.0, 468 * FT, 0.1 * MI, 70 * MPH), (55.0, 25745 * FT, 5.1 * MI, 710 * MPH), (71.0, 43000 * FT, 9.1 * MI, 1041 * MPH),
-            (132.0, 158000 * FT, 47.0 * MI, 3010 * MPH), (210.0, 288000 * FT, 128.0 * MI, 4530 * MPH), (meco, None, 860.0 * MI, None)]
+            (132.0, 158000 * FT, 47.0 * MI, 3010 * MPH), (210.0, 288000 * FT, 128.0 * MI, 4530 * MPH),
+            (421.0, 431633 * FT, 605 * MI, 13207 * MPH), (meco, None, 860.0 * MI, None)]
     sls_ascent(F, trk, rows, meco, rm, vm)
     add_parts(F, trk, parts)
     # Horizons の軌道（噴射を含む）。最後は機械船を切り離す前の 16:30 UTC まで
