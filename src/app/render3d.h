@@ -61,6 +61,8 @@ static void DrawOrbits(App& app) {
             continue;
         }
         if (d.parent < 0 || !b.active) continue;   // データの期間の外（打ち上げ前の人工衛星など）は軌道線も描かない
+        // アポロ・アルテミスを追う間は、太陽を回る天体の軌道は惑星だけ（小惑星・彗星の何十本もの線が、太陽の方向に集まって月や宇宙船の後ろを横切る）
+        if (app.apolloMission >= 0 && d.parent == 0 && (int)i > B_NEPTUNE) continue;
         V3 center = d.parent == 0 ? V3() : app.B[d.parent].pos;
         if (d.parent > 0 && Len(c.pos - center) > d.moonA * 60) continue;  // 衛星の軌道は近くでだけ表示
         if (Len(c.pos - b.pos) < d.radius * 40) continue;  // 自分の軌道線が天体を貫いて見えるのを防ぐ

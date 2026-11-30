@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.2 (2026-11-30)
+
+- While following the Apollo and Artemis programs, only the planets' orbits are drawn among the bodies orbiting the Sun (satellite and probe lines have been hidden since 2.76.0). In scenes such as the far-side lunar pass, dozens of asteroid and comet orbits converging toward the Sun crossed behind the Moon and the spacecraft
+- Fixed the spacecraft turning up to 12° in a single frame when passing near Earth or the Moon at high time rates (Artemis I leaving the Moon and before returning to Earth, at 2,400-9,200x). Time now slows automatically, from how fast the spacecraft's attitude turns, so that it turns at most 60° per second on screen (the attitude itself is unchanged; this also applies to Apollo)
+- README: retook the images of the Artemis II proximity operations and far-side lunar pass
+
 ## 2.76.1 (2026-11-29)
 
 - Fixed the camera at Artemis separations. Before a separation, the parts' positions were computed hundreds of kilometers off (by Earth's orbital motion), so the vehicle left the screen for about 1.5 s at core stage separation and the camera jumped when Orion left the upper stage and at service module separation. The size of the two-craft view now also joins the normal views before and after

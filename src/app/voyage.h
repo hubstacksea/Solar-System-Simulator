@@ -964,6 +964,17 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
                 double delta = std::min(std::fabs(app.tDays - bn.t0), std::fabs(app.tDays - bn.t1)) * day;
                 rate = std::min(rate, std::max(1.0, (delta - VOY_HOLD_SEC) / VOY_RAMP_SEC));
             }
+        // 機体の向きが回る速さ（前後 30 秒の向きの差）から、画面の 1 秒あたり 60° まで（地球や月の近くを速めたまま通ると、
+        // 進む向きと天体から外向きに合わせた機体が 1 フレームで 3° 以上回る）
+        int mission, vehicle;
+        int model = ApolloVehicleOf(app, app.voyProbe, &mission, &vehicle) ? ApolloModel(APOLLO_MISSIONS[mission], vehicle, app.tDays) : -1;
+        if (model >= 0) {
+            const double hs = 30;
+            Quaternion qa = ApolloPose(app, app.voyProbe, model, app.tDays - hs / day), qb = ApolloPose(app, app.voyProbe, model, app.tDays + hs / day);
+            double c = std::fabs(qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w);
+            double turn = 2 * std::acos(std::min(1.0, c)) / DEG / (2 * hs);   // 度 / 秒
+            if (turn > 1e-9) rate = std::min(rate, std::max(1.0, 60.0 / turn));
+        }
     }
     if (app.apolloMission >= 0) {
         // アポロ: できごとが続くので、できごとの 20 秒前から次のできごとまでそのできごとの知らせを出す（30 分たったら消す）
