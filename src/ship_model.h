@@ -267,8 +267,8 @@ enum ProbeModel {
     PM_SLS, PM_SLS_CORE, PM_SLS_CORE_LAS, PM_SLS_CORE_OPEN, PM_ICPS_ORION, PM_ICPS_ORION_SA, PM_ORION, PM_ORION_CM, PM_ORION_DROGUE,
     PM_ORION_MAIN,
     // 切り離した部品（どれも切り離す前と同じ座標）: 固体ロケット 1 本（x の正の側）、中央の段と段間アダプター、脱出塔、フェアリングの板
-    // 1 枚、上段とオリオン用アダプター、機械船
-    PM_SRB_SPENT, PM_CORE_SPENT, PM_LAS_SPENT, PM_SAJ_PANEL, PM_ICPS_SPENT, PM_ESM_SPENT, PM_COUNT
+    // 1 枚、上段とオリオン用アダプター、機械船、着水で切り離した主パラシュート
+    PM_SRB_SPENT, PM_CORE_SPENT, PM_LAS_SPENT, PM_SAJ_PANEL, PM_ICPS_SPENT, PM_ESM_SPENT, PM_MAIN_CHUTES, PM_COUNT
 };
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -1335,6 +1335,9 @@ inline Mesh GenProbeMesh(int model) {
         break;
     case PM_ICPS_SPENT:
         SlsIcps(mb, true);
+        break;
+    case PM_MAIN_CHUTES:
+        OrionChutes(mb, true);
         break;
     case PM_ESM_SPENT:
         OrionESM(mb, true);

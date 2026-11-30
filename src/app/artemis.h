@@ -49,6 +49,7 @@ static const ArtemisProxKey ARTEMIS2_PROX[] = {
     {3800, 15}, {3950, 18}, {4250, 200}, {5070, 420}};
 static const double PROX_TURN0 = 240, PROX_TURN = 180;   // 離れてから向きを変え始めるまでの秒と、向きを変える秒（1°/秒）
 static const double PROX_END = 4250;                      // 手で離れ終わる（ここから噴射の向きへ回る）
+static const double CHUTE_SHOW = 3600;                    // 着水で切り離した主パラシュートを描く秒
 
 // 形の見た目の真ん中（原点から前 -Z へ km。原点は司令船の底なので、SLS では後ろへ 36 m ほど）と、カメラの離れ方に使う大きさ km
 // （アポロの形の原点から最も遠い頂点までに当たる、全長。太陽電池を開いたオリオンは差し渡しの半分）。ship_model.h の組み立てから。
@@ -220,6 +221,53 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
         o->parts.push_back(ArtemisPlace(PM_ESM_SPENT, p, q0, V3(0, 0, 2.5), QuaternionFromAxisAngle({1, 0, 0}, (float)(2 * DEG * s))));
         return p + aft * 0.0025;
     });
+    // 着水で切り離した主パラシュート: 司令船の上の端を支点に、着水前に流されていた向き（風下）へ 12 秒で海面まで倒れ、10 秒で
+    // しぼんで海面に広がる（倒れ方としぼみ方は推定）。カメラは同じ 15 秒で、パラシュートの入る大きさから司令船の大きさへ寄る。
+    // 地球と一緒に回る（着水した司令船と同じ）
+    double tO = smodel(PM_ORION_MAIN, PM_ORION_CM);
+    if (std::isfinite(tO) && t >= tO && t <= tO + CHUTE_SHOW / 86400) {
+        double s = (t - tO) * 86400;
+        double w = ApolloSmooth(s) * (1 - ApolloSmooth((s - 15) / 10));
+        if (out) {
+            const Body& e = app.B[B_EARTH];
+            auto frame = [&](double tt, V3* up, V3* east, V3* north) {
+                *up = Norm(PosAt(app.B, c, tt) - PosAt(app.B, B_EARTH, tt));
+                *east = Norm(Cross(e.pole, *up));
+                *north = Cross(*up, *east);
+            };
+            V3 up0, east0, north0, up, east, north;
+            frame(tO, &up0, &east0, &north0);
+            frame(t, &up, &east, &north);
+            Quaternion qrel = QuaternionMultiply(QuatFromBasis(up, north), QuaternionInvert(QuatFromBasis(up0, north0)));
+            Quaternion qe = QuaternionMultiply(qrel, ApolloPose(app, c, PM_ORION_MAIN, tO - 1e-6));
+            V3 d = ApolloGroundDir(app, c, tO - 2.0 / 86400, ApolloVel(app, c, tO - 2.0 / 86400), up0);
+            if (Len(d) < 1e-9) d = east0;
+            d = Norm(east * Dot(d, east0) + north * Dot(d, north0));
+            // 倒れると形の風下の向き（形の座標）が上下になるので、その向きに縮めて海面に広がる平たい布にする
+            V3 db = FromF(Vector3RotateByQuaternion(ToF(d), QuaternionInvert(qe)));
+            V3 ax = Cross(V3(0, 0, -1), db);
+            ax = Len(ax) > 1e-9 ? Norm(ax) : V3(0, 1, 0);
+            // 傘の真ん中（支点から 52 m）が海面の高さになる 93.5° まで
+            Quaternion qr = QuaternionFromAxisAngle(ToF(ax), (float)(93.5 * DEG * ApolloSmooth(s / 12)));
+            ApolloPiece pc = ArtemisPlace(PM_MAIN_CHUTES, PosAt(app.B, c, t), qe, V3(0, 0, -3.3), qr);
+            double f = ApolloSmooth(s / 10);
+            pc.scale = {(float)(1 - 0.92 * f), (float)(1 - 0.5 * f), 1};
+            pc.scaleRot = (float)std::atan2(db.y, db.x);
+            out->parts.push_back(pc);
+            if (w > best) {
+                double amid = 0, asize = app.probeOuter[PM_ORION_CM], bmid = 0, bsize = app.probeOuter[PM_ORION_MAIN];
+                ArtemisFrame(app, PM_ORION_CM, &amid, &asize);
+                ArtemisFrame(app, PM_ORION_MAIN, &bmid, &bsize);
+                const double K = 0.034 / 1.3 / 0.008;
+                out->axis = qe;
+                out->camW = w;
+                out->camTarget = PosAt(app.B, c, t);
+                out->camSize = K * (asize + (bsize - asize) * (1 - ApolloSmooth(s / 15)));
+                out->pair = false;
+            }
+        }
+        best = std::max(best, w);
+    }
     return best;
 }
 

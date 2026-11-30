@@ -1902,7 +1902,8 @@ static bool ApolloTdeAt(const App& app, int mission, ApolloTdeView* v) {
 
 // 場面に描く、機体から離れていく部品（月着陸船を引き出す手順の第3段とアダプターの板、切り離したサターンの段）と、
 // 機体と部品が入るカメラの見方
-struct ApolloPiece { int pm; V3 pos; Quaternion q; };
+// scale: 形の座標の軸ごとの倍率（x・y は形の z 軸のまわりに scaleRot ラジアン回した向きで）
+struct ApolloPiece { int pm; V3 pos; Quaternion q; Vector3 scale = {1, 1, 1}; float scaleRot = 0; };
 struct ApolloPieces {
     std::vector<ApolloPiece> parts;
     Quaternion axis;    // 横から見る時の軸の向き（-Z が前）

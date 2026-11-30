@@ -2535,9 +2535,10 @@ static void DrawProbes(App& app) {
         int csm = ApolloBody(app, m, 0);
         for (const ApolloPiece& p : ps.parts) (Len(p.pos - app.B[csm].pos) < 0.06 ? tdeNear[m] : tdeFar).push_back(p);
     }
-    auto meshAt = [&](int pm, V3 pos, Quaternion q) {
+    auto meshAt = [&](int pm, V3 pos, Quaternion q, Vector3 sc, float rot) {
         V3 rel = ViewRel(app, pos);
-        Matrix model = MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)),
+        Matrix s = MatrixMultiply(MatrixMultiply(MatrixRotateZ(-rot), MatrixScale(0.001f * sc.x, 0.001f * sc.y, 0.001f * sc.z)), MatrixRotateZ(rot));
+        Matrix model = MatrixMultiply(MatrixMultiply(s, QuaternionToMatrix(q)),
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         rlDisableBackfaceCulling();
         DrawMesh(app.probeMesh[pm], app.shipMat, model);
@@ -2558,7 +2559,7 @@ static void DrawProbes(App& app) {
         SetShaderValue(app.shipShader, app.locEngColor, &zero, SHADER_UNIFORM_VEC3);
         SetShaderValue(app.shipShader, app.locEngGlow, &off, SHADER_UNIFORM_FLOAT);
         SetShaderValue(app.shipShader, app.locNavBlink, &off, SHADER_UNIFORM_FLOAT);
-        meshAt(p.pm, p.pos, p.q);
+        meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
     }
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
@@ -2646,7 +2647,7 @@ static void DrawProbes(App& app) {
         }
         rlEnableBackfaceCulling();
         if (near)
-            for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q);
+            for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
         if (apModel >= 0) DrawApolloPlume(app, (int)i, pm, q, rel);
     }
     rlDrawRenderBatchActive();

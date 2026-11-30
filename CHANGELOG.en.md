@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.4 (2026-11-30)
+
+- Artemis splashdown: the main parachutes vanished the moment they were released, so the command module shrank to about 6 pixels in a single frame and the camera then zoomed back in. The released mains now fall over toward the side they were drifting before splashdown (downwind), pivoting on the top of the command module, reach the sea in 12 s and collapse onto the surface over 10 s (how they fall and collapse is estimated). Over the same 15 s the camera moves in from framing the parachutes to framing the command module
+
 ## 2.76.3 (2026-11-30)
 
 - Web version: while following the Apollo and Artemis programs, the Moon's detailed elevation is now fetched ahead of time on the way to the Moon (20,000 km from Earth). The detailed elevation for one pole is also fetched in advance once within 40 lunar radii (about 70,000 km): the side of the closest approach over the next two days. Previously, fetching began only within 8 lunar radii, so the lunar terrain stayed coarse for the 10-20 s until the data arrived (a link that opens a scene already near the Moon is unchanged)
