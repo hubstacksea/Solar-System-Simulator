@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.3 (2026-11-30)
+
+- Web version: while following the Apollo and Artemis programs, the Moon's detailed elevation is now fetched ahead of time on the way to the Moon (20,000 km from Earth). The detailed elevation for one pole is also fetched in advance once within 40 lunar radii (about 70,000 km): the side of the closest approach over the next two days. Previously, fetching began only within 8 lunar radii, so the lunar terrain stayed coarse for the 10-20 s until the data arrived (a link that opens a scene already near the Moon is unchanged)
+
 ## 2.76.2 (2026-11-30)
 
 - While following the Apollo and Artemis programs, only the planets' orbits are drawn among the bodies orbiting the Sun (satellite and probe lines have been hidden since 2.76.0). In scenes such as the far-side lunar pass, dozens of asteroid and comet orbits converging toward the Sun crossed behind the Moon and the spacecraft

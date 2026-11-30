@@ -807,6 +807,28 @@ static void RequestNearbyDetail(App& app) {
         if (Len(ShipWorld(app) - app.B[r.body].pos) < app.B[r.body].d.radius * 8)
             for (const char* f : r.files)
                 if (f) RequestAsset(f);
+    // アポロ・アルテミスを追う間は、月へ向かう所（地球から 2 万 km。地球を回るだけの 7・9 号は 500 km まで）で月の細かい標高を、
+    // 月の半径の 40 倍（約 7 万 km）まで来たら、これから 2 日の間に最も近づく所（月の半径の 8 倍より近い時）の側の極の細かい
+    // 標高を先に取得しておく（月に着いた時には届いているように。合わせて約 4 千万バイト。使い始めるのは近づいてから）
+    if (app.apolloMission >= 0 && app.voyProbe >= 0) {
+        const Body& moon = app.B[B_MOON];
+        V3 ship = ShipWorld(app);
+        if (Len(ship - app.B[B_EARTH].pos) > 20000)
+            for (const char* f : R[0].files)
+                if (f) RequestAsset(f);
+        static int polarFor = -1;   // 極を選んだ飛行（1 つの飛行で 1 回だけ選ぶ）
+        if (Len(ship - moon.pos) < moon.d.radius * 40 && polarFor != app.apolloMission) {
+            polarFor = app.apolloMission;
+            double best = 1e30;
+            V3 at;
+            for (int k = 0; k <= 288; k++) {   // 10 分ごと
+                double t = app.tDays + k / 144.0;
+                V3 r = PosAt(app.B, app.voyProbe, t) - PosAt(app.B, B_MOON, t);
+                if (Len(r) < best) best = Len(r), at = r;
+            }
+            if (best < moon.d.radius * 8) RequestAsset(POLAR_FILES[Dot(at, moon.pole) > 0 ? 1 : 0].name);
+        }
+    }
 }
 #endif
 
