@@ -400,7 +400,11 @@ static AsteroidBelt LoadAsteroids() {
         ab.Q.push_back(EclToRender(-sw * cO - cw * sO * cI, -sw * sO + cw * cO * cI, cw * sI));
         ab.a.push_back((float)(a * AU_KM));
         ab.e.push_back((float)e);
-        ab.n.push_back((float)(0.01720209895 / std::pow(a, 1.5)));
+        // 木星と共鳴している群は共鳴の平均運動で進める（トロヤ群は木星と同じ、ヒルダ群は 3/2 倍）。軌道長半径からの平均運動では、
+        // 元期から数十年で木星との位置の関係が崩れ、群が軌道の上に一様に広がる（秤動は入れない。tools/make_asteroid_assets.py と同じ決まり）
+        const double JUPITER_N = 3034.74612775 / 36525.0 * DEG;   // rad/日
+        bool hilda = p[14] == 0 && a > 3.7 && a < 4.2 && e < 0.3 && inc < 20 * DEG;
+        ab.n.push_back((float)(p[14] == 2 ? JUPITER_N : hilda ? JUPITER_N * 1.5 : 0.01720209895 / std::pow(a, 1.5)));
         ab.m0.push_back((float)(HalfToFloat(h[4]) * DEG));
         ab.kind.push_back(p[14]);
     }

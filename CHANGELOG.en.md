@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.6 (2026-12-01)
+
+- Jupiter's Trojans and the Hildas spread evenly around their orbits the further the date was from today (for the Trojans, the share more than 30° from the points 60° ahead of and behind Jupiter was 2% in 2026, 45% in 2100 and 66% in 1600 and 2500). Asteroids advanced at the mean motion from their osculating semi-major axis, but in a resonant group that axis swings with the libration, so each object drifted away from its place relative to Jupiter. The Trojans now advance at Jupiter's mean motion and the Hildas at 3/2 of it, from the epoch of their data (the libration is not modeled). `assets/asteroids.bin` was rebuilt from the same data (only the mean anomalies of these two groups changed)
+
 ## 2.76.5 (2026-12-01)
 
 - Apollo splashdown: the main parachutes vanished the moment they were released. As with Artemis in 2.76.4, they now fall over downwind, pivoting on the top of the command module, reach the sea in 12 s and collapse onto the surface over 10 s (how they fall and collapse is estimated; one of Apollo 15's three mains failed before splashdown, but the model still shows three open). The fall angle is set from the pivot's height above the sea so that the middle of the canopies ends at sea level
