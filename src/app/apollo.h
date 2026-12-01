@@ -1911,6 +1911,7 @@ struct ApolloPieces {
     V3 camTarget;       // その見方で見る点
     double camSize = 0; // 入れる大きさ km
     bool pair = false;  // 司令船と月着陸船の見方（どちらを追っている時も使う）
+    V3 look;            // その見方で見る向き（長さ 0 なら、日の当たる側から横に見る）
 };
 
 // 切り離したサターンの段の、地球の重力だけでの動き（切り離した瞬間の軌跡の位置と速度から、4 次のルンゲ・クッタで）。
@@ -2083,6 +2084,67 @@ static bool ApolloEvaCmp(const ApolloMission& m, double t, ApolloEvaPose* pose, 
 // ほかは 5 分描く）。13 号の月着陸船は ApolloDockPort の位置で、0.15〜0.4 km 離れる間に戻す（月を回る軌道での切り離しと同じ）。
 // 月を回る軌道での上昇段の切り離しも同じ見方（上昇段は ApolloAscJettPos の位置）。15・16 号の子衛星も、司令船と子衛星を入れる。
 // 見方の割合を返す（out があれば、見方と機械船を入れる）
+// 着水で切り離した主パラシュート（アポロ・アルテミスで共通）: 司令船の上の端（形の座標 z が tip m）を支点に、着水前に流されて
+// いた向き（風下）へ 12 秒で傘の真ん中（支点から reach m）が海面の高さになるまで倒れ、10 秒でしぼんで海面に広がる（倒れ方と
+// しぼみ方は推定）。カメラは同じ 15 秒で、パラシュートの入る大きさから司令船の大きさへ寄る。地球と一緒に回る（着水した司令船と
+// 同じ）。tO は before（パラシュートの付いた形）から after（司令船）へ替わる時刻、piece は切り離したパラシュートの形。
+// 見方の割合の大きい方を返す
+static const double CHUTE_SHOW = 3600;   // 描く秒
+static double ApolloChuteRelease(const App& app, int c, double tO, int before, int after, int piece, double tip, double reach, double t,
+                                 double best, ApolloPieces* out) {
+    if (!std::isfinite(tO) || t < tO || t > tO + CHUTE_SHOW / 86400) return best;
+    // 着水の時は普段の見方（パラシュートの付いた形の大きさ）と同じなので、すぐに移す（移す間に普段の見方が司令船の大きさへ
+    // 寄り始めて、一度近づいて離れるように見えないように）
+    double s = (t - tO) * 86400;
+    double w = 1 - ApolloSmooth((s - 15) / 10);
+    if (out) {
+        const Body& e = app.B[B_EARTH];
+        auto frame = [&](double tt, V3* up, V3* east, V3* north) {
+            *up = Norm(PosAt(app.B, c, tt) - PosAt(app.B, B_EARTH, tt));
+            *east = Norm(Cross(e.pole, *up));
+            *north = Cross(*up, *east);
+        };
+        V3 up0, east0, north0, up, east, north;
+        frame(tO, &up0, &east0, &north0);
+        frame(t, &up, &east, &north);
+        Quaternion qrel = QuaternionMultiply(QuatFromBasis(up, north), QuaternionInvert(QuatFromBasis(up0, north0)));
+        Quaternion qe = QuaternionMultiply(qrel, ApolloPose(app, c, before, tO - 1e-6));
+        V3 d = ApolloGroundDir(app, c, tO - 2.0 / 86400, ApolloVel(app, c, tO - 2.0 / 86400), up0);
+        if (Len(d) < 1e-9) d = east0;
+        d = Norm(east * Dot(d, east0) + north * Dot(d, north0));
+        // 倒れると形の風下の向き（形の座標）が上下になるので、その向きに縮めて海面に広がる平たい布にする
+        V3 db = FromF(Vector3RotateByQuaternion(ToF(d), QuaternionInvert(qe)));
+        V3 ax = Cross(V3(0, 0, -1), db);
+        ax = Len(ax) > 1e-9 ? Norm(ax) : V3(0, 1, 0);
+        // 倒れる角: 支点の海面（楕円体）からの高さ h で、90° + asin(h / reach)
+        V3 r0 = PosAt(app.B, c, tO) - PosAt(app.B, B_EARTH, tO);
+        double a = e.d.radius, b = a * (1 - e.d.flattening), y = Dot(Norm(r0), e.pole);
+        double h = (Len(r0) - 1 / std::sqrt((1 - y * y) / (a * a) + y * y / (b * b))) * 1000 - tip;
+        double tilt = PI / 2 + std::asin(std::max(-1.0, std::min(1.0, h / reach)));
+        Quaternion qr = QuaternionFromAxisAngle(ToF(ax), (float)(tilt * ApolloSmooth(s / 12)));
+        // 支点のまわりに qr 回した置き方（形の座標は切り離す前の機体と同じ）
+        Quaternion q = QuaternionMultiply(qe, qr);
+        V3 pv(0, 0, tip), pa = FromF(Vector3RotateByQuaternion(ToF(pv), qe)), pb = FromF(Vector3RotateByQuaternion(ToF(pv), q));
+        ApolloPiece pc = {piece, PosAt(app.B, c, t) + (pa - pb) * 0.001, q};
+        double f = ApolloSmooth(s / 10);
+        pc.scale = {(float)(1 - 0.92 * f), (float)(1 - 0.5 * f), 1};
+        pc.scaleRot = (float)std::atan2(db.y, db.x);
+        out->parts.push_back(pc);
+        if (w > best) {
+            // 普段の見方（ApolloCamFit の大きさ / 0.008 の離れ方。1 倍より近づかない）と同じ離れ方になる大きさ（× 0.034 / 1.3 / 0.008）
+            const double K = 0.034 / 1.3 / 0.008;
+            double asize = std::max(app.probeOuter[after], 0.008f), bsize = std::max(app.probeOuter[before], 0.008f);
+            out->axis = qe;
+            out->camW = w;
+            out->camTarget = PosAt(app.B, c, t);
+            out->camSize = K * (asize + (bsize - asize) * (1 - ApolloSmooth(s / 15)));
+            out->pair = false;
+            out->look = d;   // 風下を見る（倒れるパラシュートが手前に来て画面の外へ出ないように。普段の見方の進む向きにもつながる）
+        }
+    }
+    return std::max(best, w);
+}
+
 static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces* out);   // src/app/artemis.h
 static double ApolloSepView(const App& app, int mission, double t, ApolloPieces* out) {
     const ApolloMission& m = APOLLO_MISSIONS[mission];
@@ -2241,7 +2303,9 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
             best = std::max(best, w);
         }
     }
-    return best;
+    // 着水で切り離した主パラシュート（支点は司令船の上の端、傘の真ん中まで 37.5 m）
+    return ApolloChuteRelease(app, c, ApolloShapeChange(m, PM_CM_MAIN, PM_APOLLO_CM), PM_CM_MAIN, PM_APOLLO_CM, PM_CM_MAIN_CHUTES,
+                              APOLLO_CM_TIP, 37.5, t, best, out);
 }
 
 // 時刻 t の部品とカメラ（ApolloTdeShiftBodies の後の機体の位置から）。無ければ false
@@ -2249,6 +2313,7 @@ static bool ApolloPiecesAt(const App& app, int mission, ApolloPieces* out) {
     out->parts.clear();
     out->camW = 0;
     out->pair = false;
+    out->look = V3();
     const ApolloMission& m = APOLLO_MISSIONS[mission];
     int c = ApolloBody(app, mission, 0);
     if (c < 0 || !app.B[c].active) return false;

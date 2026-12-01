@@ -268,7 +268,9 @@ enum ProbeModel {
     PM_ORION_MAIN,
     // 切り離した部品（どれも切り離す前と同じ座標）: 固体ロケット 1 本（x の正の側）、中央の段と段間アダプター、脱出塔、フェアリングの板
     // 1 枚、上段とオリオン用アダプター、機械船、着水で切り離した主パラシュート
-    PM_SRB_SPENT, PM_CORE_SPENT, PM_LAS_SPENT, PM_SAJ_PANEL, PM_ICPS_SPENT, PM_ESM_SPENT, PM_MAIN_CHUTES, PM_COUNT
+    PM_SRB_SPENT, PM_CORE_SPENT, PM_LAS_SPENT, PM_SAJ_PANEL, PM_ICPS_SPENT, PM_ESM_SPENT, PM_MAIN_CHUTES,
+    // アポロの司令船が着水で切り離した主パラシュート（司令船と同じ座標）
+    PM_CM_MAIN_CHUTES, PM_COUNT
 };
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -542,6 +544,27 @@ inline void SlsSrb(ShipMeshBuilder& mb, float sx) {
     mb.Revolve(x, 0, {{81.6f, 1.83f}, {84.2f, 2.6f}}, 24, white, SM_PAINT);   // 後ろのスカート
     mb.Revolve(x, 0, {{83.6f, 0.8f}, {84.8f, 1.3f}, {86.0f, 1.9f}}, 20, dark, SM_NOZZLE);
     mb.Tube({x - 1.83f * sx, 0, 40.0f}, {x - 1.83f * sx - 0.4f * sx, 0, 40.0f}, 0.15f, 6, white, SM_PAINT);   // 前の取り付け
+}
+// アポロの司令船のパラシュート: ドローグ 2 つ（直径 5 m）か主パラシュート 3 つ（直径 25 m）。tip は司令船の上の端の z
+static const float APOLLO_CM_TIP = 1.5f - 3.25f;   // ApolloCM(mb, 1.5f) の上の端
+inline void ApolloChutes(ShipMeshBuilder& mb, float tip, bool mains) {
+    const Color canopy = {232, 112, 48, 255}, white2 = {236, 236, 232, 255}, line = {200, 200, 196, 255};
+    int n = mains ? 3 : 2;
+    float R = mains ? 12.7f : 2.5f, L = mains ? 35.0f : 18.0f;
+    for (int i = 0; i < n; i++) {
+        float a = 2 * PI * i / n + 0.3f, off = n == 2 ? R * 1.1f : R * 1.05f;
+        float cx = cosf(a) * off, cy = sinf(a) * off, cz = tip - L;
+        std::vector<Vector2> dome;
+        for (int k = 0; k <= 6; k++) {
+            float u = PI / 2 * k / 6;
+            dome.push_back({cz - sinf(u) * R * 0.45f, cosf(u) * R + 0.001f});
+        }
+        mb.Revolve(cx, cy, dome, 24, (i & 1) ? white2 : canopy, SM_PAINT);
+        for (int k = 0; k < 6; k++) {   // 吊りひも
+            float b = 2 * PI * k / 6;
+            mb.Tube({0, 0, tip}, {cx + cosf(b) * R, cy + sinf(b) * R, cz}, 0.03f, 3, line, SM_PAINT);
+        }
+    }
 }
 // パラシュート（オリオン: ドローグ 2 つ直径 7.0 m（23 ft）、主パラシュート 3 つ直径 35.4 m（116 ft）。Orion Reference Guide）
 inline void OrionChutes(ShipMeshBuilder& mb, bool mains) {
@@ -1271,28 +1294,12 @@ inline Mesh GenProbeMesh(int model) {
     case PM_CM_DROGUE:
     case PM_CM_MAIN: {
         float tip = ApolloCM(mb, 1.5f);
-        const Color canopy = {232, 112, 48, 255}, white2 = {236, 236, 232, 255}, line = {200, 200, 196, 255};
-        if (model != PM_APOLLO_CM) {
-            // パラシュート: ドローグ 2 つ（直径 5 m）か主パラシュート 3 つ（直径 25 m）
-            int n = model == PM_CM_DROGUE ? 2 : 3;
-            float R = model == PM_CM_DROGUE ? 2.5f : 12.7f, L = model == PM_CM_DROGUE ? 18.0f : 35.0f;
-            for (int i = 0; i < n; i++) {
-                float a = 2 * PI * i / n + 0.3f, off = n == 2 ? R * 1.1f : R * 1.05f;
-                float cx = cosf(a) * off, cy = sinf(a) * off, cz = tip - L;
-                std::vector<Vector2> dome;
-                for (int k = 0; k <= 6; k++) {
-                    float u = PI / 2 * k / 6;
-                    dome.push_back({cz - sinf(u) * R * 0.45f, cosf(u) * R + 0.001f});
-                }
-                mb.Revolve(cx, cy, dome, 24, (i & 1) ? white2 : canopy, SM_PAINT);
-                for (int k = 0; k < 6; k++) {   // 吊りひも
-                    float b = 2 * PI * k / 6;
-                    mb.Tube({0, 0, tip}, {cx + cosf(b) * R, cy + sinf(b) * R, cz}, 0.03f, 3, line, SM_PAINT);
-                }
-            }
-        }
+        if (model != PM_APOLLO_CM) ApolloChutes(mb, tip, model == PM_CM_MAIN);
         break;
     }
+    case PM_CM_MAIN_CHUTES:
+        ApolloChutes(mb, APOLLO_CM_TIP, true);
+        break;
     case PM_SLS:
     case PM_SLS_CORE:
     case PM_SLS_CORE_LAS:

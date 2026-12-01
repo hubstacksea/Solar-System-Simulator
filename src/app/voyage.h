@@ -844,7 +844,7 @@ static V3 ApolloAimDir(const App& app, int* bodyOut) {
         V3 a = FromF(Vector3RotateByQuaternion({0, 0, -1}, tv.axis)), sun = Norm(app.B[B_SUN].pos - tv.camTarget);
         V3 side = sun - a * Dot(sun, a);
         if (Len(side) < 0.2) side = Cross(a, Y_UP);
-        V3 d = Norm(Norm(side) * -1.0 + a * 0.25);
+        V3 d = Len(tv.look) > 0 ? tv.look : Norm(Norm(side) * -1.0 + a * 0.25);
         // 2 つの向きの間を同じ速さで回して移す（足し合わせると、逆に近い向きどうし（地球を見る向きと横から見る向き）の
         // 間では、半分の所で 1 フレームに何度も振れる）
         double th = std::acos(std::max(-1.0, std::min(1.0, Dot(dir, d)))), sn = std::sin(th);

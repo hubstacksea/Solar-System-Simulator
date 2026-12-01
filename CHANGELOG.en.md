@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.5 (2026-12-01)
+
+- Apollo splashdown: the main parachutes vanished the moment they were released. As with Artemis in 2.76.4, they now fall over downwind, pivoting on the top of the command module, reach the sea in 12 s and collapse onto the surface over 10 s (how they fall and collapse is estimated; one of Apollo 15's three mains failed before splashdown, but the model still shows three open). The fall angle is set from the pivot's height above the sea so that the middle of the canopies ends at sea level
+- Apollo and Artemis splashdown: while the parachutes fall, the camera now looks downwind (it used to look from the sunlit side, so parachutes falling toward the camera could be hidden behind the caption panel at the bottom). The camera also no longer moves in closer than the normal view (to about a third of the distance) and back out, nor in and out once in the first second after splashdown
+
 ## 2.76.4 (2026-11-30)
 
 - Artemis splashdown: the main parachutes vanished the moment they were released, so the command module shrank to about 6 pixels in a single frame and the camera then zoomed back in. The released mains now fall over toward the side they were drifting before splashdown (downwind), pivoting on the top of the command module, reach the sea in 12 s and collapse onto the surface over 10 s (how they fall and collapse is estimated). Over the same 15 s the camera moves in from framing the parachutes to framing the command module
