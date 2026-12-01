@@ -4,7 +4,8 @@
 """ブラウザ版をヘッドレスの Chrome で開いて、スクリーンショットとコンソールの出力を保存する（動作確認用）。
 
 Chrome の DevTools プロトコルを標準ライブラリだけで話す（WebSocket も自前）。WebGL2 はソフトウェア描画
-（SwiftShader）で動かす。各 URL について、起動（raylib の初期化のログ）を待ってから指定の秒数ごとに画面を撮る。
+（SwiftShader）で動かす（環境変数 WEB_SMOKE_GPU=1 なら、この PC の GPU（OpenGL）で描く。SwiftShader では地上・海面の
+近くの場面（打ち上げ・着水）で 1 フレームに数十秒かかり、画面を撮れない）。各 URL について、起動（raylib の初期化のログ）を待ってから指定の秒数ごとに画面を撮る。
 起動しなかった URL、ページで捕まえられなかった例外、撮れなかった画面、log の操作で出なかった行、取得に失敗した後から読むデータがあれば
 終了コード 1。
 後から読むデータ（地図など）がページを開いてから全部届くまでの秒数（assets=。開いている間に届かなければ -）と、近づいた時だけ
@@ -129,7 +130,8 @@ def main():
     chrome = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
     prof = tempfile.mkdtemp()
     port = 9300 + os.getpid() % 500
-    proc = subprocess.Popen([chrome, "--headless=new", "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+    gl = ["--use-angle=gl", "--use-gl=angle"] if os.environ.get("WEB_SMOKE_GPU") == "1" else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+    proc = subprocess.Popen([chrome, "--headless=new", "--no-sandbox", *gl,
                              "--ignore-gpu-blocklist", "--window-size=1280,720", "--remote-debugging-port=%d" % port,
                              "--user-data-dir=" + prof, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     failed = 0
@@ -172,6 +174,11 @@ def main():
                             expression="new Promise(r => { let k = %d; const f = () => (--k > 0 ? requestAnimationFrame(f) : r(1)); "
                                        "requestAnimationFrame(f); })" % n))
 
+        # 描いている WebGL の実体（GPU で描くつもりが SwiftShader に落ちていないかを見分ける）
+        msg = wait_reply(evaluate("(() => { const g = document.createElement('canvas').getContext('webgl2'); "
+                                  "const x = g && g.getExtension('WEBGL_debug_renderer_info'); "
+                                  "return g ? (x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'webgl2') : 'no webgl2'; })()"))
+        print("WebGL:", msg["result"]["result"].get("value") if msg and "result" in msg else "?", flush=True)
         for k, spec in enumerate(queries):
             q, _, script = spec.partition("|")
             actions = [a for a in script.split(";") if a] if script else []

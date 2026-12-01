@@ -593,12 +593,15 @@ static const ApolloEvent APOLLO15_EVENTS[] = {
      "3 つの主パラシュートの 1 つが開かず、2 つで少し速く着水した（ハワイの北の太平洋、北緯 26.13°・西経 158.13°）。\n強襲揚陸艦オキナワが回収した。打ち上げから 12 日 7 時間 12 分の飛行",
      "One of the three main parachutes failed, so the capsule came down a little faster on two (Pacific north of Hawaii, 26.13° N,\n158.13° W); the USS Okinawa recovered the crew. The flight lasted 12 days 7 hours 12 minutes"},
 };
-// 打ち上げ脱出用のロケットの切り離しは記録が見当たらないので、S-IC 切り離しの約 36 秒後（11〜14 号と同じ間隔）
+// 打ち上げ脱出用のロケットの切り離しは記録が見当たらないので、S-IC 切り離しの約 36 秒後（11〜14 号と同じ間隔）。
+// 主パラシュートの 1 つは、正常に開いた後に高度約 1,825 m（6,000 ft）でしぼんだ（NASA TM X-68350 ほか）。時刻は記録が
+// 見当たらないので、この軌道でその高度を通る時刻
 static const ApolloShape APOLLO15_SHAPES[] = {
     {"-3:00:00", 0, PM_SATURN_V}, {"0:02:41.2", 0, PM_SATURN_SII_RING}, {"0:03:11.20", 0, PM_SATURN_SII_LES}, {"0:03:17", 0, PM_SATURN_SII},
     {"0:09:10.1", 0, PM_SATURN_SIVB}, {"3:22:27.2", 0, PM_APOLLO_CSM}, {"3:33:49.5", 0, PM_APOLLO_CSM_LM},
     {"98:40:01", 0, PM_APOLLO_CSM_LMG}, {"100:39:16.2", 0, PM_APOLLO_CSM}, {"173:36:25.5", 0, PM_APOLLO_CSM_LMA}, {"179:30:01.4", 0, PM_APOLLO_CSM},
-    {"294:43:55.2", 0, PM_APOLLO_CM}, {"295:05:53.0", 0, PM_CM_DROGUE}, {"295:06:43.0", 0, PM_CM_MAIN}, {"295:11:53.0", 0, PM_APOLLO_CM},
+    {"294:43:55.2", 0, PM_APOLLO_CM}, {"295:05:53.0", 0, PM_CM_DROGUE}, {"295:06:43.0", 0, PM_CM_MAIN}, {"295:07:58", 0, PM_CM_MAIN_FAIL},
+    {"295:11:53.0", 0, PM_APOLLO_CM},
     {"100:39:16.2", 1, PM_APOLLO_LM}, {"171:37:23.2", 1, PM_LM_ASCENT}, {"173:36:25.5", 1, -1}, {"179:30:01.4", 1, PM_LM_ASCENT},
 };
 
@@ -1341,7 +1344,7 @@ static Quaternion ApolloCoastPose(const App& app, int i, int model, double t) {
     bool launch = model == PM_SATURN_V || model == PM_SATURN_SII_RING || model == PM_SATURN_SII_LES || model == PM_SATURN_SII ||
                   model == PM_SATURN_SIVB || model == PM_SLS || model == PM_SLS_CORE || model == PM_SLS_CORE_LAS || model == PM_SLS_CORE_OPEN ||
                   model == PM_ICPS_ORION || model == PM_ICPS_ORION_SA;
-    bool cm = model == PM_APOLLO_CM || model == PM_CM_DROGUE || model == PM_CM_MAIN || model == PM_ORION_CM || model == PM_ORION_DROGUE ||
+    bool cm = model == PM_APOLLO_CM || model == PM_CM_DROGUE || model == PM_CM_MAIN || model == PM_CM_MAIN_FAIL || model == PM_ORION_CM || model == PM_ORION_DROGUE ||
               model == PM_ORION_MAIN;
     if (launch) {
         if (fixedBody >= 0) {
@@ -2303,7 +2306,17 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
             best = std::max(best, w);
         }
     }
+    // しぼんだ主パラシュート（15 号）: 2 秒で横に縮み、吊りひもの束のそばに垂れ下がる（しぼみ方と形は推定）
+    double tF = ApolloShapeChange(m, PM_CM_MAIN, PM_CM_MAIN_FAIL), tFS = ApolloShapeChange(m, PM_CM_MAIN_FAIL, PM_APOLLO_CM);
+    if (out && std::isfinite(tF) && t >= tF && !(t >= tFS)) {
+        float k = (float)(1 - (1 - APOLLO_CHUTE_SQUEEZE) * ApolloSmooth((t - tF) * 86400 / 2));
+        ApolloPiece pc = {PM_CM_FAILED_CANOPY, PosAt(app.B, c, t), ApolloPose(app, c, PM_CM_MAIN_FAIL, t)};
+        pc.scale = {k, k, 1};
+        out->parts.push_back(pc);
+    }
     // 着水で切り離した主パラシュート（支点は司令船の上の端、傘の真ん中まで 37.5 m）
+    if (std::isfinite(tFS))
+        return ApolloChuteRelease(app, c, tFS, PM_CM_MAIN_FAIL, PM_APOLLO_CM, PM_CM_MAIN_CHUTES_FAIL, APOLLO_CM_TIP, 37.5, t, best, out);
     return ApolloChuteRelease(app, c, ApolloShapeChange(m, PM_CM_MAIN, PM_APOLLO_CM), PM_CM_MAIN, PM_APOLLO_CM, PM_CM_MAIN_CHUTES,
                               APOLLO_CM_TIP, 37.5, t, best, out);
 }

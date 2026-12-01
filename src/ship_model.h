@@ -270,7 +270,10 @@ enum ProbeModel {
     // 1 枚、上段とオリオン用アダプター、機械船、着水で切り離した主パラシュート
     PM_SRB_SPENT, PM_CORE_SPENT, PM_LAS_SPENT, PM_SAJ_PANEL, PM_ICPS_SPENT, PM_ESM_SPENT, PM_MAIN_CHUTES,
     // アポロの司令船が着水で切り離した主パラシュート（司令船と同じ座標）
-    PM_CM_MAIN_CHUTES, PM_COUNT
+    PM_CM_MAIN_CHUTES,
+    // アポロ 15 号: 主パラシュートの 1 つがしぼんだ後の司令船（開いた 2 つ）、しぼんでいく 1 つ（司令船と同じ座標。
+    // 横に縮めて描く）、着水で切り離した主パラシュート（開いた 2 つとしぼんだ 1 つ）
+    PM_CM_MAIN_FAIL, PM_CM_FAILED_CANOPY, PM_CM_MAIN_CHUTES_FAIL, PM_COUNT
 };
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -545,24 +548,28 @@ inline void SlsSrb(ShipMeshBuilder& mb, float sx) {
     mb.Revolve(x, 0, {{83.6f, 0.8f}, {84.8f, 1.3f}, {86.0f, 1.9f}}, 20, dark, SM_NOZZLE);
     mb.Tube({x - 1.83f * sx, 0, 40.0f}, {x - 1.83f * sx - 0.4f * sx, 0, 40.0f}, 0.15f, 6, white, SM_PAINT);   // 前の取り付け
 }
-// アポロの司令船のパラシュート: ドローグ 2 つ（直径 5 m）か主パラシュート 3 つ（直径 25 m）。tip は司令船の上の端の z
+// アポロの司令船のパラシュート: ドローグ 2 つ（直径 5 m）か主パラシュート 3 つ（直径 25 m）。tip は司令船の上の端の z。
+// skip の番号は描かず、only があればその番号だけ描く。squeeze は横（x・y）の倍率（しぼんだパラシュート）
 static const float APOLLO_CM_TIP = 1.5f - 3.25f;   // ApolloCM(mb, 1.5f) の上の端
-inline void ApolloChutes(ShipMeshBuilder& mb, float tip, bool mains) {
+static const int APOLLO_CHUTE_FAILED = 1;          // 15 号でしぼんだ主パラシュートの番号（どれだったかは描き分けない）
+static const float APOLLO_CHUTE_SQUEEZE = 0.15f;   // しぼんだ主パラシュートの横の倍率（推定）
+inline void ApolloChutes(ShipMeshBuilder& mb, float tip, bool mains, int skip = -1, int only = -1, float squeeze = 1) {
     const Color canopy = {232, 112, 48, 255}, white2 = {236, 236, 232, 255}, line = {200, 200, 196, 255};
     int n = mains ? 3 : 2;
     float R = mains ? 12.7f : 2.5f, L = mains ? 35.0f : 18.0f;
     for (int i = 0; i < n; i++) {
-        float a = 2 * PI * i / n + 0.3f, off = n == 2 ? R * 1.1f : R * 1.05f;
+        if (i == skip || (only >= 0 && i != only)) continue;
+        float a = 2 * PI * i / n + 0.3f, off = (n == 2 ? R * 1.1f : R * 1.05f) * squeeze, r = R * squeeze;
         float cx = cosf(a) * off, cy = sinf(a) * off, cz = tip - L;
         std::vector<Vector2> dome;
         for (int k = 0; k <= 6; k++) {
             float u = PI / 2 * k / 6;
-            dome.push_back({cz - sinf(u) * R * 0.45f, cosf(u) * R + 0.001f});
+            dome.push_back({cz - sinf(u) * R * 0.45f, cosf(u) * r + 0.001f});
         }
         mb.Revolve(cx, cy, dome, 24, (i & 1) ? white2 : canopy, SM_PAINT);
         for (int k = 0; k < 6; k++) {   // 吊りひも
             float b = 2 * PI * k / 6;
-            mb.Tube({0, 0, tip}, {cx + cosf(b) * R, cy + sinf(b) * R, cz}, 0.03f, 3, line, SM_PAINT);
+            mb.Tube({0, 0, tip}, {cx + cosf(b) * r, cy + sinf(b) * r, cz}, 0.03f, 3, line, SM_PAINT);
         }
     }
 }
@@ -1292,13 +1299,21 @@ inline Mesh GenProbeMesh(int model) {
     }
     case PM_APOLLO_CM:
     case PM_CM_DROGUE:
-    case PM_CM_MAIN: {
+    case PM_CM_MAIN:
+    case PM_CM_MAIN_FAIL: {
         float tip = ApolloCM(mb, 1.5f);
-        if (model != PM_APOLLO_CM) ApolloChutes(mb, tip, model == PM_CM_MAIN);
+        if (model != PM_APOLLO_CM) ApolloChutes(mb, tip, model != PM_CM_DROGUE, model == PM_CM_MAIN_FAIL ? APOLLO_CHUTE_FAILED : -1);
         break;
     }
     case PM_CM_MAIN_CHUTES:
         ApolloChutes(mb, APOLLO_CM_TIP, true);
+        break;
+    case PM_CM_FAILED_CANOPY:
+        ApolloChutes(mb, APOLLO_CM_TIP, true, -1, APOLLO_CHUTE_FAILED);
+        break;
+    case PM_CM_MAIN_CHUTES_FAIL:
+        ApolloChutes(mb, APOLLO_CM_TIP, true, APOLLO_CHUTE_FAILED);
+        ApolloChutes(mb, APOLLO_CM_TIP, true, -1, APOLLO_CHUTE_FAILED, APOLLO_CHUTE_SQUEEZE);
         break;
     case PM_SLS:
     case PM_SLS_CORE:

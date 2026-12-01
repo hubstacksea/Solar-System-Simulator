@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.7 (2026-12-01)
+
+- Apollo 15 splashdown: one of the three main parachutes, after opening normally, collapsed at about 1,825 m (6,000 ft) and the capsule came down on two (NASA's reports; until now all three stayed open to splashdown). No record of the time was found, so it is when this trajectory passes that altitude (295:07:58 after launch). The failed canopy narrows over 2 s and hangs by the bundle of risers (how it collapses and its shape are estimated). The parachutes released at splashdown that fall onto the sea are also two open and one collapsed. The Apollo 15 splashdown image in the README was retaken
+- Trans-Neptunian objects in resonance with Neptune (Neptune's Trojans 1:1, the Plutinos 3:2, 2:1 and 5:2, picked by semi-major axis) now also advance at the resonant mean motion (1, 2/3, 1/2 and 2/5 of Neptune's), as Jupiter's Trojans did in 2.76.6. Thousands of years from today the groups spread around their orbits (the clustering of the Plutinos' resonant angle, as the fullest 30° bin over the mean, fell from 2.3 in 2026 to 1.26 around 3000 BC). Non-resonant objects inside those ranges change their mean motion by less than 1%. `assets/asteroids.bin` was rebuilt from the same data
+- Development: the browser smoke test (`tools/web_smoke.py`) can draw with this computer's GPU when the environment variable `WEB_SMOKE_GPU=1` is set (with the default software renderer, SwiftShader, scenes near the ground such as splashdowns and launches take tens of seconds per frame and cannot be captured). It also prints which WebGL renderer is in use
+
 ## 2.76.6 (2026-12-01)
 
 - Jupiter's Trojans and the Hildas spread evenly around their orbits the further the date was from today (for the Trojans, the share more than 30° from the points 60° ahead of and behind Jupiter was 2% in 2026, 45% in 2100 and 66% in 1600 and 2500). Asteroids advanced at the mean motion from their osculating semi-major axis, but in a resonant group that axis swings with the libration, so each object drifted away from its place relative to Jupiter. The Trojans now advance at Jupiter's mean motion and the Hildas at 3/2 of it, from the epoch of their data (the libration is not modeled). `assets/asteroids.bin` was rebuilt from the same data (only the mean anomalies of these two groups changed)

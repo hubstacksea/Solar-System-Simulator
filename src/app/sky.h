@@ -400,11 +400,18 @@ static AsteroidBelt LoadAsteroids() {
         ab.Q.push_back(EclToRender(-sw * cO - cw * sO * cI, -sw * sO + cw * cO * cI, cw * sI));
         ab.a.push_back((float)(a * AU_KM));
         ab.e.push_back((float)e);
-        // 木星と共鳴している群は共鳴の平均運動で進める（トロヤ群は木星と同じ、ヒルダ群は 3/2 倍）。軌道長半径からの平均運動では、
-        // 元期から数十年で木星との位置の関係が崩れ、群が軌道の上に一様に広がる（秤動は入れない。tools/make_asteroid_assets.py と同じ決まり）
-        const double JUPITER_N = 3034.74612775 / 36525.0 * DEG;   // rad/日
-        bool hilda = p[14] == 0 && a > 3.7 && a < 4.2 && e < 0.3 && inc < 20 * DEG;
-        ab.n.push_back((float)(p[14] == 2 ? JUPITER_N : hilda ? JUPITER_N * 1.5 : 0.01720209895 / std::pow(a, 1.5)));
+        // 木星・海王星と共鳴している群は共鳴の平均運動で進める（木星のトロヤ群は木星と同じ、ヒルダ群は 3/2 倍。海王星のトロヤ群
+        // 1:1・冥王星族 3:2・2:1・5:2 は軌道長半径の範囲で選び、海王星の 1、2/3、1/2、2/5 倍）。軌道長半径からの平均運動では、
+        // 元期から離れるほど惑星との位置の関係が崩れ、群が軌道の上に一様に広がる（秤動は入れない。tools/make_asteroid_assets.py と同じ決まり）
+        const double JUPITER_N = 3034.74612775 / 36525.0 * DEG, NEPTUNE_N = 218.45945325 / 36525.0 * DEG;   // rad/日
+        static const double NEPTUNE_RES[4][3] = {{29.9, 30.4, 1.0}, {39.2, 39.7, 2.0 / 3.0}, {47.4, 48.1, 0.5}, {55.2, 55.6, 0.4}};
+        double mm = 0.01720209895 / std::pow(a, 1.5);
+        if (p[14] == 2) mm = JUPITER_N;
+        else if (p[14] == 0 && a > 3.7 && a < 4.2 && e < 0.3 && inc < 20 * DEG) mm = JUPITER_N * 1.5;   // ヒルダ群
+        else if (p[14] == 3)
+            for (const auto& r : NEPTUNE_RES)
+                if (a > r[0] && a < r[1]) mm = NEPTUNE_N * r[2];
+        ab.n.push_back((float)mm);
         ab.m0.push_back((float)(HalfToFloat(h[4]) * DEG));
         ab.kind.push_back(p[14]);
     }
