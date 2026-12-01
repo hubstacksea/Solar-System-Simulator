@@ -199,13 +199,28 @@ def warp_one(exe, t, tmp):
 
 
 def check_warps(exe, jobs):
+    # 並べて動かすと、まれに 1 つが時間切れになる（同じ天体を 1 つだけ動かすと 10 秒ほどで通る）。時間切れの天体は、
+    # 全部が終わった後に 1 つずつやり直す（2 回目も時間切れなら失敗）
+    def one(t, tmp):
+        try:
+            return warp_one(exe, t, tmp)
+        except subprocess.TimeoutExpired:
+            return t, None, "body %d: timeout" % t
     n = body_count(exe)
-    bad = []
-    with tempfile.TemporaryDirectory() as tmp, concurrent.futures.ThreadPoolExecutor(jobs) as ex:
-        for t, ok, info in ex.map(lambda t: warp_one(exe, t, tmp), range(n)):
+    bad, retry = [], []
+    with tempfile.TemporaryDirectory() as tmp:
+        with concurrent.futures.ThreadPoolExecutor(jobs) as ex:
+            for t, ok, info in ex.map(lambda t: one(t, tmp), range(n)):
+                if ok is None:
+                    retry.append(t)
+                elif not ok:
+                    bad.append(info)
+        for t in retry:
+            t, ok, info = one(t, tmp)
             if not ok:
                 bad.append(info)
-    return not bad, ("%d bodies OK" % n) if not bad else "; ".join(bad[:5])
+    note = " (retried after timeout: %s)" % ", ".join(map(str, retry)) if retry else ""
+    return not bad, ("%d bodies OK" % n if not bad else "; ".join(bad[:5])) + note
 
 
 def png_rows(path):

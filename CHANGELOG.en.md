@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.8 (2026-12-01)
+
+- Small bodies in resonance with Jupiter and Neptune are now picked by the resonant angle at the epoch of their data as well as by semi-major axis (chosen when the data is built and stored in the upper 4 bits of the type; the app only reads it). The angle ranges are where the distribution at the epoch empties outside the group: the Hildas within ±100° of the center (2,831), Neptune's Trojans within ±40° of L4 and L5 (39), the Plutinos within ±120° of 180° (570). Jupiter's Trojans keep JPL's classification (16,419). Non-resonant objects inside the semi-major axis ranges (37 Hildas, 11 Neptune Trojans, 28 Plutinos) went back to the mean motion from their semi-major axis
+- The 2:1 and 5:2 groups with Neptune treated as resonant in 2.76.7 (314 objects) show no bias in the resonant angle at the epoch beyond chance, so resonant members cannot be picked out; they went back to the mean motion from their semi-major axis. `assets/asteroids.bin` was rebuilt from the same data
+- Development: in `tools/run_checks.py`, a body whose warp run occasionally times out while running in parallel is now retried alone after the others finish (a second timeout fails; the retried bodies are listed in the result)
+
 ## 2.76.7 (2026-12-01)
 
 - Apollo 15 splashdown: one of the three main parachutes, after opening normally, collapsed at about 1,825 m (6,000 ft) and the capsule came down on two (NASA's reports; until now all three stayed open to splashdown). No record of the time was found, so it is when this trajectory passes that altitude (295:07:58 after launch). The failed canopy narrows over 2 s and hangs by the bundle of risers (how it collapses and its shape are estimated). The parachutes released at splashdown that fall onto the sea are also two open and one collapsed. The Apollo 15 splashdown image in the README was retaken

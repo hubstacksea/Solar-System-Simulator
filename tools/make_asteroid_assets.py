@@ -14,12 +14,14 @@
   uint32 個数
   1 個あたり 15 バイト: float32 軌道長半径 [AU],
                        float16 離心率, 軌道傾斜角, 昇交点黄経, 近日点引数, J2000 での平均近点角 [deg],
-                       uint8 種類（0: 小惑星帯, 1: 地球近傍, 2: トロヤ群, 3: ケンタウルス族・太陽系外縁天体）
+                       uint8 種類（下位 4 ビット。0: 小惑星帯, 1: 地球近傍, 2: トロヤ群, 3: ケンタウルス族・太陽系外縁天体）と
+                             共鳴（上位 4 ビット。0: なし, 1〜4: RESONANCES の番号 + 1）
 （平均近点角は元期から 2 体問題の平均運動で J2000 へ戻した値。描画は目安なので精度は 0.1° 程度で足りる。
- 木星・海王星と共鳴している群は、軌道長半径からの平均運動ではなく共鳴の平均運動で戻す: 木星のトロヤ群は木星と同じ、
- ヒルダ群（小惑星帯の 3.7〜4.2 AU・離心率 0.3 未満・傾斜角 20° 未満）は木星の 3/2 倍、太陽系外縁天体のうち軌道長半径が
- NEPTUNE_RES の範囲のもの（海王星のトロヤ群 1:1、冥王星族 3:2、2:1、5:2）は海王星の 1、2/3、1/2、2/5 倍。
- src/app/sky.h の LoadAsteroids と同じ決まり）
+ 木星・海王星と共鳴している天体は、軌道長半径からの平均運動ではなく共鳴の平均運動（惑星の平均運動の比の倍）で戻し、
+ アプリもその平均運動で進める（src/app/sky.h の LoadAsteroids。比の表は同じ）。軌道長半径（接触軌道要素。秤動で揺れる）
+ からの平均運動では、元期から離れるほど惑星との位置の関係が崩れ、群が軌道の上に一様に広がってしまう。
+ 共鳴している天体は、軌道長半径の範囲と、元期の共鳴角が秤動の範囲にあることで選ぶ（木星のトロヤ群は SBDB の分類のまま）。
+ 共鳴角の範囲は、元期の共鳴角の分布で群の外がほぼ空になる所。2:1・5:2 など、分布に偏りが見えない共鳴は入れない）
 
 使い方: python3 tools/make_asteroid_assets.py <作業ディレクトリ> [出力先=assets]
 必要なもの: NumPy（ダウンロード 約 20 MB）
@@ -36,10 +38,17 @@ UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-S
 API = "https://ssd-api.jpl.nasa.gov/sbdb_query.api"
 J2000 = 2451545.0
 GAUSS = 0.01720209895  # rad/日（太陽の重力定数の平方根）
-JUPITER_N = 3034.74612775 / 36525.0  # 木星の平均運動 deg/日（JPL の惑星の近似軌道要素の平均黄経の変化率）
-NEPTUNE_N = 218.45945325 / 36525.0   # 海王星の平均運動 deg/日（同じ）
-# 海王星と共鳴している太陽系外縁天体: 軌道長半径の範囲 AU と、海王星の平均運動に掛ける比
-NEPTUNE_RES = [(29.9, 30.4, 1.0), (39.2, 39.7, 2.0 / 3.0), (47.4, 48.1, 0.5), (55.2, 55.6, 0.4)]
+# 木星・海王星の平均黄経 L0 + L1 T（deg、T は J2000 からのユリウス世紀。JPL の惑星の近似軌道要素）
+JUPITER_L = (34.39644, 3034.74612775)
+NEPTUNE_L = (-55.12002969, 218.45945325)
+# 共鳴: 惑星, p, q（天体の平均運動は惑星の q/p 倍。共鳴角 p λ − q λP − (p − q) ϖ。木星の内側のヒルダ群は q > p）,
+#       種類, 軌道長半径の範囲 AU, 共鳴角の秤動の中心 deg（複数可）と半幅 deg（None は範囲で選ばない）
+RESONANCES = [
+    (JUPITER_L, 1, 1, 2, None, None, None),                   # 木星のトロヤ群（SBDB の TJN）
+    (JUPITER_L, 2, 3, 0, (3.7, 4.2), (0.0,), 100),            # ヒルダ群（離心率 0.3 未満・傾斜角 20° 未満も）
+    (NEPTUNE_L, 1, 1, 3, (29.9, 30.4), (60.0, 300.0), 40),    # 海王星のトロヤ群（L4・L5）
+    (NEPTUNE_L, 3, 2, 3, (39.2, 39.7), (180.0,), 120),        # 冥王星族
+]
 # 名前, 条件, 種類
 GROUPS = [
     ("mba", {"sb-class": "MBA", "sb-cdata": '{"AND":["H|LT|15"]}'}, 0),
@@ -79,17 +88,27 @@ def main():
                                       ("m", "<f2"), ("k", "u1")])
         rec["a"], rec["e"], rec["i"], rec["om"], rec["w"], rec["k"] = a[:, 0], a[:, 1], a[:, 2], a[:, 3], a[:, 4], kind
         n = np.degrees(GAUSS / a[:, 0] ** 1.5)  # deg/日
-        # 共鳴の群: 軌道長半径（接触軌道要素。秤動で 0.1 AU ほど揺れる）からの平均運動では、元期から数十年で木星との
-        # 位置の関係が崩れ、群が軌道の上に一様に広がってしまう。どの群かは、アプリと同じく書き出した値で決める
-        if kind == 2:
-            n[:] = JUPITER_N
-        elif kind == 0:
-            ra, re, ri = rec["a"].astype(np.float64), rec["e"].astype(np.float64), rec["i"].astype(np.float64)
-            n[(ra > 3.7) & (ra < 4.2) & (re < 0.3) & (ri < 20)] = JUPITER_N * 1.5
-        elif kind == 3:
-            ra = rec["a"].astype(np.float64)
-            for lo, hi, k in NEPTUNE_RES:
-                n[(ra > lo) & (ra < hi)] = NEPTUNE_N * k
+        # 共鳴: 書き出した軌道長半径・離心率・傾斜角（アプリと同じ値）と、元期の共鳴角で選ぶ
+        ra, re, ri = rec["a"].astype(np.float64), rec["e"].astype(np.float64), rec["i"].astype(np.float64)
+        pom = a[:, 3] + a[:, 4]
+        lam = pom + a[:, 5]
+        for k, (pl, p, q, kd, arange, centers, half) in enumerate(RESONANCES):
+            if kd != kind:
+                continue
+            sel = np.ones(len(a), bool)
+            if arange:
+                sel &= (ra > arange[0]) & (ra < arange[1])
+            if k == 1:
+                sel &= (re < 0.3) & (ri < 20)
+            if centers:
+                lp = pl[0] + pl[1] * (a[:, 6] - J2000) / 36525.0
+                sig = (p * lam - q * lp - (p - q) * pom) % 360.0
+                near = np.zeros(len(a), bool)
+                for c in centers:
+                    near |= np.abs((sig - c + 180.0) % 360.0 - 180.0) < half
+                sel &= near
+            n[sel] = pl[1] / 36525.0 * q / p
+            rec["k"][sel] = kind | ((k + 1) << 4)
         rec["m"] = (a[:, 5] - n * (a[:, 6] - J2000)) % 360.0
         parts.append(rec)
         print("%-12s %6d" % (name, len(a)))
