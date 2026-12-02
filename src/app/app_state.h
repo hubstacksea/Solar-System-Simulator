@@ -83,7 +83,7 @@ struct App {
     double mapRange = 0;                  // 全体図の半径 km（0: 中心に合わせて自動）
     bool mapStars = false;                // 全体図: 太陽のまわりの恒星の図（太陽中心から縮小し切ると）
     bool mapWasCaptured = false;          // 全体図を開く前にマウスを捕捉していたか
-    bool timeReverse = false;             // 時間を逆に進める（全体図を開いている間だけ）
+    int timeSign = 1;                     // 天体の時刻の進む向き（1: 順、0: 止める、-1: 逆）。倍率の大きさは timeIdx
     bool showInfo = false;                // ターゲットの天体の情報（I キー）
     bool searchOpen = false;              // 天体の検索（/ キー）
     std::string searchText;               // 入力中の文字（UTF-8）
@@ -220,6 +220,19 @@ static const double TIME_SCALES[] = {1, 10, 60, 600, 3600, 86400, 864000, 864000
 static const char* TIME_SCALE_NAMES[] = {"x1", "x10", "x60 (1min/s)", "x600 (10min/s)", "x3600 (1h/s)",
                                          "x86400 (1d/s)", "x864000 (10d/s)", "x8.64M (100d/s)", "x31.6M (1y/s)"};
 static const int TIME_SCALE_COUNT = sizeof(TIME_SCALES) / sizeof(TIME_SCALES[0]);
+
+// 時間の倍率の段: x1 が 1、x0（天体の時刻を止める）が 0、逆に進める -x1 が -1、…
+static int TimeLevel(const App& app) { return app.timeSign == 0 ? 0 : app.timeSign * (app.timeIdx + 1); }
+static void SetTimeLevel(App& app, int level) {
+    level = std::max(-TIME_SCALE_COUNT, std::min(TIME_SCALE_COUNT, level));
+    app.timeSign = level > 0 ? 1 : level < 0 ? -1 : 0;
+    app.timeIdx = level == 0 ? 0 : std::abs(level) - 1;
+}
+// 自機の加速・移動の倍率: 逆に進める時も同じ大きさ、x0 では x1
+static double ShipTimeScale(const App& app) { return app.timeSign == 0 ? 1.0 : TIME_SCALES[app.timeIdx]; }
+static std::string TimeScaleName(const App& app) {
+    return app.timeSign == 0 ? "x0" : std::string(app.timeSign < 0 ? "-" : "") + TIME_SCALE_NAMES[app.timeIdx];
+}
 
 static V3 ShipWorld(const App& app) { return app.B[app.ship.ref].pos + app.ship.local; }
 static void SetShipWorld(App& app, V3 w) { app.ship.local = w - app.B[app.ship.ref].pos; }

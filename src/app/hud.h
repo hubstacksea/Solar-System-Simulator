@@ -1594,7 +1594,7 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
     if (bi == app.ship.ref && !HeldByGround(app, bi)) {
         const Ship& s = app.ship;
         double rp = d.rotPeriod == 0 ? d.moonPeriod : d.rotPeriod, w = 2 * PI / (rp * 86400), gm = G_KM * d.mass;
-        if (app.timeReverse) w = -w;   // 逆再生では天体だけ逆に回る
+        w *= app.timeSign;   // 逆に進める時は天体だけ逆に回り、x0 では回らない
         double sl0 = std::sin(ctr[0]), cl0 = std::cos(ctr[0]), t = 0;
         V3 p = s.local, v = app.physics ? s.vel : ShipFwd(s) * s.speed;
         Vector2 last = m;
@@ -1687,9 +1687,14 @@ static void DrawHUD(App& app) {
         snprintf(b + n, sizeof b - n, "   (%s: %s)", T(UI_SKY_EPOCH_SHORT), SkyEpochText().c_str());
     }
     Txt(b, x, y, fs, g_skyEpochYears != 0 ? Color{255, 210, 140, 255} : Color{200, 220, 240, 255}); y += lh;
-    std::string ts = app.paused ? T(UI_PAUSED) : (app.timeIdx == 0 ? std::string("x1 (") + T(UI_REALTIME) + ")" : TIME_SCALE_NAMES[app.timeIdx]);
+    int level = TimeLevel(app);
+    std::string ts = app.paused ? T(UI_PAUSED)
+                     : level == 1 ? std::string("x1 (") + T(UI_REALTIME) + ")"
+                     : level == 0 ? std::string("x0 (") + T(UI_TIME_FROZEN) + ")"
+                     : TimeScaleName(app);
     snprintf(b, sizeof b, "%s %s", T(UI_TSCALE), ts.c_str());
-    Txt(b, x, y, fs, app.paused ? Color{255, 160, 80, 255} : (app.timeIdx == 0 ? Color{140, 230, 160, 255} : Color{255, 210, 120, 255}));
+    Txt(b, x, y, fs, app.paused ? Color{255, 160, 80, 255} : level == 1 ? Color{140, 230, 160, 255} : level == 0 ? Color{150, 200, 255, 255}
+                     : level < 0 ? Color{255, 190, 140, 255} : Color{255, 210, 120, 255});
     if (app.physics && Massive(app.B[s.ref])) {
         // 重力モード: 基準天体のまわりの軌道（パネルの下に）
         double peri, apo, period;
@@ -1707,7 +1712,7 @@ static void DrawHUD(App& app) {
     const Body& tb = app.B[app.target];
     double tdist = std::max(0.0, SurfaceDist(tb, sw));
     float pw = 380, px = c.W - pw - 6;
-    double scale = TIME_SCALES[app.timeIdx];
+    double scale = ShipTimeScale(app);
     // 時間倍率をかけている時は、実際に待つ時間も併記
     auto eta = [&](double simSec) {
         std::string r = FmtDuration(simSec);

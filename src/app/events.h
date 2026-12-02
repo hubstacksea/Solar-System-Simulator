@@ -1320,7 +1320,7 @@ static void GoTourStop(App& app, int i) {
     app.tourIdx = i;
     app.tourTime = 0;
     app.paused = false;
-    app.timeIdx = 0;
+    SetTimeLevel(app, 1);
     const AstroEvent& ev = app.tourEvents[i];
     StartWarp(app, EventBody(ev), false);
     app.events.assign(1, ev);   // ワープの瞬間に ApplyEvent で使う

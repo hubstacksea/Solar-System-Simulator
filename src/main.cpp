@@ -573,7 +573,9 @@ int main(int argc, char** argv) {
     // 初期状態: PC 時刻の天体配置、地球の昼側上空から地球を見る
     app.tDays = NowDaysSinceJ2000() + opt.hours / 24.0;
     for (int i = 0; i < TIME_SCALE_COUNT; i++)
-        if (TIME_SCALES[i] <= opt.timeScale) app.timeIdx = i;
+        if (TIME_SCALES[i] <= std::fabs(opt.timeScale)) app.timeIdx = i;
+    app.timeSign = opt.timeScale > 0 ? 1 : opt.timeScale < 0 ? -1 : 0;
+    if (app.timeSign == 0) app.timeIdx = 0;
     UpdateBodies(app.B, app.tDays);
     {
         const Body& earth = app.B[B_EARTH];
@@ -751,7 +753,9 @@ int main(int argc, char** argv) {
                 if (app.toastTime <= 0) Toast(app, T(UI_PHYS_SLOW));
             }
         }
-        app.tDays += (app.timeReverse ? -simDt : simDt) / 86400.0;   // 逆再生は天体の時刻だけ（自機はそのまま進む）
+        // 天体の時刻: 逆に進める時は逆へ、x0 では止める（自機は SimDt のとおり前へ進む）。探査機の旅はいつも順に
+        double bodyDt = app.voyageOn ? simDt : simDt * app.timeSign;
+        app.tDays += bodyDt / 86400.0;
         if (!InDateRange(app.tDays)) {   // 惑星の位置を計算できる範囲の端で止める
             double lo = JdnFromDate(DATE_YEAR_MIN, 1, 1) - 2451545.5, hi = JdnFromDate(DATE_YEAR_MAX + 1, 1, 1) - 2451545.5 - 1.0 / 86400;
             app.tDays = std::max(lo, std::min(hi, app.tDays));
@@ -767,7 +771,7 @@ int main(int argc, char** argv) {
         ApolloTdeShiftBodies(app);
         ApolloDockPort(app);
         CoRotateWithGround(app, spinRef, frame0);
-        UpdateMeteors(app, dt, simDt);
+        UpdateMeteors(app, dt, std::fabs(bodyDt));
         UpdateShip(app, simDt);
         UpdateVoyage(app, dt);
         UpdateRelativityView(app, dt);

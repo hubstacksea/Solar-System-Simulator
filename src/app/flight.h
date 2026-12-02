@@ -183,8 +183,8 @@ static void TouchToPad(App& app, PadState& pad) {
     }
 }
 
-// 自機の加速・移動に使う経過時間（時間倍率を反映、停止中は 0）
-static double SimDt(const App& app, double dt) { return app.paused ? 0.0 : dt * (app.voyageOn ? app.voyRate : TIME_SCALES[app.timeIdx]); }
+// 自機の加速・移動に使う経過時間（時間倍率の大きさを反映、x0 では実時間、停止中は 0）
+static double SimDt(const App& app, double dt) { return app.paused ? 0.0 : dt * (app.voyageOn ? app.voyRate : ShipTimeScale(app)); }
 
 // ゲームパッドで案内・設定・イベント一覧・日時指定・操作説明を操作する。ボタンを使ったら true
 static bool PadMenus(App& app, const PadState& pad) {
@@ -525,12 +525,13 @@ static void HandleInput(App& app, double dt) {
     if (IsKeyPressed(KEY_F11)) ChangeSetting(app, SET_FULLSCREEN, 1, false);
 
     // 時間
-    if (IsKeyPressed(KEY_RIGHT_BRACKET) || pad.timeUp) app.timeIdx = std::min(TIME_SCALE_COUNT - 1, app.timeIdx + 1);
-    if (IsKeyPressed(KEY_LEFT_BRACKET) || pad.timeDown) app.timeIdx = std::max(0, app.timeIdx - 1);
+    // x1 の下は x0（天体の時刻を止める）、その下は逆に進める -x1, -x10, …
+    if (IsKeyPressed(KEY_RIGHT_BRACKET) || pad.timeUp) SetTimeLevel(app, TimeLevel(app) + 1);
+    if (IsKeyPressed(KEY_LEFT_BRACKET) || pad.timeDown) SetTimeLevel(app, TimeLevel(app) - 1);
     if (IsKeyPressed(KEY_P)) app.paused = !app.paused;
     if (IsKeyPressed(KEY_BACKSPACE)) {
         app.tDays = NowDaysSinceJ2000();
-        app.timeIdx = 0;
+        SetTimeLevel(app, 1);
         app.paused = false;
         Toast(app, T(UI_TIME_RESET));
     }
@@ -603,7 +604,7 @@ static void UpdateAutopilot(App& app, double dt) {
 
     // エンジン自動選択: 時間倍率込みで実時間 約 60 秒以内に着く最も遅いエンジン
     if (app.apAutoEngine) {
-        double budget = 60.0 * (app.paused ? 1.0 : TIME_SCALES[app.timeIdx]);
+        double budget = 60.0 * (app.paused ? 1.0 : ShipTimeScale(app));
         int pick = ENGINE_COUNT - 1;
         for (int i = 0; i < ENGINE_COUNT; i++)
             if (remain / (ENGINES[i].vmax / 1000.0) <= budget) { pick = i; break; }

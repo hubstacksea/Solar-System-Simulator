@@ -688,10 +688,10 @@ static Rectangle MapButtonRect(const Cam& c, int i) {
 }
 
 static void MapTimeButton(App& app, int i) {
-    if (i == 4) app.timeIdx = std::max(0, app.timeIdx - 1);
-    if (i == 5) app.timeIdx = std::min(TIME_SCALE_COUNT - 1, app.timeIdx + 1);
+    if (i == 4) SetTimeLevel(app, TimeLevel(app) - 1);
+    if (i == 5) SetTimeLevel(app, TimeLevel(app) + 1);
     if (i == 6) app.paused = !app.paused;
-    if (i == 7) app.timeReverse = !app.timeReverse;
+    if (i == 7) SetTimeLevel(app, TimeLevel(app) == 0 ? -1 : -TimeLevel(app));   // 逆再生: 向きを反転（x0 からは -x1）
 }
 
 static void MapZoom(App& app, double factor) {
@@ -739,7 +739,6 @@ static void OpenMap(App& app) {
 
 static void CloseMap(App& app) {
     app.mapOpen = false;
-    app.timeReverse = false;
     if (app.mapWasCaptured && !app.touchUI) {
         app.mouseCaptured = true;
         DisableCursor();
@@ -922,14 +921,14 @@ static void DrawMap(const App& app) {
     else snprintf(rs, sizeof rs, "%s", FmtDist(v.range).c_str());
     snprintf(b, sizeof b, v.stars ? T(UI_MAP_STARS_NOTE) : T(UI_MAP_NOTE), rs);
     Txt(b, 20, 44, 14, {160, 190, 225, 255});
-    std::string ts = app.paused ? T(UI_PAUSED) : TIME_SCALE_NAMES[app.timeIdx];
-    if (app.timeReverse && !app.paused) ts = std::string(T(UI_MAP_REV)) + " " + ts;
+    std::string ts = app.paused ? T(UI_PAUSED) : TimeScaleName(app);
+    if (app.timeSign == 0 && !app.paused) ts += std::string(" (") + T(UI_TIME_FROZEN) + ")";
     snprintf(b, sizeof b, "%s %s    %s %s", T(UI_DATE), FmtDate(app.tDays).c_str(), T(UI_TSCALE), ts.c_str());
-    Txt(b, 20, 66, 14, app.timeReverse ? Color{255, 190, 140, 255} : Color{160, 190, 225, 255});
+    Txt(b, 20, 66, 14, app.timeSign < 0 ? Color{255, 190, 140, 255} : Color{160, 190, 225, 255});
     const char* btn[MAP_BUTTONS] = {T(UI_MAP_CLOSE), "+", "-", T(UI_MAP_CENTER), "<<", ">>", app.paused ? ">" : "||", "<-"};
     for (int i = 0; i < MAP_BUTTONS; i++) {
         Rectangle r = MapButtonRect(c, i);
-        bool on = (i == 6 && app.paused) || (i == 7 && app.timeReverse);
+        bool on = (i == 6 && app.paused) || (i == 7 && app.timeSign < 0);
         DrawRectangleRounded(r, 0.3f, 6, on ? Color{70, 110, 170, 230} : Color{20, 40, 70, 220});
         DrawRectangleRoundedLinesEx(r, 0.3f, 6, 1.0f, {90, 130, 180, 200});
         float fs = i == 1 || i == 2 ? 20.0f : i >= 4 ? 16.0f : 15.0f;

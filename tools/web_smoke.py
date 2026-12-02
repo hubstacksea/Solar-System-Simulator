@@ -49,7 +49,7 @@ LOG_TIMEOUT = 240           # log: の操作で待つ最長の秒数
 KEYS = {"Enter": ("Enter", "Enter", 13, "\r"), "BracketRight": ("]", "BracketRight", 221, "]"),
         "BracketLeft": ("[", "BracketLeft", 219, "["), "KeyP": ("p", "KeyP", 80, "p"), "F3": ("F3", "F3", 114, ""),
         "Escape": ("Escape", "Escape", 27, ""), "ArrowLeft": ("ArrowLeft", "ArrowLeft", 37, ""),
-        "ArrowRight": ("ArrowRight", "ArrowRight", 39, "")}
+        "ArrowRight": ("ArrowRight", "ArrowRight", 39, ""), "KeyR": ("r", "KeyR", 82, "r")}
 
 
 class WebSocket:

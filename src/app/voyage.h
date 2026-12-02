@@ -1004,7 +1004,7 @@ static void StopVoyage(App& app) {
     app.voyageOn = false;
     app.apolloMission = -1;
     app.cockpit = app.voySavedCockpit;
-    app.timeIdx = 0;
+    SetTimeLevel(app, 1);
     app.paused = false;
     app.eventZoom = false;
     if (app.voySavedPhysics) SetPhysics(app, true);
@@ -1070,7 +1070,7 @@ static bool StartVoyage(App& app, int i, int leg, int scene, double t) {
     app.voyLookYaw = app.voyLookPitch = app.voyLookHold = 0;
     app.cockpit = true;       // 自機は描かない
     app.paused = false;
-    app.timeIdx = 0;
+    SetTimeLevel(app, 1);
     app.eventZoom = false;
     app.frameLock = false;
     app.target = i;
@@ -1132,7 +1132,7 @@ static bool StartApollo(App& app, int mission, int scene, double t) {
     app.voyLookYaw = app.voyLookPitch = app.voyLookHold = 0;
     app.cockpit = true;
     app.paused = false;
-    app.timeIdx = 0;
+    SetTimeLevel(app, 1);
     app.eventZoom = false;
     app.frameLock = false;
     app.target = csm;

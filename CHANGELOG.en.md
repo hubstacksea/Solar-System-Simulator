@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.11 (2026-12-02)
+
+- The time scale now has x0 and negative values: with `[` / `]` (D-pad up/down, << >> in the map), below x1 comes x0 (the bodies' clock stops; the ship moves as at x1; separate from pausing with P), and below that -x1 to -x31.6M (the bodies' clock runs backwards; the ship's acceleration and movement, the autopilot's engine choice and the real waiting time match the same positive scale). The display shows "x0 (time stopped)", "-x60 (1min/s)" and so on. Probe voyages still always run forwards
+- R / <- (reverse) in the system map now flips the time scale between positive and negative (from x0 it goes to -x1), and time keeps running backwards after the map is closed (closing it used to cancel reverse). The map shows "-x10" instead of "reverse x10"
+- Share links now carry the direction of time (`&td=-1` for negative, `&td=0` for x0; links without it work as before). The `--timescale` option also accepts negative values and 0
+- The help screen (H) now says the time scale includes x0 and reverse, and P is described as "pause"
+- Development: `tools/web_smoke.py` can press the R key
+
 ## 2.76.10 (2026-12-02)
 
 - The description GitHub shows first is now in English: the English README is now `README.md` and the Japanese one `README.ja.md` (previously `README.md` was Japanese and `README.en.md` English). The packages also carry `README.md` and `README.ja.md`

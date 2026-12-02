@@ -14,6 +14,7 @@
     X(ALT, "高度", "Alt")                                                                    \
     X(DATE, "日時", "Date")                                                                  \
     X(TSCALE, "時間倍率", "Time")                                                            \
+    X(TIME_FROZEN, "時間停止", "time stopped")                                               \
     X(REALTIME, "実時間", "real-time")                                                       \
     X(PAUSED, "停止中", "PAUSED")                                                            \
     X(TARGET, "ターゲット", "Target")                                                        \
@@ -59,7 +60,7 @@
     X(HELP7, "G : ターゲットへワープ    Shift+G : 地表付近へワープ    Shift+F : 基準系を自機に固定", "G : warp to target    Shift+G : warp to surface    Shift+F : fix the frame to the ship") \
     X(HELP8, "右クリック(押している間) : ズーム    B : 現在地をブックマーク    N : ブックマークへワープ", "Right mouse (hold) : zoom    B : bookmark this spot    N : warp to next bookmark") \
     X(HELP9, "V : 視点切替    O : 軌道表示    L : 衛星マーカー    C : 星座    Y : 日時指定    K : イベント一覧    U : 自動ツアー", "V : view    O : orbits    L : moon markers    C : constellations    Y : set date    K : events    U : guided tour") \
-    X(HELP10, "[ / ] : 時間倍率    P : 時間停止    Backspace : 現在時刻に同期    Z : 写真モード    R : 重力モード", "[ / ] : time scale    P : pause    Backspace : sync to now    Z : photo mode    R : gravity mode") \
+    X(HELP10, "[ / ] : 時間倍率（x0・逆も）    P : 停止    Backspace : 現在時刻に同期    Z : 写真モード    R : 重力モード", "[ / ] : time scale (also x0, reverse)    P : pause    Backspace : sync to now    Z : photo mode    R : gravity mode") \
     X(HELP11, "I : 天体の情報    M : 効果音    Shift+M : 音楽    F11 : フルスクリーン    F12 : スクリーンショット", "I : body info    M : sound    Shift+M : music    F11 : fullscreen    F12 : screenshot") \
     X(HELP12, "Esc : マウス解放/捕捉    J : 言語    F2 : 共有リンク    F3 : 全体図    / , F4 : 検索    F9 : 画質    F10 : 設定    Ctrl+Q : 終了", "Esc : release/capture mouse    J : language    F2 : share link    F3 : map    / , F4 : search    F9 : quality    F10 : settings    Ctrl+Q : quit") \
     X(HELP13, "[パッド] 左スティック : 機首    右スティック左右 / LB・RB : ロール    RT / LT : 加速 / 減速", "[Pad] L-stick : pitch/yaw    R-stick X / LB・RB : roll    RT / LT : throttle / brake") \
@@ -375,7 +376,6 @@
     X(MAP_STARS_NOTE, "黄道の北から斜めに見た図。縦の線は黄道面からの高さ。半径 %s（拡大で太陽中心の図へ）", "Seen obliquely from ecliptic north; the stems show the height above the ecliptic. Radius %s (zoom in for the Solar System)") \
     X(MAP_KEYS, "クリック/タップ: ターゲット（もう一度でワープ）   Enter/G: ワープ   Shift: 地表へ   Tab: 次のターゲット   ↑↓/ホイール: 拡大縮小（縮小し切ると近くの恒星）   Space: 中心の切替   ←→: 時間の速さ   P: 停止   R: 逆再生   Esc/F3: 閉じる", "Click/tap: target (again: warp)   Enter/G: warp   Shift: to surface   Tab: next target   Up/Down/wheel: zoom (all the way out: nearby stars)   Space: switch center   Left/Right: time speed   P: pause   R: reverse   Esc/F3: close") \
     X(MAP_PAD, "[パッド] 十字左右: ターゲット   十字上下: 拡大縮小   A/Y: ワープ   X: 中心の切替   B / LB+RB: 閉じる", "[Pad] D-pad L/R: target   D-pad U/D: zoom   A/Y: warp   X: switch center   B / LB+RB: close") \
-    X(MAP_REV, "逆再生", "reverse") \
     X(MAP_SHIP, "自機", "You") \
     X(MAP_CLOSE, "閉じる", "Close") \
     X(MAP_CENTER, "中心の切替", "Center") \

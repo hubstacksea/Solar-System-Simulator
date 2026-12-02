@@ -160,8 +160,8 @@ static std::string ShareQuery(const App& app) {
     char at[400];
     snprintf(at, sizeof at, "%s,%.3f,%.3f,%.3f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f", b.d.en, p.x, p.y, p.z, f.x, f.y, f.z, u.x, u.y, u.z);
     char q[700];
-    snprintf(q, sizeof q, "?t=%.6f&at=%s&tg=%s&ts=%d%s", app.tDays, UrlEncode(at).c_str(), UrlEncode(app.B[app.target].d.en).c_str(),
-             app.timeIdx, app.paused ? "&p=1" : "");
+    snprintf(q, sizeof q, "?t=%.6f&at=%s&tg=%s&ts=%d%s%s", app.tDays, UrlEncode(at).c_str(), UrlEncode(app.B[app.target].d.en).c_str(),
+             app.timeIdx, app.timeSign == 1 ? "" : app.timeSign < 0 ? "&td=-1" : "&td=0", app.paused ? "&p=1" : "");
     if (app.eventZoom) {   // ズームした視野（ガリレオの見た木星、小惑星への接近など）
         size_t n = strlen(q);
         snprintf(q + n, sizeof q - n, "&fov=%.4g", app.eventZoomFov);
@@ -271,6 +271,8 @@ static bool ApplyShareQuery(App& app, std::string q, UiId msgId = UI_SHARE_OPENE
         }
     }
     if (kv.count("ts")) app.timeIdx = std::max(0, std::min(TIME_SCALE_COUNT - 1, atoi(kv["ts"].c_str())));
+    app.timeSign = kv.count("td") ? std::max(-1, std::min(1, atoi(kv["td"].c_str()))) : 1;   // 時刻の進む向き（-1: 逆、0: 止める）
+    if (app.timeSign == 0) app.timeIdx = 0;
     app.paused = kv["p"] == "1";
     Bookmark bm;
     if (kv.count("at") && ParseBookmark(app, kv["at"], &bm) && app.B[bm.body].active) {
