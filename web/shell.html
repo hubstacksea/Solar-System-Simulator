@@ -53,13 +53,17 @@
 <div id="credit">Solar System Voyager — (c) 2026 hubstacksea — MIT License —
   <a href="https://github.com/hubstacksea/Solar-System-Simulator">github.com/hubstacksea/Solar-System-Simulator</a></div>
 <script>
-  // URL の lang=en / ja（言語の指定）に読み込み中の表示も合わせる。
+  // 読み込み中の表示もアプリと同じ言語にする: URL の lang=en / ja > 保存された設定 > ブラウザの言語（日本語以外は英語）。
   // 圧縮で関数の囲みが外されるので、変数は index.js の名前（lang など）とぶつからない名前に
-  const shellLang = new URLSearchParams(location.search).get('lang');
-  if (shellLang === 'en' || shellLang === 'ja') {
-    document.documentElement.lang = shellLang;
-    document.getElementById('msg').textContent = shellLang === 'en' ? 'Loading…' : '読み込み中…';
+  let shellLang = new URLSearchParams(location.search).get('lang');
+  if (shellLang !== 'en' && shellLang !== 'ja') {
+    let shellCfg = null;
+    try { shellCfg = (localStorage.getItem('solar_voyager.cfg') || '').match(/^lang=(ja|en)$/m); } catch (e) {}
+    const shellNav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    shellLang = shellCfg ? shellCfg[1] : /^ja(-|$)/i.test(shellNav) ? 'ja' : 'en';
   }
+  document.documentElement.lang = shellLang;
+  document.getElementById('msg').textContent = shellLang === 'en' ? 'Loading…' : '読み込み中…';
   // マウスを捕まえる要求（ポインタロック）をブラウザが断ると、断りの Promise を誰も受け取らず、ページの例外になる
   // （ロックを外した直後の要求・ヘッドレスの Chrome など）。断られても、もう一度クリックすれば捕まえられるので、断りは捨てる
   const shellCanvas = document.getElementById('canvas');

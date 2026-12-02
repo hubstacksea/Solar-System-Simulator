@@ -63,6 +63,11 @@ EM_JS(char*, WebLoadConfig, (), {
 EM_JS(void, WebSaveConfig, (const char* s), {
     try { localStorage.setItem("solar_voyager.cfg", UTF8ToString(s)); } catch (e) {}
 });
+// ブラウザの言語設定の先頭が日本語か
+EM_JS(int, WebPrefersJapanese, (), {
+    var l = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+    return /^ja(-|$)/i.test(l) ? 1 : 0;
+});
 EM_JS(int, WebCoarsePointer, (), { return (window.matchMedia && matchMedia("(pointer: coarse)").matches) ? 1 : 0; });
 // 描画の画素数とページの大きさ (CSS px) の比。縦が 720 未満のページは縦 720 相当で描いて縮め、高解像度の画面
 // (devicePixelRatio > 1) ではその倍率で細かく描く（縦 1440 画素まで）
@@ -400,9 +405,15 @@ int main(int argc, char** argv) {
     g_jpFont = fontload::LoadJapaneseFont(allText, 36, &g_font);
     LoadStep(0.07);
     if (!g_jpFont) g_font = GetFontDefault();
-    // 言語: 起動オプション > 保存された設定 > 日本語（フォントがあれば）。共有リンクの lang= は後で
+    // 言語: 起動オプション > 保存された設定 > OS（ブラウザ版はブラウザ）の言語が日本語なら日本語、ほかは英語。
+    // 日本語はフォントがある時だけ。共有リンクの lang= は後で
     std::string lang = opt.lang ? opt.lang : GetSetting("lang");
-    SetLanguage(lang != "en");
+#if defined(__EMSCRIPTEN__)
+    bool osJp = WebPrefersJapanese();
+#else
+    bool osJp = OsPrefersJapanese();
+#endif
+    SetLanguage(lang.empty() ? osJp : lang != "en");
     // 画質: 起動オプション > 保存された設定 > 高
     std::string q = GetSetting("quality");
     if (!q.empty()) app.quality = std::max(0, std::min(2, atoi(q.c_str())));
@@ -594,7 +605,7 @@ int main(int argc, char** argv) {
         if (share.empty()) share = q;
         free(q);
 #endif
-        // 言語: 起動オプション > URL の lang=ja / en > 保存された設定 > 日本語。URL の指定は保存しない
+        // 言語: 起動オプション > URL の lang=ja / en > 保存された設定 > OS・ブラウザの言語。URL の指定は保存しない
         std::string urlLang = ParseQuery(share)["lang"];
         if (!opt.lang && (urlLang == "ja" || urlLang == "en")) SetLanguage(urlLang == "ja");
         // lang だけのリンクなど、場面の項目が無い時は前回の続きから

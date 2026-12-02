@@ -11,7 +11,29 @@
 #include <windows.h>
 #include <shlobj.h>
 #include <direct.h>
+#elif defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
+bool OsPrefersJapanese() {
+    for (const char* key : {"LC_ALL", "LC_MESSAGES", "LANG"})
+        if (const char* v = getenv(key); v && *v) return strncmp(v, "ja", 2) == 0;
+#if defined(_WIN32)
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_JAPANESE;
+#elif defined(__APPLE__)
+    bool jp = false;
+    if (CFArrayRef langs = CFLocaleCopyPreferredLanguages()) {
+        if (CFArrayGetCount(langs) > 0)
+            jp = CFStringHasPrefix((CFStringRef)CFArrayGetValueAtIndex(langs, 0), CFSTR("ja"));
+        CFRelease(langs);
+    }
+    return jp;
+#else
+    return false;
+#endif
+}
+
+#ifdef _WIN32
 std::string ScreenshotDir() {
     PWSTR wpath = nullptr;
     std::string dir;

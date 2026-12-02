@@ -104,6 +104,7 @@ elseif(UNIX AND NOT APPLE)
   find_package(OpenGL REQUIRED)
   target_link_libraries(solar_voyager PRIVATE OpenGL::GL m)
 elseif(APPLE)
+  target_link_libraries(solar_voyager PRIVATE "-framework CoreFoundation")   # OS の優先言語の取得
   # macOS: SolarSystemVoyager.app（アイコンは iconutil があれば icon.png から作る。
   # Retina で細かく描けるよう、Info.plist は NSHighResolutionCapable を入れた自前のひな形）
   set_target_properties(solar_voyager PROPERTIES

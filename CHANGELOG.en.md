@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.9 (2026-12-02)
+
+- When the settings file has no language (on first launch, for example), the program now starts in Japanese if the OS language is Japanese and in English otherwise (it used to start in Japanese). It checks the environment variables `LC_ALL` → `LC_MESSAGES` → `LANG` and uses the first one that is set; if none is set, Windows uses the display language and macOS the first preferred language in Language & Region. The browser version uses the first language in the browser's settings. Priority: command-line option or `lang=` in the URL > saved setting > OS or browser language. A language chosen with J or in the settings is saved and used as before
+- The browser version's loading message now shows either Japanese or English, chosen by `lang=` in the URL > saved setting > browser language (without a choice it used to show both)
+- BepiColombo: after 12:29 UTC on 3 September 2026 (ESA detected the separation on the ground at 12:41 UTC, minus the 11.5-minute signal delay), it is drawn without its transfer module (MTM) (it used to arrive at Mercury with the MTM still attached)
+- BepiColombo's voyage tips now say that it entered Mercury orbit on 21 November 2026 (a software glitch cut the burn short, giving a 75-hour orbit instead of the planned 58 hours, but the two orbiters still part on 9-10 December as planned), and the MTM tip now says it was cast off on 3 September. The trajectory data is unchanged, since JPL Horizons (updated 23 November) still has the planned 58-hour orbit
+
 ## 2.76.8 (2026-12-01)
 
 - Small bodies in resonance with Jupiter and Neptune are now picked by the resonant angle at the epoch of their data as well as by semi-major axis (chosen when the data is built and stored in the upper 4 bits of the type; the app only reads it). The angle ranges are where the distribution at the epoch empties outside the group: the Hildas within ±100° of the center (2,831), Neptune's Trojans within ±40° of L4 and L5 (39), the Plutinos within ±120° of 180° (570). Jupiter's Trojans keep JPL's classification (16,419). Non-resonant objects inside the semi-major axis ranges (37 Hildas, 11 Neptune Trojans, 28 Plutinos) went back to the mean motion from their semi-major axis

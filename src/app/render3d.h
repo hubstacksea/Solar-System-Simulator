@@ -2457,6 +2457,8 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない
 static const double GALILEO_PROBE_RELEASE = -1633.27;  // 1995-07-13 05:30 UTC: ガリレオが大気圏突入機を切り離す
+// 2026-09-03 12:29 UTC: ベピコロンボが MTM を切り離す（ESA が地上で切り離しを捉えた 12:41 UTC から、電波が届く 11.5 分を引いた）
+static const double BEPICOLOMBO_MTM_SEPARATION = 9742.020;
 // 着陸機の形（基準からの秒 s）。スカイクレーンの着陸機は背面カバーを切り離した後、降下段をローバーの上に別に描く（*dsUp: 吊り下げで
 // 伸ばした長さ m。降下段を描かない時は負）
 static int LanderModel(int li, double s, double* dsUp) {
@@ -2610,6 +2612,7 @@ static void DrawProbes(App& app) {
         }
         if (pm == PM_GALILEO && app.tDays < GALILEO_PROBE_RELEASE) pm = PM_GALILEO_PROBE;
         if (pm == PM_CASSINI && app.tDays < HuygensRelease()) pm = PM_CASSINI_HUYGENS;
+        if (pm == PM_BEPICOLOMBO && app.tDays >= BEPICOLOMBO_MTM_SEPARATION) pm = PM_BEPICOLOMBO_MCS;
         V3 ldUp;
         if (ldModel >= 0) {
             // 着陸機: 前面シールドを進む向きへ（パラシュートは後ろへなびく）。地表に対して秒速 200 m より遅くなると上を天頂へ

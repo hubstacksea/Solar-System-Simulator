@@ -273,7 +273,9 @@ enum ProbeModel {
     PM_CM_MAIN_CHUTES,
     // アポロ 15 号: 主パラシュートの 1 つがしぼんだ後の司令船（開いた 2 つ）、しぼんでいく 1 つ（司令船と同じ座標。
     // 横に縮めて描く）、着水で切り離した主パラシュート（開いた 2 つとしぼんだ 1 つ）
-    PM_CM_MAIN_FAIL, PM_CM_FAILED_CANOPY, PM_CM_MAIN_CHUTES_FAIL, PM_COUNT
+    PM_CM_MAIN_FAIL, PM_CM_FAILED_CANOPY, PM_CM_MAIN_CHUTES_FAIL,
+    // MTM を切り離した後のベピコロンボ（MPO と、日よけ MOSIF に覆われたみお）
+    PM_BEPICOLOMBO_MCS, PM_COUNT
 };
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -886,16 +888,19 @@ inline Mesh GenProbeMesh(int model) {
             mb.Box({sx * 20.0f, 3.2f, 9.0f}, {1.6f, 0.05f, 6.5f}, white, SM_PAINT);
         break;
     }
-    case PM_BEPICOLOMBO: {
+    case PM_BEPICOLOMBO:
+    case PM_BEPICOLOMBO_MCS: {
         // ベピコロンボ（巡航中の結合状態）: 下から電気推進モジュール MTM（両側に長さ 約 14 m の太陽電池パネル）、
         // 水星表面探査機 MPO（片側の太陽電池パネルと放熱板、直径 1 m の高利得アンテナ）、
-        // 水星磁気圏探査機みお（八角柱）と、それを覆う日よけ MOSIF
-        mb.Box({0, 0, 1.3f}, {0.9f, 0.9f, 0.6f}, gold, SM_METAL);                  // MTM
-        mb.Tube({0, 0, 1.9f}, {0, 0, 2.2f}, 0.25f, 12, dark, SM_METAL);            // イオンエンジン
-        for (int i = 0; i < 2; i++) {
-            float sx = i ? 1.0f : -1.0f;
-            mb.Tube({sx * 0.9f, 0, 1.3f}, {sx * 1.3f, 0, 1.3f}, 0.05f, 6, metal, SM_METAL);
-            for (int k = 0; k < 5; k++) mb.Box({sx * (1.95f + k * 1.3f), 0, 1.3f}, {0.63f, 0.02f, 0.9f}, panel, SM_GLASS);
+        // 水星磁気圏探査機みお（八角柱）と、それを覆う日よけ MOSIF。MTM は水星に着く前に切り離す
+        if (model == PM_BEPICOLOMBO) {
+            mb.Box({0, 0, 1.3f}, {0.9f, 0.9f, 0.6f}, gold, SM_METAL);              // MTM
+            mb.Tube({0, 0, 1.9f}, {0, 0, 2.2f}, 0.25f, 12, dark, SM_METAL);        // イオンエンジン
+            for (int i = 0; i < 2; i++) {
+                float sx = i ? 1.0f : -1.0f;
+                mb.Tube({sx * 0.9f, 0, 1.3f}, {sx * 1.3f, 0, 1.3f}, 0.05f, 6, metal, SM_METAL);
+                for (int k = 0; k < 5; k++) mb.Box({sx * (1.95f + k * 1.3f), 0, 1.3f}, {0.63f, 0.02f, 0.9f}, panel, SM_GLASS);
+            }
         }
         mb.Box({0, 0, 0}, {0.9f, 0.75f, 0.7f}, white, SM_PAINT);                  // MPO
         mb.Box({0, 0.76f, 0}, {0.85f, 0.02f, 0.65f}, metal, SM_METAL);            // 放熱板
