@@ -1,275 +1,275 @@
 # Solar System Voyager
 
-**日本語** | [English](README.en.md) | [変更履歴](CHANGELOG.md)
+[日本語](README.ja.md) | **English** | [Changelog](CHANGELOG.en.md)
 
-太陽・惑星・主要衛星・準惑星・小惑星・彗星・探査機と、太陽から 10 光年ほどまでの恒星とその惑星を **実寸・実距離** で配置した 3D 宇宙飛行シミュレータです。
-天体の位置は PC の時刻 (UTC) から計算し、等倍ではリアルタイムに公転・自転します。
+A 3D space flight simulator with the Sun, planets, major moons, dwarf planets, asteroids, comets and spacecraft, and the stars within about 10 light-years of the Sun with their planets, placed at **true size and true distance**.
+Body positions are computed from the PC clock (UTC); at 1x time scale they orbit and rotate in real time.
 
-- 描画エンジン: [raylib 5.5](https://www.raylib.com/)（OpenGL 3.3）
-- 対応: Linux (gcc) / Windows (MinGW-w64)
+- Rendering engine: [raylib 5.5](https://www.raylib.com/) (OpenGL 3.3)
+- Platforms: Linux (gcc) / Windows (MinGW-w64)
 
-![日本上空から見た昼の地球](docs/screenshots/earth_day.jpg)
+![Daytime Earth seen from above Japan](docs/screenshots/earth_day.jpg)
 
-**地球と月**
+**Earth and the Moon**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/earth_night.jpg" alt="夜のヨーロッパの街明かり" width="100%"><br>夜のヨーロッパの街明かり</td>
-<td width="50%" valign="top"><img src="docs/screenshots/sunset.jpg" alt="太平洋の夕暮れ" width="100%"><br>太平洋上の夕暮れ</td>
+<td width="50%" valign="top"><img src="docs/screenshots/earth_night.jpg" alt="City lights of Europe at night" width="100%"><br>City lights of Europe at night</td>
+<td width="50%" valign="top"><img src="docs/screenshots/sunset.jpg" alt="Dusk over the Pacific" width="100%"><br>Dusk over the Pacific</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/sunset_sea.jpg" alt="海の夕焼け" width="100%"><br>海の夕焼け</td>
-<td width="50%" valign="top"><img src="docs/screenshots/haze.jpg" alt="高度 10 km から見た日本近海" width="100%"><br>高度 10 km から見た、かすむ地平線</td>
+<td width="50%" valign="top"><img src="docs/screenshots/sunset_sea.jpg" alt="Sunset over the sea" width="100%"><br>Sunset over the sea</td>
+<td width="50%" valign="top"><img src="docs/screenshots/haze.jpg" alt="Hazy horizon from 10 km" width="100%"><br>The hazy horizon from 10 km up</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/earth_mountains.jpg" alt="エベレストの山塊" width="100%"><br>高度約 7 km から見たエベレストの山塊（Copernicus DEM の 3 秒角（約 90 m）の標高を実際の高さで立体に。より細かい山肌は手続き）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/earth_alps.jpg" alt="上空から見たアルプス" width="100%"><br>上空 300 km から見た 11 月の昼のアルプス（尾根と谷の陰影）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/earth_mountains.jpg" alt="The Everest massif" width="100%"><br>The Everest massif from about 7 km up (Copernicus DEM 3 arc-second (about 90 m) elevations as true-height relief; finer slopes are procedural)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/earth_alps.jpg" alt="The Alps from orbit" width="100%"><br>The Alps at midday in November from 300 km up (shading of ridges and valleys)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/iss.jpg" alt="国際宇宙ステーション" width="100%"><br>地球の上空を回る国際宇宙ステーション</td>
-<td width="50%" valign="top"><img src="docs/screenshots/moon.jpg" alt="月の表側" width="100%"><br>月の表側（NASA の実データ）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/iss.jpg" alt="International Space Station" width="100%"><br>The International Space Station above Earth</td>
+<td width="50%" valign="top"><img src="docs/screenshots/moon.jpg" alt="The Moon&#x27;s near side" width="100%"><br>The Moon's near side (real NASA data)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/moon_terrain.jpg" alt="月のハドリー山" width="100%"><br>月面の低空飛行: アポロ 15 号の着陸地点のそばのハドリー山と、手前のハドリー谷（SLDEM2015 の約 60 m の標高を実際の高さで立体に。より細かいクレーターは手続き）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/lunar_eclipse.jpg" alt="2028年12月31日の皆既月食" width="100%"><br>2028年12月31日の皆既月食（月の横から）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/moon_terrain.jpg" alt="Mons Hadley on the Moon" width="100%"><br>Low over the Moon: Mons Hadley near the Apollo 15 landing site, with Hadley Rille in front (SLDEM2015 elevations of about 60 m as true-height relief; smaller craters are procedural)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/lunar_eclipse.jpg" alt="Total lunar eclipse of 31 December 2028" width="100%"><br>Total lunar eclipse of 31 December 2028 (seen from beside the Moon)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/solar_eclipse.jpg" alt="2027年8月2日の皆既日食" width="100%"><br>2027年8月2日の日食（月の影が北アフリカに落ちる）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/eclipse_ground.jpg" alt="地上から見た皆既日食" width="100%"><br>2027年8月2日の皆既日食を地上から（コロナ）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/solar_eclipse.jpg" alt="Solar eclipse of 2 August 2027" width="100%"><br>Solar eclipse of 2 August 2027 (the Moon's shadow over North Africa)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/eclipse_ground.jpg" alt="Total solar eclipse from the ground" width="100%"><br>The total eclipse of 2 August 2027 from the ground (corona)</td>
 </tr>
 </table>
 
-**アポロ計画**
+**The Apollo program**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/apollo15_undock.jpg" alt="月着陸船の切り離し" width="100%"><br>1971 年 7 月 30 日、月を回る軌道で司令・機械船から切り離す月着陸船（アポロ 15 号）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/apollo15_landing.jpg" alt="アポロ 15 号の着陸" width="100%"><br>月面の地形の上に降りるアポロ 15 号の月着陸船（着陸の直前）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/apollo15_undock.jpg" alt="Lunar module undocking" width="100%"><br>30 July 1971: the lunar module undocking from the command and service module in lunar orbit (Apollo 15)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/apollo15_landing.jpg" alt="Apollo 15 landing" width="100%"><br>The Apollo 15 lunar module coming down onto the lunar terrain just before landing</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/apollo15_eva.jpg" alt="アポロ 15 号の船外活動" width="100%"><br>地球へ戻る途中の船外活動: 機械船の側面の科学機器室へ向かう司令船操縦士（アポロ 15 号）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/apollo15_splashdown.jpg" alt="アポロ 15 号の着水" width="100%"><br>1971 年 8 月 7 日、3 つの主パラシュートのうち 2 つで着水するアポロ 15 号の司令船</td>
+<td width="50%" valign="top"><img src="docs/screenshots/apollo15_eva.jpg" alt="Apollo 15 deep-space EVA" width="100%"><br>The deep-space EVA on the way home: the command module pilot at the service module's instrument bay (Apollo 15)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/apollo15_splashdown.jpg" alt="Apollo 15 splashdown" width="100%"><br>7 August 1971: the Apollo 15 command module coming down on two of its three main parachutes</td>
 </tr>
 </table>
 
-**アルテミス計画**
+**The Artemis program**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/artemis2_launch.jpg" alt="アルテミス II の打ち上げ" width="100%"><br>2026 年 4 月 1 日、固体ロケットを切り離す直前の SLS（アルテミス II）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/artemis2_prox.jpg" alt="手動操縦の試験" width="100%"><br>上段から離れたオリオンが、手動の操縦で上段に約 10 m まで近づく試験（アルテミス II。時刻と距離の多くは推定）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/artemis2_launch.jpg" alt="Artemis II launch" width="100%"><br>1 April 2026: the SLS just before booster separation (Artemis II)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/artemis2_prox.jpg" alt="Proximity operations" width="100%"><br>Orion, flown by hand, closing to about 10 m from the spent upper stage (Artemis II; most times and distances are estimates)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/artemis2_flyby.jpg" alt="月の裏を回るアルテミス II" width="100%"><br>2026 年 4 月 6 日、月の裏を回るオリオン「インテグリティ」（地球から 406,771 km、人が行った最も遠い所）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/artemis1_flyby.jpg" alt="月の裏側の上空のアルテミス I" width="100%"><br>2022 年 11 月 21 日、月の裏側の上空 約 130 km を通るアルテミス I のオリオン</td>
+<td width="50%" valign="top"><img src="docs/screenshots/artemis2_flyby.jpg" alt="Artemis II behind the Moon" width="100%"><br>6 April 2026: Orion "Integrity" swinging around the far side of the Moon, 406,771 km from Earth, the farthest humans have traveled</td>
+<td width="50%" valign="top"><img src="docs/screenshots/artemis1_flyby.jpg" alt="Artemis I over the far side" width="100%"><br>21 November 2022: Artemis I's Orion passing about 130 km above the far side of the Moon</td>
 </tr>
 </table>
 
-**惑星と衛星**
+**Planets and moons**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/mars_map.jpg" alt="マリネリス峡谷の見える火星" width="100%"><br>Viking の地図と MOLA の標高による火星（中央にマリネリス峡谷）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/mars_terrain.jpg" alt="マリネリス峡谷の中" width="100%"><br>マリネリス峡谷の中を低空から東へ（MOLA と HRSC の合成標高を実際の高さで立体に。崖の地層の段と尾根・溝は手続き）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/mars_map.jpg" alt="Mars with Valles Marineris" width="100%"><br>Mars from Viking maps and MOLA elevations (Valles Marineris in the middle)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/mars_terrain.jpg" alt="Inside Valles Marineris" width="100%"><br>Looking east inside Valles Marineris from low altitude (blended MOLA and HRSC elevations as true-height relief; the layered steps, ridges and gullies of the cliffs are procedural)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/mars_sky.jpg" alt="火星の昼の空" width="100%"><br>火星の黄褐色の昼の空</td>
-<td width="50%" valign="top"><img src="docs/screenshots/jupiter_map.jpg" alt="大赤斑の見える木星" width="100%"><br>Cassini の地図による木星（右下に大赤斑）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/mars_sky.jpg" alt="Daytime sky on Mars" width="100%"><br>The butterscotch daytime sky of Mars</td>
+<td width="50%" valign="top"><img src="docs/screenshots/jupiter_map.jpg" alt="Jupiter with the Great Red Spot" width="100%"><br>Jupiter from Cassini maps (Great Red Spot at lower right)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/shoemaker_levy9.jpg" alt="シューメーカー・レビー第 9 彗星の衝突痕" width="100%"><br>1994 年 7 月 18 日、シューメーカー・レビー第 9 彗星の破片が残した木星の衝突痕</td>
-<td width="50%" valign="top"><img src="docs/screenshots/io.jpg" alt="イオ" width="100%"><br>Galileo / Voyager の地図によるイオ</td>
+<td width="50%" valign="top"><img src="docs/screenshots/shoemaker_levy9.jpg" alt="Shoemaker-Levy 9 scars" width="100%"><br>18 July 1994: scars left on Jupiter by fragments of Comet Shoemaker-Levy 9</td>
+<td width="50%" valign="top"><img src="docs/screenshots/io.jpg" alt="Io" width="100%"><br>Io from Galileo / Voyager maps</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/saturn.jpg" alt="土星と環" width="100%"><br>土星と環（本体に落ちる環の影）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/saturn_rings.jpg" alt="Voyager の観測による土星の環" width="100%"><br>Voyager 2 の観測による濃淡の土星の環</td>
+<td width="50%" valign="top"><img src="docs/screenshots/saturn.jpg" alt="Saturn and its rings" width="100%"><br>Saturn and its rings (with the rings' shadow on the planet)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/saturn_rings.jpg" alt="Saturn&#x27;s rings from Voyager data" width="100%"><br>Saturn's rings with the density measured by Voyager 2</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/uranus_rings.jpg" alt="天王星の環" width="100%"><br>横倒しの天王星と細い環</td>
-<td width="50%" valign="top"><img src="docs/screenshots/pluto.jpg" alt="ハートの見える冥王星" width="100%"><br>New Horizons の地図による冥王星</td>
+<td width="50%" valign="top"><img src="docs/screenshots/uranus_rings.jpg" alt="Rings of Uranus" width="100%"><br>Tipped-over Uranus and its narrow rings</td>
+<td width="50%" valign="top"><img src="docs/screenshots/pluto.jpg" alt="Pluto with its heart" width="100%"><br>Pluto from New Horizons maps</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/venus_surface.jpg" alt="金星の地表" width="100%"><br>雲の下の金星の地表（ベネラ 13 号の着陸地点）。厚い大気のもやで数 km 先は見えない（明るさと、もやの濃さは推定）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/titan_surface.jpg" alt="タイタンの地表" width="100%"><br>もやの下のタイタン（ホイヘンスの着陸地点の上空 5 km。カッシーニのレーダーの標高。明るさと、もやの濃さは推定）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/venus_surface.jpg" alt="Surface of Venus" width="100%"><br>The surface of Venus below the clouds (Venera 13 landing site). The thick haze hides everything beyond a few km (brightness and haze density are estimates)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/titan_surface.jpg" alt="Surface of Titan" width="100%"><br>Titan below its haze, 5 km above the Huygens landing site (Cassini radar elevations; brightness and haze density are estimates)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/europa_ridges.jpg" alt="エウロパの二重の尾根" width="100%"><br>エウロパの氷の表面に重なる二重の尾根（高さ 約 200 m。配置は手続き、大きさは観測からの目安）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/pluto_sputnik.jpg" alt="スプートニク平原" width="100%"><br>冥王星のスプートニク平原の、窒素の氷の対流でできた多角形（大きさ 約 25 km、境目の溝の深さ 約 100 m。配置は手続き、大きさは観測からの目安）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/europa_ridges.jpg" alt="Double ridges on Europa" width="100%"><br>Double ridges crossing Europa's icy surface (about 200 m high; the layout is procedural, the sizes are estimates from observations)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/pluto_sputnik.jpg" alt="Sputnik Planitia" width="100%"><br>The polygons of Pluto's Sputnik Planitia, formed by convection in nitrogen ice (about 25 km across, with troughs about 100 m deep at their edges; the layout is procedural, the sizes are estimates from observations)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/triton_cantaloupe.jpg" alt="トリトンのカンタロープ地形" width="100%"><br>トリトンのカンタロープ地形: 直径 約 35 km の窪みと間の尾根が並ぶ網目（深さ 約 500 m。配置は手続き、大きさ・深さはボイジャー 2 号の画像からの推定）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/triton_cantaloupe.jpg" alt="Cantaloupe terrain on Triton" width="100%"><br>Triton's cantaloupe terrain: a network of dimples about 35 km across with ridges between them (about 500 m deep; the layout is procedural, the sizes and depth are estimates from Voyager 2 images)</td>
 <td width="50%"></td>
 </tr>
 </table>
 
-**彗星と小惑星**
+**Comets and asteroids**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/halley.jpg" alt="1986年2月9日のハレー彗星" width="100%"><br>1986年2月9日（近日点）のハレー彗星</td>
-<td width="50%" valign="top"><img src="docs/screenshots/hyakutake.jpg" alt="地球に接近する百武彗星" width="100%"><br>1996年3月25日、地球から 0.1 AU を通過する百武彗星</td>
+<td width="50%" valign="top"><img src="docs/screenshots/halley.jpg" alt="Halley&#x27;s Comet on 9 February 1986" width="100%"><br>Halley's Comet on 9 February 1986 (perihelion)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/hyakutake.jpg" alt="Comet Hyakutake near Earth" width="100%"><br>Comet Hyakutake passing 0.1 AU from Earth, 25 March 1996</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/comet_67p.jpg" alt="チュリュモフ・ゲラシメンコ彗星" width="100%"><br>実際の形のチュリュモフ・ゲラシメンコ彗星（2015年8月、近日点）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/ryugu.jpg" alt="リュウグウ" width="100%"><br>そろばん玉形の小惑星リュウグウ</td>
+<td width="50%" valign="top"><img src="docs/screenshots/comet_67p.jpg" alt="Comet Churyumov-Gerasimenko" width="100%"><br>Comet Churyumov-Gerasimenko in its real shape (August 2015, perihelion)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/ryugu.jpg" alt="Ryugu" width="100%"><br>The spinning-top asteroid Ryugu</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/itokawa.jpg" alt="イトカワ" width="100%"><br>実際の形のイトカワ</td>
-<td width="50%" valign="top"><img src="docs/screenshots/asteroid_belt.jpg" alt="小惑星帯とトロヤ群" width="100%"><br>15 AU 上から見た小惑星帯（輪）と木星のトロヤ群（緑）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/itokawa.jpg" alt="Itokawa" width="100%"><br>Itokawa in its real shape</td>
+<td width="50%" valign="top"><img src="docs/screenshots/asteroid_belt.jpg" alt="Asteroid belt and Trojans" width="100%"><br>The main belt (ring) and Jupiter's Trojans (green) from 15 AU above</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/vesta.jpg" alt="ベスタ" width="100%"><br>Dawn の標高によるベスタの実際の凸凹した形</td>
-<td width="50%" valign="top"><img src="docs/screenshots/ceres_occator.jpg" alt="ケレスのオッカトル・クレーター" width="100%"><br>ケレスのオッカトル・クレーターの明るい堆積物と、地平線に盛り上がる縁（Dawn の標高を実際の高さで立体に）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/vesta.jpg" alt="Vesta" width="100%"><br>Vesta in its real lumpy shape from Dawn elevations</td>
+<td width="50%" valign="top"><img src="docs/screenshots/ceres_occator.jpg" alt="Occator crater on Ceres" width="100%"><br>The bright deposits of Occator crater on Ceres, with its rim rising on the horizon (Dawn elevations as true-height relief)</td>
 </tr>
 </table>
 
-**探査機**
+**Spacecraft**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/voyager1_jupiter.jpg" alt="ボイジャー1号の木星最接近" width="100%"><br>1979年3月5日、木星に最接近するボイジャー1号（K キー → 探査機のページ）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/voyager2_neptune.jpg" alt="ボイジャー2号の海王星最接近" width="100%"><br>1989年8月25日、海王星の夜側を通過するボイジャー2号</td>
+<td width="50%" valign="top"><img src="docs/screenshots/voyager1_jupiter.jpg" alt="Voyager 1 at Jupiter" width="100%"><br>Voyager 1 at closest approach to Jupiter, 5 March 1979 (K key, spacecraft page)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/voyager2_neptune.jpg" alt="Voyager 2 at Neptune" width="100%"><br>Voyager 2 passing over Neptune's night side, 25 August 1989</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/cassini.jpg" alt="土星に到着したカッシーニ" width="100%"><br>2004年7月1日、土星に到着したカッシーニ（側面にホイヘンス・プローブ）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/juno.jpg" alt="木星を周回し始めたジュノー" width="100%"><br>2016年7月5日、木星の周回軌道に入ったジュノー</td>
+<td width="50%" valign="top"><img src="docs/screenshots/cassini.jpg" alt="Cassini arriving at Saturn" width="100%"><br>Cassini arriving at Saturn, 1 July 2004 (Huygens probe on its side)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/juno.jpg" alt="Juno entering orbit around Jupiter" width="100%"><br>Juno entering orbit around Jupiter, 5 July 2016</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/rosetta.jpg" alt="チュリュモフ・ゲラシメンコ彗星に到着したロゼッタ" width="100%"><br>自動ツアー（U キー）: 2014年8月6日、彗星に到着したロゼッタ</td>
-<td width="50%" valign="top"><img src="docs/screenshots/dart_impact.jpg" alt="DART の衝突 1 分前" width="100%"><br>DART の衝突 1 分前のディディモスとディモルフォス</td>
+<td width="50%" valign="top"><img src="docs/screenshots/rosetta.jpg" alt="Rosetta arriving at Comet Churyumov-Gerasimenko" width="100%"><br>Guided tour (U key): Rosetta arriving at its comet, 6 August 2014</td>
+<td width="50%" valign="top"><img src="docs/screenshots/dart_impact.jpg" alt="One minute before DART&#x27;s impact" width="100%"><br>Didymos and Dimorphos one minute before DART's impact</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/europa_clipper.jpg" alt="エウロパ・クリッパー" width="100%"><br>木星へ向かうエウロパ・クリッパー（太陽電池パネルは両翼で 30 m）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/probe_view.jpg" alt="ジュノー" width="100%"><br>探査機へのワープ: ズームした視野で中央に大きく（木星を回るジュノー）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/europa_clipper.jpg" alt="Europa Clipper" width="100%"><br>Europa Clipper on its way to Jupiter (30 m solar array span)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/probe_view.jpg" alt="Juno" width="100%"><br>Warping to a spacecraft: centered and large in a zoomed view (Juno at Jupiter)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/voyage_bepicolombo.jpg" alt="ベピコロンボの水星到着" width="100%"><br>探査機の旅: 2026 年 11 月、水星を回る軌道に入る直前のベピコロンボ（右上はこれまでの軌道の全体図）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/voyage_dinkinesh.jpg" alt="小惑星ディンキネシュ" width="100%"><br>探査機の旅: 2023 年 11 月、ルーシーが 422 km まで近づいた小惑星ディンキネシュ（自動でズーム）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/voyage_bepicolombo.jpg" alt="BepiColombo arriving at Mercury" width="100%"><br>Spacecraft voyage: BepiColombo just before entering Mercury orbit in November 2026 (top right: a map of its path so far)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/voyage_dinkinesh.jpg" alt="Asteroid Dinkinesh" width="100%"><br>Spacecraft voyage: asteroid Dinkinesh, passed by Lucy at 422 km in November 2023 (zoomed in automatically)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/perseverance_skycrane.jpg" alt="スカイクレーンで降りるパーシビアランス" width="100%"><br>2021年2月18日、スカイクレーンで約 7 m 下に吊ったローバーを降ろすパーシビアランス（着地の 8.5 秒前。NAIF の再構成の降下軌道。形は簡略）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/spirit_airbags.jpg" alt="エアバッグで降りるスピリット" width="100%"><br>2004年1月4日、エアバッグをふくらませ、パラシュートと背面カバーの 20 m 下に吊られて降りるスピリット（最初に地面に当たる 3 秒前。形とパラシュートの大きさは推定）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/perseverance_skycrane.jpg" alt="Perseverance on the sky crane" width="100%"><br>18 February 2021: Perseverance's sky crane lowering the rover about 7 m below it (8.5 seconds before touchdown; NAIF's reconstructed descent trajectory, simplified shapes)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/spirit_airbags.jpg" alt="Spirit on its airbags" width="100%"><br>4 January 2004: Spirit inside its inflated airbags, hanging 20 m below the parachute and backshell (3 seconds before first impact; shapes and parachute size are estimates)</td>
 </tr>
 </table>
 
-**地上から見る空と歴史上の出来事**
+**The sky from the ground and historic events**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/constellations.jpg" alt="星座線と名前" width="100%"><br>実在の星空と星座線（C キー）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/sky_from_ground.jpg" alt="マウナケア山頂から見た南の空" width="100%"><br>マウナケア山頂の地上から見た夜の南の空（検索の「地上」）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/constellations.jpg" alt="Constellation lines and names" width="100%"><br>The real starry sky with constellation lines (C key)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/sky_from_ground.jpg" alt="Southern sky from Mauna Kea" width="100%"><br>The night sky to the south from the summit of Mauna Kea (search, "On Earth")</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/ground_view.jpg" alt="東京の地上から" width="100%"><br>東京の明け方の南の空。地平線・方位と、金星の高度・方位・出入りの時刻（左下）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/geminids.jpg" alt="ふたご座流星群の夜" width="100%"><br>ふたご座流星群の夜の東京（左上に流れ星）。右は木星の明るさ・満ち欠け・見かけの大きさ</td>
+<td width="50%" valign="top"><img src="docs/screenshots/ground_view.jpg" alt="From the ground in Tokyo" width="100%"><br>Before dawn in Tokyo: the horizon, compass points and Venus's altitude, azimuth and rise/set times (lower left)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/geminids.jpg" alt="Geminids night" width="100%"><br>Geminids night in Tokyo (a meteor at the upper left), with Jupiter's magnitude, phase and apparent size on the right</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/mercury_transit.jpg" alt="2032年11月13日の水星の太陽面通過" width="100%"><br>2032年11月13日の水星の太陽面通過</td>
-<td width="50%" valign="top"><img src="docs/screenshots/historic_eclipse.jpg" alt="エディントンの日食" width="100%"><br>歴史上の日食: 1919 年、エディントンらが一般相対性理論を確かめたプリンシペ島の皆既日食</td>
+<td width="50%" valign="top"><img src="docs/screenshots/mercury_transit.jpg" alt="Transit of Mercury, 13 November 2032" width="100%"><br>Transit of Mercury, 13 November 2032</td>
+<td width="50%" valign="top"><img src="docs/screenshots/historic_eclipse.jpg" alt="Eddington&#x27;s eclipse" width="100%"><br>Historic eclipses: the 1919 total eclipse on Principe where Eddington's team confirmed general relativity</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/supernova_1054.jpg" alt="1054 年の超新星" width="100%"><br>1054 年 7 月、宋の都・開封の明け方の空に輝く超新星（のちのかに星雲）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/galileo_1610.jpg" alt="ガリレオの見た木星" width="100%"><br>1610 年 1 月 7 日、パドヴァでガリレオが見た木星と衛星（東に 2 つ、西に 1 つ）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/supernova_1054.jpg" alt="The supernova of 1054" width="100%"><br>July 1054: the supernova that left the Crab Nebula, before dawn over Kaifeng, the Song capital</td>
+<td width="50%" valign="top"><img src="docs/screenshots/galileo_1610.jpg" alt="Jupiter as Galileo saw it" width="100%"><br>7 January 1610: Jupiter and its moons as Galileo saw them from Padua (two to the east, one to the west)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/andromeda.jpg" alt="アンドロメダ銀河" width="100%"><br>ズームしたアンドロメダ銀河と、伴銀河の M32・M110</td>
-<td width="50%" valign="top"><img src="docs/screenshots/carina_nebula.jpg" alt="イータカリーナ星雲" width="100%"><br>イータカリーナ星雲（名前の表示は C キー）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/andromeda.jpg" alt="Andromeda Galaxy" width="100%"><br>The Andromeda Galaxy zoomed in, with its companions M32 and M110</td>
+<td width="50%" valign="top"><img src="docs/screenshots/carina_nebula.jpg" alt="Carina Nebula" width="100%"><br>The Carina Nebula (names shown with the C key)</td>
 </tr>
 </table>
 
-**恒星と系外惑星**
+**Stars and exoplanets**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/sirius.jpg" alt="シリウス A" width="100%"><br>8.7 光年先のシリウス A（左上は 30 AU 先の白色矮星シリウス B）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/sirius_b.jpg" alt="シリウス B" width="100%"><br>自動ツアー: 白色矮星シリウス B と、20 AU 先のシリウス A</td>
+<td width="50%" valign="top"><img src="docs/screenshots/sirius.jpg" alt="Sirius A" width="100%"><br>Sirius A, 8.7 light-years away (top left: the white dwarf Sirius B, 30 AU away)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/sirius_b.jpg" alt="Sirius B" width="100%"><br>Guided tour: the white dwarf Sirius B, with Sirius A 20 AU away</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/red_dwarf_flare.jpg" alt="プロキシマ・ケンタウリのフレア" width="100%"><br>大きな黒点のある赤色矮星プロキシマ・ケンタウリと、青白く光るフレア</td>
-<td width="50%" valign="top"><img src="docs/screenshots/brown_dwarf.jpg" alt="褐色矮星" width="100%"><br>雲の帯とまだらな雲のある褐色矮星ルーマン 16 B</td>
+<td width="50%" valign="top"><img src="docs/screenshots/red_dwarf_flare.jpg" alt="A flare on Proxima Centauri" width="100%"><br>The spotted red dwarf Proxima Centauri and a blue-white flare</td>
+<td width="50%" valign="top"><img src="docs/screenshots/brown_dwarf.jpg" alt="Brown dwarf" width="100%"><br>The brown dwarf Luhman 16 B with cloud bands and patchy clouds</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/altair.jpg" alt="アルタイル" width="100%"><br>速い自転でつぶれた形のアルタイル（16.7 光年）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/exoplanet.jpg" alt="エリダヌス座イプシロン星 b" width="100%"><br>10.5 光年先の木星くらいの惑星、エリダヌス座イプシロン星 b</td>
+<td width="50%" valign="top"><img src="docs/screenshots/altair.jpg" alt="Altair" width="100%"><br>Altair (16.7 light-years), flattened by its fast spin</td>
+<td width="50%" valign="top"><img src="docs/screenshots/exoplanet.jpg" alt="Epsilon Eridani b" width="100%"><br>Epsilon Eridani b, a Jupiter-like planet 10.5 light-years away</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/proxima_b_ground.jpg" alt="プロキシマ・ケンタウリ b の地上" width="100%"><br>プロキシマ・ケンタウリ b の地上（想像図）。赤い恒星が空の同じ位置に止まって見える</td>
-<td width="50%" valign="top"><img src="docs/screenshots/habitable_zone.jpg" alt="ハビタブルゾーン" width="100%"><br>プロキシマ・ケンタウリを中心にした全体図とハビタブルゾーン（緑）。b がその中を回る</td>
+<td width="50%" valign="top"><img src="docs/screenshots/proxima_b_ground.jpg" alt="On Proxima Centauri b" width="100%"><br>On the ground of Proxima Centauri b (artist's impression): the red star hangs still in the sky</td>
+<td width="50%" valign="top"><img src="docs/screenshots/habitable_zone.jpg" alt="Habitable zone" width="100%"><br>The system map centered on Proxima Centauri with its habitable zone (green); planet b orbits inside it</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/star_map.jpg" alt="太陽のまわりの恒星" width="100%"><br>全体図の「太陽のまわりの恒星」（縮小し切ると。縦の線は黄道面からの高さ）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/star_epoch.jpg" alt="北斗七星の今と 10 万年後" width="100%"><br>設定の「星空の年代」: 北斗七星の今（左）と 10 万年後（右）。星が固有運動で動いて形が崩れる</td>
+<td width="50%" valign="top"><img src="docs/screenshots/star_map.jpg" alt="Stars around the Sun" width="100%"><br>The system map's "stars around the Sun" (zoom all the way out; the stems show the height above the ecliptic)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/star_epoch.jpg" alt="The Big Dipper now and in 100,000 years" width="100%"><br>The "Star epoch" setting: the Big Dipper now (left) and in 100,000 years (right), deformed by the proper motions of its stars</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/interstellar_warp.jpg" alt="恒星間ワープ" width="100%"><br>恒星間ワープ（星空が前方へ集まって青くなり、渦を巻く光のトンネルを抜ける）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/hyperdrive.jpg" alt="超光速" width="100%"><br>超光速エンジン（8）: 1 秒に 1 光年でケンタウルス座アルファ星へ</td>
+<td width="50%" valign="top"><img src="docs/screenshots/interstellar_warp.jpg" alt="Interstellar warp" width="100%"><br>Interstellar warp (the sky crowds forward and turns blue as you pass through a swirling tunnel of light)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/hyperdrive.jpg" alt="Hyperdrive" width="100%"><br>The hyperdrive (8): one light-year per second toward Alpha Centauri</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/relativistic.jpg" alt="光速の 99%" width="100%"><br>光速の 99% で飛ぶ: 星と天の川が前方へ集まって青く明るくなる（光行差・ドップラー効果）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/frame_lock.jpg" alt="基準系を自機に固定" width="100%"><br>基準系を自機に固定（Shift+F）: 秒速 30 km で去っていく地球（右上）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/relativistic.jpg" alt="At 99% of light speed" width="100%"><br>At 99% of the speed of light the stars and the Milky Way crowd forward and turn blue and bright (aberration, Doppler effect)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/frame_lock.jpg" alt="Frame fixed to the ship" width="100%"><br>Reference frame fixed to the ship (Shift+F): Earth leaving at 30 km/s (top right)</td>
 </tr>
 </table>
 
-**機能と画面**
+**Features and screens**
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/warp.jpg" alt="ワープ" width="100%"><br>ワープ演出</td>
-<td width="50%" valign="top"><img src="docs/screenshots/huygens_descent.jpg" alt="タイタンに降りるホイヘンス" width="100%"><br>写真モード（Z キー）: 2005年1月14日、安定用パラシュートでタイタンのもやの中を降りるホイヘンス（高度約 2.8 km。パラシュートの大きさは推定）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/warp.jpg" alt="Warp" width="100%"><br>Warp effect</td>
+<td width="50%" valign="top"><img src="docs/screenshots/huygens_descent.jpg" alt="Huygens descending to Titan" width="100%"><br>Photo mode (Z key): Huygens coming down through Titan's haze under its stabilizer parachute on 14 January 2005 (about 2.8 km up; the parachute size is an estimate)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/gravity_mode.jpg" alt="重力モード" width="100%"><br>重力モード（R キー）: 地球を回る軌道の予測線</td>
-<td width="50%" valign="top"><img src="docs/screenshots/system_map.jpg" alt="全体図" width="100%"><br>全体図（F3。1989 年、ボイジャー 1 号の軌跡）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/gravity_mode.jpg" alt="Gravity mode" width="100%"><br>Gravity mode (R key): the predicted orbit around Earth</td>
+<td width="50%" valign="top"><img src="docs/screenshots/system_map.jpg" alt="System map" width="100%"><br>The system map (F3; 1989 with the path of Voyager 1)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/body_info.jpg" alt="天体の情報" width="100%"><br>天体の情報（I キー。木星）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/share_link.jpg" alt="共有リンク" width="100%"><br>共有リンクで開いた場面（火星上空、F2 でコピー）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/body_info.jpg" alt="Body info" width="100%"><br>The info card (I key; Jupiter)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/share_link.jpg" alt="Share link" width="100%"><br>A scene opened from a share link (above Mars; F2 copies one)</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/first_run.jpg" alt="初回の案内" width="100%"><br>最初の起動時の案内</td>
-<td width="50%" valign="top"><img src="docs/screenshots/settings_large.jpg" alt="文字の大きさ 特大" width="100%"><br>設定画面（文字の大きさ「特大」）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/first_run.jpg" alt="First-run guide" width="100%"><br>The guide shown on the first launch</td>
+<td width="50%" valign="top"><img src="docs/screenshots/settings_large.jpg" alt="Extra large text" width="100%"><br>The settings with text size "Extra large"</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/screenshots/browser.jpg" alt="ブラウザ版" width="100%"><br>ブラウザ版（WebGL2）</td>
-<td width="50%" valign="top"><img src="docs/screenshots/touch.jpg" alt="スマホでのタッチ操作" width="100%"><br>スマホの横向きでのタッチ操作（ツアー中）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/browser.jpg" alt="Browser version" width="100%"><br>The browser version (WebGL2)</td>
+<td width="50%" valign="top"><img src="docs/screenshots/touch.jpg" alt="Touch controls on a phone" width="100%"><br>Touch controls on a phone in landscape (during the tour)</td>
 </tr>
 </table>
 
-## はじめての方へ
+## Getting started
 
-最初の起動時に、操作と見どころの短い案内（4 ページ）が出ます（Enter / タップで次へ、Esc で閉じる）。あとから見る時は H キーの操作説明を開いてください。
+On the first launch a short guide (4 pages) introduces the controls and highlights (Enter or tap for next, Esc to close). Later, open the controls with H.
 
-## ブラウザ版
+## Browser version
 
-インストールせずにブラウザで試せます: **https://hubstacksea.github.io/Solar-System-Simulator/**
+Try it in your browser without installing anything: **https://hubstacksea.github.io/Solar-System-Simulator/**
 
-- WebGL2 が使えるブラウザ（Chrome / Edge / Firefox / Safari の最近の版）で動きます。起動に要る約 21 MB だけを先に読み込み（読み込み画面のバーは、ダウンロードとその後の準備の両方で進みます）、惑星・衛星の地図、小惑星の形、月の地図、地球の雲と季節、地球の細かい標高、小惑星帯など（約 67 MB）は遊びながら裏で読み込みます。月と火星の細かい標高（月 約 49 MB、火星 約 85 MB）は、その天体の半径の 8 倍より近づいた時に読み込みます（極のものは、さらにその極の側の半球に来た時）。届くまでは手続きで描いた表面で表示し、画面左下に「地図などを読み込み中（残り N）」と出ます
-- 音楽は入っていません（効果音は鳴ります）。日本語は同梱のフォント（Noto Sans JP）で表示します
-- 画面をクリックするとマウスで機首を操作できます（Esc で解除）。設定やブックマークはブラウザに保存されます
-- スマホ・タブレットでは画面にボタンが出ます: ドラッグで機首の向き、右の「加速」「減速」「停止」、左の「ターゲット」「ワープ」「自動操縦」、上の「ツアー」「イベント」「全体図」「設定」「説明」「共有」、下のエンジン欄をタップで切り替え。画質は最初「低」になり、縦の画面が小さい時は縦 720 ピクセル相当で描いて縮めて表示します
-- 描画が重い場合は F9 で画質を下げてください。地表のすぐ近くで真下を見下ろす時が最も重くなります。重い時は 3D の解像度を自動で下げます（0.5 倍まで。下げている間は左下の FPS の表示に解像度が出ます）
-- スマホや Retina などの高解像度の画面では、画面の倍率に合わせて細かく描きます（縦 1440 画素まで）。画質「低」では 3D の画素数は抑えたまま、文字と計器だけを細かく描きます
-- **F2（タッチ操作では「共有」）で、今の場面のリンクをコピー**します（日時・場所・向き・ターゲット・時間倍率。アドレス欄も同じリンクになります）。リンクを開くとその場面から始まります。PC 版で F2 を押すとブラウザ版へのリンクがコピーされます
-- **表示の言語は URL の `lang=ja` / `lang=en` で指定**できます（例: `https://hubstacksea.github.io/Solar-System-Simulator/?lang=en`。共有リンクの後ろに `&lang=en` を付けても使えます）。指定がなければ、J や設定で選んだ言語になります。まだ選んでいなければ、ブラウザの言語設定が日本語なら日本語、それ以外は英語です。URL での指定は保存されません
-- ブラウザ版のページを開いた回数を [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/) で数えています。Cookie は使わず、個人を特定する情報や操作の内容は送りません。PC 版・macOS 版は何も送りません
+- Runs in browsers with WebGL2 (recent Chrome / Edge / Firefox / Safari). Only the 21 MB needed to start is loaded first (the loading bar covers both the download and the preparation after it); the planet and moon maps, asteroid shapes, Moon maps, Earth's clouds and seasons, the fine elevations of Earth, and the asteroid belt (about 67 MB) are loaded in the background while you play. The fine elevations of the Moon and Mars (about 49 MB for the Moon, 85 MB for Mars) are loaded when you come within 8 body radii of that body (those of the poles only once you are also on that pole's hemisphere). Until they arrive, surfaces are drawn procedurally and "Loading maps (N left)" is shown at the bottom left
+- Music is not included (sound effects are). Japanese text uses the bundled Noto Sans JP font
+- Click the view to steer with the mouse (Esc to release). Settings and bookmarks are kept in the browser
+- On phones and tablets, on-screen buttons appear: drag to steer, Thrust / Brake / Stop on the right, Target / Warp / Autopilot on the left, Tour / Events / Map / Settings / Help / Share at the top, and tap the engine bar to switch engines. Quality starts at Low, and small screens are rendered at 720 pixels high and scaled down
+- If it runs slowly, lower the quality with F9. Looking straight down from just above a surface is the heaviest view. When drawing is heavy, the 3D resolution is lowered automatically (down to 0.5x; the FPS readout at the lower left shows the resolution while it is lowered)
+- High-resolution screens (phones, Retina) are drawn at the device pixel ratio (up to 1440 pixels high). At Low quality the 3D view keeps its pixel count and only text and the HUD are drawn sharper
+- **F2 (or "Share" on touch screens) copies a link to the current scene** (date, place, view, target and time scale; the address bar shows the same link). Opening the link starts from that scene. F2 in the PC version copies a link to the browser version
+- **The display language can be set in the URL with `lang=ja` or `lang=en`** (for example `https://hubstacksea.github.io/Solar-System-Simulator/?lang=en`, or `&lang=en` added to a share link). Without it, the language chosen with J or in the settings is used. If none has been chosen yet, it is Japanese when the browser's language setting is Japanese and English otherwise. The language given in the URL is not saved
+- Page views of the browser version are counted with [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/). It uses no cookies and sends no personal information or details of what you do in the app. The PC and macOS versions send nothing
 
-## macOS 版
+## macOS version
 
-[リリース](https://github.com/hubstacksea/Solar-System-Simulator/releases) の `SolarSystemVoyager-<版>-macos.zip`（macOS 11 以降、Apple Silicon / Intel 両対応）を展開し、`SolarSystemVoyager.app` を「アプリケーション」などに移して起動します。
+Download `SolarSystemVoyager-<version>-macos.zip` (macOS 11 or later, Apple Silicon and Intel) from the [releases](https://github.com/hubstacksea/Solar-System-Simulator/releases), extract it and move `SolarSystemVoyager.app` to Applications or anywhere you like.
 
-- Apple の公証を受けていないため、最初の起動では「開発元を確認できない」と表示されます。**アプリを右クリック（Control+クリック）→「開く」→「開く」**で起動してください。macOS 15 以降でこの方法が出ない場合は、一度起動を試した後に **システム設定 →「プライバシーとセキュリティ」→「このまま開く」**を押します
-- それでも開けない場合は、ターミナルで `xattr -dr com.apple.quarantine SolarSystemVoyager.app` を実行してから開いてください
-- 設定とブックマークは `~/Library/Application Support/SolarSystemVoyager/solar_voyager.cfg` に保存します。日本語はヒラギノ角ゴシックで表示します。Retina の画面では細かい解像度で描きます
-- 開発者のマシンでは動作を確認していません（GitHub Actions でのビルドのみ）。不具合があれば Issue で教えてください
+- The app is not notarized by Apple, so the first launch shows an "unidentified developer" warning. **Right-click (Control-click) the app → Open → Open.** If macOS 15 or later does not offer that, try to launch it once, then press **System Settings → Privacy & Security → Open Anyway**
+- If it still does not open, run `xattr -dr com.apple.quarantine SolarSystemVoyager.app` in Terminal and try again
+- Settings and bookmarks are saved in `~/Library/Application Support/SolarSystemVoyager/solar_voyager.cfg`. Japanese text uses Hiragino Sans. Retina displays are drawn at full resolution
+- It is built by GitHub Actions but has not been tested on the developer's machine. Please report problems in Issues
 
-## ビルド
+## Building
 
-CMake が raylib 5.5 のソースを自動取得して静的リンクします（初回のみネット接続が必要）。
+CMake downloads the raylib 5.5 source automatically and links it statically (network access is needed on the first build only).
 
 ### Linux
 
 ```sh
-# Debian/Ubuntu の依存パッケージ
+# Dependencies on Debian/Ubuntu
 sudo apt install build-essential cmake libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
@@ -285,285 +285,285 @@ cmake --build build
 ./build/solar_voyager.exe
 ```
 
-DLL 不要の単体 exe になります。コンソールを出したい場合は `-DSOLAR_CONSOLE=ON`。
+The result is a standalone exe that needs no DLLs. Add `-DSOLAR_CONSOLE=ON` if you want a console window.
 
 ### macOS
 
 ```sh
-xcode-select --install   # コマンドライン ツール（clang）
+xcode-select --install   # command line tools (clang)
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
 cmake --build build -j
 open build/SolarSystemVoyager.app
 ```
 
-### 自動ビルドとリリース（GitHub Actions）
+### Automatic builds and releases (GitHub Actions)
 
-`v2.76.9` のようなタグを push すると、`.github/workflows/release.yml` が Linux (.deb / .rpm)・Windows (.7z)・macOS (.zip)・ブラウザ版を作り、GitHub のリリースにパッケージを添付し、ブラウザ版を `gh-pages` ブランチへ置いて GitHub Pages で公開します。Linux 版は実際に起動してスクリーンショット（地球・火星・全体図・英語の設定画面）とログを撮り、実行結果の `screenshots-linux` に保存します（起動に失敗してもリリースは止めません）。macOS 版はデータを読めるかだけ確かめます（GitHub の Mac の仮想マシンは GPU が無く、ウィンドウを作れないため）。ブラウザ版もヘッドレスの Chrome で開き（`tools/web_smoke.py`、探査機の旅のリンクと、キー・クリック・ドラッグの操作、月の南極と火星の北極の上空で近づいた時に読むデータを使い始めたかも）、画面とコンソールの出力を `screenshots-web` に保存します（後から読むデータがページを開いてから全部届くまでの秒数と、近づいた時に読むデータが届くまでの秒数も表示）。
+Pushing a tag such as `v2.76.9` runs `.github/workflows/release.yml`, which builds Linux (.deb / .rpm), Windows (.7z), macOS (.zip) and the browser version, creates the GitHub release with the packages, and publishes the browser version to the `gh-pages` branch for GitHub Pages. The Linux build is also launched to take screenshots (Earth, Mars, the map and the English settings) and logs, saved as `screenshots-linux` in the run (a failed launch does not stop the release). The macOS build is only checked for reading its data, because GitHub's Mac virtual machines have no GPU and cannot open a window. The browser version is also opened in headless Chrome (`tools/web_smoke.py`, including voyage links, key, click and drag input, and checking above the Moon's south pole and Mars's north pole that the data loaded on approach comes into use), and its screen and console output are saved as `screenshots-web` (it also shows how many seconds after the page opened all the background data had arrived, and how long the data loaded on approach took to arrive).
 
 ```sh
 git tag v2.76.9
 git push origin master v2.76.9
 ```
 
-### リリース前の確認
+### Checks before a release
 
 ```sh
-python3 tools/run_checks.py build/solar_voyager   # 画面のない環境では --no-display
+python3 tools/run_checks.py build/solar_voyager   # --no-display without a screen
 ```
 
-データの読み込み、日食 9 件と NASA の日食表の照合、歴史のページの件数、ブラウザ版のフォントに画面に出る文字がすべて入っているか（足りなければ `tools/make_web_font.py` で作り直す）、ブラウザ版のシェーダ（頂点シェーダで起伏の計算を呼ぶ所が 1 つだけか。何か所にも書くとブラウザでシェーダの変換が終わらず起動しない）、全天体へのワープ（正面に着き、着いた後に動かない）、扁平な惑星の地表すれすれの光速飛行（表面が消えない）、月の南緯 70° の低空飛行（描いた地形が地表の高さとずれて、目の前の地面が消えない）を確かめ、項目ごとに PASS / FAIL を出します（全部で 10 分ほど）。
+It checks the embedded data, 9 solar eclipses against NASA's catalog, the number of historic events, that the browser version's font has every character shown on screen (if not, rebuild it with `tools/make_web_font.py`), the browser version's shader (the vertex shader must call the relief calculation from one place only; writing it in several places kept the browser from finishing the shader translation, so it never started), warps to every body (arriving facing it and staying still) light-speed flights just above the oblate planets (the surface must not vanish) and a low flight at 70° S on the Moon (the drawn terrain must match the surface height, so the ground in front does not vanish), printing PASS / FAIL for each (about 10 minutes in all).
 
-地表の見え方を変えた時は、README の画像のうち地表が写るものを `python3 tools/retake_gallery.py build/solar_voyager <出力先フォルダ> [名前 ...] --apply` で同じ場面（日時と場所を固定）に撮り直せます（Pillow が必要）。
+After changing how surfaces look, retake the README images that show the ground in the same scenes (fixed dates and places) with `python3 tools/retake_gallery.py build/solar_voyager <output folder> [name ...] --apply` (requires Pillow).
 
-描画の速さは `python3 tools/bench_render.py build/solar_voyager <前の版の実行ファイル>` で、決まった場面（冥王星・エウロパ・トリトン・月・火星（2 か所。1 つはオリンポス断崖の下）・地球の地表の近く）の 200 フレームを描く時間を比べられます（それぞれ 3 回測って一番短いもの）。
+To compare drawing speed, `python3 tools/bench_render.py build/solar_voyager <previous executable>` times 200 frames in fixed scenes (near the surfaces of Pluto, Europa, Triton, the Moon, Mars (two, one below the Olympus Mons scarp) and Earth; the shortest of 3 runs each).
 
-### ブラウザ版（Emscripten）
+### Browser version (Emscripten)
 
 ```sh
-emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release   # 音楽も入れる場合は -DSOLAR_WEB_MUSIC=ON
+emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release   # add -DSOLAR_WEB_MUSIC=ON to include the music
 cmake --build build-web -j
-python3 -m http.server -d build-web 8000                 # http://localhost:8000/ で開く
+python3 -m http.server -d build-web 8000                 # open http://localhost:8000/
 ```
 
-`build-web/index.html`・`index.js`・`index.wasm`・`index.data` と `assets/` フォルダをそのまま Web サーバーに置けば動きます。データは実行ファイルに埋め込まず、起動に要るものは `index.data` にまとめ、大きな地図などは `assets/` から起動後に読み込みます（分け方は `CMakeLists.txt` の `WEB_PRELOAD` / `WEB_DEFERRED`）。シェーダは起動時に WebGL2 用（GLSL ES 3.00）に書き換えます。日本語フォント `web/NotoSansJP-subset.ttf` は `tools/make_web_font.py` で作ります。
+Put `build-web/index.html`, `index.js`, `index.wasm`, `index.data` and the `assets/` folder on any web server. The data is not embedded: what is needed to start is packed into `index.data`, and the large maps and shapes are fetched from `assets/` after startup (see `WEB_PRELOAD` / `WEB_DEFERRED` in `CMakeLists.txt`), and the shaders are rewritten for WebGL2 (GLSL ES 3.00) at startup. The Japanese font `web/NotoSansJP-subset.ttf` is made by `tools/make_web_font.py`.
 
-### Linux から Windows 版をクロスビルド
+### Cross-building the Windows version on Linux
 
 ```sh
 cmake -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build-win -j
 ```
 
-## パッケージ作成
+## Packaging
 
-ビルド後、ビルドフォルダで `cpack` を実行します。
+After building, run `cpack` in the build directory.
 
-| 対象 | コマンド | 出力 |
+| Target | Command | Output |
 |---|---|---|
-| Windows (7-Zip) | `cd build-win && cpack` | `SolarSystemVoyager-<版>-win64.7z`（展開してそのまま使えるポータブル版） |
-| Linux (.deb / .rpm) | `cd build && cpack` | `solar-voyager_<版>_amd64.deb` / `solar-voyager-<版>-1.x86_64.rpm` |
-| macOS (.zip) | `cd build && cpack` | `SolarSystemVoyager-<版>-macos.zip`（地図などのデータは実行ファイルに埋め込まず `.app` の Resources に置き、Apple Silicon 用と Intel 用で共有。ad-hoc 署名） |
+| Windows (7-Zip) | `cd build-win && cpack` | `SolarSystemVoyager-<version>-win64.7z` (portable: extract and run) |
+| Linux (.deb / .rpm) | `cd build && cpack` | `solar-voyager_<version>_amd64.deb` / `solar-voyager-<version>-1.x86_64.rpm` |
+| macOS (.zip) | `cd build && cpack` | `SolarSystemVoyager-<version>-macos.zip` (the maps and other data sit in the `.app` Resources instead of the executable, shared by the Apple Silicon and Intel code; ad-hoc signature) |
 
-- Linux 版は `/usr/bin/solar_voyager` に入り、アプリメニュー（ゲーム）にアイコン付きで登録されます。`.rpm` の作成には `rpmbuild` が必要です
-- 片方だけ作る場合: `cpack -G DEB` / `cpack -G RPM`
-- バージョンは `CMakeLists.txt` の `project(... VERSION ...)`、`.deb` の Maintainer 欄は `-DSOLAR_PACKAGE_CONTACT="名前 <メール>"` で指定します
-- exe のファイルアイコンとウィンドウのアイコンは `assets/icon.ico` / `assets/icon.png` です（`python3 tools/make_icon.py` で生成、Pillow が必要）
+- The Linux packages install `/usr/bin/solar_voyager` and add it, with its icon, to the application menu (Games). Building the `.rpm` requires `rpmbuild`
+- To build only one: `cpack -G DEB` / `cpack -G RPM`
+- The version comes from `project(... VERSION ...)` in `CMakeLists.txt`; set the `.deb` Maintainer field with `-DSOLAR_PACKAGE_CONTACT="Name <email>"`
+- The exe file icon and the window icon are `assets/icon.ico` / `assets/icon.png` (generated by `python3 tools/make_icon.py`; requires Pillow)
 
-## 操作
+## Controls
 
-| キー | 動作 |
+| Key | Action |
 |---|---|
-| マウス / 矢印キー | 機首の上下・左右 |
-| A / D | ヨー、Q / E : ロール |
-| W | 加速（離しても速度を維持） |
-| S | 減速・後退 |
-| X | 停止 |
-| 1〜8 / ホイール | エンジン切替 |
-| Tab / Shift+Tab | ターゲット切替 |
-| F | ターゲットへ機首を向ける |
-| Shift+F | 基準系を自機に固定 / 自動に戻す（設定画面でも切り替え） |
-| G / Shift+G | ターゲットへワープ / 地表付近へワープ（約 1.7 秒のワープ演出付き。ほかの恒星などへの恒星間ワープは約 4.6 秒。演出中は操縦不可） |
-| T / Shift+T | 自動操縦 / 自動操縦（エンジン自動選択） |
-| 右クリック（押下中） | ズーム |
-| V | 追尾視点 / コクピット視点 |
-| O / L | 軌道表示（ターゲットのローバーは走った道） / 衛星マーカー |
-| C | 星座の表示（なし → 星座線 → 星座線と名前） |
-| [ / ] | 時間倍率（x1 実時間 〜 1年/秒）。天体の公転・自転と自機の加速・移動の両方に効く |
-| P / Backspace | 時間停止 / 現在時刻・等倍に同期 |
-| Y | 日時を指定（UTC。数字を入力して Enter。紀元前 3000 年〜西暦 2999 年、- キーで紀元前。1582 年 10 月 15 日より前はユリウス暦） |
-| F10 | 設定画面（言語・文字の大きさ・画質・効果音・音楽・星座・天の川と星雲・星空の年代・軌道表示・小惑星などの粒・マーカー・マウス上下反転・飛行モード・前回の続きから・フルスクリーン。↑↓ で選び ←→ / Enter で変更、すぐ保存）。文字の大きさは 標準 / 大 / 特大 で、計器・マーカー・パネルもまとめて大きくなります（画面が小さい時は収まる大きさまで）。Windows・Linux で画面の表示倍率が 100% より大きい時（4K など）は、ウィンドウと文字をその倍率に合わせて最初から大きくします |
-| R | 飛行モードの切り替え（アーケード / 重力）。重力モードでは天体の重力を受けて飛び、W / S で機首の向きに加減速、X で基準天体に対して停止。これから飛ぶ軌道の予測線と、近点・遠点の高度・周期を表示します |
-| Z | 写真モード（押すたびに 計器・マーカーを隠す → 自機も隠す → 元に戻す。軌道線は O で消せます） |
-| U | 自動ツアー（探査機の名場面・大彗星・日食・近くの恒星・歴史上の日食などの 24 場面を、説明付きで年代順に 15 秒ずつ巡る。Enter で次へ、Shift+Enter で前へ、もう一度 U で終了） |
-| K | イベント一覧（選んで Enter でその日時・場所へワープ）。Tab / Shift+Tab でページを切り替え: 天文イベント（今後 3 年の日食・月食・惑星どうしの接近・衝、木星面を衛星の影が通過する次の時刻、150 年先までの水星・金星の太陽面通過）、彗星・連星（彗星の近日点・地球への最接近、小惑星アポフィスの 2029 年の地球接近を宇宙と地上から、連星の近星点）、探査機のできごと（惑星への最接近・周回開始・運用終了・ホイヘンスのタイタン着陸・スピリット・オポチュニティ・フェニックス・キュリオシティ・インサイト・パーシビアランスの火星着陸）、歴史上の日食・月食・超新星・ハレー彗星・金星の太陽面通過・彗星の木星衝突、探査機の旅（下の「探査機の旅」） |
-| I | ターゲットの天体の情報（種類・半径・質量・表面の重力・脱出速度・自転と公転の周期・軌道・衛星の数・太陽 / 地球 / 自機からの距離・地球から（地上にいればその場所から）見た明るさ（等級）・満ち欠け・見かけの大きさ・月齢・近くを飛んだ探査機。探査機は軌跡のデータの期間、人工衛星は高度と周期、着陸機は着地の日時・着地からのソル・ローバーの走った距離）。タッチ操作では「情報」ボタン、閉じるのはカードのタップ。マウスの上下反転は設定画面（F10）で |
-| J | 言語切替（日本語 / English） |
-| B / N | 現在地をブックマーク / ブックマークへ順にワープ（最大 9 か所。天体と一緒に回る位置・向きを保存） |
-| M / Shift+M | 効果音（エンジン音・ワープ音）/ 音楽 のオン・オフ |
-| F9 | 画質 高 → 低 → 中（重い時は「低」: 3D を 60% の解像度で描画し、細部を省略） |
-| / または F4 | 天体の検索（名前の一部をひらがな・カタカナ・英字で入力して絞り込み、↑↓ で選んで Enter でターゲット、Shift+Enter でワープ。Tab で分類を切り替え。タッチ操作では「検索」ボタンから、分類のタブと一覧をタップして選ぶ。運用を終えた・打ち上げ前の探査機は薄い色で出て、選ぶとその名場面（到着など）の日時に移ってワープする。「地上」のタブでは東京・ロンドン・南極点など地球の 20 か所と、月面（アポロ 11 号・17 号の着陸地点、月の南極、月の裏側の嫦娥 4 号）・火星（パーシビアランス、キュリオシティ、バイキング 1 号）・金星（ベネラ 7〜14 号、ベガ 1・2 号の着陸地点）・タイタン（ホイヘンスの着陸地点、ドラゴンフライの目的地のセルク・クレーター）の地上に降りて空を見上げられる） |
-| F3 | 全体図（太陽か惑星を中心に、真上から見た図。距離は対数目盛り）。クリック / タップでターゲットにし、もう一度で（または Enter / G で）ワープ。Shift で地表へ。↑↓ / ホイール / ＋− で拡大縮小、Space / 「中心の切替」で太陽中心とターゲットの惑星中心を切り替え、Esc / F3 で閉じる。太陽中心の図を縮小し切ると、太陽のまわり 18 光年の恒星の図（黄道面から斜めに見下ろし、縦の線で黄道面からの高さを示す）になります（太陽から遠く離れている時は最初からこの図）。探査機の軌跡（通ってきた所は明るく）も描きます。開いたまま ←→ / ＜＜ ＞＞ で時間の速さ、P / ｜｜ で停止、R / ←（逆再生）で時間を逆に進めて、惑星の公転や探査機の旅を眺められます（逆再生は全体図を閉じると解除） |
-| F2 | この場面の共有リンクをコピー（日時・場所・向き・ターゲット・時間倍率・ズーム。ブラウザ版で開くと同じ場面から始まる。PC 版は `--share <リンク>` で開ける。探査機の旅の途中では、その場面のリンク） |
-| F11 / F12 | フルスクリーン / スクリーンショット（ピクチャ フォルダの `SolarSystemVoyager` に保存） |
-| Esc | マウスの解放・捕捉 |
-| Ctrl+Q | 終了 |
+| Mouse / arrow keys | Pitch and yaw |
+| A / D | Yaw; Q / E: roll |
+| W | Accelerate (speed is kept after release) |
+| S | Decelerate / reverse |
+| X | Stop |
+| 1–8 / wheel | Switch engine |
+| Tab / Shift+Tab | Cycle target |
+| F | Point the nose at the target |
+| Shift+F | Fix the reference frame to the ship / back to automatic (also in the settings) |
+| G / Shift+G | Warp to target / warp to near its surface (with a ~1.7 s warp animation, ~4.6 s for an interstellar warp to another star; controls are locked during it) |
+| T / Shift+T | Autopilot / autopilot with automatic engine selection |
+| Right mouse button (hold) | Zoom |
+| V | Chase view / cockpit view |
+| O / L | Orbit lines (the path driven by a target rover) / moon markers |
+| C | Constellations (off → lines → lines and names) |
+| [ / ] | Time scale (x1 real time to 1 year per second). Affects both orbits/rotation of the bodies and the ship's acceleration and movement |
+| P / Backspace | Pause time / sync to current time at x1 |
+| Y | Set the date and time (UTC; type the digits and press Enter; 3000 BC to AD 2999, - for BC; Julian calendar before 15 October 1582) |
+| F10 | Settings (language, text size, quality, sound effects, music, constellations, Milky Way & nebulae, star epoch, orbit lines, asteroids, markers, invert mouse, flight mode, resume, fullscreen; Up/Down to select, Left/Right / Enter to change, saved at once). Text size is Normal / Large / Extra large and enlarges the HUD, markers and panels together (limited so they still fit on small screens). On Windows and Linux with display scaling above 100% (4K screens etc.), the window and text start enlarged to match |
+| R | Switch the flight model (arcade / gravity). In gravity mode you fall under the bodies' gravity: W / S thrust along the nose and X stops relative to the reference body. The predicted trajectory is drawn, with the periapsis and apoapsis altitudes and the period |
+| Z | Photo mode (each press: hide gauges and markers → hide the ship too → back to normal; orbit lines are toggled with O) |
+| U | Guided tour: 24 scenes (spacecraft highlights, great comets, eclipses, nearby stars, historic eclipses and more) in chronological order with captions, 15 seconds each. Enter for next, Shift+Enter for previous, U again to stop |
+| K | Event list (select one and press Enter to warp to that time and place). Tab / Shift+Tab switches pages: astronomical events (solar and lunar eclipses, planetary conjunctions and oppositions over the next 3 years, the next shadow transit of each Galilean moon across Jupiter, and transits of Mercury and Venus up to 150 years ahead), comets and binary stars (comet perihelia and closest approaches to Earth, asteroid Apophis's 2029 Earth encounter from space and from the ground, binary periastra) and spacecraft events (closest approaches, orbit insertions, end of mission, the Huygens landing on Titan, the Spirit, Opportunity, Phoenix, Curiosity, InSight and Perseverance landings on Mars) and historic eclipses, supernovae, returns of Halley's Comet, transits of Venus and a comet hitting Jupiter; spacecraft voyages (see "Spacecraft voyages" below) |
+| I | Info card for the target (type, radius, mass, surface gravity, escape velocity, rotation and orbital periods, orbit, number of moons, distances from the Sun / Earth / you, brightness (magnitude), phase, apparent size and Moon age as seen from Earth (or from where you stand on the ground), spacecraft that flew by; data period for spacecraft, altitude and period for satellites, landing time, sols since landing and distance driven for landers). "Info" button on touch screens, tap the card to close. Mouse inversion is in the settings (F10) |
+| J | Switch language (日本語 / English) |
+| B / N | Bookmark the current spot / warp to bookmarks in turn (up to 9; position and orientation are stored relative to the rotating body) |
+| M / Shift+M | Sound effects (engine and warp) / music on/off |
+| F9 | Quality High → Low → Medium (use Low if it runs slowly: 3D at 60% resolution with less detail) |
+| / or F4 | Find a body (type part of a name in kana or Latin letters, Up/Down to select, Enter to target, Shift+Enter to warp, Tab for the category; on touch screens use the "Search" button and tap the category tabs and the list. Spacecraft not in flight at that date are shown dimmed; choosing one moves the date to its highlight (such as its arrival) and warps there. The "On Earth" tab places you on the ground at one of 20 places on Earth such as Tokyo, London or the South Pole, on the Moon (the Apollo 11 and 17 sites, the lunar south pole, Chang'e 4 on the far side), on Mars (Perseverance, Curiosity, Viking 1), on Venus (the Venera 7-14 and Vega 1 and 2 landing sites) or on Titan (the Huygens landing site and Selk crater, Dragonfly's destination), looking up at the sky) |
+| F3 | System map (seen from above, centered on the Sun or a planet, logarithmic distances). Click / tap a body to target it, again (or Enter / G) to warp, with Shift to the surface. Up/Down / wheel / + - to zoom, Space / "Center" to switch between the Sun and the target's planet, Esc / F3 to close. Zooming all the way out from the Sun turns it into a map of the stars within 18 light-years of the Sun (seen obliquely, with stems showing the height above the ecliptic; it opens this way when you are far from the Sun). Probe trajectories are drawn too (brighter where they have been). While it is open, Left/Right / << >> change the time speed, P / || pauses and R / <- runs time backwards, so you can watch the planets orbit and the probes travel (reverse ends when the map is closed) |
+| F2 | Copy a share link to this scene (date, place, view, target, time scale, zoom; opening it in the browser version starts from the same scene; the PC version opens one with `--share <link>`); during a spacecraft voyage, a link to that scene |
+| F11 / F12 | Fullscreen / screenshot (saved to `SolarSystemVoyager` in your Pictures folder) |
+| Esc | Release / capture the mouse |
+| Ctrl+Q | Quit |
 
-### コントローラ（ゲームパッド）
+### Controller (gamepad)
 
-Xbox / PlayStation / Switch Pro など、SDL のコントローラ DB に載っている一般的なパッドに対応しています。
-接続すると自動で認識します（抜き差しも可）。ボタン名は Xbox 表記です（PS: A=×, B=○, X=□, Y=△）。
+Common pads listed in the SDL controller database (Xbox, PlayStation, Switch Pro, etc.) are supported.
+They are detected automatically when connected (hot-plugging works). Button names use Xbox labels (PS: A=×, B=○, X=□, Y=△).
 
-| 入力 | 動作 |
+| Input | Action |
 |---|---|
-| 左スティック | 機首の上下・左右（I キーで上下反転） |
-| 右スティック左右 / LB・RB | ロール |
-| RT / LT | 加速 / 減速・後退（押し込み量に比例） |
-| 十字キー 左右 | エンジン切替 |
-| 十字キー 上下 | 時間倍率 |
-| A | 自動操縦 ON/OFF |
-| B | 停止 |
-| X | 次のターゲット |
-| Y / 左スティック押し込み | ターゲットへワープ / 地表付近へワープ |
-| 右スティック押し込み（押下中） | ズーム |
-| View(Back) / Menu(Start) | 視点切替 / 操作説明（メニューを兼ねる: A 全体図、X 設定、Y イベント一覧、LB 日時指定、RB 天体の情報、B 閉じる） |
-| 設定・イベント一覧・日時指定・案内 | 十字上下で選択、十字左右 / A で変更・決定、B で閉じる。イベント一覧は X / RB でページ切替。日時指定は十字上下 ±1 日、左右 ±30 日、LB / RB ±1 年、A で決定 |
-| LB + RB（同時押し） | 全体図。開いている間は 十字左右: ターゲット、十字上下: 拡大縮小、A / Y: ワープ、X: 中心の切替、B: 閉じる |
+| Left stick | Pitch and yaw (invert Y with the I key) |
+| Right stick horizontal / LB, RB | Roll |
+| RT / LT | Accelerate / decelerate, reverse (proportional to trigger pressure) |
+| D-pad left/right | Switch engine |
+| D-pad up/down | Time scale |
+| A | Autopilot on/off |
+| B | Stop |
+| X | Next target |
+| Y / left stick click | Warp to target / warp to near its surface |
+| Right stick click (hold) | Zoom |
+| View (Back) / Menu (Start) | Switch view / help (also a menu: A map, X settings, Y events, LB set date, RB body info, B close) |
+| Settings / events / date / guide | D-pad Up/Down to select, Left/Right / A to change or confirm, B to close. X / RB switch event pages. In the date entry, Up/Down ±1 day, Left/Right ±30 days, LB / RB ±1 year, A to set |
+| LB + RB (together) | System map. While open: D-pad Left/Right: target, D-pad Up/Down: zoom, A / Y: warp, X: switch center, B: close |
 
-## 自動操縦
+## Autopilot
 
-ターゲットへ向けて「旋回 → 加速 → 巡航 → 減速」を自動で行い、ターゲット半径の約 3 倍の距離（ワープと同じ位置）に停止します。
+Automatically turns, accelerates, cruises and decelerates toward the target, stopping at about 3 times the target's radius (the same position a warp puts you).
 
-- 減速は制動曲線（v = √(2·加速度·残り距離)）に沿うので、選択中エンジンの加速度で止まれる速度を超えません
-- 時間倍率が大きくても到着点を行き過ぎません
-- 経路上に天体がある場合は回り込みます。地表から地平線の下の目標へ向かう時は、接線方向へ上昇してから向かいます
-- **Shift+T（エンジン自動選択）**: 時間倍率込みで実時間 約 60 秒以内に着く最も遅いエンジンを自動で選び、近づくにつれてシフトダウンします
-- 手動操作（機首操作・W/S・X）やワープで解除されます。ターゲットを切り替えると新しいターゲットへ向かいます
-- ターゲットは公転で動き続けるため、遅いエンジンでは惑星に追いつけないことがあります（地球の公転は約 30 km/s）
+- Deceleration follows a braking curve (v = √(2 · acceleration · remaining distance)), so speed never exceeds what the current engine can stop from
+- It does not overshoot the arrival point even at high time scales
+- It detours around bodies in the way. When starting from a surface toward a target below the horizon, it climbs tangentially first
+- **Shift+T (automatic engine selection)**: picks the slowest engine that arrives within about 60 seconds of real time (time scale included) and shifts down as it approaches
+- Cancelled by manual input (steering, W/S, X) or a warp. Switching targets redirects it to the new target
+- Targets keep moving along their orbits, so slow engines may never catch a planet (Earth orbits at about 30 km/s)
 
-## エンジン
+## Engines
 
-| # | エンジン | 加速度 | 最高速度 |
+| # | Engine | Acceleration | Top speed |
 |---|---|---|---|
-| 1 | 自動車 | 3.0 m/s² | 100 km/h |
-| 2 | 電車 | 0.8 m/s² | 130 km/h |
-| 3 | 高速電車 | 0.72 m/s² | 320 km/h |
-| 4 | 音速 | 10 m/s² | 343 m/s (1,235 km/h) |
-| 5 | ジェット機 | 15 m/s² | 850 m/s (マッハ2.5) |
-| 6 | ロケットエンジン | 30 m/s² | 50 km/s |
-| 7 | 光速 | 3×10⁷ m/s² | 299,792.458 km/s |
-| 8 | 超光速（遊び用の架空のもの） | 約 4.7×10¹⁵ m/s²（約 2 秒で最高速度） | 1 光年/秒（光の約 3,000 万倍） |
+| 1 | Car | 3.0 m/s² | 100 km/h |
+| 2 | Train | 0.8 m/s² | 130 km/h |
+| 3 | Bullet train | 0.72 m/s² | 320 km/h |
+| 4 | Mach 1 | 10 m/s² | 343 m/s (1,235 km/h) |
+| 5 | Jet | 15 m/s² | 850 m/s (Mach 2.5) |
+| 6 | Rocket engine | 30 m/s² | 50 km/s |
+| 7 | Light speed | 3×10⁷ m/s² | 299,792.458 km/s |
+| 8 | Hyperdrive (fictional, for fun) | about 4.7×10¹⁵ m/s² (top speed in about 2 s) | 1 light-year/s (about 30 million times light speed) |
 
-値は `src/app/bodies.h` の `ENGINES` 表で変更できます。下位エンジンへ切り替えると、その最高速度まで減速します。
+The values can be changed in the `ENGINES` table in `src/app/bodies.h`. Switching to a slower engine decelerates to its top speed.
 
-## 画面表示
+## On-screen display
 
-- **速度計**（右下）: 現在のエンジンの最高速度を満点とするアナログメーター + デジタル表示
-- **方位計**（上部中央）: 天体の近く（半径の 30 倍以内）では、その天体の自転軸を北とする方位・ピッチ・ロール。離れると黄経・黄緯で表示。黄色の▲はターゲットの方位
-- **天体マーカー**: 太陽・全惑星の名前と表面までの距離。画面外の天体は画面端に矢印で表示。衛星は母天体の近くで表示。1 光年より遠い天体は恒星のほか、1 AU より遠い小惑星・探査機・人工衛星は表示しません（ターゲットはいつも表示）
-- **空**: 地球と火星の大気の中では、太陽の高さに合わせて空の色が変わります（地球は青空・朝焼け・夕焼け・薄明、火星は黄褐色の昼と青白い夕方）。空の明るさ（太陽高度ごとの天頂の明るさの目安。日の入り 約 500 cd/m²、市民薄明の終わり 約 3、航海薄明の終わり 約 0.01）に合わせて、目で見える一番暗い等級が変わり、薄明では明るい星から順に現れ、昼は星が隠れます。惑星も星と同じく等級（Mallama & Hilton 2018 の式）の明るさの点で光り、金星は明るい薄明でも見えます。上空ほど暗くなって宇宙の黒に変わります。大気の中から見た地面や海は遠いほどかすんで空の色に溶け込み、地表・雲・海は太陽が低いほど赤い光で照らされます（宇宙から見ても、昼と夜の境目が赤みを帯びます）。大気の中から見た月や太陽は、その向きの空気の量（Kasten & Young 1989 の式。地平線では天頂の約 38 倍）の分だけ暗く赤くなり（昇ったばかりの月は暗い橙、低い太陽は橙）、昼の月は手前の空気が散らす日光が重なって淡く、欠けた側は空の色になります
-- **近くの恒星**: 太陽から 10 光年ほどまでの 15 個（ケンタウルス座アルファ星 A・B、プロキシマ・ケンタウリ、バーナード星、ルーマン 16 A・B、WISE 0855−0714、ウォルフ 359、ラランド 21185、シリウス A・B、くじら座 BL 星・UV 星、ロス 154、エリダヌス座イプシロン星）と、17 光年ほどまでの主な 12 個（プロキオン A・B、はくちょう座 61 番星 A・B、ロス 128、くじら座タウ星、インディアン座イプシロン星 A、ティーガーデン星、エリダヌス座 40 番星 A・B・C、アルタイル）を、実際の位置・大きさ・表面温度の色で置いています。位置は Gaia DR3・ヒッパルコスなどの年周視差・固有運動・視線速度から等速直線運動で求め（年代とともに星の位置が変わります）、連星（ケンタウルス座アルファ星・シリウス・くじら座 BL 星と UV 星・ルーマン 16・プロキオン）は論文の軌道要素で重心のまわりを回ります。エリダヌス座 40 番星 B・C も Mason et al. (2017) の軌道で回ります。はくちょう座 61 番星 A・B も Shakht et al. (2017) の軌道（周期 664 年）で回ります（Hipparcos と Gaia の 2 つの時点の位置に合うことを確かめました）。アルタイルは速い自転でつぶれた形で（赤道半径 2.0、極半径 1.6 太陽半径）、自転軸は干渉計の観測で分かった向き（視線から 51° 傾く。Bouchaud et al. 2020）に向き、重力減光のため極が熱く白く明るく、赤道は暖かい色で暗く見えます。遠くからは星空の星と同じように明るさ（等級）に応じた点で見え、ケンタウルス座アルファ星からは太陽がカシオペヤ座の 0.5 等の星に見えます。これらの星は背景の星空から除いてあります。赤色矮星は表面に大きな黒点が高緯度まで広がり、フレア星（プロキシマ・ケンタウリ、くじら座 UV 星・BL 星、ウォルフ 359、ロス 154、エリダヌス座 40 番星 C）はときどき数分だけ最大で約 3 等明るくなって、表面の 1 か所が青白く光ります（頻度は実際より多めです）。白色矮星（シリウス B・プロキオン B・エリダヌス座 40 番星 B）は表面がなめらかで、強い青白い光がにじみます。褐色矮星（ルーマン 16 A・B、WISE 0855−0714）は、木星のような雲の帯と、明るさの変化の観測から分かっているまだらな雲で描きます。検索の「恒星」タブから選んでワープでき、約 1,900 AU より遠くへのワープは長く大きな恒星間ワープの演出になります（星空が前方へ集まって青くなり、渦を巻く光のトンネルを抜けます。残りの距離と、光の速さならかかる年数も出ます）。情報カードには、今見ている光が何年前に出たかも出ます。褐色矮星の質量・半径などには推定の値を含み、情報カードにそう表示します。自転軸の向きが分からない星は、連星は軌道面に垂直、ほかは天の北極に向けています
-- **太陽系の外の惑星**: 確認されている 17 個（プロキシマ・ケンタウリ b・d、バーナード星 b〜e、ラランド 21185 b・c、エリダヌス座イプシロン星 b、ロス 128 b、くじら座タウ星 g・h・f、インディアン座イプシロン星 A b、ティーガーデン星 b・c・d）が、NASA 系外惑星アーカイブの軌道要素（周期・離心率・近点通過の時刻）で恒星のまわりの今の位置を回り、その恒星の光で照らされます。視線速度だけで見つかった惑星は軌道の傾きが分からないため、傾斜角 60°（同じ星の惑星は同じ面）とし、質量は下限の値から、半径は質量から推定しています（エリダヌス座イプシロン星 b は位置天文で、インディアン座イプシロン星 A b は JWST の直接撮像で、傾きと真の質量が分かっています）。アーカイブに近点通過の時刻がない惑星（ロス 128 b、くじら座タウ星、ティーガーデン星の惑星）は、公転の位置も推定です。表面は分からないので、種類と温度で塗り分けています。公転周期 30 日未満の惑星は、いつも同じ面を恒星へ向けます。検索の「地上」からプロキシマ・ケンタウリ b の地上に立つと、赤い恒星が空の同じ位置に止まって見えます（地表は想像図で、パネルにそう表示します）。情報カードに平衡温度と推定の値を表示し、検索の「恒星系」タブから選べます。恒星を中心にした全体図には、水が液体でいられる範囲（ハビタブルゾーン。恒星の明るさから Kopparapu et al. 2013 の保守的な範囲の目安で求めた）を緑の帯で描き、中心からの距離は投影で縮めずに実際の距離で描きます
-- **星空の年代**: 設定画面の「星空の年代」で、恒星と背景の星だけを 10 万年前〜10 万年後の位置に動かせます（惑星などの日時は変わりません。日付を変えられるのは惑星の計算が使える紀元前 3000 年〜西暦 2999 年）。背景の星はヒッパルコス星表（新しい整約）の固有運動で等速に動き（視線速度は入れていません）、北斗七星などの星座の形が崩れていきます。近くの恒星もその年代の位置になり、たとえば 3 万年ほど後にはケンタウルス座アルファ星が 3 光年あまりまで近づきます。変えている間は日時の横に表示されます
-- **光速に近い速さでの見え方**: 光速エンジンで光速に近づくと、特殊相対論の光行差で星と天の川が前方へ集まり、前方はドップラー効果で青く明るく、後方は赤く暗くなります。惑星や太陽などの太陽系の天体も同じく前方へ寄り、すぐ近くの大きな惑星も形ごと歪んで見えます（シェーダで頂点ごとに光行差を掛け、色もドップラー効果で前方は青く、後方は赤く暗くなります。軌道の線は合わなくなるので消します）。強さは速さに比例するように見やすく割り当て、急停止しても約 1 秒かけてほどけます（超光速エンジンでは出ません）
-- **探査機へのワープ**: 探査機や人工衛星へワープすると、機体の大きさに合わせた距離から、ズームした視野（右クリック・加速で元に戻る）で画面の中央に大きく見えます
-- **超光速エンジン**: 8 番目のエンジンは、1 秒に 1 光年進む遊び用の架空のエンジンです。ワープせずに恒星の間を飛び、星空のずれが連続して変わっていく様子を見られます
-- **星空**: 背景の星はヒッパルコス星表の実在の恒星（8 等級まで約 41,000 個）で、明るさと色（色指数）も実際どおり。その奥に天の川の淡い光（NASA の全天画像。ズームすると薄くなります）。アンドロメダ銀河・マゼラン雲・オリオン大星雲・イータカリーナ星雲・網状星雲・オメガ星団など、明るい星雲・銀河・星団 35 個も、公表されている位置・大きさ・向き・明るさでプログラムが描いた絵で表示します（写真ではありません。ズームすると形が分かり、かに星雲は 1054 年の超新星の後にだけ現れて広がります。設定の「天の川・星雲」で消せます）。C キーで 88 星座の星座線と、星座名・主な恒星（2.6 等より明るい約 100 個）の名前を表示します。星にはヒッパルコス星表（新しい整約）の年周視差からの距離があり、太陽から離れるとその場所から見た向きと明るさで描きます（ケンタウルス座アルファ星まで行くと、近い星ほど星座の中で位置がずれます）
-- **前回の続きから**: 終了した時（とブラウザ版では 30 秒ごと）の場所・向き・ターゲットを保存し、次の起動でそこから始めます。設定画面で「場所だけ（日時は今）」（既定）・「場所と日時」・「オフ」を選べます。共有リンクで開いた時はリンクが優先です
-- **球のミニマップ**（左上のパネルの下）: 地図のある天体（地球・月・火星・水星・衛星など）の地表の近く（高度が半径の 10% まで）では、今いる所を中心に北を上にした球の地図と、今いる所の光点を表示します。夜の側は暗くなり、今の速度のまま 3 時間進んだ時に真下を通る道筋を黄色い線で（地面に当たる所は × 印で）示します
-- **ターゲット情報**（右上）: 距離、現在速度での到達予想時間、光での所要時間、最高速での所要時間。時間倍率をかけている時は「実時間で」何秒待つかも併記
+- **Sky**: inside the atmospheres of Earth and Mars the sky changes with the Sun's height (blue sky, sunrise and sunset colors and twilight on Earth; a butterscotch day and a bluish sunset on Mars). The faintest magnitude the eye can see follows the brightness of the sky (rough zenith values by solar altitude: about 500 cd/m² at sunset, 3 at the end of civil twilight, 0.01 at the end of nautical twilight), so the brightest stars come out first in twilight and stars are hidden in daytime. Planets shine as points with the brightness of their magnitude (Mallama & Hilton 2018), like stars, and Venus shows even in bright twilight. The sky darkens into black space as you climb. Seen from inside the atmosphere, distant land and sea fade into haze with the color of the sky, and the ground, clouds and sea are lit by redder light when the Sun is low (also visible from space as a reddish band along the terminator). The Moon and the Sun seen from inside the atmosphere are dimmed and reddened by the air along the line of sight (airmass from Kasten & Young 1989, about 38 times the zenith at the horizon), so a rising Moon is dim orange and a low Sun is orange; in daytime the sunlight scattered by the air in front adds to the Moon, which looks pale with its dark side the color of the sky
+- **Nearby stars**: the 15 stars and brown dwarfs within about 10 light-years (Alpha Centauri A and B, Proxima Centauri, Barnard's Star, Luhman 16 A and B, WISE 0855−0714, Wolf 359, Lalande 21185, Sirius A and B, BL Ceti and UV Ceti, Ross 154, Epsilon Eridani) and 12 notable stars out to about 17 light-years (Procyon A and B, 61 Cygni A and B, Ross 128, Tau Ceti, Epsilon Indi A, Teegarden's Star, 40 Eridani A, B and C, Altair) are placed at their real positions and sizes, colored by their surface temperature. Positions follow straight-line motion from the parallaxes, proper motions and radial velocities of Gaia DR3, Hipparcos and other sources (so the stars move over the centuries), and the binaries (Alpha Centauri, Sirius, BL/UV Ceti, Luhman 16, Procyon) orbit their barycenters with published orbital elements ; 40 Eridani B and C follow the orbit of Mason et al. (2017) too ; 61 Cygni A and B follow the orbit of Shakht et al. (2017; period 664 years), checked against the positions measured by Hipparcos and Gaia. Altair is flattened by its fast spin (equatorial radius 2.0, polar radius 1.6 solar radii), its spin axis points the way interferometry found (tilted 51° from the line of sight; Bouchaud et al. 2020), and gravity darkening makes its poles hot, white and bright and its equator warmer in color and darker. From afar they look like the other stars of the sky, as points as bright as their magnitude; from Alpha Centauri the Sun is a magnitude 0.5 star in Cassiopeia. These stars are removed from the background sky. Red dwarfs have large starspots reaching high latitudes, and the flare stars (Proxima Centauri, UV and BL Ceti, Wolf 359, Ross 154, 40 Eridani C) now and then brighten by up to about 3 magnitudes for a few minutes, with a blue-white patch on the surface (more often than in reality). The white dwarfs (Sirius B, Procyon B, 40 Eridani B) are smooth and glow an intense blue-white. The brown dwarfs (Luhman 16 A and B, WISE 0855−0714) have Jupiter-like cloud bands and the patchy clouds known from their brightness variations. Pick them in the "Stars" tab of the search and warp there; warps farther than about 1,900 AU get a longer, bigger interstellar warp (the sky crowds forward and turns blue, and you pass through a swirling tunnel of light, with the distance left and how many years light would take). The info card also tells how many years ago the light you see left the star. Masses, radii and some other values of the brown dwarfs are estimates and are marked as such on the info card. Where the spin axis is unknown, binaries spin perpendicular to their orbits and the others toward the celestial pole
+- **Planets of other stars**: the 17 confirmed planets (Proxima Centauri b and d, Barnard's Star b to e, Lalande 21185 b and c, Epsilon Eridani b, Ross 128 b, Tau Ceti g, h and f, Epsilon Indi A b, Teegarden's Star b, c and d) orbit their stars at their current positions from the orbital elements (period, eccentricity, time of periastron) of the NASA Exoplanet Archive, lit by their own star. For planets found only by radial velocity the orbital tilt is unknown, so it is taken as 60° (planets of the same star share one plane), the mass is derived from the minimum mass and the radius from the mass (Epsilon Eridani b has its tilt and true mass from astrometry, Epsilon Indi A b from JWST imaging). For planets without a time of periastron in the archive (Ross 128 b and the planets of Tau Ceti and Teegarden's Star) the position along the orbit is an estimate too. Their surfaces are unknown and painted by type and temperature; planets with periods under 30 days always keep the same face to their star. From the "Surface" search tab you can stand on Proxima Centauri b, where the red star hangs still in the sky (the surface is an artist's impression, as the panel says). The info card shows the equilibrium temperature and which values are estimates, and the "Stars" tab of the search lists them. A system map centered on a star shows the habitable zone, where water could be liquid, as a green band (from the star's luminosity, a conservative range after Kopparapu et al. 2013), with distances from the center drawn true rather than projected
+- **Star epoch**: the "Star epoch" setting moves only the stars and the background sky to where they will be (or were) up to 100,000 years from now (the date of the planets stays; dates can be set for 3000 BC to AD 2999, where the planet positions can be computed). The background stars move at constant speed with the proper motions of the Hipparcos new reduction (radial velocities are not included), so constellations such as the Big Dipper fall apart; the nearby stars move too, and in about 30,000 years Alpha Centauri comes within a little over 3 light-years. The setting is shown next to the date while it is on
+- **Near the speed of light**: approaching the speed of light with the light-speed engine, special-relativistic aberration crowds the stars and the Milky Way forward, and the Doppler effect turns the sky ahead blue and bright and behind red and dark. Planets, the Sun and other Solar System bodies shift forward in the same way, and a large planet right below you is distorted as a whole (the aberration is applied per vertex in the shader, and the Doppler effect turns its colors blue ahead and red and dark behind; orbit lines are hidden, as they would no longer match). The strength is mapped to grow evenly with speed, and after a sudden stop it eases away over about 1 second (not with the hyperdrive)
+- **Warping to spacecraft**: warping to a spacecraft or satellite brings you to a distance matched to its size, in a zoomed view (right-click or thrust to return) with the spacecraft large in the center
+- **Hyperdrive**: the 8th engine is a fictional one for fun that covers one light-year per second, so you can fly between the stars without warping and watch the sky shift continuously
+- **Starry sky**: the background stars are the real stars of the Hipparcos catalogue (about 41,000, down to magnitude 8), with their real brightness and colors (color index), in front of the faint glow of the Milky Way (an all-sky image from NASA; it fades out when you zoom in). 35 bright nebulae, galaxies and star clusters, among them the Andromeda Galaxy, the Magellanic Clouds, the Orion Nebula, the Carina Nebula, the Veil Nebula and Omega Centauri, are drawn by the program from their published positions, sizes, orientations and brightness (they are not photographs; zoom in to see their shapes; the Crab Nebula appears only after the supernova of 1054 and keeps expanding; turn them off with "Milky Way & nebulae" in the settings). Press C to show the lines of the 88 constellations, and the names of the constellations and of the main stars (about 100 brighter than magnitude 2.6). The stars have distances from the parallaxes of the Hipparcos new reduction, so away from the Sun they are drawn in the direction and brightness seen from where you are (at Alpha Centauri the nearer stars shift within their constellations)
+- **Speedometer** (bottom right): analog gauge whose full scale is the current engine's top speed, plus a digital readout
+- **Heading indicator** (top center): near a body (within 30 times its radius), heading, pitch and roll with that body's rotation axis as north. Farther away, ecliptic longitude and latitude. The yellow ▲ marks the target's bearing
+- **Body markers**: name and distance to the surface for the Sun and every planet. Off-screen bodies are shown as arrows at the screen edge. Moons are shown when near their parent. Bodies more than 1 light-year away other than stars, and asteroids, spacecraft and satellites more than 1 AU away, are not shown (the target always is)
+- **Resume**: the place, view and target are saved when you quit (and every 30 seconds in the browser version) and the next launch starts there. The settings offer "Place only (current time)" (default), "Place and time" and "Off". A share link takes precedence
+- **Globe minimap** (below the top-left panel): near the surface of a body with a map (Earth, the Moon, Mars, Mercury, moons, etc.; up to an altitude of 10% of its radius), a globe of the map centered on your position with north up, with a dot marking where you are. The night side is darkened, and a yellow line shows the ground below you over the next 3 hours at your current velocity (a cross marks where you would hit the ground)
+- **Target info** (top right): distance, estimated arrival time at current speed, light travel time, and travel time at top speed. With a time scale applied, it also shows how many seconds of real time you will wait
 
-## 探査機の旅
+## Spacecraft voyages
 
-イベント一覧（K）の「探査機の旅」のページで探査機を選んで Enter を押すと、地球を出発してから目標に着くまでを、探査機のすぐ後ろから追います（地球から出発する軌跡のある 19 機と、はやぶさ2・OSIRIS-APEX の延長ミッション。延長ミッションは試料のカプセルを届けた地球スイングバイから、トリフネ・アポフィスまで）。
+On the "Spacecraft voyages" page of the event list (K), pick a spacecraft and press Enter to follow it from launch to its goal, from just behind the spacecraft (19 spacecraft whose trajectories start at Earth, plus the extended missions of Hayabusa2 and OSIRIS-APEX, from the Earth flyby that delivered the sample capsule to Torifune and Apophis).
 
-- 何もない巡航の間は時間を速く進め（ベピコロンボなら 1 秒で約 12 日、全行程で 15 分ほど）、出発・地球の重力圏の脱出・スイングバイ・小惑星や衛星への接近・到着では、時間を等倍まで落として説明を出します。スイングバイでは高度と太陽に対する速さの変化、到着では年数・スイングバイの回数・飛行距離も出します
-- 巡航の間は、左下に探査機のこと（機体の特徴・目的・旅のエピソード）を 14 秒ずつ順に出します
-- 右上の小さな全体図（太陽系を真上から見た図）に、通ってきた道（明るい線）・これから通る道（暗い線）・場面の場所・今の位置（緑の輪）を出します。惑星や小惑星の近くでは、そのあたりの拡大図に切り替わります（全体図と同じく太陽に対して止まった見方なので、探査機の進む向きは全体図と同じ。天体も図の中を動きます）。F3 で表示と非表示を切り替えます
-- マウスのドラッグ・矢印キー・タッチのドラッグで見回せます（探査機は画面の同じ所に残り、操作をやめて 3 秒で自動の向きに戻ります）
-- 画面下のタイムラインに場面が点で並びます。点をクリック・タップするとその場面へ、棒の途中ならその時刻へ移ります（点にマウスを乗せると見出しが出ます）。`[` `]` で旅の速さを「ゆっくり」（全行程で約 10 分）・「標準」（約 4 分）・「速い」（約 1 分）から選べます
-- Enter で次の場面、Shift+Enter で前の場面、P で停止、Esc でやめます。目標に着くと完了です。まだ起きていない場面（計画上の軌道）には「（予定）」が付きます
-- 小惑星（ガリレオのガスプラ・イダ、ルーシーのディンキネシュ・ドナルドジョハンソンと木星のトロヤ群の 5 つ）は、実際の軌跡の距離で近づき、点にしか見えない大きさなので自動でズームします
-- 衛星への接近の距離は、シミュレータの衛星の位置（実際とずれることがあります）での値です
-- **リンクで開く**: ブラウザ版の URL に `?voyage=探査機の英語名` を付けると、その旅を出発から始めます。`&scene=arrive` で到着の直前から、`&scene=番号` でその場面から、`&leg=2` で延長ミッションの旅を。旅の途中で F2 を押すと、その場面のリンクをコピーします。例: [ベピコロンボの水星到着](https://hubstacksea.github.io/Solar-System-Simulator/?voyage=BepiColombo&scene=arrive)、[ボイジャー1号の旅](https://hubstacksea.github.io/Solar-System-Simulator/?voyage=Voyager%201)。PC 版は `--share "?voyage=BepiColombo&scene=arrive"` で開けます
+- Time runs fast during quiet cruise (about 12 days per second for BepiColombo, about 15 minutes for the whole voyage) and slows to real time with a caption at each event: launch, leaving Earth's sphere of influence, gravity assists, passes by asteroids and moons, and arrival. Gravity assists show the altitude and the change in speed relative to the Sun; the arrival shows the years, gravity assists and distance flown
+- During cruise, notes about the spacecraft (its design, its goals and stories from the mission) appear one by one at the bottom left, 14 seconds each
+- A small map at the top right (the solar system seen from above) shows the path flown so far (bright), the path ahead (dim), the scene locations and the current position (green ring). Near a planet or asteroid it switches to a close-up map of that area (seen the same way as the full map, with the Sun at rest, so the spacecraft moves in the same direction as in the full map and the body moves across the map too). F3 shows or hides it
+- Look around by dragging the mouse, with the arrow keys or by dragging on a touch screen (the spacecraft stays in the same place on screen; the view returns to the automatic direction 3 seconds after you stop)
+- A timeline at the bottom shows the scenes as dots: click or tap a dot to go to that scene, or elsewhere on the bar to go to that time (hover over a dot to see its title). `[` and `]` choose the voyage speed: slow (about 10 minutes for the whole voyage), normal (about 4 minutes) or fast (about 1 minute)
+- Enter goes to the next scene, Shift+Enter to the previous one, P pauses and Esc quits. The voyage is complete on arrival. Scenes that have not happened yet (planned trajectories) are marked "(planned)"
+- Asteroids (Gaspra and Ida for Galileo; Dinkinesh, Donaldjohanson and five Jupiter Trojans for Lucy) are passed at the distance of the real trajectories, and the view zooms in automatically because they would otherwise be dots
+- Distances to moons use the moon positions in this simulator, which can differ from reality
+- **Opening by link**: add `?voyage=<spacecraft name>` to the browser version's URL to start that voyage at launch, `&scene=arrive` to start just before arrival, or `&scene=<number>` for that scene; `&leg=2` selects the extended mission. Press F2 during a voyage to copy a link to the current scene. Examples: [BepiColombo arriving at Mercury](https://hubstacksea.github.io/Solar-System-Simulator/?voyage=BepiColombo&scene=arrive), [the voyage of Voyager 1](https://hubstacksea.github.io/Solar-System-Simulator/?voyage=Voyager%201). On the PC, use `--share "?voyage=BepiColombo&scene=arrive"`
 
-## アポロ計画
+## Apollo program
 
-イベント一覧（K）の「アポロ計画」のページで飛行を選んで Enter を押すと、打ち上げから月への到着・着陸・帰還・着水までを、宇宙船のすぐそばから年代順に追えます（月へ向かった 8・10〜17 号。13 号は酸素タンクの爆発で着陸を中止し、月の裏を回って帰還）。
+On the "Apollo program" page of the event list (K), pick a flight and press Enter to follow it from right beside the spacecraft, in chronological order, from liftoff to the Moon, the landing, the return and splashdown (the lunar flights Apollo 8 and 10-17; Apollo 13 aborted its landing after an oxygen tank explosion and looped around the Moon to return).
 
-- 探査機の旅と同じ見せ方で、できごと（各段の切り離し、月へ向かう噴射、月を回る軌道への噴射、着陸、月面での活動、離陸、ドッキング、大気圏突入、着水など）ごとに時間を等倍まで落として説明を出します。司令船と月着陸船が分かれている間は、場面に応じてどちらかを追います（月着陸船の上昇段の記録が終わった後は司令船）
-- 機体の形は時刻に応じて変わります（サターン V の各段、司令・機械船と月着陸船、月面に残る下降段、パラシュートを開いた司令船）。つながっている間の月着陸船は司令船の先に描きます。月を回る軌道での切り離しと上昇段とのドッキングは、2 機を横から見る見方で、月着陸船がドッキングの口から離れて向きを変え、上昇段が近づいて並走し、向きを合わせて接触するまでを描きます（各号の記録の時刻と距離。見つからない値は手順の値）。地球へ向かう前の上昇段の切り離しも、上昇段を月から真上へ向けて切り離し、ゆっくり離れるまでを描きます。15・16 号が機械船の科学機器室から子衛星を放つところも、ブームを開いて回りながら離れるまでを描きます。15〜17 号が月へ向かう途中で科学機器室の扉を捨てるところも、扉が回りながら離れ、開いた機器室が残るまでを描きます。15〜17 号が地球へ戻る途中の船外活動も、ハッチが開き、司令船操縦士が機械船の側面を伝って機器室のカセットを持ち帰り、もう 1 人がハッチに立つところを横から描きます（各号の記録の時刻）。第3段から離れて向きを変え、第3段に収まった月着陸船とドッキングして引き出すまでは、各号の記録の速さと時刻で第3段とアダプターの板も描きます。第1段・段間リング・第2段も、切り離すと逆噴射で減速して離れ、地球の重力で落ちていきます。地球へ戻る前の機械船の切り離しも、司令船と機械船を横から見る見方で、機械船が噴射で離れて回りながら遠ざかるまでを描きます（13 号は機械船と月着陸船の 2 回）。右上の図は地球が中心で、月の近くでは月のまわりの拡大図になります（月から見た道なので、月を回る軌道はそのまま楕円に見えます）
-- イベントを選ばなくても、日時がその飛行の間なら宇宙船は表示され、記録どおりに動きます（月面の下降段は離陸の後もずっと残ります）
-- 噴射の間はエンジンから炎や噴流が出ます（サターン V の第 1 段は明るい炎、ほかのエンジンは真空の中でかすか）。主エンジンの噴射ではエンジンを推力の反対へ向け、月を回る軌道に入る時などの減速では後ろ向きに噴射します（噴射の前後 4 分で向きを変えます）。そのほかの間は先端を進む向きへ向けます。追っている機体の噴射の始めと終わりでは、時間を等倍まで落とします
-- 軌道は NASA の飛行記録（Apollo by the Numbers と各号の Mission Report）にある時刻ごとの位置と速度から、地球・月・太陽の重力で計算してつないだものです（宇宙船そのものの軌道の暦は公開されていません）。記録の位置を通るように噴射の時刻で速度を合わせ、月の重力のむら（計算に入れていない）の分は区間全体で少しずつ埋めています。打ち上げは上昇の記録の点を通り、月面への降下と上昇は記録の時刻・高度・速さを通るようにつなぎ（降下の途中の目安は 11 号の記録）、大気圏突入は記録の最大加速度・パラシュートを開く時刻と場所に合うよう運動方程式で解いています
-- **リンクで開く**: URL に `?apollo=11` を付けるとその飛行を打ち上げから、`&scene=番号` でその場面から始めます。PC 版は `--share "?apollo=11"`
+- As with spacecraft voyages, time slows to real time with a caption at each event (staging, translunar injection, lunar orbit insertion, landing, moonwalks, liftoff, docking, entry, splashdown and more). While the command and lunar modules are apart, the view follows whichever the scene is about (the command module once the record of the lunar module ascent stage ends)
+- The spacecraft's shape changes with time (the Saturn V stages, the command and service module with the lunar module, the descent stage left on the Moon, the command module under parachutes). While docked, the lunar module is drawn on the nose of the command module. Undocking and the ascent stage docking in lunar orbit are shown with both craft seen from the side: the lunar module backs away from the docking port and turns, and the ascent stage closes in, stationkeeps, lines up and makes contact (times and distances from each mission's records; the procedure's values where none were found). The ascent stage jettison before leaving the Moon is shown too: the ascent stage is pointed straight away from the Moon, released and drifts slowly away. The subsatellite Apollo 15 and 16 released from the service module's instrument bay is shown too, deploying its booms and spinning as it drifts away. The instrument bay door Apollo 15-17 jettisoned on the way to the Moon is shown too, tumbling away and leaving the bay open. The deep-space EVAs Apollo 15-17 made on the way back to Earth are shown from the side too: the hatch opens, the command module pilot moves along the service module to retrieve the bay's cassettes, and another crew member stands in the hatch (times from each mission's records). From separating from the S-IVB, turning around and docking with the lunar module stowed on top of it to pulling it out, the S-IVB and the adapter panels are drawn too, with the speeds and times of each mission's records. The first stage, the interstage ring and the second stage are drawn too after separation, slowed by their retro rockets and falling away under Earth's gravity. The service module jettison before the return to Earth is shown with both modules seen from the side, the service module thrusting away and spinning as it recedes (twice on Apollo 13: the service module and the lunar module). The map at the top right is centered on Earth and switches to a close-up around the Moon near it (drawn as seen from the Moon, so lunar orbits appear as plain ellipses)
+- Even without choosing the event, the spacecraft appear and fly as recorded whenever the date falls within the flight (the descent stages stay on the Moon after liftoff)
+- Engines show flames or plumes while burning (a bright flame from the Saturn V first stage, faint plumes in vacuum from the others). During main engine burns the engine points against the thrust, so braking burns such as lunar orbit insertion are flown backwards (the spacecraft turns over the 4 minutes before and after); otherwise the nose points in the direction of travel. Time slows to real time at the start and end of each burn of the followed craft
+- The trajectories are computed with the gravity of Earth, the Moon and the Sun from the positions and velocities at the times listed in NASA's flight records (Apollo by the Numbers and each mission report), since no ephemerides of the spacecraft themselves are published. Velocities are matched at the burns so the paths pass the recorded positions, and the effect of the Moon's uneven gravity (not modeled) is spread over each leg. The launch follows the recorded ascent points; the lunar descent and ascent pass the recorded times, altitudes and speeds (Apollo 11's record serves as the guide between them); entry is solved from the equations of motion to match the recorded peak deceleration and the parachute time and place
+- **Opening by link**: add `?apollo=11` to the URL to start that flight at liftoff, and `&scene=<number>` for a scene. On the PC, use `--share "?apollo=11"`
 
-## アルテミス計画
+## Artemis program
 
-イベント一覧（K）の「アルテミス計画」のページで飛行を選んで Enter を押すと、打ち上げから着水までをオリオンのすぐそばから追えます（これまでに飛んだアルテミス I（2022 年、無人で月を遠くから逆向きに回る軌道へ）とアルテミス II（2026 年、4 人が月の裏を回って帰還））。
+On the "Artemis program" page of the event list (K), pick a flight and press Enter to follow Orion from right beside it, from liftoff to splashdown (the flights so far: Artemis I in 2022, uncrewed, to a distant retrograde orbit around the Moon, and Artemis II in 2026, four astronauts looping around the far side of the Moon and back).
 
-- 見せ方はアポロ計画と同じで、できごとごとに時間を等倍まで落として説明を出します。アポロ計画とアルテミス計画を追っている間は、地球を回る人工衛星の軌道の線を描きません
-- 機体の形は時刻に応じて変わります（発射台の SLS、固体ロケット・機械船のフェアリング・脱出塔・中央の段の切り離し、上段 ICPS とオリオン、太陽電池を開いたオリオン、機械船の切り離し、パラシュート。寸法は SLS Reference Guide と Orion Reference Guide、細部の形と色は写真からの推定）。切り離した部品は、切り離した時の機体の速さに離れる速さ（推定）を足して地球の重力で進め、機体と部品を横から見る見方で描きます。アルテミス II の上段から離れた後の手動操縦の試験（約 70 分）は、SLS Reference Guide の手順の図に沿って、オリオンが向きを変えて上段に近づいたり離れたりするところを描きます（発表の距離は約 300 ft と約 30 ft で止まることだけで、ほかの時刻と距離は推定）
-- 軌道は、飛行の大部分が NASA ジョンソン宇宙センターの航法チームの求めた実際の軌道（JPL Horizons のアルテミス I・II）です。数日ごとの軌道決定のつなぎ目の跳び（最大 25 km ほど）と噴射の前後の補間の揺れは、揺れていない時刻の位置（約 3 時間ごと）を通るように地球・月・太陽の重力で計算し直して滑らかにし、噴射は前後の状態をつないでいます（求めた噴射の速度の変化は、発表の値と多くは 2% 以内で一致。アルテミス I の遠い逆行軌道に入る噴射は 110.6 m/s、アルテミス II の月へ向かう噴射は 382 m/s（発表 388 m/s））
-- Horizons の軌道が始まる前（打ち上げから上段の噴射まで）と大気圏突入は、発表の値から組み立てています（推定を含む）。打ち上げは発射台からの高度・距離・速さの表（アルテミス II は SLS Reference Guide、アルテミス I は Mehta ほか 2024 と JANNAF 2024 の値）を通り、上段の噴射は RL10 の推力と比推力で、発表の軌道（近地点・遠地点）と Horizons の軌道の始まりにつながるように噴射の時刻・長さ・向きを求めています（アルテミス I の中央の段のエンジン停止の時の速さは、計算 7,794 m/s、発表 7,796.74 m/s）。大気圏突入は揚抗比 0.27 と空気抵抗から運動方程式で解き、アルテミス I は大気の上層で一度跳ね上がるスキップ突入（最も高く 約 88 km）で NASA の論文（AAS 24-174）の着水点へ、アルテミス II は突入点から発表の距離（1,956 statute miles）先の着水点へ届かせています（突入の質量と揚抗比は推定）
-- **リンクで開く**: URL に `?artemis=2` を付けるとアルテミス II を打ち上げから、`&scene=番号` でその場面から始めます。PC 版は `--share "?artemis=2"`
+- It works like the Apollo program, with time slowing to real time and a caption at each event. While following an Apollo or Artemis flight, the orbit lines of Earth satellites are not drawn
+- The spacecraft's shape changes with time (the SLS on the pad; separation of the boosters, the service module fairings, the launch abort system and the core stage; the ICPS upper stage with Orion; Orion with its solar arrays deployed; service module separation; parachutes. Dimensions from the SLS and Orion Reference Guides, details of shape and color estimated from photos). Separated parts start with the vehicle's velocity at separation plus an estimated separation speed and fall under Earth's gravity, shown with both seen from the side. The roughly 70-minute proximity operations demonstration after Artemis II left the upper stage follows the sequence chart in the SLS Reference Guide: Orion turns around and approaches and backs away from the stage (the only published distances are stops at about 300 ft and about 30 ft; the other times and distances are estimates)
+- For most of each flight the trajectory is the as-flown orbit from the navigation team at NASA's Johnson Space Center (JPL Horizons, Artemis I and II). The jumps where successive orbit determinations meet (up to about 25 km) and the interpolation ripples around burns are smoothed by recomputing the path with the gravity of Earth, the Moon and the Sun through clean positions about every 3 hours, and burns join the states before and after (the resulting velocity changes mostly agree with published values within 2%: 110.6 m/s for Artemis I's distant retrograde orbit insertion, 382 m/s for Artemis II's translunar injection against 388 m/s published)
+- Before the Horizons trajectory begins (from liftoff through the upper-stage burns) and during entry, the path is reconstructed from published values, with estimates. The ascent passes the altitude, distance and speed table (the SLS Reference Guide for Artemis II; Mehta et al. 2024 and JANNAF 2024 for Artemis I); the upper-stage burns use the RL10's thrust and specific impulse, with their times, durations and steering solved to match the published orbits (perigee and apogee) and to join the start of the Horizons trajectory (Artemis I's core stage cutoff speed comes out at 7,794 m/s against 7,796.74 m/s published). Entry is solved from the equations of motion with a lift-to-drag ratio of 0.27 and drag: Artemis I flies a skip entry, bouncing up to about 88 km, to the splashdown point in NASA's paper (AAS 24-174), and Artemis II reaches a splashdown point the published 1,956 statute miles beyond its entry point (entry mass and lift-to-drag ratio are estimates)
+- **Opening by link**: add `?artemis=2` to the URL to start Artemis II at liftoff, and `&scene=<number>` for a scene. On the PC, use `--share "?artemis=2"`
 
-## 仕組み
+## How it works
 
-- **天体位置**: 水星〜海王星は惑星の位置の級数 VSOP87（Bretagnon & Francou 1988。約 5,700 項に間引いたもの）で計算します。JPL Horizons（DE441）との差は 1500〜2500 年で水星〜土星 1.5″ 以内・天王星と海王星 8″ 以内、紀元前 3000 年〜西暦 3000 年の全体で 4.4′ 以内です（遠い昔ほど VSOP87 そのものの誤差で大きくなります）。軌道の線は今の位置と速度から求めた楕円で、惑星をちょうど通ります。冥王星は JPL の平均軌道要素とその変化率からケプラー方程式で計算します。地球の自転の遅れ（ΔT。紀元前 500 年〜西暦 2150 年は NASA の日食表と同じ Espenak & Meeus の式、その外は Morrison & Stephenson 2004 の式。紀元前 500 年で約 4.8 時間）と地球の自転軸の歳差（IAU 1976）も入れています。月は Meeus『Astronomical Algorithms』47 章の式（ELP-2000/82 を縮めた周期項）に、JPL Horizons（DE441）の月の位置に合わせた長期の補正を足して、実際の位置と満ち欠けを再現します。月の向きは IAU の月の自転の式で、地球から見て経度方向に ±8°、緯度方向に ±7° ほど首を振り（秤動）、縁の向こう側も少し見えます。紀元前 763 年〜西暦 2950 年の日食は、NASA の日食表と時刻 4 分・食の中心 2° 以内で一致します（`tools/run_checks.py` で確かめています）。ほかの衛星は JPL の平均軌道要素の軌道面に円軌道で置き、公転の位置を JPL Horizons の 1980〜2070 年の位置に合わせてあります（多くは誤差 1° 以内、最大でも数度。ミマスはテティスとの共鳴による ±43° の揺れも再現）。木星の衛星の影が木星に落ちる時刻も実際とほぼ一致します
-- **準惑星・小惑星・彗星**: ケレス・ベスタ・エリス・リュウグウ・ベンヌ・イトカワ・ディディモス（衛星ディモルフォス）・ハレー彗星・ヘール・ボップ彗星・百武彗星・チュリュモフ・ゲラシメンコ彗星。惑星と同じ形の軌道要素と変化率を、JPL Horizons の 1980〜2070 年の位置に合わせてあります（太陽から見た方向の誤差は最大 0.6°）。ただしリュウグウ（2012〜2024 年）とチュリュモフ・ゲラシメンコ彗星（2012〜2018 年）は、地球や木星への接近で軌道が変わるため、探査機が訪れた頃だけで合わせてあり（誤差は 0.9° と 0.07°）、離れた年ほどずれます。周期 3.3 年のエンケ彗星は、木星の摂動などで近日点の時刻が回ごとにずれてこの形では合わない（最大 20° 以上ずれる）ため入れていません。探査機が途中で近くを通った小惑星（ガスプラ・イダ・ディンキネシュ・ドナルドジョハンソン・エウリュバテス・ポリュメレ・レウクス・オルス・パトロクロス・トリフネ・アポフィス）も、探査機が通った頃の位置に合わせてあります（誤差 0.2° 以内）。大きさと自転周期は JPL Small-Body Database の値で、形はガスプラ・イダ・ドナルドジョハンソンが実際の形、ほかは球です。アポフィスは 2029 年 4 月 13 日に地球の中心から 3.8 万 km を通って軌道が変わるので、2024〜2060 年は JPL Horizons の軌跡で動きます
-- **彗星の尾**: 太陽から 4 AU より内側でコマ（核を包む光）と尾が現れ、近いほど長く明るくなります（大彗星のヘール・ボップ彗星はより遠くから、より大きく）。青いイオンの尾は太陽と反対方向へまっすぐ、黄白色のダストの尾は公転の後ろ側へ曲がって伸びます。K キーの彗星のページから、ハレー彗星の 1986 年・2061 年の近日点、百武彗星が地球から 0.1 AU を通過した 1996 年 3 月 25 日などへワープできます
-- **表面**: 木星は Cassini の全球図で、大赤斑は観測記録に合わせた今の位置（体系 II 経度。1962 年以降の記録と、それ以降の年 16° のずれ）に来るよう回ります。土星も Cassini の全球図（2011 年 8 月。北半球の大嵐の名残が見えます）で、両極と、環の影で写っていない赤道から南緯 17° までは手続き的な雲です。水星・火星・ケレス・ベスタ・冥王星と、イオ・エウロパ・ガニメデ・カリスト・ミマス・エンケラドゥス・テティス・ディオネ・レア・イアペトゥス・ミランダ・アリエル・ウンブリエル・チタニア・オベロン・トリトン・カロンは、探査機の画像による実際の地図を貼っています（オリンポス山やマリネリス峡谷、冥王星のハート、エンケラドゥスの縞などが本当の位置に見えます）。火星は MOLA の標高で起伏の陰影も付きます。地表の近くでは、有名な山などの地域（地球のエベレスト周辺・富士山・モンブランとマッターホルン・キリマンジャロ・デナリ、月のアポロ 15 号・17 号の着陸地点・ホイヘンス山・ティコ、火星のオリンポス山・タルシス三山）だけ、さらに細かい標高（約 60〜206 m）を使います。水星・火星・ケレス・ベスタ・冥王星は IAU の本初子午線に合わせて自転し、衛星はいつも同じ面を母惑星に向けます。撮影されていない範囲（天王星の衛星の北半球、冥王星・トリトン・カロンの一部など）と、地図より細かい模様・起伏は手続き的に補います。イアペトゥスは地図の明暗がならされているので、明るい半球と暗い半球は手続き的に塗り分けます。天王星・海王星と金星の雲は、自由に再配布できる全球図が見つからない（天王星と金星の雲は目に見える光ではほとんど模様もない）ため、手続き的な模様のままです。金星は地表から 70 km 上の雲の層の下に降りると、Magellan の標高による地表に出ます。雲の中は白い霧、雲の下は一様な曇り空で、地面は厚い大気のもやで数 km 先から見えなくなります（明るさと、もやの濃さは推定）。そのほかの天体はシェーダで手続き的に生成。近づくほど細かい模様と起伏が現れ、地表付近でも模様が潰れません。地球と火星の地面は、大気を通って弱まった日光と、散らされて空から届く光（上を向いた面ほど多い）で照らします（地球はレイリー散乱とエアロゾル、火星は色によらず日光を遮って青を吸収する塵。光学的厚さなどは目安）。真昼の色は変えず、日陰は空の色、朝夕は地球で赤く火星で赤茶になります。地表の近くでは、地面に当たる光が弱いほど地面と自機を明るく写します（目の順応のように。光の強さの -0.7 乗、最大 2.2 倍。明るい所は白く飛ばないよう頭打ちにし、空とかすみには掛けない。日の入り前後と宇宙からは掛けない）。太陽高度 20° より低い時は、標高の上を太陽の方向へたどって山やクレーターの縁が落とす影を付けます（地表の近くの地形の格子の頂点ごとに求めて補間。影の中にも空の光は届く）。火星の地図（Viking MDIM 2.1 に NASA Ames が付けた色）は暗い地域が青灰色なので、色合いだけを明るさに応じた反射スペクトルの目安（明るい塵と暗い砂）に置き換えています。大気の無い天体は、太陽を背にして見ると砂粒の影が隠れて明るくなる衝効果（Hapke の影隠しの式。値は月の目安 B0 = 1、h = 0.06 をすべてに使用）で照らします。地球の氷床・積雪・海氷と火星の極冠（地図の白い所）は、太陽の方を浅く見るほど明るい前方散乱と照り返しを足し、火星の極冠には手続きの小さなクレーターを作りません。地表の近くでは、地図より細かい起伏を素材ごとに陰影で描き分けます: 月は Diviner の岩の多さだけ岩塊（直径 1〜12 m）、火星は TES の熱慣性から、塵の所は小さな凹凸を弱め、岩の所は岩塊、USGS の砂丘データベースの砂丘地帯（表面の約 0.7%）だけにさざ波（波長 25 m）と砂丘（300 m。小さなクレーターは描かない）。火星の小さなクレーターは、塵や砂に埋まり削られて、ほとんどが浅く崩れたもの（底は平らで縁は低い。小さいものほど少ない）にし、地図より細かい明るさのむら（谷にたまる暗い砂、埋まったクレーターの暗い底、暗い岩塊。塵の積もった所は一様）を付けます。火星の崖（傾き 7°〜19° 以上）は、標高 250 m ごとの地層の段と尾根・溝のある、クレーターも塵も無い岩肌にします（割合や濃さ・形は画像の見た目からの目安）。衛星と冥王星の小さなクレーターは表面の年代に合わせて少なくし（イオ・エンケラドゥスの南極地域・スプートニク平原は無し、エウロパ・タイタン・トリトンはわずか、カリストは崩れて浅い）、エウロパの二重の尾根、ガニメデの明るい地域の尾根と溝、エンケラドゥスの南極地域の尾根と溝、スプートニク平原の対流の多角形、トリトンのカンタロープ地形の窪みを陰影で描きます（大きさ・高さは探査機の画像からの目安）。地球は地図の色から推定して、砂漠に砂丘（120 m・800 m）、森に樹冠の凹凸、雪と氷に風紋（どこに何があるかは実測・推定、数百 m より細かい形は実際の大きさを目安にした手続き的なもの）
-- **地球**: NASA の実データで、大陸・海岸線・標高（起伏の陰影）・水深（浅瀬の色）・海氷・夜の街明かりを再現（約 10 km 解像度。カメラの周り約 3,800 km 四方の陸の標高は約 1.85 km。それより細かい部分は手続き的に補完）。自転の向きはグリニッジ恒星時に合わせてあるので、PC の時刻で実際に昼の地域が明るく、夜の地域に街明かりが見えます。地表の色は Blue Marble の 12 か月分から日付に合わせて変わり（冬の雪、雨季の緑など）、雲は NASA の雲の全球画像（ある日の分布）に細かい筋を足して描きます
-- **月**: NASA の実データ（LRO の色と LOLA 標高、約 3〜5 km 解像度。カメラの周り約 3,900 km 四方の標高は約 1.9 km、緯度 85° より極側（南極・北極）は約 80 m）。海・クレーター・光条が実際の位置にあり、それより細かいクレーターは手続き的に補完
-- **地表の高さ**: 地球・月・火星・水星・金星・ケレス・ベスタ・冥王星・カロン・タイタンは、天体の半径の 8 倍より近づくと、標高データを実際の高さ（1 倍）で立体の地形にして描きます。高度と地表との衝突は地形から測り、アポロの月着陸船と月面に残る降下段も地形の上に置きます。データの間隔は、地球約 1.85 km（カメラの周りの陸。遠くは約 10 km）・月約 1.9 km（カメラの周り。遠くは約 5 km）・火星約 1.85 km（カメラの周り。緯度 80° より極側は約 460 m、遠くは約 15 km）・水星約 7.5 km・金星約 19 km・ケレス約 3 km・ベスタ約 1.8 km・冥王星とカロン約 3.6 km・タイタン約 11 km で、地球の海は海面の高さです。データより細かい起伏は手続き的に地形の形に足します（実際の地形とは一致しません）。地球は標高の傾きに合わせた山肌（急な山ほど険しく、平野は穏やか。有名な山などの地域では、そのデータより細かいものだけ）、ほかの天体は表面の陰影と同じクレーターと山肌（月の海はクレーターが少なく平ら、タイタンの湖と海は平ら）で、高度と衝突も同じ形から測ります。形にする細かさは、地形の格子の頂点の間隔（カメラから離れるほど粗い）までです。起伏は地表に固定した格子点で求めて補間するので、飛んでも形が揺れません。富士山（データでは約 3,360 m）やエベレスト（約 8,210 m）が立体の山として見えます。ベスタはレアシルヴィア盆地のある凸凹した形になります。冥王星とカロンは New Horizons が近くで見た半球だけ標高があり、残りはまわりからなめらかにつないだ推定の高さです
-- **音楽**: 一番近い天体の曲を流します。惑星はホルスト《惑星》（衛星の近くではその母惑星の曲）、太陽はグリーグ「朝」、地球はベートーヴェン「田園」第1楽章、月はドビュッシー「月の光」。近いほど大きく、離れると小さくなり、影響圏の外（太陽は 1 AU）で消えます。曲が変わる時はフェードで切り替わり、戻ってくると続きから流れます。冥王星の近くでは流れません（冥王星の曲は後年の別の作曲者の作品で著作権が残っているため）。準惑星・小惑星・彗星の近くでも流れません
-- **地球のまわりの宇宙機**: 国際宇宙ステーション（ISS）とハッブル宇宙望遠鏡は CelesTrak の軌道要素（TLE、2026 年 10 月 28 日）から、地球の扁平による軌道面の回転も入れて位置を計算します（Horizons との差は約 35 km）。元期から離れるほどずれ、ISS は数日で数百 km、数か月で軌道上の位置が分からなくなります。ジェイムズ・ウェッブ宇宙望遠鏡（JWST）は JPL Horizons の軌跡で、地球から 150 万 km の L2 点のまわりを回ります（2031 年 10 月まで）。どれも Tab キーで選んで G キーで近くへワープできます
-- **重力モード**: 設定画面か R キーで切り替えます。太陽・惑星・大きな衛星など質量 10²⁰ kg 以上の天体の重力を受けて飛び、ワープで着いた時と切り替えた時は今いる天体のまわりの円軌道に乗ります。天体の位置はフレームごとに更新し、その間は止まっているとして細かい刻みで計算します（刻みが足りないほど時間を速めた時は、自動で時間の進みを抑えます）
-- **小惑星帯などの粒**: JPL の小天体データベースから、小惑星帯（明るい約 6 万個）・ヒルダ群などの外側の帯・地球近傍小惑星・木星のトロヤ群・ケンタウルス族・太陽系外縁天体の約 10 万個を、軌道要素から 2 体問題で動かして点で描きます（位置の計算と投影は GPU のシェーダで行います）。木星と共鳴しているトロヤ群とヒルダ群、海王星と共鳴している海王星のトロヤ群と冥王星族（軌道長半径と、データの元期の共鳴角で選びます）は、共鳴の平均運動（木星と同じ・木星の 3/2 倍、海王星と同じ・海王星の 2/3 倍）で進めるので、何千年離れた日時でも惑星との位置の関係が保たれます（共鳴のまわりの揺れ（秤動）は入れていません）。太陽系を遠くから見ると、小惑星帯の輪と、木星の前後 60° に集まるトロヤ群が見えます。軌道表示（O キー）と一緒に表示されます。最初の起動ではオフなので、見る時は設定画面（F10）でオンにしてください
-- **探査機**: ボイジャー1号・2号、パイオニア10号・11号、ガリレオ、カッシーニ、ニュー・ホライズンズ、パーカー・ソーラー・プローブ、ジュノー、ロゼッタ、はやぶさ2、オシリス・レックス、DART が、JPL Horizons の記録どおりの経路を飛びます（打ち上げから運用終了まで。太陽系を脱出する機体はデータの終わり（2050〜2100 年）の後も直進）。惑星の影響圏の中では惑星からの相対位置で動くので、木星や海王星へのフライバイは実際の距離・向き・時刻で起こります（衛星への接近は、衛星の位置の誤差で数千 km ずれることがあります）。ロゼッタはチュリュモフ・ゲラシメンコ彗星を周回して 2016 年 9 月 30 日に核へ降下し、ジュノーは 2016 年 7 月 5 日から木星を周回します（2026 年 9 月より後は計画上の予測で、データは 2028 年 9 月まで）。はやぶさ2 のリュウグウ滞在中（2018 年 6 月 27 日〜2019 年 11 月 13 日）は、Horizons の機体とリュウグウの軌道が別々の解で数 km しか離れない値になるため、基本の待機位置（リュウグウの地球側 20 km、ホームポジション）に置いています。軌跡は O キーの軌道表示と一緒に表示され、通ってきた部分が明るく描かれます。機体は探査機ごとの簡易モデルで（ボイジャー・パイオニア・ガリレオ・カッシーニ・ニュー・ホライズンズ・パーカー・ジュノー・ロゼッタ・はやぶさ2）、高利得アンテナを地球へ向けます（パーカーは耐熱シールドを太陽へ）。カッシーニは 2004 年 12 月 25 日までホイヘンス・プローブを抱えています。ホイヘンスは切り離された後 3 週間飛んで 2005 年 1 月 14 日にタイタンの大気に入り、パラシュートで 2 時間 28 分かけて降りて着地します（NASA PDS の DTWG の再構成の軌道。パラシュートの大きさは推定）。キュリオシティ（2012 年 8 月 6 日）とパーシビアランス（2021 年 2 月 18 日）は、大気に入る約 9 分前から NASA の再構成の降下軌道どおりに火星に降り、パラシュート・降下段・スカイクレーンで着地します。スピリット・オポチュニティ（2004 年、エアバッグ）・フェニックス（2008 年）・インサイト（2018 年、脚とエンジン）も、大気に入る所から再構成の降下軌道どおりに降ります（形は簡略で、パラシュートの大きさとエアバッグで跳ねた道は推定）。着地した後のローバーは、NAIF の走行の位置の記録どおりに動きます（キュリオシティ・パーシビアランスは最近まで、スピリットは 2010 年、オポチュニティは 2018 年まで）。ガリレオは 1995 年 7 月 13 日まで大気圏突入機を抱えています。マーカーは L キーの衛星マーカーと一緒に切り替わります。オシリス・レックスはベンヌに 2018 年 12 月から 2021 年 5 月まで滞在して試料を持ち帰り、DART は 2022 年 9 月 26 日にディモルフォスに衝突します（K キーの一覧とツアーから衝突の 1 分前へワープできます）。初代はやぶさは、イトカワ到着までと帰路の軌道データが公開されていないため入れていません。運用中の探査機として、ベピコロンボ（6 回の水星フライバイの後、2026 年 11 月に水星周回軌道へ。2026 年 9 月 3 日に MTM を切り離した後は、その形で描きます。実際は投入の噴射が早く止まって 75 時間で回る軌道に入りましたが、Horizons の軌道は予定の 58 時間の軌道のままです）・JUICE（2031 年 7 月の木星到着の直前まで）・エウロパ・クリッパー（2030 年 4 月に木星周回軌道へ、2034 年 9 月まで）・ルーシー（木星のトロヤ群へ、2033 年 4 月まで）・サイキ（2029 年 2 月まで）・ヘラ（ESA。2026 年 10 月にディディモスへ到着、11 月 4 日まで）も、Horizons の計画上の軌道で飛びます（予定が変わると実際とずれます）。Horizons の時刻は力学時なので、世界時に直して使います
-- **歴史上の天文現象**: イベント一覧の 4 ページ目に 18 件あります。日食・月食（アッシリアの日食 紀元前 763 年、タレスの日食 紀元前 585 年、水島の戦いの金環日食 1183 年、コロンブスの月食 1504 年、エディントンの日食観測 1919 年、21 世紀最長の皆既日食 2009 年）は、史実の場所の地上の、その場所で食が最も深い時刻へ移ります。超新星（1006 年、かに星雲のもとになった 1054 年、ティコの 1572 年、ケプラーの 1604 年）は、その時期だけ空に記録どおりの明るさで光り（明るさの変化は目安）、記録した場所の夜空へ移ります。ハレー彗星の回帰（紀元前 240 年の『史記』、1066 年のバイユーのタペストリー、1301 年のジョットの絵）、金星の太陽面通過（1639 年のホロックス、1769 年のクック、1882 年）、シューメーカー・レビー第 9 彗星の木星衝突（1994 年）、ガリレオが木星の衛星を見つけた夜（1610 年 1 月 7 日、パドヴァ。望遠鏡のような視野 0.5° で、記録どおり東に 2 つ・西に 1 つ並ぶ）もあります。木星には、JPL Horizons の 20 個の破片の軌道から求めた衝突の時刻と場所に、黒い衝突痕が現れて数か月かけて薄れます（大きさと薄れ方は目安）
-- **太陽の表面**: 宇宙から見た色（5,772 K の黒体の色。わずかに暖かい白）で、縁ほど暗く赤くなります（周辺減光。灰色大気の近似で、縁は 550 nm で中心の 33%。観測は 30%）。粒状斑（直径約 1,300 km、明るさの差は標準偏差で 1 割）は見分けられる大きさになると現れ、1 AU からは見えません。黒点は本影（約 4,000 K）と半影（約 5,450 K）の明るさで、半影に放射状の筋があります。本当のまぶしさは画面では出せないので、表面は模様が見える明るさで描き、まわりに光をにじませます（大気の中から見た時は円盤を白く飛ばします）
-- **太陽の黒点の活動周期**: 黒点の数と現れる緯度が、約 11 年の活動周期に合わせて変わります（周期の初めは緯度 30° 近く、終わりは 8° 近く）。周期の始まりの年は観測による第 1〜25 周期の極小の年で、黒点の量は平均的な周期の形の目安です。マウンダー極小期（1645〜1715 年）にはほとんど黒点がなく、ダルトン極小期（1798〜1823 年）は少なめです
-- **ハレー彗星の昔の回帰**: 1948 年より前は、JPL Horizons の回帰ごとの軌道（紀元前 240 年〜1910 年の 30 回）で動きます
-- **連星の近星点**: イベント一覧の「彗星・連星」に、ケンタウルス座アルファ星・シリウス・ルーマン 16・くじら座 BL 星と UV 星の連星が最も近づく時刻（例: ケンタウルス座アルファ星は 2035 年 4 月 30 日に 11.2 AU）があり、選ぶと 2 つの星を横から見る場所へワープします
-- **天文イベント**: K キーの一覧から、日食（食の中心の上空 12,000 km。皆既・金環は食の中心の地上から見る場面も選べ、皆既の間はコロナが広がり、空が暗くなって星が見えます）・月食（月の横）・木星面の影の通過（影の真上）・衝の惑星（地球側から、満月のように全面が照らされた姿）へ、その日時に合わせてワープできます。日時は簡易計算なので、実際との差は日食・月食で 15 分程度、日食の中心位置で数百 km 程度です。太陽面通過は地球と惑星を結ぶ線の上（地球から見た時と同じ位置関係で、惑星が大きく見える所）から、惑星どうしの接近は地球のすぐ外から、それぞれズームした視野で見ます（右クリック・移動で元の視野へ）。木星の衛星どうしの食は、衛星の位置の誤差（衛星の大きさより大きい）で正しく求められないため入れていません
-- **影**: 日食（地表に落ちる月の影）・月食（赤銅色の月）・木星の衛星の影・土星の環の影を、太陽の大きさを考えた本影と半影で描きます
-- **地上から空を見る**: 地表近く（高度 100 km 以下）で止まっている時は、天体の自転と一緒に回ります。検索の「地上」から場所を選ぶと、その地上から赤道側の空を見上げ（月面では地球が、太陽系の外の惑星ではその恒星が空にあればそれを見る）、時間を進めると星や惑星が日周運動で動いていきます（昼は青空で星が隠れるので、夜の時刻を Y キーで指定するか時間を進めてください）。地表（高度 2 km 以下、半径 100 km 以上の天体）にいる間は、地平線と東西南北の方位を描き、左下にその場所・時刻と地名、ターゲットの高度・方位（16 方位）、次の出・南中・入りの時刻（地球は大気の屈折を入れて、月面は月の 1 日分）を出します。地名は、地球では都市（市街地の中にいれば。市街地の広さの円で判定）か山頂（5 km 以内）、そこを含む地域（山脈・砂漠・高原・島など。小さいものと、それを含む大きいもの）と、国か海（大洋・海・湾・海峡など）で、どれも Natural Earth（多角形は数 km 単位に間引いてあり、国境や海岸の近くでは隣の名前になることがあります）。ほかの天体では IAU が名付けた地形（クレーター・山・谷・平原など。中心と直径の円と緯度・経度の範囲で判定するので、実際の形とは境目がずれます）のうち、今いる所を含む一番小さいものと、それを含むもう一回り大きいものです（日本語表示では名前の後に種類を括弧で）。時刻は、検索で選んだ地球の都市ではその標準時（夏時間は考えない）、ほかは UTC です
-- **流星群**: しぶんぎ座・4 月こと座・みずがめ座η・ペルセウス座・オリオン座・しし座・ふたご座の 7 つの流星群を、極大の太陽黄経・放射点・ZHR（国際流星機構の値）で入れています。地球の地上で夜空を見ていると、活動している流星群の放射点から流れ星が流れます（1 時間あたり ZHR × 放射点の高さ。散在流星も 1 時間に 6 個。時間を進めると増え、実時間 1 秒に 4 個まで）。K キーの一覧（天文）に極大日が並び、選ぶと東京の地上から、極大の前後で一番よく見える夜に放射点の方角を見上げます
-- **金星とタイタン**: どちらも厚い雲ともやに覆われた姿で描きます。金星の雲は、自転（243 日）よりずっと速い約 4 日で一周する流れ（超回転）で動き、タイタンには縁の外側に青く見える上空のもやの層（地表から約 500 km）を加えています。タイタンは地表から 150 km 上のもやの層の下に降りると、カッシーニのレーダーの標高（Corlies ほか 2017。観測は表面の約 9% で残りは補間）と近赤外の地図による地表に出ます。もやの中は霧、もやの下は窒素の大気のかすみ越しに地表が見えます（明るさと、もやの濃さは推定）。極の地方には液体のメタン・エタンの海と湖（Birch ほか 2017 の範囲、表面の 1.08%）があり、平らで暗い液面が斜めから見るほど空を映します。雲ともやの下では自機と探査機も空の拡散光で照らされます
-- **大きさ**: 赤道半径と扁平率（木星・土星はつぶれた形）、土星の環は Voyager 2 の恒星掩蔽観測による不透明度の分布（半径 10 km ごと）で、D 環〜F 環、カッシーニの間隙やエンケの間隙が実際の位置と濃さで見え、斜めから見るほど不透明になります。天王星（細い 10 本の環。自転軸と一緒に横倒し）・海王星（ガレ・ルヴェリエ・ラッセル・アラゴ・アダムズ環と、アダムズ環の 5 つの弧）・木星（ハロー・主環・2 つのゴサマー環）の環も、NASA の資料の半径・幅・光学的厚さで描きます。これらはとても暗く薄いので、見えるように濃さを強調し、遠くで画素より細くなる天王星・海王星の環は線として残るように描きます（海王星の弧の位置は目安）。リュウグウ（そろばん玉形）・チュリュモフ・ゲラシメンコ彗星（2 つの塊がくびれでつながった形）・ベンヌ・イトカワ（ラッコ形）・ディディモスとディモルフォス・フォボスは探査機の観測による実際の形で、自転します。ディモルフォスは DART の衝突（2022 年 9 月 26 日）で公転周期が 11.92 時間から 11.37 時間に縮むところまで再現します
-- **基準系**: 自機は「影響圏（SOI）」に入っている天体と一緒に移動します。地球近くでは自動車の速度でも地球に置いていかれません。Shift+F（または設定画面）で「自機に固定」にすると、どの天体とも一緒に動かず太陽に対してその場にとどまり、地球が秒速 30 km で去っていく様子や、衛星が目の前を通り過ぎる様子を見られます（重力モードでは実際の動きは変わらず、速度が太陽に対する値になります）。ワープ・地上へ移る・イベントへ移る・自動操縦を始めると自動に戻ります
-- **精度対策**: 位置は double で保持し、カメラ相対で描画。天体ごとにスケールを変えて個別の near/far で描くため、30 m の自機から 45 億 km 先の海王星まで同時に描画できます
-- **最低高度**: 浮動小数点精度の都合で、天体半径の 1/100,000（最低 30 m）より下には降りられません（地球で約 64 m）
-- 物理演算（重力など）は行いません。自機は機首方向へ進むアーケード式です
+- **Body positions**: Mercury to Neptune are computed from the planetary theory VSOP87 (Bretagnon & Francou 1988, truncated to about 5,700 terms): within 1.5″ of JPL Horizons (DE441) for Mercury to Saturn and 8″ for Uranus and Neptune in 1500–2500, and within 4.4′ over 3000 BC to AD 3000 (growing into the distant past with the error of VSOP87 itself). The orbit lines are ellipses from the current position and velocity, so they pass exactly through the planets. Pluto is computed from JPL mean orbital elements and their rates via Kepler's equation. The slowing of Earth's rotation (ΔT; the Espenak & Meeus expressions used by NASA's eclipse catalog for 500 BC to AD 2150 and Morrison & Stephenson 2004 outside; about 4.8 hours in 500 BC) and the precession of Earth's axis (IAU 1976) are included. The Moon uses the series of chapter 47 of Meeus's *Astronomical Algorithms* (a truncated ELP-2000/82) with a long-term correction fitted to the Moon of JPL Horizons (DE441), so its real position and phase are reproduced. Its orientation follows the IAU rotation model of the Moon, so seen from Earth it nods by about ±8° in longitude and ±7° in latitude (libration), showing a little beyond its edges. Solar eclipses from 763 BC to AD 2950 agree with NASA's catalog within 4 minutes and 2° (checked by `tools/run_checks.py`). Other moons are placed on circular orbits in the orbital planes from JPL's mean orbital elements, with their positions fitted to JPL Horizons for 1980–2070 (most within 1°, at most a few degrees; Mimas includes its ±43° libration from the resonance with Tethys). Shadows of Jupiter's moons fall on Jupiter at nearly the real times
+- **Dwarf planets, asteroids and comets**: Ceres, Vesta, Eris, Ryugu, Bennu, Itokawa, Didymos (with its moon Dimorphos), Halley's Comet, Comet Hale-Bopp, Comet Hyakutake and Comet Churyumov-Gerasimenko. Their orbital elements and rates, in the same form as the planets', are fitted to JPL Horizons positions for 1980–2070 (direction seen from the Sun within 0.6°). Ryugu (2012–2024) and Churyumov-Gerasimenko (2012–2018) are fitted only around the time spacecraft visited them (errors 0.9° and 0.07°), because encounters with Earth and Jupiter change their orbits; they drift further away from those years. Comet Encke (period 3.3 years) is not included: Jupiter's perturbations and other effects shift its perihelion times from one passage to the next, so it cannot be fitted in this form (errors over 20°). The asteroids that spacecraft passed on their way (Gaspra, Ida, Dinkinesh, Donaldjohanson, Eurybates, Polymele, Leucus, Orus, Patroclus, Torifune and Apophis) are fitted around the time of those flybys (errors within 0.2°). Sizes and rotation periods come from the JPL Small-Body Database; Gaspra, Ida and Donaldjohanson have their real shapes, and the rest are spheres. Apophis passes 38,000 km from Earth's center on 13 April 2029, which changes its orbit, so from 2024 to 2060 it follows its JPL Horizons trajectory
+- **Comet tails**: inside 4 AU from the Sun, comets grow a coma (the glow around the nucleus) and tails that get longer and brighter closer to the Sun (the great comet Hale-Bopp starts farther out and grows larger). The blue ion tail points straight away from the Sun, the yellowish dust tail curves back along the orbit. From the comet page of the K list you can warp to Halley's perihelia in 1986 and 2061, Hyakutake passing 0.1 AU from Earth on 25 March 1996, and more
+- **Surfaces**: Jupiter carries Cassini's global map and is turned so that the Great Red Spot sits at its observed longitude for the date (System II; records since 1962, then a drift of 16° per year). Saturn also carries a Cassini global map (August 2011, showing the aftermath of the great northern storm); its poles and the band from the equator to 17° S, hidden by the ring shadow, are procedural clouds. Mercury, Mars, Ceres, Vesta, Pluto and the moons Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus, Miranda, Ariel, Umbriel, Titania, Oberon, Triton and Charon carry real maps from spacecraft images (Olympus Mons and Valles Marineris, Pluto's heart and Enceladus's tiger stripes appear where they really are). Mars also gets relief shading from MOLA elevations. Near the ground, a few regions such as famous mountains (around Everest, Fuji, Mont Blanc and the Matterhorn, Kilimanjaro and Denali on Earth; the Apollo 15 and 17 landing sites, Mons Huygens and Tycho on the Moon; Olympus Mons and the Tharsis Montes on Mars) use still finer elevations (about 60–206 m). Mercury, Mars, Ceres, Vesta and Pluto rotate according to the IAU prime meridians, and the moons always keep the same face toward their planet. Areas that were never imaged (the northern hemispheres of the Uranian moons and parts of Pluto, Triton and Charon) and detail finer than the maps are filled in procedurally. Iapetus's map has its brightness flattened, so its bright and dark hemispheres are painted procedurally. Uranus, Neptune and the clouds of Venus keep procedural patterns, because no freely redistributable global maps could be found (and Uranus and Venus's clouds show almost no features in visible light). Below the cloud layer 70 km above Venus you come down onto a surface from Magellan elevations: inside the clouds is white fog, below them a uniform overcast sky, and the ground disappears into the thick haze within a few km (the brightness and haze density are estimates). The other bodies are generated procedurally in shaders; finer patterns and relief appear as you get closer, so surfaces stay detailed even near the ground. The ground on Earth and Mars is lit by sunlight weakened on its way through the atmosphere and by the light it scatters down from the sky (more on surfaces facing up; Rayleigh scattering and aerosols on Earth, and on Mars dust that dims sunlight about equally in every color and absorbs blue; the optical depths and the like are estimates). Midday colors are unchanged, shade takes the color of the sky, and mornings and evenings turn red on Earth and reddish brown on Mars. Near the ground, the weaker the light falling on the ground, the brighter the ground and the ship are shown (like the eye adapting: the light to the power -0.7, at most 2.2 times; bright parts level off so they do not blow out, and the sky and haze are left as they are; not around sunset or from space). When the Sun is lower than 20°, mountains and crater rims cast shadows, found by tracing the elevations toward the Sun (per vertex of the terrain grid near the ground and interpolated; skylight still reaches the shadows). The Mars map (Viking MDIM 2.1 colored by NASA Ames) paints the dark regions bluish gray, so only its hue is replaced with estimated reflectance colors for bright dust and dark sand by brightness. Airless bodies are lit with the opposition effect, which brightens the ground when the Sun is behind you because the shadows between grains are hidden (Hapke's shadow-hiding term, with the lunar values B0 = 1 and h = 0.06 used for all of them). Earth's ice sheets, snow and sea ice and the Martian polar caps (the white parts of the maps) get forward scattering that brightens them when you look toward the Sun at a low angle, plus a sheen, and the Martian caps get no small procedural craters. Near the ground, relief finer than the maps is shaded by surface material: on the Moon, boulders (1–12 m across) in proportion to Diviner's rock abundance; on Mars, from the TES thermal inertia, subdued small relief where there is dust and boulders on rocky ground, with ripples (25 m wavelength) and dunes (300 m, without small craters) only in the dune fields of the USGS dune database (about 0.7% of the surface); the small Martian craters are mostly shallow and worn, filled and eroded by dust and sand (flat floors, low rims, fewer the smaller they are), and the ground gets brightness variations finer than the map (dark sand gathering in hollows, dark floors of filled craters, dark boulders; uniform where dust has settled), and Martian cliffs (slopes past 7° to 19°) become bare rock with layered steps every 250 m of elevation and ridges and gullies, without craters or dust (the fractions, strengths and shapes are estimates from the look of images); on the moons and Pluto, small craters follow the age of the surface (none on Io, in the south polar terrain of Enceladus or in Sputnik Planitia, very few on Europa, Titan and Triton, worn and shallow on Callisto), and Europa's double ridges, the ridges and grooves of Ganymede's bright terrain and of Enceladus's south polar terrain, the convection cells of Sputnik Planitia and the dimples of Triton's cantaloupe terrain are drawn as shading (sizes and heights are estimates from spacecraft images); on Earth, judged from the map colors, dunes (120 m and 800 m) in sand deserts, a bumpy canopy in forests and wind-carved ridges on snow and ice (where each material is comes from measurements or estimates; shapes finer than a few hundred meters are procedural, sized after real ones)
+- **Earth**: built from real NASA data — continents, coastlines, elevation (relief shading), ocean depth (shallow-water color), sea ice and city lights at night (about 10 km resolution; the land elevations in an area about 3,800 km across around the camera are about 1.85 km; finer detail is filled in procedurally). Its rotation follows Greenwich sidereal time, so the regions in daylight and the lit cities at night match the PC clock. The surface colors follow the date using all 12 months of Blue Marble (winter snow, green rainy seasons and so on), and clouds come from NASA's global cloud image (one day's distribution) with finer streaks added
+- **Moon**: real NASA data (LRO color and LOLA elevation, about 3–5 km resolution; the elevations in an area about 3,900 km across around the camera are about 1.9 km, and about 80 m poleward of 85° at both poles). Maria, craters and ray systems are where they really are; smaller craters are filled in procedurally
+- **Surface heights**: within 8 body radii of Earth, the Moon, Mars, Mercury, Venus, Ceres, Vesta, Pluto, Charon and Titan, the elevation data is drawn as 3D terrain at its true height (1x). Altitude and surface collisions are measured from the terrain, and the Apollo lunar modules and the descent stages left on the Moon sit on it. The data spacing is about 1.85 km for Earth (on land around the camera; about 10 km farther away), about 1.9 km for the Moon (around the camera; about 5 km farther away), about 1.85 km for Mars (around the camera; about 460 m poleward of 80°, about 15 km farther away), about 7.5 km for Mercury, about 19 km for Venus, about 3 km for Ceres, about 1.8 km for Vesta, about 3.6 km for Pluto and Charon and about 11 km for Titan, and Earth's oceans sit at sea level. Relief finer than the data is added procedurally to the shape of the terrain (it does not match the real terrain): on Earth, slopes that follow the steepness of the terrain (rugged on steep mountains, gentle on plains; in the regions such as famous mountains, only what is finer than their data); on the other bodies, the same craters and slopes as in the surface shading (the lunar maria have fewer craters and are flat, and Titan's lakes and seas are flat). Altitude and collisions are measured from the same shape. The shape is detailed down to the spacing of the terrain grid's vertices, which gets coarser away from the camera. The relief is computed at lattice points fixed to the ground and interpolated, so its shape does not ripple in flight. Mount Fuji (about 3,360 m in the data) and Everest (about 8,210 m) stand as 3D mountains. Vesta gets its lumpy shape with the Rheasilvia basin. Pluto and Charon only have elevations for the hemisphere New Horizons saw up close; the rest is an estimated height joined smoothly from the surroundings
+- **Music**: plays a piece for the nearest body: Holst's *The Planets* for the planets (the parent planet's movement near its moons), Grieg's "Morning Mood" for the Sun, the first movement of Beethoven's "Pastoral" Symphony for Earth and Debussy's "Clair de lune" for the Moon. It gets louder as you approach and fades out at the edge of the sphere of influence (1 AU for the Sun). Tracks crossfade when they change and resume where they left off when you return. Nothing plays near Pluto (the later Pluto movement by another composer is still under copyright), nor near the dwarf planets, asteroids and comets
+- **Spacecraft around Earth**: the International Space Station and the Hubble Space Telescope are computed from CelesTrak orbital elements (TLE of 28 October 2026), including the drift of the orbital plane caused by Earth's oblateness (within about 35 km of Horizons). They drift further off the farther you go from that epoch: the ISS by hundreds of km within days, losing its position along the orbit within months. The James Webb Space Telescope follows its JPL Horizons trajectory around the L2 point 1.5 million km from Earth (until October 2031). Select them with Tab and warp with G
+- **Gravity mode**: toggled in the settings or with the R key. You fall under the gravity of the Sun, the planets, the large moons and every body above 10²⁰ kg; when you switch it on or arrive by warp you are placed on a circular orbit around the current body. Body positions are updated every frame and held still within the frame while the motion is integrated in small steps (if time runs too fast for those steps, the time scale is held back automatically)
+- **Asteroids and other small bodies**: about 100,000 objects from the JPL Small-Body Database — the main belt (about 60,000 of the brightest), the outer belt including the Hildas, near-Earth asteroids, Jupiter Trojans, Centaurs and trans-Neptunian objects — move on their orbits (two-body motion, computed and projected in a GPU shader) and are drawn as points. The Trojans and Hildas, in resonance with Jupiter, and Neptune's Trojans and the Plutinos, in resonance with Neptune (picked by semi-major axis and the resonant angle at the epoch of their data), advance at the resonant mean motion (Jupiter's and 3/2 of it; Neptune's and 2/3 of it), so they keep their place relative to the planet even thousands of years away from today (the libration about the resonance is not modeled). From afar you can see the ring of the main belt and the two Trojan swarms 60° ahead of and behind Jupiter. They are shown with the orbit lines (O key). They are off on the first launch; turn them on in the settings (F10)
+- **Spacecraft**: Voyager 1 and 2, Pioneer 10 and 11, Galileo, Cassini, New Horizons, Parker Solar Probe, Juno, Rosetta, Hayabusa2, OSIRIS-REx and DART fly their real paths from JPL Horizons, from launch to end of mission (spacecraft leaving the Solar System keep coasting after the data ends in 2050–2100). Inside a planet's sphere of influence they move relative to the planet, so flybys of Jupiter, Neptune and the rest happen at the real distance, direction and time (encounters with moons can be off by a few thousand km because of the moons' position errors). Rosetta orbits Comet Churyumov-Gerasimenko and descends to its nucleus on 30 September 2016; Juno orbits Jupiter from 5 July 2016 (predicted trajectory after September 2026, data until September 2028). While Hayabusa2 stays at Ryugu (27 June 2018 – 13 November 2019) it is placed at its usual station, the home position 20 km from Ryugu toward Earth, because in Horizons the spacecraft and Ryugu come from separate solutions that put them only a few km apart. Their paths are shown with the orbit lines (O key), brighter where they have already flown. Each spacecraft has its own simple model (Voyager, Pioneer, Galileo, Cassini, New Horizons, Parker, Juno, Rosetta, Hayabusa2) with the high-gain antenna pointed at Earth (Parker keeps its heat shield toward the Sun). Cassini carries the Huygens probe until 25 December 2004, Galileo its atmospheric probe until 13 July 1995. Huygens flies for three weeks after its release, enters Titan's atmosphere on 14 January 2005 and lands after a 2 h 28 min parachute descent (the DTWG reconstructed trajectory from NASA PDS; the parachute sizes are estimates). Curiosity (6 August 2012) and Perseverance (18 February 2021) come down onto Mars from about 9 minutes before entry along NASA's reconstructed descent trajectories, landing by parachute, descent stage and sky crane. Spirit and Opportunity (2004, on airbags), Phoenix (2008) and InSight (2018, on legs and engines) also come down from atmospheric entry along their reconstructed descent trajectories (the shapes are simplified; the parachute sizes and the airbag bounces are estimates). After landing, the rovers move along NAIF's records of their positions (Curiosity and Perseverance up to recent days, Spirit to 2010 and Opportunity to 2018). Their markers are toggled together with the moon markers (L key). OSIRIS-REx stays at Bennu from December 2018 to May 2021 and brings back a sample, and DART impacts Dimorphos on 26 September 2022 (the K list and the tour warp you to one minute before the impact). The original Hayabusa is not included, because its trajectory up to Itokawa and most of its return trip are not publicly available. Missions in flight follow their planned Horizons trajectories (they will differ if the plans change): BepiColombo (into Mercury orbit in November 2026 after six Mercury flybys; drawn without its MTM after it was cast off on 3 September 2026. The insertion burn actually ended early, leaving a 75-hour orbit, but the Horizons trajectory is still the planned 58-hour orbit), JUICE (until just before its Jupiter arrival in July 2031), Europa Clipper (into Jupiter orbit in April 2030, until September 2034), Lucy (toward Jupiter's Trojans, until April 2033) and Psyche (until February 2029) and Hera (ESA; arrived at Didymos in October 2026, until 4 November). Horizons times are dynamical time (TDB) and are converted to universal time
+- **Historic sky events**: the 4th page of the event list has 18 of them. Eclipses (the Assyrian eclipse of 763 BC, the eclipse of Thales in 585 BC, the annular eclipse at the Battle of Mizushima in 1183, Columbus's lunar eclipse in 1504, Eddington's expedition in 1919, the longest total eclipse of the 21st century in 2009) take you to the ground at the historic site at the deepest eclipse there. Supernovae (1006, 1054 which left the Crab Nebula, Tycho's of 1572, Kepler's of 1604) shine in the sky for the recorded time at the recorded brightness (the light curve is approximate) and take you to the night sky where they were recorded. Returns of Halley's Comet (240 BC in the Records of the Grand Historian, 1066 on the Bayeux Tapestry, 1301 painted by Giotto) , transits of Venus (Horrocks 1639, Cook 1769, 1882) Comet Shoemaker-Levy 9 hitting Jupiter (1994) and the night Galileo discovered Jupiter's moons (7 January 1610, Padua; in a telescope-like 0.5° view they line up two to the east and one to the west, as he recorded) are there too. Dark scars appear on Jupiter at the impact times and places computed from JPL Horizons' orbits of the 20 fragments and fade over months (their size and fading are approximate)
+- **The Sun's surface**: the color seen from space (a 5,772 K blackbody, a slightly warm white), darker and redder toward the limb (limb darkening from the grey-atmosphere approximation: 33% of the center at 550 nm at the limb, observed 30%). Granulation (cells about 1,300 km across, 10% standard deviation in brightness) appears once it can be resolved and is invisible from 1 AU. Sunspots have the brightness of an umbra (about 4,000 K) and a penumbra (about 5,450 K) with radial filaments. A screen cannot show the true glare, so the surface is drawn at a brightness where its features show, with a glow around it (seen from inside the atmosphere the disk is drawn blown out to white)
+- **Sunspot cycle**: the number of sunspots and their latitudes follow the 11-year activity cycle (near 30° at the start of a cycle, near 8° at the end). The cycles start at the observed minima of solar cycles 1-25, and the number of spots follows an average cycle shape (approximate); there are almost none in the Maunder Minimum (1645-1715) and fewer in the Dalton Minimum (1798-1823)
+- **Halley's past returns**: before 1948 Halley's Comet follows the orbit of the nearest return from JPL Horizons (30 returns from 240 BC to 1910)
+- **Binary periastra**: the "Comets and binary stars" page of the event list has the times when the binaries of Alpha Centauri, Sirius, Luhman 16 and BL/UV Ceti come closest (Alpha Centauri: 11.2 AU on 30 April 2035); choosing one warps you to a view of the two stars from the side
+- **Astronomical events**: from the K-key list you can warp, at the right moment, to a solar eclipse (12,000 km above the center of the eclipse; total and annular eclipses can also be watched from the ground at the center, where the corona appears and the sky darkens enough to show stars during totality), a lunar eclipse (beside the Moon), a moon's shadow crossing Jupiter (right above the shadow) or a planet at opposition (from the Earth side, fully lit like a full moon). Times are computed with simplified formulas and are typically within about 15 minutes of the real eclipses; the center of a solar eclipse is within a few hundred km. Transits are viewed from the line joining Earth and the planet (the same geometry as seen from Earth, but with the planet larger), conjunctions from just outside Earth, both with a zoomed view (right-click or move to return to the normal view). Mutual events of Jupiter's moons are not included: the moons' position errors are larger than the moons themselves
+- **Shadows**: solar eclipses (the Moon's shadow on Earth), lunar eclipses (a copper-red Moon), shadows of Jupiter's moons and the shadow of Saturn's rings, with umbra and penumbra from the Sun's real size
+- **Sky from the ground**: when you are stopped near a surface (below 100 km) you turn with the body's rotation. Choosing a place in the "Surface" search tab puts you on the ground looking up at the sky toward the equator (on the Moon, at Earth when it is up; on a planet of another star, at its star); speed up time to watch the stars and planets wheel across the sky (by day the blue sky hides the stars, so set a night-time date with Y or let time run). While you are on the ground (below 2 km, on bodies over 100 km in radius) the horizon and the compass points are drawn, and a panel at the lower left shows the place, its name and the time, the target's altitude and azimuth (16 points) and its next rise, transit and set (with atmospheric refraction on Earth; over one lunar day on the Moon). On Earth the names are the city when you are within its urban area (judged by a circle of the urban area) or a summit within 5 km, the regions around you (mountain ranges, deserts, plateaus, islands and so on; the smallest and a larger one containing it) and the country or the sea (oceans, seas, bays, straits and so on), all from Natural Earth (the polygons are thinned to a few km, so near borders and coasts you may get the neighbor's name); on other bodies the name is the smallest IAU-named feature (craters, mountains, valleys, plains and so on) around you plus the next larger one that contains it (judged by a circle of the center and diameter and a latitude-longitude box, so the edges differ from the real shapes). Times are in the standard time of the Earth city you chose in the search (no daylight saving), otherwise UTC
+- **Meteor showers**: the Quadrantids, Lyrids, Eta Aquariids, Perseids, Orionids, Leonids and Geminids, with the solar longitude of their peaks, radiants and ZHR from the International Meteor Organization. When you watch the night sky from the ground on Earth, meteors streak out of the radiants of active showers (ZHR × the sine of the radiant altitude per hour, plus 6 sporadic meteors an hour; more when time runs faster, up to 4 per real second). The K list (sky) shows the peaks; choosing one takes you to the ground in Tokyo on the best night around the peak, looking toward the radiant
+- **Venus and Titan**: both are drawn covered by their thick clouds and haze. Venus's clouds circle the planet in about 4 days, much faster than its 243-day rotation (super-rotation), and Titan has its detached blue upper haze layer (about 500 km up) showing beyond the limb. Below the haze layer 150 km above Titan you come down onto a surface from Cassini radar elevations (Corlies et al. 2017; about 9% of the surface was measured and the rest is interpolated) and a near-infrared map: inside the haze is fog, and below it the ground shows through the hazy nitrogen air (the brightness and haze density are estimates). The polar regions hold seas and lakes of liquid methane and ethane (extent from Birch et al. 2017, 1.08% of the surface), whose flat dark surfaces reflect more of the sky the more obliquely they are seen. Below the clouds and haze your ship and spacecraft are lit by the diffuse sky light too
+- **Sizes**: equatorial radius and flattening (Jupiter and Saturn are visibly oblate), and Saturn's rings drawn at true scale from the opacity profile measured by Voyager 2's stellar occultation (every 10 km), so the D to F rings, the Cassini Division and the Encke Gap appear at their real positions and densities and get more opaque at shallow angles. The rings of Uranus (ten narrow rings, tipped over with the planet), Neptune (Galle, Le Verrier, Lassell, Arago and Adams, with the five arcs of the Adams ring) and Jupiter (halo, main ring and two gossamer rings) use the radii, widths and optical depths from NASA fact sheets. They are very dark and faint, so their opacity is exaggerated, and the narrow rings of Uranus and Neptune stay visible as lines when they become thinner than a pixel (the positions of Neptune's arcs are approximate). Ryugu (a spinning top), Comet Churyumov-Gerasimenko (two lobes joined by a neck), Bennu, Itokawa (a sea-otter shape), Didymos and Dimorphos, and Phobos have their real shapes from spacecraft observations and rotate. Dimorphos's orbital period shrinks from 11.92 to 11.37 hours at DART's impact on 26 September 2022
+- **Reference frame**: the ship moves along with the body whose sphere of influence (SOI) it is in, so even at car speed you are not left behind by Earth. With Shift+F (or in the settings) the frame is fixed to the ship: you move along with no body and stay put relative to the Sun, watching Earth leave at 30 km/s or a moon sweep past (in gravity mode your actual motion is unchanged and the speed is shown relative to the Sun). Warping, moving to a place or an event, or starting the autopilot returns to automatic
+- **Precision**: positions are stored as doubles and rendered relative to the camera. Each body is drawn at its own scale with its own near/far planes, so a 30 m ship and Neptune 4.5 billion km away can be rendered at the same time
+- **Minimum altitude**: because of floating-point precision, you cannot descend below 1/100,000 of a body's radius (minimum 30 m) — about 64 m on Earth
+- No physics (gravity etc.) is simulated. The ship flies arcade-style in the direction of its nose
 
-## 地球と月のデータ・星空・音楽
+## Earth and Moon data, starry sky, music
 
-`assets/` の画像は `tools/make_earth_assets.py` と `tools/make_moon_assets.py` で NASA・NOAA のデータから作り、ビルド時に実行ファイルへ埋め込みます（実行時にファイルは不要）。
+The images in `assets/` are made from NASA / NOAA data by `tools/make_earth_assets.py` and `tools/make_moon_assets.py` and embedded into the executable at build time (no files needed at run time).
 
-- 地表の色: NASA Earth Observatory, Blue Marble: Next Generation（2004年4月）
-- 標高・水深: NOAA NCEI, ETOPO 2022 Global Relief Model（60 秒角・氷床表面。全球の標高は 5 分角に間引き、海陸の境は 60 秒角から。陸の地表の近くはカメラの周りだけ 60 秒角をそのまま使用。`tools/make_earth_detail.py` で変換、約 930 MB をダウンロード）
-- 夜の街明かり: NASA Earth Observatory, Black Marble 2016
-- 月の色・標高: NASA's Scientific Visualization Studio, CGI Moon Kit（LROC WAC / LOLA）
-- 有名な山などの地域だけの細かい標高（`assets/earth_patches.bin`・`moon_patches.bin`・`mars_patches.bin`）: 地球は ESA の Copernicus DEM GLO-90（3 秒角、約 90 m。produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved）、月は SLDEM2015（LRO の LOLA と かぐや の地形カメラ、Barker ほか 2016。512 ピクセル/度、約 60 m）、火星は USGS の MOLA と HRSC の合成標高（200 m を 288 ピクセル/度、約 206 m に縮めたもの）。`tools/make_detail_patches.py` で作成
-- 月と火星の極の細かい標高（`assets/moon_south.bin`・`moon_north.bin`・`mars_south.bin`・`mars_north.bin`）: 月は NASA PDS Geosciences Node の LRO LOLA の極の標高 LDEM_85S_40M・LDEM_85N_40M（緯度 85° より極側。極中心の平射図法、1 画素 40 m を 80 m に縮めたもの）、火星は同じく NASA PDS Geosciences Node の MGS MOLA の極の標高 MEGDR MEGT_S_512_1・MEGT_N_512_1（緯度 80° より極側。極中心の平射図法、512 ピクセル/度（約 115 m）を約 460 m に縮めたもの。MOLA の測った点が升の 9 割以上にある細かさ。探査機の軌道が極の 3° 以内に届かないため、緯度 87° より極側はほとんどが補間）。`tools/make_polar_detail.py` で作成
-- 惑星・衛星の地図: USGS Astrogeology Science Center の天体地図サービス（[planetarymaps.usgs.gov](https://planetarymaps.usgs.gov/)）の全球モザイク（木星は Cassini の PIA07782（NASA/JPL/Space Science Institute）、MESSENGER、Viking MDIM 2.1（NASA Ames による着色）、Dawn、Galileo / Voyager、Cassini、Voyager 2、New Horizons）と、火星の標高 NASA PDS MGS MOLA MEGDR（地表の近くは USGS の MOLA と HRSC の合成標高 Fergason ほか 2018 を 32 ピクセル/度に縮めたもの）。水星・金星・ケレス・ベスタ・冥王星・カロンの標高は USGS Astrogeology の全球の標高データ（水星 MESSENGER: Becker ほか、金星 Magellan の高度計: Ford・Pettengill・Liu・Quigley、USGS / NASA / JHUAPL / Carnegie Institution、ケレス Dawn: Preusker ほか 2016、DLR、ベスタ Dawn: DLR、冥王星・カロン New Horizons: NASA / JHUAPL / SwRI / LPI）。タイタンの標高は Corlies・Hayes の [カッシーニのレーダーによる全球の標高](https://doi.org/10.7298/m4dv-gv95)（Corlies ほか 2017、CC0。Cornell の [data.astro.cornell.edu](https://data.astro.cornell.edu/titan_topo_corlies/) から取得）、タイタンの地図は Cassini ISS の近赤外の全球図 PIA19658（NASA/JPL-Caltech/SSI、USGS Astrogeology）。土星は NASA PDS 大気ノードの [Cassini ISS の全球図](https://doi.org/10.17189/rkkb-6y30)（2011 年 8 月 11 日の赤・緑・青のフィルター）。天王星の 5 衛星は、JPL の [Solar System Simulator](https://space.jpl.nasa.gov/tmaps/uranus.html) が配っている USGS の全球図（Voyager 2。撮影されたのは南半球だけ。Courtesy NASA/JPL-Caltech、[JPL の画像利用規定](https://www.jpl.nasa.gov/jpl-image-use-policy)）。`tools/make_planet_maps.py` で取得・変換（Pillow と NumPy が必要、約 3.2 GB をダウンロード。うち標高データが約 2.5 GB、地図の画像が約 0.6 GB（地図サービスの縮小はギザギザになるので 4 倍の細かさで取って平均で縮める）。タイタンの地図と標高は約 36 MB）。木星の大赤斑の経度は [Project Pluto](https://www.projectpluto.com/grs_lon.txt) がまとめた観測値（1964 年以降は JUPOS）
-- ISS とハッブル宇宙望遠鏡の軌道要素: [CelesTrak](https://celestrak.org/)（`tools/fetch_tle.py` で取得）。JWST の軌跡: NASA/JPL Horizons
-- 小惑星などの軌道要素: JPL Small-Body Database（`tools/make_asteroid_assets.py` で取得・変換、NumPy が必要、約 20 MB をダウンロード）
-- 探査機の軌跡: NASA/JPL Horizons（`tools/make_probe_assets.py` で取得・間引き。ロゼッタは ESA、はやぶさ2 は JAXA の軌道決定による）
-- タイタンの湖と海の範囲: Birch・Hayes の [極域の地形区分の図](https://doi.org/10.5281/zenodo.21685404)（Birch ほか 2017、CC BY 4.0）
-- ホイヘンスの降下の軌道: NASA PDS 大気ノードの Huygens DTWG による再構成の軌道（[HP-SSA-DTWG-6-TRAJECTORY-V1.0](https://atmos.nmsu.edu/PDS/data/hpdtwg_0001/)、B. Kazeminejad, D. H. Atkinson ほか）から `tools/make_lander_tracks.py` で作成。パラシュートの段階の時刻は Lebreton ほか（2005, Nature 438）。切り離しから大気に入るまでは JPL Horizons
-- 火星の着陸機の降下の軌道と走行: NAIF の再構成の EDL 軌道の SPK（[msl_edl_v01](https://naif.jpl.nasa.gov/pub/naif/MSL/kernels/spk/)・[m2020_edl_v01](https://naif.jpl.nasa.gov/pub/naif/MARS2020/kernels/spk/)。MSL・M2020 EDL Team, JPL。[mer1/mer2_edl_rcb_v1](https://naif.jpl.nasa.gov/pub/naif/MER/kernels/spk/)。R. C. Blanchard。[phx_edl_rec_traj](https://naif.jpl.nasa.gov/pub/naif/PHOENIX/kernels/spk/)。PHX GNC Team, JPL。[insight_edl_rec_v1](https://naif.jpl.nasa.gov/pub/naif/INSIGHT/kernels/spk/)。InSight EDL Team）と、ローバーの走行の位置の SPK（msl・m2020_surf_rover_loc、mer1・mer2_surf_roverrl）から `tools/make_lander_tracks.py` で作成。パーシビアランスの段階の時刻は Karlgaard ほか（[MEDLI2 の再構成](https://ntrs.nasa.gov/citations/20210024320)）
-- アルテミス計画のオリオンの軌跡: NASA/JPL Horizons（-1023・-1024。NASA ジョンソン宇宙センターの航法による実際の軌道）。打ち上げ・上段の噴射・大気圏突入は、NASA のプレスキットとブログ、SLS Reference Guide（Artemis II）、Orion Reference Guide、AAS 24-174（Orion Artemis I Entry Performance）、JANNAF 2024（Artemis I の SLS の性能）、Mehta ほか 2024（SciTech）の値から `tools/make_artemis_assets.py` で計算
-- アポロ計画の宇宙船の軌跡: NASA の飛行記録（R. W. Orloff, *Apollo by the Numbers*, NASA SP-2000-4029 と各号の Mission Report）の位置と速度から `tools/make_apollo_assets.py` で計算（月と太陽の位置は JPL Horizons）
-- 星空: ヒッパルコス星表（ESA）の恒星と、88 星座の星座線・名前（日本語・学名）・恒星の固有名。星の距離と固有運動はヒッパルコス新整約（van Leeuwen 2007）の年周視差と固有運動（ESA Gaia アーカイブから取得）。[d3-celestial](https://github.com/ofrohn/d3-celestial)（Olaf Frohn, BSD 3-Clause）のデータを `tools/make_sky_assets.py` で変換
-- 近くの恒星: Gaia DR3（ESA/Gaia/DPAC）・ヒッパルコス新整約（van Leeuwen 2007）の位置天文データと、連星の軌道・質量の論文（Akeson et al. 2021、Bond et al. 2017、Kervella et al. 2016、Lazorenko & Sahlmann 2018）など。出典の一覧と値は `tools/make_nearby_stars.py`（`src/nearby_stars.h` を作る）。惑星: NASA Exoplanet Archive（Suárez Mascareño et al. 2025、Basant et al. 2025、Hurt et al. 2022、Thompson et al. 2025）
-- 彗星・小惑星の形: リュウグウは Watanabe et al. (2019) の形状モデル（出典 ISAS/JAXA、[JAXA DARTS](https://data.darts.isas.jaxa.jp/pub/hayabusa2/paper/Watanabe_2019/)）、チュリュモフ・ゲラシメンコ彗星は ESA の NAVCAM による形状モデル MTP019 の低解像度版（ESA/Rosetta/NAVCAM – CC BY-SA IGO 3.0、NASA PDS Small Bodies Node より取得）。ベンヌ（OSIRIS-REx）・イトカワ（Gaskell et al., Hayabusa AMICA）・ディディモスとディモルフォス（DART）・フォボス（Gaskell）・ドナルドジョハンソン（Lucy、DLR のチーム）は NASA NAIF の SPICE 形状データ（DSK）。ダイモスは Thomas の形状モデル（Viking Orbiter の撮影から。NASA PDS Small Bodies Node）。ガスプラ・イダ・ハレー彗星の核は Stooke の形状モデル（Galileo、ハレー彗星は Giotto・Vega の撮影から。ハレー彗星は指向の計算が Abergel。NASA PDS Small Bodies Node、パブリックドメイン。配布元が自動の取得を受け付けないので、ブラウザで取得して作業ディレクトリに置く）。`tools/make_shape_assets.py` で座標を 16 ビットに丸め（フォボスは間引き）、表面までの半径の表を加えて変換（NumPy と spiceypy が必要）
-- 土星の環: NASA PDS Ring-Moon Systems Node の Voyager 2 光偏光計によるさそり座デルタ星の掩蔽観測（VG_2801）。`tools/make_ring_assets.py` で変換
-- 天王星・海王星・木星の環: NASA NSSDCA の Uranian / Neptunian / Jovian Rings Fact Sheet の半径・幅・光学的厚さ（`src/app/bodies.h` の `RingSets`）
-- 地球の季節と雲: NASA Earth Observatory, Blue Marble: Next Generation の 2004 年 1〜12 月と、Blue Marble の雲の全球画像。`tools/make_earth_season_assets.py` で変換（約 150 MB をダウンロード）
-- 地表の素材: 月の岩の多さは LRO Diviner（Bandfield ほか 2011）、火星の夜の熱慣性は MGS TES（Putzig & Mellon 2007, Icarus 191）。どちらも NASA PDS Geosciences Node。火星の砂丘地帯は USGS Mars Global Digital Dune Database（Hayward ほか 2007・2010・2012）。`tools/make_surface_props.py` で変換（Pillow と NumPy が必要、約 140 MB をダウンロード）
-- 地名: 地球の都市・山頂・地域・国・海は Natural Earth（1:10m Populated Places・Elevation Points・Physical Labels・Marine Areas と 1:50m Admin 0 Countries）、ほかの天体は IAU の地名（USGS Gazetteer of Planetary Nomenclature）。`tools/make_place_names.py` で変換（約 50 MB をダウンロード）
-- 惑星の位置: VSOP87A（Bureau des Longitudes）。係数は Greg Miller の [VSOP87-Multilang](https://github.com/gmiller123456/vsop87-multilang)（パブリックドメイン）から `tools/make_vsop87.py` で間引いて作成
-- 天の川: NASA/Goddard Space Flight Center Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/)（明るい星を除いた天の川の光。Gaia DR2: ESA/Gaia/DPAC）を `tools/make_milkyway_asset.py` で変換（Pillow と NumPy が必要、約 35 MB をダウンロード）
-- 音楽（ホルスト《惑星》）: 水星は米空軍軍楽隊（2013 年、編曲も同軍楽隊）、ほかの 6 曲はホルスト指揮ロンドン交響楽団の 1922〜23 年録音（Columbia）。パブリックドメイン
-- 音楽（太陽・地球）: グリーグ「朝」 Musopen Symphony、ベートーヴェン「田園」第1楽章 Skidmore College Orchestra。どちらも Musopen 提供のパブリックドメイン録音
-- 音楽（月）: ドビュッシー「月の光」 ピアノ: Laurens Goedhart（2011 年）。CC BY 3.0
-- 音源はいずれも Wikimedia Commons から取得。作り直す場合は `python3 tools/make_music_assets.py <作業フォルダ>`（ffmpeg が必要、約 350 MB をダウンロード）
+- Surface color: NASA Earth Observatory, Blue Marble: Next Generation (April 2004)
+- Elevation and ocean depth: NOAA NCEI, ETOPO 2022 Global Relief Model (60 arc-second, ice surface; the global elevations are subsampled to 5 arc-minutes and the coastlines come from the 60 arc-seconds, which are also used as they are around the camera near the land surface; converted by `tools/make_earth_detail.py`, downloads about 930 MB)
+- City lights: NASA Earth Observatory, Black Marble 2016
+- Moon color and elevation: NASA's Scientific Visualization Studio, CGI Moon Kit (LROC WAC / LOLA)
+- Finer elevations for a few regions such as famous mountains (`assets/earth_patches.bin`, `moon_patches.bin`, `mars_patches.bin`): for Earth, ESA's Copernicus DEM GLO-90 (3 arc-seconds, about 90 m; produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved); for the Moon, SLDEM2015 (LRO LOLA and the Kaguya Terrain Camera, Barker et al. 2016; 512 pixels per degree, about 60 m); for Mars, the USGS MOLA/HRSC blended elevations (200 m, averaged down to 288 pixels per degree, about 206 m). Made by `tools/make_detail_patches.py`
+- Finer elevation of the poles of the Moon and Mars (`assets/moon_south.bin`, `moon_north.bin`, `mars_south.bin`, `mars_north.bin`): for the Moon, the LRO LOLA polar elevations LDEM_85S_40M and LDEM_85N_40M from the NASA PDS Geosciences Node (poleward of 85°; polar stereographic, 40 m per pixel reduced to 80 m); for Mars, the MGS MOLA polar elevations MEGDR MEGT_S_512_1 and MEGT_N_512_1, also from the NASA PDS Geosciences Node (poleward of 80°; polar stereographic, 512 pixels per degree (about 115 m) reduced to about 460 m, the spacing at which more than 90% of the cells hold MOLA measurements; the spacecraft's orbit did not reach within 3° of the poles, so poleward of 87° is mostly interpolated). Made with `tools/make_polar_detail.py`
+- Planet and moon maps: global mosaics from the USGS Astrogeology Science Center map service ([planetarymaps.usgs.gov](https://planetarymaps.usgs.gov/)) (Jupiter from Cassini PIA07782 (NASA/JPL/Space Science Institute), MESSENGER, Viking MDIM 2.1 colorized by NASA Ames, Dawn, Galileo / Voyager, Cassini, Voyager 2, New Horizons) and Mars elevations from the NASA PDS MGS MOLA MEGDR (near the ground, the USGS MOLA and HRSC blended elevations by Fergason et al. 2018, averaged down to 32 pixels per degree); the elevations of Mercury, Venus, Ceres, Vesta, Pluto and Charon are USGS Astrogeology global elevation models (Mercury MESSENGER: Becker et al., USGS / NASA / JHUAPL / Carnegie Institution; Venus Magellan altimeter: Ford, Pettengill, Liu and Quigley; Ceres Dawn: Preusker et al. 2016, DLR; Vesta Dawn: DLR; Pluto and Charon New Horizons: NASA / JHUAPL / SwRI / LPI); Titan's elevations are the [Cassini radar global topography](https://doi.org/10.7298/m4dv-gv95) by Corlies and Hayes (Corlies et al. 2017, CC0, fetched from Cornell's [data.astro.cornell.edu](https://data.astro.cornell.edu/titan_topo_corlies/)) and its map is the Cassini ISS near-infrared global map PIA19658 (NASA/JPL-Caltech/SSI, USGS Astrogeology); Saturn uses the [Cassini ISS global map](https://doi.org/10.17189/rkkb-6y30) from the NASA PDS Atmospheres Node (red, green and blue filters, 11 August 2011); the five major moons of Uranus use the USGS global maps distributed by JPL's [Solar System Simulator](https://space.jpl.nasa.gov/tmaps/uranus.html) (Voyager 2, southern hemispheres only; Courtesy NASA/JPL-Caltech, [JPL Image Use Policy](https://www.jpl.nasa.gov/jpl-image-use-policy)), fetched and converted by `tools/make_planet_maps.py` (requires Pillow and NumPy; downloads about 3.2 GB, of which about 2.5 GB is elevation data and about 0.6 GB map images, fetched at 4 times the size and averaged down because the map service's own downscaling is jagged; the Titan map and elevations are about 36 MB). The longitude of Jupiter's Great Red Spot follows the observations compiled by [Project Pluto](https://www.projectpluto.com/grs_lon.txt) (JUPOS since 1964)
+- Orbital elements of the ISS and the Hubble Space Telescope: [CelesTrak](https://celestrak.org/) (fetched by `tools/fetch_tle.py`). JWST trajectory: NASA/JPL Horizons
+- Orbital elements of asteroids and other small bodies: JPL Small-Body Database (fetched and converted by `tools/make_asteroid_assets.py`; requires NumPy; downloads about 20 MB)
+- Spacecraft trajectories: NASA/JPL Horizons (fetched and thinned out by `tools/make_probe_assets.py`; Rosetta from ESA and Hayabusa2 from JAXA orbit determination)
+- Extent of Titan's lakes and seas: the [polar geomorphologic maps](https://doi.org/10.5281/zenodo.21685404) by Birch and Hayes (Birch et al. 2017, CC BY 4.0)
+- Huygens descent trajectory: made by `tools/make_lander_tracks.py` from the trajectory reconstructed by the Huygens DTWG at the NASA PDS Atmospheres Node ([HP-SSA-DTWG-6-TRAJECTORY-V1.0](https://atmos.nmsu.edu/PDS/data/hpdtwg_0001/), B. Kazeminejad, D. H. Atkinson et al.); parachute phase times from Lebreton et al. (2005, Nature 438); from release to entry, JPL Horizons
+- Mars lander descent trajectories and rover drives: made by `tools/make_lander_tracks.py` from the NAIF reconstructed EDL SPKs ([msl_edl_v01](https://naif.jpl.nasa.gov/pub/naif/MSL/kernels/spk/), [m2020_edl_v01](https://naif.jpl.nasa.gov/pub/naif/MARS2020/kernels/spk/), MSL and M2020 EDL Teams, JPL; [mer1/mer2_edl_rcb_v1](https://naif.jpl.nasa.gov/pub/naif/MER/kernels/spk/), R. C. Blanchard; [phx_edl_rec_traj](https://naif.jpl.nasa.gov/pub/naif/PHOENIX/kernels/spk/), PHX GNC Team, JPL; [insight_edl_rec_v1](https://naif.jpl.nasa.gov/pub/naif/INSIGHT/kernels/spk/), InSight EDL Team) and the rover position SPKs (msl/m2020_surf_rover_loc, mer1/mer2_surf_roverrl); Perseverance's phase times from Karlgaard et al. ([MEDLI2 reconstruction](https://ntrs.nasa.gov/citations/20210024320))
+- Artemis Orion trajectories: NASA/JPL Horizons (-1023 and -1024, the as-flown orbits from NASA Johnson Space Center navigation). The launch, upper-stage burns and entry are computed by `tools/make_artemis_assets.py` from values in NASA's press kits and blog, the SLS Reference Guide (Artemis II), the Orion Reference Guide, AAS 24-174 (Orion Artemis I Entry Performance), JANNAF 2024 (Artemis I SLS performance) and Mehta et al. 2024 (SciTech)
+- Apollo spacecraft trajectories: computed by `tools/make_apollo_assets.py` from the positions and velocities in NASA's flight records (R. W. Orloff, *Apollo by the Numbers*, NASA SP-2000-4029, and each mission report), with Moon and Sun positions from JPL Horizons
+- Starry sky: stars from the Hipparcos catalogue (ESA), and the lines, names and star names of the 88 constellations, from [d3-celestial](https://github.com/ofrohn/d3-celestial) (Olaf Frohn, BSD 3-Clause), converted by `tools/make_sky_assets.py`. Star distances and motions: parallaxes and proper motions of the Hipparcos new reduction (van Leeuwen 2007), from the ESA Gaia Archive
+- Nearby stars: astrometry from Gaia DR3 (ESA/Gaia/DPAC) and the Hipparcos new reduction (van Leeuwen 2007), with binary orbits and masses from published papers (Akeson et al. 2021, Bond et al. 2017, Kervella et al. 2016, Lazorenko & Sahlmann 2018) and others. The sources and values are listed in `tools/make_nearby_stars.py` (which writes `src/nearby_stars.h`). Planets: NASA Exoplanet Archive (Suárez Mascareño et al. 2025, Basant et al. 2025, Hurt et al. 2022, Thompson et al. 2025)
+- Shapes of the comet and asteroid: Ryugu from the shape model of Watanabe et al. (2019) (source ISAS/JAXA, [JAXA DARTS](https://data.darts.isas.jaxa.jp/pub/hayabusa2/paper/Watanabe_2019/)); Comet Churyumov-Gerasimenko from ESA's NAVCAM shape model MTP019, low-resolution version (ESA/Rosetta/NAVCAM – CC BY-SA IGO 3.0, obtained from the NASA PDS Small Bodies Node). Bennu (OSIRIS-REx), Itokawa (Gaskell et al., Hayabusa AMICA), Didymos and Dimorphos (DART), Phobos (Gaskell) and Donaldjohanson (Lucy, DLR team) from NASA NAIF SPICE shape kernels (DSK). Deimos uses Thomas's shape model (from Viking Orbiter images; NASA PDS Small Bodies Node). Gaspra, Ida and the nucleus of Halley's Comet use Stooke's shape models (from Galileo images, and for Halley from Giotto and Vega images with pointing by Abergel; NASA PDS Small Bodies Node, public domain; the archive does not allow automated downloads, so fetch the zip in a browser and put it in the work directory). Converted by `tools/make_shape_assets.py` (coordinates rounded to 16 bits, Phobos thinned out, plus a table of surface radii; requires NumPy and spiceypy)
+- Saturn's rings: NASA PDS Ring-Moon Systems Node, Voyager 2 photopolarimeter occultation of delta Scorpii (VG_2801), converted by `tools/make_ring_assets.py`
+- Rings of Uranus, Neptune and Jupiter: radii, widths and optical depths from the NASA NSSDCA Uranian / Neptunian / Jovian Rings Fact Sheets (`RingSets` in `src/app/bodies.h`)
+- Earth's seasons and clouds: NASA Earth Observatory, Blue Marble: Next Generation for January–December 2004 and the Blue Marble global cloud image, converted by `tools/make_earth_season_assets.py` (downloads about 150 MB)
+- Surface materials: the Moon's rock abundance from LRO Diviner (Bandfield et al. 2011) and the nighttime thermal inertia of Mars from MGS TES (Putzig & Mellon 2007, Icarus 191), both from the NASA PDS Geosciences Node, and the Martian dune fields from the USGS Mars Global Digital Dune Database (Hayward et al. 2007, 2010, 2012), converted by `tools/make_surface_props.py` (requires Pillow and NumPy; downloads about 140 MB)
+- Place names: Earth's cities, summits, regions, countries and seas from Natural Earth (1:10m Populated Places, Elevation Points, Physical Labels and Marine Areas, and 1:50m Admin 0 Countries) and the other bodies' names from the IAU (USGS Gazetteer of Planetary Nomenclature), converted by `tools/make_place_names.py` (downloads about 50 MB)
+- Planet positions: VSOP87A (Bureau des Longitudes), coefficients truncated by `tools/make_vsop87.py` from Greg Miller's [VSOP87-Multilang](https://github.com/gmiller123456/vsop87-multilang) (public domain)
+- Milky Way: NASA/Goddard Space Flight Center Scientific Visualization Studio, [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) (the Milky Way background without the bright stars; Gaia DR2: ESA/Gaia/DPAC), converted by `tools/make_milkyway_asset.py` (requires Pillow and NumPy; downloads about 35 MB)
+- Music (Holst, *The Planets*): Mercury by the U.S. Air Force Band (2013, arranged by the band); the other six movements by the London Symphony Orchestra conducted by Holst, recorded 1922–23 (Columbia). Public domain
+- Music (Sun, Earth): Grieg, "Morning Mood" by the Musopen Symphony; Beethoven, "Pastoral" Symphony, 1st movement by the Skidmore College Orchestra. Both public domain recordings provided by Musopen
+- Music (Moon): Debussy, "Clair de lune", Laurens Goedhart, piano (2011). CC BY 3.0
+- All recordings were taken from Wikimedia Commons. To regenerate: `python3 tools/make_music_assets.py <work dir>` (requires ffmpeg; downloads about 350 MB)
 
-いずれも商用を含め自由に使用・再配布できるデータです（詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。作り直す場合は `python3 tools/make_earth_assets.py <作業フォルダ>`（地球の色と標高・海陸、8192×4096。約 300 MB をダウンロード。海陸の境に make_earth_detail.py と同じ 約 930 MB も使う、NumPy と SciPy も必要）・`python3 tools/make_earth_detail.py <作業フォルダ>`（地球の陸の細かい標高、NumPy も必要、約 930 MB）・`python3 tools/make_body_detail.py <作業フォルダ>`（月と火星の細かい標高、NumPy も必要、約 11.5 GB。火星の元データが 11.4 GB）・`python3 tools/make_detail_patches.py <作業フォルダ>`（有名な山などの地域だけの細かい標高、NumPy が必要、地球 約 80 MB・月 約 0.6 GB と火星の元データ）・`python3 tools/make_polar_detail.py <作業フォルダ>`（月と火星の極の細かい標高、NumPy が必要、約 830 MB）・`python3 tools/make_surface_props.py <作業フォルダ>`（月の岩の多さと火星の熱慣性・砂丘地帯、NumPy も必要、約 140 MB）と `python3 tools/make_moon_assets.py <作業フォルダ>`（約 45 MB）。いずれも Pillow が必要です。地名は `python3 tools/make_place_names.py <作業フォルダ>`（Python だけで動く、約 50 MB）。地球・地球の季節と雲・月・天の川・惑星と衛星の地図のツールは、最後に `--hq` を付けると高画質版（月の色と水星・火星の地図は 8192×4096 など。地球の色と標高は通常版でも 8192×4096）を作ります。別のフォルダに出力し、`cmake -B build-hq -DEMBED_ASSET_DIR=<そのフォルダ>` でビルドすると、それを埋め込みます（実行ファイル約 178 MB、テクスチャ約 1.2 GB。配布する版は通常の画質です）。月の 8k の色の取得元（svs.gsfc.nasa.gov）は中間証明書を送らないので、取得に失敗する場合は Let's Encrypt の中間証明書を加えてください。
+All of them may be used and redistributed freely, including commercially (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). To regenerate them: `python3 tools/make_earth_assets.py <work dir>` (Earth's colors, elevations and coastlines at 8192×4096; downloads about 300 MB, and also uses the same 930 MB as make_earth_detail.py for the coastlines; also requires NumPy and SciPy), `python3 tools/make_earth_detail.py <work dir>` (Earth's fine land elevations; also requires NumPy; about 930 MB), `python3 tools/make_body_detail.py <work dir>` (the fine elevations of the Moon and Mars; also requires NumPy; about 11.5 GB, 11.4 GB of it the Mars source), `python3 tools/make_detail_patches.py <work dir>` (the finer elevations for a few regions such as famous mountains; requires NumPy; about 80 MB for Earth and 0.6 GB for the Moon, plus the Mars source), `python3 tools/make_polar_detail.py <work dir>` (the finer elevation of the poles of the Moon and Mars; requires NumPy; about 830 MB), `python3 tools/make_surface_props.py <work dir>` (the Moon's rock abundance and the thermal inertia and dune fields of Mars; also requires NumPy; about 140 MB) and `python3 tools/make_moon_assets.py <work dir>` (about 45 MB). All of them require Pillow. The place names come from `python3 tools/make_place_names.py <work dir>` (Python only; about 50 MB). The tools for the Earth, Earth's seasons and clouds, the Moon, the Milky Way and the planet and moon maps make a high-resolution set when `--hq` is added at the end (8192×4096 for the Moon colors and the Mercury and Mars maps, and so on; Earth's colors and elevations are 8192×4096 in the normal set too). Write it to another folder and build with `cmake -B build-hq -DEMBED_ASSET_DIR=<that folder>` to embed it (an executable of about 178 MB and about 1.2 GB of textures; the released builds use the normal resolution). The source of the Moon's 8k colors (svs.gsfc.nasa.gov) does not send its intermediate certificate, so if the download fails, add the Let's Encrypt intermediate certificate.
 
-## 表示言語（日本語 / English）
+## Display language (日本語 / English)
 
-- **J キー**でいつでも切り替えられます。選んだ言語は `solar_voyager.cfg` に保存され、次回起動時も使われます
-- `solar_voyager.cfg` には言語・画質・効果音・星座の表示・ブックマークを保存します。場所は実行ファイルと同じフォルダ（書き込めない場合、たとえば .deb / .rpm でインストールした時は `~/.config/solar_voyager/solar_voyager.cfg`。macOS は `~/Library/Application Support/SolarSystemVoyager/`）
-- 起動時に指定する場合: `solar_voyager --lang en`（または `ja`）。優先順位は「起動オプション > 保存された設定 > OS の言語」です
-- 言語をまだ選んでいない時は、OS の言語が日本語なら日本語、それ以外は英語で始まります。環境変数 `LC_ALL` → `LC_MESSAGES` → `LANG` のうち最初に値があるものを見て、どれも無ければ Windows は表示言語、macOS は「システム設定 › 一般 › 言語と地域」の優先言語の先頭を見ます
+- Press the **J key** at any time to switch. The chosen language is saved in `solar_voyager.cfg` and used on the next launch
+- `solar_voyager.cfg` stores the language, quality, sound setting, constellation display and bookmarks. It lives next to the executable (if that folder is not writable, e.g. when installed from the .deb / .rpm, in `~/.config/solar_voyager/solar_voyager.cfg`; on macOS in `~/Library/Application Support/SolarSystemVoyager/`)
+- To choose at startup: `solar_voyager --lang en` (or `ja`). Priority is: command-line option > saved setting > OS language
+- If no language has been chosen yet, the program starts in Japanese when the OS language is Japanese and in English otherwise. It checks the environment variables `LC_ALL` → `LC_MESSAGES` → `LANG` and uses the first one that is set; if none is set, Windows uses the display language and macOS the first preferred language in System Settings › General › Language & Region
 
-日本語表示には OS の日本語フォント（Windows: メイリオ / 游ゴシック / MS ゴシック、macOS: ヒラギノ角ゴシック、Linux: Noto Sans CJK / IPA など）を自動で探して使います。
-見つからない場合は英語表示に固定されます。`assets/font.ttf` を置くとそれを優先します。
+For Japanese text, the program automatically searches for an OS Japanese font (Windows: Meiryo / Yu Gothic / MS Gothic, macOS: Hiragino Sans, Linux: Noto Sans CJK / IPA, etc.).
+If none is found, the display is fixed to English. A font placed at `assets/font.ttf` takes priority.
 
-## ライセンス
+## License
 
-プログラム（ソースコード・ビルドファイル・ツール・アイコン）は [MIT ライセンス](LICENSE) です。
-地球と月の画像データ（`assets/earth_*`・`assets/moon_*`）・星空のデータ（`assets/stars.bin`・`assets/sky.txt`・`assets/milkyway.jpg`）・地球の季節と雲（`assets/earth_months.jpg`・`assets/earth_clouds.jpg`）・土星の環（`assets/saturn_rings.png`）・惑星と衛星の地図と火星の細かい標高（`assets/maps.bin`・`assets/mars_detail.bin`・`assets/mars_detail2.bin`・`assets/mars_patches.bin`）・小惑星などの軌道要素（`assets/asteroids.bin`）・彗星と小惑星の形（`assets/shapes.bin`。チュリュモフ・ゲラシメンコ彗星の部分は CC BY-SA IGO 3.0）・音楽（`assets/music`）は MIT の対象外で、元データの利用条件に従います。同梱ライブラリ（raylib / GLFW, zlib ライセンス）とあわせて [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
+The program (source code, build files, tools and icon) is under the [MIT License](LICENSE).
+The Earth and Moon image data (`assets/earth_*`, `assets/moon_*`), the sky data (`assets/stars.bin`, `assets/sky.txt`, `assets/milkyway.jpg`), Earth's seasons and clouds (`assets/earth_months.jpg`, `assets/earth_clouds.jpg`), Saturn's rings (`assets/saturn_rings.png`), the planet and moon maps and Mars's fine elevations (`assets/maps.bin`, `assets/mars_detail.bin`, `assets/mars_detail2.bin`, `assets/mars_patches.bin`), the small-body orbital elements (`assets/asteroids.bin`), the comet and asteroid shapes (`assets/shapes.bin`; the Churyumov-Gerasimenko part is CC BY-SA IGO 3.0) and the music (`assets/music`) are not covered by it and follow the terms of its sources. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which also lists the bundled libraries (raylib / GLFW, zlib license).

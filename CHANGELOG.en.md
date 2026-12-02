@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.10 (2026-12-02)
+
+- The description GitHub shows first is now in English: the English README is now `README.md` and the Japanese one `README.ja.md` (previously `README.md` was Japanese and `README.en.md` English). The packages also carry `README.md` and `README.ja.md`
+
 ## 2.76.9 (2026-12-02)
 
 - When the settings file has no language (on first launch, for example), the program now starts in Japanese if the OS language is Japanese and in English otherwise (it used to start in Japanese). It checks the environment variables `LC_ALL` → `LC_MESSAGES` → `LANG` and uses the first one that is set; if none is set, Windows uses the display language and macOS the first preferred language in Language & Region. The browser version uses the first language in the browser's settings. Priority: command-line option or `lang=` in the URL > saved setting > OS or browser language. A language chosen with J or in the settings is saved and used as before
