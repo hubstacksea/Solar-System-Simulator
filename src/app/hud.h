@@ -505,8 +505,20 @@ static void DrawSunGlowAndDots(const App& app) {
     }
 }
 
-// 大気の中から見た太陽のまぶしさ（3D の後に重ねる。SunGlareOver）。地平線（その高さから見下ろす角度の分だけ下がる）より上に
-// 出ている円盤の割合で弱め、沈んだら描かない（3D の後なので、地面や海には隠れない）
+// 地形の地平線の仰角 rad: カメラ cam から水平な向き h に、50 m 先から約 1,000 km 先までの地面（SurfaceRadius。カメラの周りは
+// 細かい標高）を見て、一番高く見える所の仰角（山・クレーターの縁）
+static double TerrainHorizon(const Body& g, V3 cam, V3 up, V3 h) {
+    double best = -PI / 2;
+    for (double s = 0.05; s < 1000; s *= 1.1) {
+        V3 dir = Norm(cam + h * s - g.pos);
+        V3 v = g.pos + dir * SurfaceRadius(g, dir) - cam;
+        best = std::max(best, std::asin(std::max(-1.0, std::min(1.0, Dot(v, up) / Len(v)))));
+    }
+    return best;
+}
+
+// 大気の中から見た太陽のまぶしさ（3D の後に重ねる。SunGlareOver）。地平線（その高さから見下ろす角度の分だけ下がる。山や
+// クレーターの縁があればその上）より上に出ている円盤の割合で弱め、隠れたら描かない（3D の後なので、地面や海には隠れない）
 static void DrawSunGlareOver(const App& app) {
     if (!SunGlareOver(app)) return;
     const Cam& c = app.cam;
@@ -520,7 +532,9 @@ static void DrawSunGlareOver(const App& app) {
     const Body& g = app.B[a->body];
     double alt = std::max(0.0, Len(c.pos - g.pos) - SurfaceRadius(g, up)), R = SurfaceRadius(g, up);
     double dip = std::acos(R / (R + alt)), rs = std::asin(std::min(1.0, b.d.radius / Len(rel)));
-    double above = std::max(0.0, std::min(1.0, (std::asin(std::max(-1.0, std::min(1.0, sunEl))) + dip + rs) / (2 * rs)));
+    V3 toSun = Norm(b.pos - c.pos), h = toSun - up * Dot(toSun, up);
+    double horizon = Len(h) > 1e-9 ? std::max(-dip, TerrainHorizon(g, c.pos, up, Norm(h))) : -dip;
+    double above = std::max(0.0, std::min(1.0, (std::asin(std::max(-1.0, std::min(1.0, sunEl))) - horizon + rs) / (2 * rs)));
     double cover = 1 - (1 - SunCover(app, c.pos)) * above, dist = Len(rel);
     if (cover > 0.9999) return;
     float mag;

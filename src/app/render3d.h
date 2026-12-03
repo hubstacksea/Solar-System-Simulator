@@ -1562,11 +1562,16 @@ static double SunCover(const App& app, V3 from) {
 // 見た目に合わせた値で、これより大きい）にエアロゾル 0.1（色によらない。散らす割合 0.9、前へ強く散らす）を足したもの。火星の塵は光の波長より大きな粒で、日光を色に
 // よらずほぼ同じだけ遮り（光学的厚さ 0.5 は目安。季節と砂嵐で 0.3〜1 以上に変わる）、青い光を吸収する（アルベドは Tomasko
 // ほか 1999 などの目安）。前へ強く散らすので地面へ向かう割合は 0.75 とする
-struct SkyAtmosphere { int body; double top, H; Vector3 beta, mie, ozone, ext, alb; float down; };
+// dust: 火星の塵（1。空の色・薄明の長さが変わる。shaders.h の AIR_SKY_GLSL）
+struct SkyAtmosphere { int body; double top, H; Vector3 beta, mie, ozone, ext, alb; float down, dust; };
 static const SkyAtmosphere SKY_ATM[] = {
-    {B_EARTH, 120, 8.5, {0.10f, 0.23f, 0.56f}, {1.0f, 0.95f, 0.9f}, {0.05f, 0.08f, 0.003f}, {0.15f, 0.20f, 0.32f}, {0.93f, 0.95f, 0.97f}, 0.6f},
-    {B_MARS, 80, 11.1, {0.16f, 0.11f, 0.07f}, {0.45f, 0.65f, 1.0f}, {0, 0, 0}, {0.5f, 0.5f, 0.5f}, {0.97f, 0.92f, 0.80f}, 0.75f},   // 塵で昼は黄褐色、夕方は太陽のまわりが青白い
+    {B_EARTH, 120, 8.5, {0.10f, 0.23f, 0.56f}, {1.0f, 0.95f, 0.9f}, {0.05f, 0.08f, 0.003f}, {0.15f, 0.20f, 0.32f}, {0.93f, 0.95f, 0.97f}, 0.6f, 0},
+    {B_MARS, 80, 11.1, {0.16f, 0.11f, 0.07f}, {0.45f, 0.65f, 1.0f}, {0, 0, 0}, {0.5f, 0.5f, 0.5f}, {0.97f, 0.92f, 0.80f}, 0.75f, 1},   // 塵で昼は黄褐色、夕方は太陽のまわりが青白い
 };
+
+// 薄明の明るさを決める太陽の高さ（sin）: 火星は上空の塵が光を夜の側まで散らし、薄明が長いので、沈んだ太陽の高さを
+// 0.6 倍する（shaders.h の DUST_TWILIGHT と同じ）
+static double TwilightSinEl(const SkyAtmosphere& a, double sinEl) { return sinEl < 0 && a.dust > 0 ? sinEl * 0.6 : sinEl; }
 
 // カメラのいる大気（なければ nullptr）と、空気の濃さ・その場所の真上・太陽の高さ（sin）
 static const SkyAtmosphere* CameraAtmosphere(const App& app, double* density, V3* up, double* sunEl) {
@@ -1614,8 +1619,9 @@ static double SkyDaylight(const App& app) {
     for (const Body& v : app.B)   // 金星の雲・タイタンのもやの層の下: 空は覆われ、昼も夜も星は見えない
         if (const HazeWorld* hw = HazeWorldOf(v.d))
             if (Len(app.cam.pos - v.pos) < v.d.radius + hw->top) return 1;
-    if (!CameraAtmosphere(app, &density, &up, &sunEl)) return 0;
-    double light = std::max(0.0, std::min(1.0, (sunEl + 0.17) / 0.2));
+    const SkyAtmosphere* a = CameraAtmosphere(app, &density, &up, &sunEl);
+    if (!a) return 0;
+    double light = std::max(0.0, std::min(1.0, (TwilightSinEl(*a, sunEl) + 0.17) / 0.2));
     return std::min(1.0, density * 2.0) * light;
 }
 
@@ -1639,8 +1645,9 @@ static double LimitingMag(const App& app) {
             if (Len(app.cam.pos - v.pos) < v.d.radius + hw->top) return -30;
     double density, sunEl;
     V3 up;
-    if (!CameraAtmosphere(app, &density, &up, &sunEl)) return 99;
-    double logL = TwilightLogLum(std::asin(std::max(-1.0, std::min(1.0, sunEl))) / DEG) +
+    const SkyAtmosphere* a = CameraAtmosphere(app, &density, &up, &sunEl);
+    if (!a) return 99;
+    double logL = TwilightLogLum(std::asin(std::max(-1.0, std::min(1.0, TwilightSinEl(*a, sunEl)))) / DEG) +
                   std::log10(std::max(1.0 - SunCover(app, app.cam.pos), 1e-5));   // 皆既は昼の 10 万分の 1（空の色と同じ）
     static const double LL[] = {-3.5, -3.0, -2.0, -0.8, 0.5, 1.6, 2.7, 3.6}, M[] = {8.5, 5.2, 3.5, 2.0, 0.3, -1.8, -3.2, -4.0};
     const int n = sizeof LL / sizeof LL[0];
@@ -1724,6 +1731,7 @@ static void DrawSkyAtmosphere(const App& app) {
     float vis = (float)(1.0 - SunCover(app, c.pos));
     SetShaderValue(app.skyShader, app.locSkySunVis, &vis, SHADER_UNIFORM_FLOAT);
     SetShaderValue(app.skyShader, app.locSkyDensity, &dens, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(app.skyShader, app.locSkyDust, &a->dust, SHADER_UNIFORM_FLOAT);
     const int NU = 48, NV = 24;
     const double R = 1e5;
     rlBegin(RL_QUADS);
@@ -2049,7 +2057,7 @@ static void DrawBodies(App& app) {
         // 大気のある天体: 日光の色と、カメラが同じ大気の中にいる時のかすみ
         {
             Vector3 beta = {0, 0, 0}, mie = {0, 0, 0}, ozone = {0, 0, 0}, up = {0, 1, 0}, alb = {0, 0, 0};
-            float ext[4] = {0, 0, 0, 0};
+            float ext[4] = {0, 0, 0, 0}, dust = 0;
             float haze[4] = {0, (float)(1.0 / s), 1, 1};
             for (const SkyAtmosphere& a : SKY_ATM)
                 if (a.body == it.i) {
@@ -2058,6 +2066,7 @@ static void DrawBodies(App& app) {
                     ozone = a.ozone;
                     ext[0] = a.ext.x, ext[1] = a.ext.y, ext[2] = a.ext.z, ext[3] = a.down;
                     alb = a.alb;
+                    dust = a.dust;
                     double density, sunEl;
                     V3 u;
                     if (CameraAtmosphere(app, &density, &u, &sunEl) == &a) {
@@ -2072,18 +2081,19 @@ static void DrawBodies(App& app) {
             PlanetUniform(app, app.locAtmOzone, &ozone, SHADER_UNIFORM_VEC3);
             PlanetUniform(app, app.locAtmExt, ext, SHADER_UNIFORM_VEC4);
             PlanetUniform(app, app.locAtmAlb, &alb, SHADER_UNIFORM_VEC3);
+            PlanetUniform(app, app.locAtmDust, &dust, SHADER_UNIFORM_FLOAT);
             PlanetUniform(app, app.locAtmHaze, haze, SHADER_UNIFORM_VEC4);
             PlanetUniform(app, app.locCamUp, &up, SHADER_UNIFORM_VEC3);
         }
         {   // カメラのいる大気の外の天体（地上から見た月など）: その大気を通して見る
-            float air[4] = {0, 1, 0, 0}, ext[4] = {0, 0, 0, 0}, night = 0;
+            float air[4] = {0, 1, 0, 0}, ext[4] = {0, 0, 0, 0}, night = 0, dust = 0;
             Vector3 beta = {0, 0, 0}, mie = {0, 0, 0}, ozone = {0, 0, 0};
             double density, sunEl;
             V3 u;
             if (const SkyAtmosphere* a = CameraAtmosphere(app, &density, &u, &sunEl); a && a->body != it.i) {
                 air[0] = (float)u.x, air[1] = (float)u.y, air[2] = (float)u.z, air[3] = (float)density;
                 ext[0] = a->ext.x, ext[1] = a->ext.y, ext[2] = a->ext.z, ext[3] = (float)(1.0 - SunCover(app, app.cam.pos));
-                beta = a->beta, mie = a->mie, ozone = a->ozone;
+                beta = a->beta, mie = a->mie, ozone = a->ozone, dust = a->dust;
                 // 夜の空では目が暗さに慣れ、月はまぶしいほど明るく白く見える（満月の明るさは約 2,500 cd/m²、夜空はその 10 万分の 1
                 // 以下）。昼の空の明るさで見る時より明るく持ち上げる（満月の高地がほぼ白、海は暗く見分けられる。持ち上げ方は目安）
                 night = (float)(1.0 - SkyDaylight(app));
@@ -2094,6 +2104,7 @@ static void DrawBodies(App& app) {
             PlanetUniform(app, app.locThruMie, &mie, SHADER_UNIFORM_VEC3);
             PlanetUniform(app, app.locThruOzone, &ozone, SHADER_UNIFORM_VEC3);
             PlanetUniform(app, app.locThruNight, &night, SHADER_UNIFORM_FLOAT);
+            PlanetUniform(app, app.locThruDust, &dust, SHADER_UNIFORM_FLOAT);
         }
         int ri = -1;   // 環（RingSets() の番号）
         for (size_t k = 0; k < RingSets().size(); k++)

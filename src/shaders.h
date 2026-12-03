@@ -589,6 +589,61 @@ void main() {
 }
 )";
 
+// 大気の中から見た空の色（地球・火星。惑星のシェーダの地面のかすみ・大気の外の天体と SKY_FS で同じ式）
+#define AIR_SKY_GLSL R"(
+// 薄明の空の明るさ（0〜1。散乱の強さに掛ける）: 目は明るさの比で感じるので、天頂の空の明るさ（太陽高度ごとの目安。
+// 日の入り 約 500 cd/m²、市民薄明の終わり 約 3、航海薄明の終わり 約 0.01、天文薄明の終わり 約 0.0003。render3d.h の
+// TwilightLogLum と同じ）の対数で決める。太陽が地平線より上は今までどおり。vis: 見えている太陽の割合（日食で欠けると減る。
+// 明るさは同じく対数で弱める。半分欠けてもほとんど変わらず、皆既では太陽高度 −9° の薄明ほど（皆既の空の明るさは昼の
+// 1 万〜10 万分の 1 ほど）
+float twilightLight(float sunEl, float vis) {
+    const float H[8] = float[8](-18.0, -15.0, -12.0, -9.0, -6.0, -3.0, 0.0, 10.0);
+    const float L[8] = float[8](-3.5, -3.0, -2.0, -0.8, 0.5, 1.6, 2.7, 3.6);
+    float h = degrees(asin(clamp(sunEl, -1.0, 1.0))), logL = L[0];
+    if (h >= H[7]) logL = L[7];
+    else if (h > H[0])
+        for (int i = 0; i < 7; i++)
+            if (h <= H[i + 1]) {
+                logL = mix(L[i], L[i + 1], (h - H[i]) / (H[i + 1] - H[i]));
+                break;
+            }
+    logL += log(max(vis, 1e-5)) / log(10.0);
+    return max(smoothstep(-0.17, 0.03, sunEl) * vis, clamp((logL + 3.5) / 7.1, 0.0, 1.0));
+}
+// 火星の塵（dust 1）: 塵の粒は光の波長より大きく、日光を色によらずほぼ同じだけ遮るので、地平線近くの太陽の光も赤くならない
+// （レイリー散乱の色で弱めない）。青い光は他の色より太陽の方向の近くに散らされるので、太陽のまわりが青白く光り、太陽が低い
+// ほど目立つ（キュリオシティが撮った日の入り）。日が沈んだ後は、太陽の真上の地平線のあたりに青い光が残る。上空の塵が夜の側まで
+// 光を散らすので、薄明は地球より長い（NASA: 日の入り後も最大 2 時間ほど。太陽高度を 0.6 倍して地球の薄明の明るさを使う
+// 目安で、天文薄明の終わりは太陽高度 約 −30°）。青い光の広がりと強さは写真に合わせた目安
+const float DUST_TWILIGHT = 0.6;
+const float AUR_A = 4.0, AUR_W = 0.3, DUST_EXT = 0.15;   // 青い光の強さと広がり（rad）、低い日光を遮る塵
+const vec3 AUR_C = vec3(0.1, 0.35, 1.0);                 // 青い光の色
+vec3 airSky(vec3 v, vec3 up, vec3 L, float dens, vec3 beta, vec3 mieT, vec3 oz, float vis, float dust) {
+    float mu = max(dot(v, up), 0.0), sunEl = dot(L, up), cosT = dot(v, L);
+    float airV = dens / (mu + 0.06);
+    // 地平線近くの太陽の光は、上空の薄い空気を通って散乱する分が多いので、空気の量に上限を付ける。
+    // 高い空の光は上空で散乱したもので、太陽の光が通ってきた空気が少ない（夕方でも天頂は赤くならない）
+    // オゾンの層は高い所にあるので、夕方は高い空の光も長い距離を通る（天頂が青紫になる）
+    float airS = min(dens / (max(sunEl, 0.0) + 0.06), 7.0) * (1.0 - 0.7 * sqrt(mu));
+    float airO = min(1.0 / (max(sunEl, 0.0) + 0.03), 25.0) * min(dens * 4.0, 1.0);
+    // 火星: 太陽が低いと日光が通る塵が増え（天頂方向の空気 1 つ分より多い分）、空が暗くなる
+    vec3 sunCol = exp(-mix(beta, vec3(dot(beta, vec3(1.0 / 3.0))), dust) * airS - DUST_EXT * dust * max(airS - 1.0, 0.0) - oz * airO);
+    // 散らす向き: 空気（レイリー散乱）は前後に同じ。火星の塵は前へ多く散らすので、太陽が低い時は太陽と反対側の空が暗い
+    float low = 1.0 - smoothstep(0.0, 0.3, max(sunEl, 0.0));
+    vec3 ray = sunCol * (1.0 - exp(-beta * airV)) * 0.75 * (1.0 + cosT * cosT) * mix(1.0, 0.6 + 0.4 * cosT, dust * low);
+    float g = max(cosT, 0.0);
+    vec3 mie = sunCol * mieT * (0.12 * pow(g, 6.0) + 0.5 * pow(g, 60.0)) * (1.0 - exp(-0.3 * airV));
+    if (dust > 0.0) {   // 太陽のまわりの青い光
+        vec3 c = normalize(L - up * min(sunEl, 0.0));   // 日の入り後は太陽の真上の地平線
+        float th = acos(clamp(dot(v, c), -1.0, 1.0)), w = AUR_W + 0.6 * max(-sunEl, 0.0);
+        float lowA = 1.0 - smoothstep(0.0, 0.5, sunEl);   // 太陽高度 30° より上では目立たない
+        mie += sunCol * AUR_C * AUR_A * lowA * exp(-th * th / (w * w)) * (1.0 - exp(-0.5 * airV)) * dust;
+    }
+    float tEl = sunEl < 0.0 ? sunEl * mix(1.0, DUST_TWILIGHT, dust) : sunEl;
+    return 1.0 - exp(-(ray * 3.0 + mie) * twilightLight(tEl, vis));   // 明るい所が白く飛ばないように丸める
+}
+)"
+
 static const char* PLANET_FS = R"(
 #version 330
 in vec3 fragObj;
@@ -631,6 +686,7 @@ uniform vec3 atmAlb;     // 散らす割合（単一散乱アルベド。火星�
 uniform vec3 atmMie;
 uniform vec3 atmOzone;
 uniform vec4 atmHaze;
+uniform float atmDust;   // 火星の塵（1。AIR_SKY_GLSL。地面を照らす薄明も長い）
 uniform vec4 hazeAir;    // 金星の雲・タイタンのもやの下の地表: x 1 で有効, y 描画の 1 単位の長さ km, z カメラの高度 km,
                          // w もやの粒の散乱 1/km（カメラのいる高さの。層の中か下か）
 uniform vec3 hazeSky;    // 層の下の空の明るさ（色ごと。雲と厚い大気で散らされた日光）
@@ -643,6 +699,7 @@ uniform vec4 thruExt;
 uniform vec3 thruBeta;
 uniform vec3 thruMie;
 uniform vec3 thruOzone;
+uniform float thruDust;   // カメラのいる大気が火星の塵（1。AIR_SKY_GLSL）
 uniform float thruNight;  // 夜の目の慣れ（0: 昼の空, 1: 夜の空）。暗い空では月などを明るく見る
 in float fragShade;  // 地形の影（頂点シェーダの vertexShadow）
 out vec4 finalColor;
@@ -654,25 +711,7 @@ vec3 expo(vec3 c) {
 }
 
 const float PI = 3.14159265;
-// 薄明の空の明るさ（0〜1。散乱の強さに掛ける）: 目は明るさの比で感じるので、天頂の空の明るさ（太陽高度ごとの目安。
-// 日の入り 約 500 cd/m²、市民薄明の終わり 約 3、航海薄明の終わり 約 0.01、天文薄明の終わり 約 0.0003。render3d.h の
-// TwilightLogLum と同じ）の対数で決める。太陽が地平線より上は今までどおり。vis: 見えている太陽の割合（日食で欠けると減る。
-// 明るさは同じく対数で弱める。半分欠けてもほとんど変わらず、皆既では太陽高度 −9° の薄明ほど（皆既の空の明るさは昼の
-// 1 万〜10 万分の 1 ほど）
-float twilightLight(float sunEl, float vis) {
-    const float H[8] = float[8](-18.0, -15.0, -12.0, -9.0, -6.0, -3.0, 0.0, 10.0);
-    const float L[8] = float[8](-3.5, -3.0, -2.0, -0.8, 0.5, 1.6, 2.7, 3.6);
-    float h = degrees(asin(clamp(sunEl, -1.0, 1.0))), logL = L[0];
-    if (h >= H[7]) logL = L[7];
-    else if (h > H[0])
-        for (int i = 0; i < 7; i++)
-            if (h <= H[i + 1]) {
-                logL = mix(L[i], L[i + 1], (h - H[i]) / (H[i + 1] - H[i]));
-                break;
-            }
-    logL += log(max(vis, 1e-5)) / log(10.0);
-    return max(smoothstep(-0.17, 0.03, sunEl) * vis, clamp((logL + 3.5) / 7.1, 0.0, 1.0));
-}
+)" AIR_SKY_GLSL R"(
 float fw;      // 1 画素の大きさ（単位球の長さ）
 float g_ray;   // 新しいクレーターの明るさ（光条）
 float g_liquid = 0.0;   // 液体の湖・海の割合（タイタン）
@@ -1878,7 +1917,7 @@ void main() {
     if (atmExt.w > 0.0) {
         vec3 tz = exp(-atmExt.xyz);
         gnorm = 1.0 / (1.0 + atmExt.w * atmAlb * (1.0 - tz) / tz);
-        float el = max(ndlG, 0.0) + 0.02 * smoothstep(-0.1, 0.0, ndlG);   // 日が沈んだ後も薄明の空がしばらく照らす
+        float el = max(ndlG, 0.0) + 0.02 * smoothstep(-0.1 / mix(1.0, DUST_TWILIGHT, atmDust), 0.0, ndlG);   // 日が沈んだ後も薄明の空がしばらく照らす
         skyL = atmExt.w * atmAlb * (1.0 - exp(-atmExt.xyz * am)) / tz * el * (0.5 + 0.5 * dot(N, n0)) * sh;
     }
 
@@ -1940,42 +1979,28 @@ void main() {
 
     // 露出は地面の照り返しだけに掛ける（かすみは空と同じ明るさのまま重ね、地平線で空とつながるように）
     col = expo(col);
-    // 大気の中から見た地面のかすみ: 遠いほど地面の色が薄れ、その方向の空の色（SKY_FS と同じ近似。地面の向こうまで空気が
+    // 大気の中から見た地面のかすみ: 遠いほど地面の色が薄れ、その方向の空の色（AIR_SKY_GLSL。地面の向こうまで空気が
     // 続く時の明るさ）に近づく。地面の光が通り抜ける割合 T で、地面の色と空の色を混ぜる（空の光を足すだけだと、空の光は
     // 空気が少なくても頭打ちに近づくので、遠くの山肌に地面の光と空の光が両方乗り、地平線の空より明るく白く飛んでいた）
     if (atmHaze.x > 0.0) {
         float air = atmHaze.x * length(fragWorld) * atmHaze.y / atmHaze.z;
         vec3 v = normalize(fragWorld);
-        float cosT = dot(v, L), sunEl = dot(camUp, L), mu = max(dot(v, camUp), 0.0);
-        float airV = atmHaze.x / (mu + 0.06);
-        float airS = min(atmHaze.x / (max(sunEl, 0.0) + 0.06), 7.0) * (1.0 - 0.7 * sqrt(mu));
-        vec3 sunCol = exp(-atmBeta * airS - atmOzone * min(1.0 / (max(sunEl, 0.0) + 0.03), 25.0) * min(atmHaze.x * 4.0, 1.0));
-        vec3 ray = sunCol * (1.0 - exp(-atmBeta * airV)) * 0.75 * (1.0 + cosT * cosT);
-        float g = max(cosT, 0.0);
-        vec3 mie = sunCol * atmMie * (0.12 * pow(g, 6.0) + 0.5 * pow(g, 60.0)) * (1.0 - exp(-0.3 * airV));
-        vec3 sky = 1.0 - exp(-(ray * 3.0 + mie) * twilightLight(sunEl, atmHaze.w));
+        vec3 sky = airSky(v, camUp, L, atmHaze.x, atmBeta, atmMie, atmOzone, atmHaze.w, atmDust);
         vec3 T = exp(-(atmBeta + 0.02) * air);
         col = col * T + sky * (1.0 - T);
     }
     // 大気の中から見た、大気の外の天体: その向きの空気で弱まり（空気の量は Kasten & Young 1989 の式。地平線で天頂の約 38 倍、
-    // オゾンの層は高さ 22 km の薄い層として約 12 倍）、手前の空気が散らす日光（その向きの空の明るさ。SKY_FS と同じ式）が
+    // オゾンの層は高さ 22 km の薄い層として約 12 倍）、手前の空気が散らす日光（その向きの空の明るさ。AIR_SKY_GLSL）が
     // 重なる。昇ったばかりの月は暗く橙に、昼の月は淡く、欠けた側は空の色になる。夜は目が暗さに慣れるので明るく（thruNight）
     if (thruAir.w > 0.0) {
         vec3 v = normalize(fragWorld), up = thruAir.xyz;
-        float dens = thruAir.w, mu = max(dot(v, up), 0.0), sunEl = dot(L, up), cosT = dot(v, L);
+        float dens = thruAir.w, mu = max(dot(v, up), 0.0);
         float el = degrees(asin(mu));
         float X = 1.0 / (mu + 0.50572 * pow(el + 6.07995, -1.6364));
         float cosE = sqrt(1.0 - mu * mu) * 0.99656;   // 地球の半径 6,371 km / (6,371 + 22) km
         float Xo = 1.0 / sqrt(1.0 - cosE * cosE);
         vec3 T = exp(-thruExt.xyz * X * dens - thruOzone * Xo * min(dens * 4.0, 1.0));
-        float airV = dens / (mu + 0.06);
-        float airS = min(dens / (max(sunEl, 0.0) + 0.06), 7.0) * (1.0 - 0.7 * sqrt(mu));
-        float airO = min(1.0 / (max(sunEl, 0.0) + 0.03), 25.0) * min(dens * 4.0, 1.0);
-        vec3 sunCol = exp(-thruBeta * airS - thruOzone * airO);
-        vec3 ray = sunCol * (1.0 - exp(-thruBeta * airV)) * 0.75 * (1.0 + cosT * cosT);
-        float g = max(cosT, 0.0);
-        vec3 mie = sunCol * thruMie * (0.12 * pow(g, 6.0) + 0.5 * pow(g, 60.0)) * (1.0 - exp(-0.3 * airV));
-        vec3 sky = 1.0 - exp(-(ray * 3.0 + mie) * twilightLight(sunEl, thruExt.w));
+        vec3 sky = airSky(v, up, L, dens, thruBeta, thruMie, thruOzone, thruExt.w, thruDust);
         // 夜は明るさを持ち上げる（暗い所は約 2.7 倍、明るい所はなめらかに 1 へ。白く飛ばさず、月の海は見分けられる）
         vec3 lifted = (1.0 - exp(-2.5 * col)) / (1.0 - exp(-2.5));
         col = mix(col, lifted, thruNight) * T + sky;
@@ -1986,7 +2011,7 @@ void main() {
 
 // 大気の中から見た空の色（地球・火星）。カメラを囲む球に描き、視線の方向ごとに単一散乱の近似で色を求める:
 //  - レイリー散乱（地球は青、火星は塵で黄褐色）: 視線方向の空気の量が多いほど、太陽の光の色で明るくなる
-//  - ミー散乱: 太陽のまわりの明るい光（火星では夕方に青白くなる）
+//  - ミー散乱: 太陽のまわりの明るい光（火星では太陽のまわりが青白く、日の入りの後も青い光が残る）
 //  - 太陽の光は、太陽の方向の空気の量に応じて赤くなる（朝焼け・夕焼け）。太陽が沈むと暗くなる
 // アルファは空の明るさから決め、昼は背景の星を隠し、夜は透明になる
 static const char* SKY_VS = R"(
@@ -2010,43 +2035,11 @@ uniform vec3 mieTint;
 uniform vec3 ozone;     // 天頂方向の空気 1 つ分でオゾンが吸収する割合（黄緑〜橙を吸収し、夕方の空を青紫に保つ）
 uniform float density;  // 高さによる空気の濃さ（地表 1）
 uniform float sunVis;   // 見えている太陽の割合（日食で欠けると減る）
+uniform float dust;     // 火星の塵（1。AIR_SKY_GLSL）
 out vec4 finalColor;
-// 薄明の空の明るさ（0〜1。散乱の強さに掛ける）: 目は明るさの比で感じるので、天頂の空の明るさ（太陽高度ごとの目安。
-// 日の入り 約 500 cd/m²、市民薄明の終わり 約 3、航海薄明の終わり 約 0.01、天文薄明の終わり 約 0.0003。render3d.h の
-// TwilightLogLum と同じ）の対数で決める。太陽が地平線より上は今までどおり。vis: 見えている太陽の割合（日食で欠けると減る。
-// 明るさは同じく対数で弱める。半分欠けてもほとんど変わらず、皆既では太陽高度 −9° の薄明ほど（皆既の空の明るさは昼の
-// 1 万〜10 万分の 1 ほど）
-float twilightLight(float sunEl, float vis) {
-    const float H[8] = float[8](-18.0, -15.0, -12.0, -9.0, -6.0, -3.0, 0.0, 10.0);
-    const float L[8] = float[8](-3.5, -3.0, -2.0, -0.8, 0.5, 1.6, 2.7, 3.6);
-    float h = degrees(asin(clamp(sunEl, -1.0, 1.0))), logL = L[0];
-    if (h >= H[7]) logL = L[7];
-    else if (h > H[0])
-        for (int i = 0; i < 7; i++)
-            if (h <= H[i + 1]) {
-                logL = mix(L[i], L[i + 1], (h - H[i]) / (H[i + 1] - H[i]));
-                break;
-            }
-    logL += log(max(vis, 1e-5)) / log(10.0);
-    return max(smoothstep(-0.17, 0.03, sunEl) * vis, clamp((logL + 3.5) / 7.1, 0.0, 1.0));
-}
+)" AIR_SKY_GLSL R"(
 void main() {
-    vec3 d = normalize(fragDir);
-    float mu = max(dot(d, up), 0.0);
-    float sunEl = dot(sunDir, up);
-    float cosT = dot(d, sunDir);
-    float airV = density / (mu + 0.06);
-    // 地平線近くの太陽の光は、上空の薄い空気を通って散乱する分が多いので、空気の量に上限を付ける。
-    // 高い空の光は上空で散乱したもので、太陽の光が通ってきた空気が少ない（夕方でも天頂は赤くならない）
-    // オゾンの層は高い所にあるので、夕方は高い空の光も長い距離を通る（天頂が青紫になる）
-    float airS = min(density / (max(sunEl, 0.0) + 0.06), 7.0) * (1.0 - 0.7 * sqrt(mu));
-    float airO = min(1.0 / (max(sunEl, 0.0) + 0.03), 25.0) * min(density * 4.0, 1.0);
-    vec3 sunCol = exp(-beta * airS - ozone * airO);
-    vec3 ray = sunCol * (1.0 - exp(-beta * airV)) * 0.75 * (1.0 + cosT * cosT);
-    float g = max(cosT, 0.0);
-    vec3 mie = sunCol * mieTint * (0.12 * pow(g, 6.0) + 0.5 * pow(g, 60.0)) * (1.0 - exp(-0.3 * airV));
-    float light = twilightLight(sunEl, sunVis);   // 太陽が地平線の下 18° まで薄明が残る
-    vec3 col = 1.0 - exp(-(ray * 3.0 + mie) * light);   // 明るい所が白く飛ばないように丸める
+    vec3 col = airSky(normalize(fragDir), up, sunDir, density, beta, mieTint, ozone, sunVis, dust);
     float a = clamp(max(col.r, max(col.g, col.b)) * 2.5, 0.0, 1.0);
     finalColor = vec4(min(col / max(a, 1e-3), vec3(1.0)), a);
 }

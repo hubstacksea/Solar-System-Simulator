@@ -196,7 +196,7 @@ struct App {
     std::vector<BodyMap> maps;            // 探査機の画像による地図（assets/maps.bin）
     int locMapInfo = -1, locMapInfo2 = -1, locMapLatK = -1, locOppB0 = -1;
     Shader skyShader{};                   // 大気の中から見た空
-    int locSkyUp = -1, locSkySun = -1, locSkyBeta = -1, locSkyMie = -1, locSkyOzone = -1, locSkyDensity = -1, locSkySunVis = -1;
+    int locSkyUp = -1, locSkySun = -1, locSkyBeta = -1, locSkyMie = -1, locSkyOzone = -1, locSkyDensity = -1, locSkySunVis = -1, locSkyDust = -1;
     int quality = 2;                      // 画質 0: 低, 1: 中, 2: 高
     float autoRes = 1;                    // ブラウザ版: 描くのが重い時に 3D の解像度に掛ける倍率（UpdateAutoRes）
     float exposure = 1;                   // 明るさの自動調整の倍率（UpdateExposure）
@@ -205,8 +205,8 @@ struct App {
     int locRelBeta = -1, locRelDir = -1, locSunInfo = -1;
     int locLight = -1, locLightObj = -1, locC1 = -1, locC2 = -1, locAtm = -1, locParams = -1, locDetail = -1;
     int locOcc = -1, locOccN = -1, locSunAng = -1;
-    int locAtmBeta = -1, locAtmMie = -1, locAtmOzone = -1, locAtmHaze = -1, locCamUp = -1, locAtmExt = -1, locAtmAlb = -1;
-    int locThruAir = -1, locThruExt = -1, locThruBeta = -1, locThruMie = -1, locThruOzone = -1, locThruNight = -1;
+    int locAtmBeta = -1, locAtmMie = -1, locAtmOzone = -1, locAtmHaze = -1, locCamUp = -1, locAtmExt = -1, locAtmAlb = -1, locAtmDust = -1;
+    int locThruAir = -1, locThruExt = -1, locThruBeta = -1, locThruMie = -1, locThruOzone = -1, locThruNight = -1, locThruDust = -1;
     int locHazeAir = -1, locHazeSky = -1, locHazeBeta = -1;
     Mesh terrainMesh{};                   // 地表近くの地形の格子（頂点は (u, φ)。形はシェーダで作る）
     int locTerrA = -1, locTerrB = -1, locTerrC = -1, locTerrD = -1, locTerrRing = -1, locTerrStep = -1;

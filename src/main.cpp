@@ -455,6 +455,7 @@ int main(int argc, char** argv) {
     app.locAtmOzone = PlanetLoc(app, "atmOzone");
     app.locAtmExt = PlanetLoc(app, "atmExt");
     app.locAtmAlb = PlanetLoc(app, "atmAlb");
+    app.locAtmDust = PlanetLoc(app, "atmDust");
     app.locAtmHaze = PlanetLoc(app, "atmHaze");
     app.locHazeAir = PlanetLoc(app, "hazeAir");
     app.locHazeSky = PlanetLoc(app, "hazeSky");
@@ -466,6 +467,7 @@ int main(int argc, char** argv) {
     app.locThruMie = PlanetLoc(app, "thruMie");
     app.locThruOzone = PlanetLoc(app, "thruOzone");
     app.locThruNight = PlanetLoc(app, "thruNight");
+    app.locThruDust = PlanetLoc(app, "thruDust");
     app.locTerrA = PlanetLoc(app, "terrA");
     app.locTerrB = PlanetLoc(app, "terrB");
     app.locTerrC = PlanetLoc(app, "terrC");
@@ -516,6 +518,7 @@ int main(int argc, char** argv) {
     app.locSkyDensity = GetShaderLocation(app.skyShader, "density");
     app.locSkyOzone = GetShaderLocation(app.skyShader, "ozone");
     app.locSkySunVis = GetShaderLocation(app.skyShader, "sunVis");
+    app.locSkyDust = GetShaderLocation(app.skyShader, "dust");
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
     app.terrainMesh = GenTerrainGrid(TERRAIN_RINGS, TERRAIN_SLICES);

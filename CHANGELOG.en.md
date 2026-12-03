@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.12 (2026-12-03)
+
+- Martian sunrises and sunsets: when the Sun is low, a blue glow now spreads around it (Martian dust scatters blue light closer to the Sun's direction than other colors, as in the sunset Curiosity captured on 15 April 2015). After sunset the blue glow lingers above the horizon where the Sun went down. The rest of the sky dims while staying grayish brown (before, a pale bluish band ran all along the horizon). The daytime sky is almost unchanged (no blue glow when the Sun is higher than 30°)
+- Longer Martian twilight: it now takes about an hour and a half after sunset to get dark instead of about 30 minutes (NASA: high dust scatters light around to the night side, so the glow lasts up to about two hours; estimated by using Earth's twilight brightness at 0.6 times the solar altitude). When stars come out and the twilight light on the ground follow this. The size and strength of the blue glow are estimates matched to the images
+- The Sun's glare seen from inside an atmosphere now disappears when the Sun goes behind a mountain or a crater rim (it used to be decided by the spherical horizon, so a Sun set behind a hill still shone over it; the ground toward the Sun is checked out to about 1,000 km)
+- The formulas for the sky, the haze over the ground and the Moon and other bodies seen through the air are now shared in one place (no visible change on Earth)
+
 ## 2.76.11 (2026-12-02)
 
 - The time scale now has x0 and negative values: with `[` / `]` (D-pad up/down, << >> in the map), below x1 comes x0 (the bodies' clock stops; the ship moves as at x1; separate from pausing with P), and below that -x1 to -x31.6M (the bodies' clock runs backwards; the ship's acceleration and movement, the autopilot's engine choice and the real waiting time match the same positive scale). The display shows "x0 (time stopped)", "-x60 (1min/s)" and so on. Probe voyages still always run forwards
