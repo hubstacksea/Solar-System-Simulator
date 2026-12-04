@@ -275,7 +275,10 @@ enum ProbeModel {
     // 横に縮めて描く）、着水で切り離した主パラシュート（開いた 2 つとしぼんだ 1 つ）
     PM_CM_MAIN_FAIL, PM_CM_FAILED_CANOPY, PM_CM_MAIN_CHUTES_FAIL,
     // MTM を切り離した後のベピコロンボ（MPO と、日よけ MOSIF に覆われたみお）
-    PM_BEPICOLOMBO_MCS, PM_COUNT
+    PM_BEPICOLOMBO_MCS,
+    // ガリレオから切り離した木星の大気圏突入機（-Z が前面シールド）、DART から切り離した小型衛星 LICIACube、
+    // LICIACube を積んだままの DART
+    PM_JUPITER_PROBE, PM_LICIACUBE, PM_DART_LICIA, PM_COUNT
 };
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -826,7 +829,27 @@ inline Mesh GenProbeMesh(int model) {
         mb.Revolve(0.4f, -1.2f, {{4.6f, 0.0f}, {4.6f, 0.15f}, {4.75f, 0.15f}, {4.75f, 0.0f}}, 12, metal, SM_METAL);
         break;
     }
-    case PM_DART: {
+    case PM_JUPITER_PROBE: {
+        // ガリレオの大気圏突入機: 直径 1.26 m・高さ 0.86 m の減速モジュール（前は 45° の円錐の前面シールド、後ろは後部カバー。
+        // NASA の値）。中の降下モジュールは描かない
+        mb.Revolve(0, 0, {{-0.45f, 0.0f}, {-0.40f, 0.2f}, {0.0f, 0.6f}, {0.05f, 0.63f}}, 32, {120, 84, 50, 255}, SM_METAL);
+        mb.Revolve(0, 0, {{0.05f, 0.63f}, {0.12f, 0.55f}, {0.38f, 0.28f}, {0.41f, 0.0f}}, 32, {200, 186, 160, 255}, SM_METAL);
+        break;
+    }
+    case PM_LICIACUBE: {
+        // LICIACube: 10 × 20 × 30 cm の 6U キューブサット（ASI の値）。両側に太陽電池パネル、-Z にカメラ LEIA と LUKE。
+        // パネルの大きさは目安
+        mb.Box({0, 0, 0}, {0.1f, 0.05f, 0.15f}, metal, SM_METAL);
+        mb.Tube({0.04f, 0, -0.15f}, {0.04f, 0, -0.2f}, 0.035f, 10, dark, SM_METAL);
+        mb.Tube({-0.05f, 0, -0.15f}, {-0.05f, 0, -0.17f}, 0.02f, 8, dark, SM_METAL);
+        for (int i = 0; i < 2; i++) {
+            float sx = i ? 1.0f : -1.0f;
+            mb.Box({sx * 0.26f, 0, 0}, {0.15f, 0.006f, 0.15f}, panel, SM_GLASS);
+        }
+        break;
+    }
+    case PM_DART:
+    case PM_DART_LICIA: {
         // DART: 1.3 m の箱形の本体、両側に長さ 8.5 m の巻き取り式太陽電池パネル（ROSA）、
         // 本体の側面に平らな円形のアンテナ、前（-Z）に小惑星を撮るカメラ（DRACO）の筒
         mb.Box({0, 0, 0}, {0.65f, 0.65f, 0.65f}, gold, SM_METAL);
@@ -840,6 +863,8 @@ inline Mesh GenProbeMesh(int model) {
             mb.Tube({sx * 0.9f, 0, -1.2f}, {sx * 9.4f, 0, -1.2f}, 0.04f, 6, metal, SM_METAL);
             mb.Tube({sx * 0.9f, 0, 1.2f}, {sx * 9.4f, 0, 1.2f}, 0.04f, 6, metal, SM_METAL);
         }
+        if (model == PM_DART_LICIA)   // LICIACube を入れた放出機構（2022 年 9 月 11 日に切り離し。取り付けの位置は目安）
+            mb.Box({0, -0.75f, 0.25f}, {0.14f, 0.1f, 0.2f}, white, SM_PAINT);
         break;
     }
     case PM_JWST: {

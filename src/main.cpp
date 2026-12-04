@@ -209,6 +209,7 @@ int main(int argc, char** argv) {
             clock_t wall0 = clock();
             BuildVoyage(tmp, ev.probe, ev.moon, &steps, &len);
             tmp.voyProbe = ev.probe;
+            tmp.voyMain = ev.probe;
             tmp.voyLeg = ev.moon;
             tmp.voySteps = steps;
             tmp.voyLength = len;
@@ -395,6 +396,7 @@ int main(int argc, char** argv) {
     for (const auto& a : VOYAGE_ARRIVAL_TEXT) allText += a.jp;
     for (const VoyageTip& t : VOYAGE_TIPS) allText += t.jp;
     for (const VoyageLeg& l : VOYAGE_LEGS) allText += std::string(l.nameJp) + l.startTitleJp + l.startTextJp + l.endTitleJp + l.endTextJp;
+    for (const VoyageScene& sc : VOYAGE_SCENES) allText += std::string(sc.titleJp) + sc.textJp;
     for (const HistoricEclipse& h : HISTORY) allText += std::string(h.jp) + h.placeJp;
     for (const ApolloMission& m : APOLLO_MISSIONS) {
         allText += std::string(m.jp) + m.noteJp;

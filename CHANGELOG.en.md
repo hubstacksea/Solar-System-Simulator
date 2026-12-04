@@ -4,6 +4,16 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.13 (2026-12-04)
+
+- New spacecraft voyage legs that start at a set time: Galileo (end of mission: on 21 September 2003 it was steered into Jupiter so that it could never contaminate Europa, which may have a subsurface ocean), Cassini (Huygens lands on Titan: from the release on 25 December 2004 to the landing on 14 January 2005), Cassini (Grand Finale: the plunge into Saturn on 15 September 2017) and Rosetta (end of mission: the touchdown at Sais on the comet's nucleus on 30 September 2016). Open them with `&leg=2` or `&leg=3`
+- Voyages now include scenes for released craft: Galileo's atmospheric probe being released (13 July 1995) and entering Jupiter (22:04 UTC on 7 December, at 47.6 km/s), and DART's LICIACube CubeSat being released (11 September 2022) and passing by Dimorphos about 3 minutes after the impact. The camera follows the released craft from shortly before its entry, landing or flyby
+- Added Galileo's atmospheric probe and LICIACube (JPL Horizons trajectories and models). Until release they are drawn attached to Galileo and DART. The trajectories of a spacecraft and the craft it released are separate solutions that already differ at release (15 km for Galileo and its probe, 1 km for DART and LICIACube, about 1,000 km for Cassini and Huygens), so the released craft now starts at its parent's position and the difference fades out over 2 days, 0.1 days and 10 days
+- The Galileo and Cassini trajectories are extended to the cloud tops (the 1-bar level) as a two-body orbit (an estimate: the last 2.5 minutes for Galileo and about 6 minutes for Cassini; Cassini's data runs to about 1,500 km above the cloud tops, just before its signal was lost). Galileo reaches the cloud tops at 18:57:19 UTC (NASA: 18:57:18). Rosetta's trajectory now runs to its touchdown (10:39:29 UTC; it used to end about 1.5 minutes early)
+- Comet Churyumov-Gerasimenko's spin axis, rotation period (12.055 hours) and orientation now match ESA's SPICE attitude of the comet on 30 September 2016, when Rosetta came down (before, it used the period from before perihelion and the orientation did not match, so Rosetta stopped 1.2 km above the surface; the 2014-2015 orientation does not match because the period was different then)
+- When voyage scenes come close together, the caption is for the nearest scene (Galileo's arrival and its probe's entry are 11 minutes apart)
+- The browser version's font gains the characters used in the new captions
+
 ## 2.76.12 (2026-12-03)
 
 - Martian sunrises and sunsets: when the Sun is low, a blue glow now spreads around it (Martian dust scatters blue light closer to the Sun's direction than other colors, as in the sunset Curiosity captured on 15 April 2015). After sunset the blue glow lingers above the horizon where the Sun went down. The rest of the sky dims while staying grayish brown (before, a pale bluish band ran all along the horizon). The daytime sky is almost unchanged (no blue glow when the Sun is higher than 30°)

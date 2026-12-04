@@ -48,10 +48,11 @@ static const VoyageGoal* FindVoyageGoal(const BodyDef& d) {
     return nullptr;
 }
 
-// 延長ミッションの旅（2 番目の区間）: 地球スイングバイ（試料のカプセルの分離）から次の目標まで
+// 2 番目からの区間: 延長ミッション（地球スイングバイ（試料のカプセルの分離）から次の目標まで）と、運用の終わりなどの
+// 決まった時刻から始まる区間
 struct VoyageLeg {
     const char* probe;
-    const char* start;      // 出発にする地球への最接近の日付 "YYYYMMDD"（±3 日で探す）
+    const char* start;      // 出発にする地球への最接近の日付 "YYYYMMDD"（±3 日で探す）か、始まりの時刻 "YYYYMMDDhhmm"（UTC）
     const char* body;       // 目標の天体の英語名
     const char* nameJp;
     const char* nameEn;
@@ -63,6 +64,8 @@ struct VoyageLeg {
     const char* endTitleEn;
     const char* endTextJp;
     const char* endTextEn;
+    // 終わり: nullptr は目標の天体への到着か最接近、"" はデータの終わり（突入・着地）、"scene" は区間の最後の場面
+    const char* end = nullptr;
 };
 static const VoyageLeg VOYAGE_LEGS[] = {
     {"Hayabusa2", "20201205", "Torifune", "はやぶさ2（延長ミッション）", "Hayabusa2 (extended mission)",
@@ -79,7 +82,96 @@ static const VoyageLeg VOYAGE_LEGS[] = {
      "アポフィスに到着", "Arrived at Apophis",
      "2029 年 4 月 13 日に地球の中心から 3.8 万 km を通ったばかりのアポフィスに着き、\n地球の重力で表面や自転がどう変わったかを調べる",
      "It reaches Apophis just after its 13 April 2029 pass 38,000 km from Earth's center,\nto study how Earth's gravity changed its surface and spin"},
+    {"Galileo", "200309201200", "Jupiter", "ガリレオ（運用の終わり）", "Galileo (end of mission)",
+     "最後の周回", "The final orbit",
+     "燃料が尽きる前に、地下に海があるかもしれないエウロパに将来ぶつかって\n地球の微生物で汚すことのないよう、木星の大気へ突入させた",
+     "Before its propellant ran out, it was steered into Jupiter so that it could never crash into Europa,\nwhose subsurface ocean might harbour life, and contaminate it with microbes from Earth",
+     "木星の大気に突入", "Plunge into Jupiter",
+     "2003 年 9 月 21 日 18:57 UTC、大気に対して秒速 48.2 km で木星に突入し、14 年の運用を終えた。\n雲頂の 約 3,400 km 上から雲頂（1 気圧の高さ）までの最後の 約 2 分半は、2 体の軌道で延ばした推定",
+     "At 18:57 UTC on 21 September 2003 it hit Jupiter's atmosphere at 48.2 km/s, ending 14 years of operations.\nThe last 2.5 minutes, from about 3,400 km above the cloud tops down to the 1-bar level, are a two-body extrapolation",
+     ""},
+    {"Cassini", "200412250130", "Titan", "カッシーニ（ホイヘンスのタイタン着陸）", "Cassini (Huygens lands on Titan)",
+     "ホイヘンスを切り離す前", "Before releasing Huygens",
+     "ESA の着陸機ホイヘンスは、カッシーニに付いて 7 年かけて土星まで来た。カッシーニはタイタンに\nぶつかる軌道に乗ってからホイヘンスを切り離し、3 日後に自分だけ軌道を変えた",
+     "ESA's Huygens probe rode on Cassini for seven years to reach Saturn. Cassini lined up on a course\nthat would hit Titan, released Huygens, and three days later changed its own course",
+     "", "", "", "", "scene"},
+    {"Cassini", "201709120000", "Saturn", "カッシーニ（グランドフィナーレ）", "Cassini (Grand Finale)",
+     "最後の周回", "The final orbit",
+     "4 月からの「グランドフィナーレ」で、土星と環の間を 22 回くぐり抜けた。9 月 11 日のタイタンへの\n最後の接近で軌道が曲がり、土星の大気へ落ちる道に入った",
+     "In the Grand Finale that began in April it dived 22 times through the gap between Saturn and its rings.\nA last distant pass by Titan on 11 September bent its path into Saturn's atmosphere",
+     "土星の大気に突入", "Plunge into Saturn",
+     "2017 年 9 月 15 日、最後まで大気を測って送りながら突入し、20 年の運用を終えた。軌跡のデータは雲頂の\n約 1,500 km 上までで、雲頂（1 気圧の高さ）までの最後の 約 6 分は 2 体の軌道で延ばした推定（実際の機体は途中で燃え尽きた）",
+     "On 15 September 2017 it plunged in, sampling the atmosphere to the end, after 20 years of operations. The trajectory data stops\nabout 1,500 km above the cloud tops; the last 6 minutes down to the 1-bar level are a two-body extrapolation (the craft itself burned up on the way)",
+     ""},
+    {"Rosetta", "201609292050", "Churyumov-Gerasimenko", "ロゼッタ（運用の終わり）", "Rosetta (end of mission)",
+     "彗星への降下を始める", "Starting the descent to the comet",
+     "太陽から遠ざかって電気が足りなくなる前に、彗星の核に降ろして運用を終えることにした。\n高度 約 19 km から 14 時間かけて降り、最後まで間近の写真と測定を送った",
+     "Before it drifted too far from the Sun to have enough power, it was set down on the comet's nucleus.\nIt descended from about 19 km over 14 hours, sending close-up images and measurements to the end",
+     "彗星に着地", "Touchdown on the comet",
+     "2016 年 9 月 30 日、マアト地域の「サイス」に秒速 約 90 cm で着地し、12 年の運用を終えた。\n2014 年 11 月に着陸機フィラエが降りたのも同じ核",
+     "On 30 September 2016 it touched down at Sais in the Ma'at region at about 90 cm/s, ending 12 years of operations.\nIts lander Philae had come down on the same nucleus in November 2014",
+     ""},
 };
+
+// 区間の中の場面（切り離しや、切り離した機体の突入・着地・通過）。follow: その機体を、場面の followSec 秒前（前の
+// 場面の 2 秒後より前にはしない。続けて追う場面は大きな値にして前の場面からつなぐ）から追う。区間の最後の場面なら
+// 旅の終わりまで、そうでなければ知らせを出す間
+struct VoyageScene {
+    const char* probe;
+    int leg;
+    const char* when;       // "YYYYMMDDhhmmss"（UTC）か "release:名前"（切り離した機体の軌跡の始まり）
+    const char* body;       // 見る天体の英語名（nullptr: なし）
+    const char* follow;     // 追う機体の英語名（nullptr: 旅の探査機）
+    double followSec;
+    const char* titleJp;
+    const char* titleEn;
+    const char* textJp;
+    const char* textEn;
+};
+static const VoyageScene VOYAGE_SCENES[] = {
+    {"Galileo", 1, "release:Galileo Probe", "Galileo Probe", nullptr, 0, "大気圏突入機を切り離す", "Atmospheric probe released",
+     "木星に着く 5 か月前に大気圏突入機を切り離した。突入機はそのまま木星へ向かい、本体は 2 週間後に\nエンジンを噴いて木星を回る軌道へ向かう道に移った（切り離しの直後の 2 日は、別々に求めた二つの軌跡の\n15 km の違いを本体の位置に寄せてつないでいる）",
+     "Five months before arrival it released its atmospheric probe, which flew on toward Jupiter; two weeks later\nthe orbiter fired its engine to head for orbit instead (for the first two days the 15 km difference between\nthe two separately reconstructed trajectories is blended out toward the orbiter's position)"},
+    {"Galileo", 1, "19951207220444", "Jupiter", "Galileo Probe", 300, "大気圏突入機が木星に突入", "The probe enters Jupiter's atmosphere",
+     "秒速 47.6 km で大気に入り、前面シールドで減速してパラシュートを開いた。\n58 分間、大気の成分や風を測り、上空の本体へ送り続けた",
+     "It hit the atmosphere at 47.6 km/s, slowed behind its heat shield and opened its parachute.\nFor 58 minutes it measured the composition and winds and relayed them to the orbiter overhead"},
+    {"Cassini", 2, "release:Huygens", "Huygens", nullptr, 0, "ホイヘンスを切り離す", "Huygens released",
+     "2004 年 12 月 25 日、ホイヘンスを切り離した。回転して姿勢を保ちながら、\n20 日かけて 約 400 万 km 先のタイタンへ惰性で飛ぶ",
+     "On 25 December 2004 Huygens separated. Spinning to hold its attitude,\nit coasted for 20 days to Titan, about 4 million km away"},
+    {"Cassini", 2, "20050114090553", "Titan", "Huygens", 300, "タイタンの大気に突入", "Entering Titan's atmosphere",
+     "高度 1,270 km、秒速 約 6 km で大気に入り、前面シールドで減速した。大気に入るまでの道は\nJPL Horizons の予測の軌道、ここからは降下の再構成（DTWG）",
+     "It entered the atmosphere at 1,270 km altitude at about 6 km/s, braking behind its heat shield. The path up to here is\nJPL Horizons' predicted trajectory; from here on it follows the reconstructed descent (DTWG)"},
+    {"Cassini", 2, "20050114091023", "Titan", "Huygens", 1e9, "パラシュートを開く", "Parachute deployed",
+     "直径 8.3 m の主パラシュートを開いて前面シールドを外し、15 分後に直径 3 m の\n安定用パラシュートに替えて、2 時間半かけて降りた",
+     "It opened its 8.3 m main parachute and dropped the heat shield, then 15 minutes later\nswitched to a 3 m stabilizer parachute for the 2.5-hour descent"},
+    {"Cassini", 2, "20050114113811", "Titan", "Huygens", 1e9, "タイタンに着陸", "Landing on Titan",
+     "秒速 約 4.5 m で、凍った小石の散らばる平地に降りた。地球から最も遠い天体への着陸。\n着地の後も 72 分間データを送り続けた",
+     "It touched down at about 4.5 m/s on a plain strewn with icy pebbles, the most distant landing ever made.\nIt kept sending data for 72 minutes after landing"},
+    {"DART", 1, "release:LICIACube", "LICIACube", nullptr, 0, "LICIACube を切り離す", "LICIACube released",
+     "衝突の 15 日前に、イタリア宇宙機関の小型衛星 LICIACube を切り離した。\n衝突の後にディモルフォスのそばを通り、噴き出したちりを撮る",
+     "Fifteen days before impact it released LICIACube, a small satellite of the Italian Space Agency,\nto fly past Dimorphos after the impact and photograph the debris"},
+    {"DART", 1, "20220926231711", "Dimorphos", "LICIACube", 600, "LICIACube がディモルフォスのそばを通過", "LICIACube flies past Dimorphos",
+     "衝突の 約 3 分後、ディモルフォスから 57.7 km を通り、衝突で噴き出したちりが広がる様子を撮った\n（このシミュレータのディモルフォスは公転の位置が近似なので、ここでの距離は少し違う）",
+     "About 3 minutes after the impact it passed 57.7 km from Dimorphos, photographing the plume of debris thrown out\nby the impact (Dimorphos's orbital position is approximate in this simulator, so the distance here differs slightly)"},
+};
+static int BodyByName(const App& app, const char* en) {
+    if (!en) return -1;
+    for (size_t k = 0; k < app.B.size(); k++)
+        if (std::strcmp(app.B[k].d.en, en) == 0) return (int)k;
+    return -1;
+}
+// 場面の時刻（見つからなければ NaN）
+static double VoyageSceneT(const VoyageScene& sc) {
+    if (std::strncmp(sc.when, "release:", 8) == 0) {
+        const char* n = sc.when + 8;
+        if (std::strcmp(n, "Huygens") == 0) return HuygensRelease();
+        double t = ProbeTrackStart(n, NAN);
+        return t;
+    }
+    std::string w = sc.when;
+    if (w.size() != 14) return NAN;
+    return ParseDateDigits(w.substr(0, 12)) + std::stoi(w.substr(12, 2)) / 86400.0;
+}
 // 到着の場面の説明（イベント一覧の名場面に説明の無い探査機）
 static const struct { const char* probe; const char* jp; const char* en; } VOYAGE_ARRIVAL_TEXT[] = {
     {"Hera", "DART が 2022 年に衝突したディモルフォスを調べに来た ESA の探査機。衝突でできたクレーターの大きさと深さ、\n衝突で形が変わったかを、2 機の小型衛星（ミラニとユベンタス）とともに調べる",
@@ -379,6 +471,9 @@ static const VoyageLeg* FindVoyageLeg(const BodyDef& d, int leg) {
     return nullptr;
 }
 
+// 旅の探査機（名前・ひとこと・共有のリンクに使う。追っている機体 voyProbe は場面で切り離した機体に替わる）
+static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.voyMain >= 0 ? app.voyMain : app.voyProbe; }
+
 // 地球から出発する軌跡を持つ探査機か（地球を回る人工衛星は除く）
 static bool VoyageCapable(const App& app, int i) {
     const BodyDef& d = app.B[i].d;
@@ -387,13 +482,14 @@ static bool VoyageCapable(const App& app, int i) {
     return !S.empty() && S.front().body == B_EARTH;
 }
 
-// 区間の出発の時刻（最初の旅は軌跡の始まり、延長ミッションは地球への最接近の 6 時間前）。見つからなければ NaN
+// 区間の出発の時刻（最初の旅は軌跡の始まり、延長ミッションは地球への最接近の 6 時間前か決まった時刻）。見つからなければ NaN
 static double VoyageStart(const App& app, int i, int leg) {
     const std::vector<ProbeSeg>& S = g_probes[app.B[i].d.probe].segs;
     if (leg <= 1) return S.front().t.front();
     const VoyageLeg* l = FindVoyageLeg(app.B[i].d, leg);
     if (!l) return NAN;
     double day = ParseDateDigits(l->start);
+    if (std::strlen(l->start) == 12) return day + 1e-6;   // 決まった時刻（丸めで 1 分前の表示にならないよう 0.1 秒足す）
     for (const AstroEvent& ev : app.probeEvents)
         if (ev.probe == i && ev.kind == EV_FLYBY && ev.body == B_EARTH && std::fabs(ev.t - day) < 3) return ev.t - 0.25;
     return NAN;
@@ -409,6 +505,18 @@ static bool VoyageEnd(const App& app, int i, int leg, double* t, int* body, int*
         const VoyageLeg* l = FindVoyageLeg(app.B[i].d, leg);
         double t0 = VoyageStart(app, i, leg);
         if (!l || !std::isfinite(t0)) return false;
+        if (l->end) {   // データの終わり（突入・着地の直前）か、区間の最後の場面
+            *body = BodyByName(app, l->body);
+            *kind = EV_IMPACT;
+            *t = dataEnd - 0.5 / 86400;
+            if (std::strcmp(l->end, "scene") == 0) {
+                *kind = EV_ARRIVE;
+                *t = NAN;
+                for (const VoyageScene& sc : VOYAGE_SCENES)
+                    if (sc.leg == leg && std::strcmp(sc.probe, app.B[i].d.en) == 0) *t = VoyageSceneT(sc);
+            }
+            return std::isfinite(*t) && *t > t0;
+        }
         for (const AstroEvent& ev : app.probeEvents)
             if (ev.probe == i && ev.t > t0 && (ev.kind == EV_ARRIVE || ev.kind == EV_FLYBY) &&
                 std::strcmp(app.B[ev.body].d.en, l->body) == 0) {
@@ -456,12 +564,31 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
     int endBody, endKind;
     if (!std::isfinite(t0) || !VoyageEnd(app, i, leg, &tEnd, &endBody, &endKind)) return;
     const VoyageGoal* goal = leg <= 1 ? FindVoyageGoal(d) : nullptr;
+    const VoyageLeg* vleg = leg > 1 ? FindVoyageLeg(d, leg) : nullptr;
+    bool fromDate = vleg && std::strlen(vleg->start) == 12;   // 決まった時刻から（地球を出発しない）
     std::vector<Body> B = app.B;
     for (Body& b : B) b.orbit.clear();   // 軌道の線は引かないので計算を省く
     auto distTo = [&](int k, double t) {
         UpdateBodies(B, t);
         return Len(B[i].pos - B[k].pos);
     };
+    // 小天体に降りて終わる区間（ロゼッタ）: 描いている形の地表から 1 m の高さに着いた時を終わりにする（形のモデルの細かさの分、
+    // 軌跡の終わりは地表から数 m ずれる）
+    if (vleg && vleg->end && !vleg->end[0] && endBody > B_PLUTO && B[endBody].d.kind == KIND_ROCKY) {
+        auto alt = [&](double t) {
+            UpdateBodies(B, t);
+            V3 d = B[i].pos - B[endBody].pos;
+            return Len(d) - SurfaceRadius(B[endBody], Norm(d));
+        };
+        double a = tEnd - 600.0 / 86400, b = tEnd;
+        if (alt(a) > 0.001 && alt(b) < 0.001) {
+            for (int it = 0; it < 40; it++) {
+                double m = (a + b) / 2;
+                (alt(m) > 0.001 ? a : b) = m;
+            }
+            tEnd = a;
+        }
+    }
     auto helioSpeed = [&](double t) {   // km/s
         const double h = 0.02;
         UpdateBodies(B, t - h);
@@ -473,7 +600,7 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
     VoyageStep launch;
     launch.kind = VS_LAUNCH;
     launch.t = t0;
-    launch.body = B_EARTH;
+    launch.body = fromDate ? endBody : B_EARTH;
     steps->push_back(launch);
 
     // スイングバイ・到着（探査機のできごとの一覧から）。速さの変化は惑星の影響圏の出入りで比べる
@@ -515,7 +642,7 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
         }
 
     // 地球の重力圏の脱出・目的外の天体への接近・飛行距離: 軌跡をたどって調べる
-    bool wantEscape = !goal || goal->escape, escaped = false;
+    bool wantEscape = (!goal || goal->escape) && !fromDate, escaped = false;
     struct Near { int body; double r, d0, d1, t0, t1; };
     std::vector<Near> cand;
     for (size_t k = 1; k < B.size(); k++) {
@@ -568,7 +695,7 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
             if (n.d1 < n.d0 && n.d1 <= dk && n.d1 < std::max(n.r * 5, 5e6)) {   // 極小を挟んだので細かく探す
                 double a = n.t0, b = t;
                 double tm = MinimizeT([&](double x) { return distTo(n.body, x); }, a, b), dm = distTo(n.body, tm);
-                if (dm < n.r && tm < tEnd - 0.1) {
+                if (dm < n.r && tm < tEnd - 0.1 && (!fromDate || tm > t0 + 0.1)) {   // 決まった時刻から始まる区間は、始まりで切れた接近を除く
                     VoyageStep st;
                     st.kind = VS_NEAR;
                     st.t = tm;
@@ -593,13 +720,43 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
     end.count = swingbys;
     end.evKind = endKind;
     if (endBody >= 0) end.dist = distTo(endBody, tEnd);
-    steps->push_back(end);
+    if (!(vleg && vleg->end && std::strcmp(vleg->end, "scene") == 0)) steps->push_back(end);   // 最後の場面で終わる区間は場面が終わり
+
+    // 区間の中の場面
+    for (int k = 0; k < (int)(sizeof VOYAGE_SCENES / sizeof VOYAGE_SCENES[0]); k++) {
+        const VoyageScene& sc = VOYAGE_SCENES[k];
+        if (sc.leg != std::max(1, leg) || std::strcmp(sc.probe, d.en) != 0) continue;
+        double ts = VoyageSceneT(sc);
+        if (!std::isfinite(ts) || ts <= t0) continue;
+        VoyageStep st;
+        st.kind = VS_SCENE;
+        st.t = ts;
+        st.count = k;
+        st.body = BodyByName(app, sc.body);
+        st.follow = BodyByName(app, sc.follow);
+        st.followFrom = ts - sc.followSec / 86400;
+        if (st.body >= 0) st.dist = distTo(st.body, ts);
+        steps->push_back(st);
+    }
     std::stable_sort(steps->begin(), steps->end(), [](const VoyageStep& a, const VoyageStep& b) { return a.t < b.t; });
+    for (size_t k = 1; k < steps->size(); k++) {   // 追い始めるのは前の場面の 2 秒後より後
+        VoyageStep& st = (*steps)[k];
+        if (st.follow >= 0) st.followFrom = std::max(st.followFrom, (*steps)[k - 1].t + 2.0 / 86400);
+    }
 }
 
-// 時刻 t に追う機体: 探査機の旅はその探査機、アポロ計画はその時刻より前の最後のできごとの機体
+// 時刻 t に追う機体: 探査機の旅はその探査機（切り離した機体を追う場面ではその機体）、アポロ計画はその時刻より前の
+// 最後のできごとの機体
 static int VoyageFocusAt(const App& app, double t) {
-    if (app.apolloMission < 0) return app.voyProbe;
+    if (app.apolloMission < 0) {
+        int f = app.voyMain >= 0 ? app.voyMain : app.voyProbe;
+        for (size_t k = 0; k < app.voySteps.size(); k++) {
+            const VoyageStep& st = app.voySteps[k];
+            bool last = k + 1 == app.voySteps.size();
+            if (st.follow >= 0 && t >= st.followFrom && (last || t <= st.t + VOY_CARD_LEAD_SEC / 86400)) f = st.follow;
+        }
+        return f;
+    }
     const ApolloMission& m = APOLLO_MISSIONS[app.apolloMission];
     int v = 0;
     for (int k = 0; k < m.eventCount; k++)
@@ -865,7 +1022,9 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
     for (size_t k = 0; k < app.voySteps.size(); k++) {
         double delta = (app.tDays - app.voySteps[k].t) * day;
         rate = std::min(rate, std::max(1.0, (std::fabs(delta) - VOY_HOLD_SEC) / VOY_RAMP_SEC));
-        if (std::fabs(delta) < VOY_CARD_LEAD_SEC) card = (int)k;
+        // 近い場面が続く時（ガリレオの到着と突入機の突入は 11 分差）は、一番近い場面の知らせ
+        if (std::fabs(delta) < VOY_CARD_LEAD_SEC && (card < 0 || std::fabs(delta) <= std::fabs(app.tDays - app.voySteps[card].t) * day))
+            card = (int)k;
     }
     if (app.apolloMission >= 0) {   // サターンの段間リングを捨てる時も、場面と同じように時間をゆっくりにする
         double tA, tR, tB;
@@ -1018,7 +1177,7 @@ static void VoyageJump(App& app, double t) {
     app.voyDone = false;
     UpdateBodies(app.B, app.tDays);
     UpdateVoyageRate(app);
-    if (app.apolloMission >= 0) app.voyProbe = VoyageFocusAt(app, app.tDays);
+    app.voyProbe = VoyageFocusAt(app, app.tDays);
     app.voyAim = VoyageAimDir(app, &app.voyAimBody);
     app.voyAimPrevWant = app.voyAim;
     if (app.apolloMission >= 0) {
@@ -1063,6 +1222,7 @@ static bool StartVoyage(App& app, int i, int leg, int scene, double t) {
     }
     app.voyageOn = true;
     app.voyProbe = i;
+    app.voyMain = i;
     app.voyLeg = leg;
     app.voySteps = steps;
     app.voyLength = length;
@@ -1125,6 +1285,7 @@ static bool StartApollo(App& app, int mission, int scene, double t) {
     app.voyageOn = true;
     app.apolloMission = mission;
     app.voyProbe = csm;
+    app.voyMain = -1;
     app.voyLeg = 1;
     app.voySteps = steps;
     app.voyLength = 0;
@@ -1272,7 +1433,7 @@ static void VoyageSkip(App& app, int dir) {
 static void UpdateVoyage(App& app, double dt) {
     if (!app.voyageOn) return;
     int prevProbe = app.voyProbe;
-    if (app.apolloMission >= 0) app.voyProbe = VoyageFocusAt(app, app.tDays);   // 追う機体（司令船か月着陸船）
+    app.voyProbe = VoyageFocusAt(app, app.tDays);   // 追う機体（アポロは司令船か月着陸船、探査機は切り離した機体を追う場面も）
     // 見回した向きは、操作をやめて 3 秒たつと滑らかに自動の向きへ戻る
     if (app.voyLookHold > 0) app.voyLookHold -= dt;
     else {
@@ -1380,7 +1541,7 @@ static void UpdateVoyage(App& app, double dt) {
     app.eventZoom = false;
     if (app.voyCard >= 0) {
         const VoyageStep& st = app.voySteps[app.voyCard];
-        if (st.body > B_PLUTO && (st.kind == VS_FLYBY || st.kind == VS_ARRIVE)) {
+        if (st.body > B_PLUTO && (st.kind == VS_FLYBY || st.kind == VS_ARRIVE || st.kind == VS_SCENE) && app.B[st.body].d.kind != KIND_PROBE) {
             const Body& o = app.B[st.body];
             double d = Len(o.pos - app.B[app.voyProbe].pos);
             double ang = 2 * std::atan(std::max(o.d.radius, o.outer) / std::max(d, 1e-6)) / DEG;
@@ -1394,9 +1555,15 @@ static void UpdateVoyage(App& app, double dt) {
 static void VoyageCardText(const App& app, const VoyageStep& st, std::string* title, std::string* text) {
     char b[320];
     auto name = [&](int i) { return std::string(TR(app.B[i].d.jp, app.B[i].d.en)); };
-    const BodyDef& pr = app.B[app.voyProbe].d;
+    const BodyDef& pr = app.B[VoyageMainBody(app)].d;
     *text = "";
     switch (st.kind) {
+        case VS_SCENE: {
+            const VoyageScene& sc = VOYAGE_SCENES[st.count];
+            *title = TR(sc.titleJp, sc.titleEn);
+            *text = TR(sc.textJp, sc.textEn);
+            break;
+        }
         case VS_APOLLO: {
             const ApolloEvent& e = APOLLO_MISSIONS[app.apolloMission].events[st.count];
             *title = TR(e.jp, e.en);
@@ -1461,6 +1628,8 @@ static void VoyageCardText(const App& app, const VoyageStep& st, std::string* ti
                 for (const auto& a : VOYAGE_ARRIVAL_TEXT)
                     if (text->empty() && std::strcmp(a.probe, pr.en) == 0) *text = TR(a.jp, a.en);
             }
+            const VoyageLeg* lg = FindVoyageLeg(pr, app.voyLeg);
+            if (lg && lg->end) break;   // 運用の終わりなどの区間には、出発からの年数と飛んだ距離を付けない
             double years = (st.t - app.voySteps.front().t) / 365.25;
             snprintf(b, sizeof b, T(UI_VOY_SUMMARY), years, st.count, app.voyLength / AU_KM);
             *text += (text->empty() ? "" : "\n") + std::string(b);
@@ -1696,7 +1865,7 @@ static void DrawVoyageMap(const App& app) {
     static int shown = -2, fading = -2, key = -1;
     static double fadeStart = -1e9;
     int mode = VoyageLocalStep(app);
-    int k = app.voyProbe * 16 + app.voyLeg;
+    int k = VoyageMainBody(app) * 16 + app.voyLeg;
     if (key != k || shown == -2) {
         key = k;
         shown = fading = mode;
@@ -1754,13 +1923,13 @@ static std::vector<std::string> WrapLine(const std::string& s, float size, float
 
 static void DrawVoyageTip(const App& app, bool want, float px, float w) {
     std::vector<const VoyageTip*> tips;
-    const BodyDef& pr = app.B[app.voyProbe].d;
+    const BodyDef& pr = app.B[VoyageMainBody(app)].d;
     for (const VoyageTip& t : VOYAGE_TIPS)
         if (t.leg == app.voyLeg && std::strcmp(t.probe, pr.en) == 0) tips.push_back(&t);
     static int key = -1, idx = 0;
     static double shown = 0;
     static float vis = 0;
-    int k = app.voyProbe * 16 + app.voyLeg;
+    int k = VoyageMainBody(app) * 16 + app.voyLeg;
     if (key != k) {
         key = k;
         idx = 0;
@@ -1818,7 +1987,7 @@ static void DrawVoyageHud(const App& app) {
     DrawRectangleRounded({6, 6, 460, panelH}, 0.06f, 6, {0, 10, 25, 170});
     float x = 16, y = 12;
     UiId head = app.apolloMission < 0 ? UI_VOY_HEAD : APOLLO_MISSIONS[app.apolloMission].program == PROG_ARTEMIS ? UI_ARTEMIS_HEAD : UI_APOLLO_HEAD;
-    snprintf(b, sizeof b, T(head), VoyageName(app, app.voyProbe, app.voyLeg).c_str());
+    snprintf(b, sizeof b, T(head), VoyageName(app, VoyageMainBody(app), app.voyLeg).c_str());
     Txt(b, x, y, fs + 3, {255, 220, 120, 255}); y += lh + 6;
     double elapsed = std::max(0.0, app.tDays - app.voySteps.front().t);
     snprintf(b, sizeof b, T(UI_VOY_DATE), FmtDate(app.tDays).c_str());

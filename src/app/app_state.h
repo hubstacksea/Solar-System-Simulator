@@ -26,7 +26,8 @@ struct AstroEvent {
 
 // 探査機の旅（src/app/voyage.h）の場面
 enum VoyageStepKind { VS_LAUNCH, VS_ESCAPE, VS_SWINGBY, VS_FLYBY, VS_NEAR, VS_TARGET_EARTH, VS_ARRIVE,
-                      VS_APOLLO };   // アポロ計画のできごと（count: APOLLO_MISSIONS の events の番号）
+                      VS_APOLLO,     // アポロ計画のできごと（count: APOLLO_MISSIONS の events の番号）
+                      VS_SCENE };    // 探査機の旅の場面（count: VOYAGE_SCENES の番号）
 struct VoyageStep {
     int kind = VS_LAUNCH;
     double t = 0;
@@ -36,6 +37,8 @@ struct VoyageStep {
     int count = 0;            // 到着: スイングバイの回数
     int evKind = EV_ARRIVE;   // 到着: 到着の種類
     int mapBody = -1;         // 右上の拡大図の中心にする天体（-1: body）
+    int follow = -1;          // 場面: 追う機体（-1: 旅の探査機）と、追い始める時刻
+    double followFrom = 0;
 };
 
 struct App {
@@ -122,6 +125,7 @@ struct App {
     bool tourOn = false;                  // 自動ツアー（U キー）
     bool voyageOn = false;                // 探査機の旅
     int voyProbe = -1, voyCard = -1, voyLeg = 1;   // voyLeg: 区間（1 が最初の旅、2 以降が延長ミッション）
+    int voyMain = -1;   // 探査機の旅の探査機（voyProbe は追っている機体。切り離した機体を追う場面ではその機体）
     std::vector<VoyageStep> voySteps;
     double voyCruise = 86400, voyRate = 1, voyLength = 0;
     int voySpeed = 1;                     // 旅の巡航の速さ（0: ゆっくり, 1: 標準, 2: 速い）

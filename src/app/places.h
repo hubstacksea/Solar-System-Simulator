@@ -182,7 +182,7 @@ static std::string VoyageQuery(const App& app) {
         else snprintf(q, sizeof q, "?%s=%s&t=%.6f", key, n.c_str(), app.tDays);
         return q;
     }
-    std::string name = UrlEncode(app.B[app.voyProbe].d.en);
+    std::string name = UrlEncode(app.B[app.voyMain >= 0 ? app.voyMain : app.voyProbe].d.en);
     if (app.voyLeg > 1) name += "&leg=" + std::to_string(app.voyLeg);
     int last = (int)app.voySteps.size() - 1;
     if (app.voyCard == last) snprintf(q, sizeof q, "?voyage=%s&scene=arrive", name.c_str());

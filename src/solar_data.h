@@ -330,9 +330,12 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     hyakutake.comet = true;
     hyakutake.cometScale = 0.8f;
     v.push_back(hyakutake);
-    // チュリュモフ・ゲラシメンコ彗星（ロゼッタが 2014〜2016 年に周回）とリュウグウ（はやぶさ2 が 2018〜2019 年に滞在）
+    // チュリュモフ・ゲラシメンコ彗星（ロゼッタが 2014〜2016 年に周回）とリュウグウ（はやぶさ2 が 2018〜2019 年に滞在）。
+    // 彗星の自転軸・自転周期・本初子午線は、ESA の SPICE の彗星の姿勢（CATT_DV_257_03_______00344.BC）に、ロゼッタが核に降りた
+    // 2016 年 9 月 30 日で合わせた（周期は 2015 年の近日点の後の 12.055 時間。それより前は 12.4 時間だったので、2014〜2015 年の
+    // 向きは合わない）
     BodyDef cg = MakePlanet("チュリュモフ・ゲラシメンコ彗星", "Churyumov-Gerasimenko", 1.65, 0.0, 1e13, 0, 0, 0, 0, 0, 0,
-                            69.3, 64.1, 0.5178,
+                            69.3727, 64.3652, 0.50228583,
                             KIND_ROCKY, {0.22f, 0.21f, 0.20f}, {0.10f, 0.10f, 0.09f});
     cg.comet = true;
     cg.cometScale = 0.3f;
@@ -391,7 +394,9 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     //   coast: データの後も直進する, end: データの終わりが運用終了（天体への突入・着地）
     //   機体の形: 0 ボイジャー, 1 パイオニア, 2 ガリレオ, 4 カッシーニ, 6 ニュー・ホライズンズ, 7 パーカー,
     //             8 ジュノー, 9 ロゼッタ, 10 はやぶさ2, 11 オシリス・レックス, 12 DART, 13 JWST,
-    //             16 ベピコロンボ, 17 JUICE, 18 エウロパ・クリッパー, 19 ルーシー, 20 サイキ, 21 ヘラ（ProbeModel）
+    //             16 ベピコロンボ, 17 JUICE, 18 エウロパ・クリッパー, 19 ルーシー, 20 サイキ, 21 ヘラ,
+    //             99 木星の大気圏突入機, 100 LICIACube（ProbeModel）
+    //   ガリレオの大気圏突入機と LICIACube は、本体から切り離された後の軌跡（src/app/bodies.h の PROBE_RELEASES）
     static const struct { const char* jp; const char* en; bool coast, end; int model; } PROBES[] = {
         {"ボイジャー1号", "Voyager 1", true, false, 0}, {"ボイジャー2号", "Voyager 2", true, false, 0},
         {"パイオニア10号", "Pioneer 10", true, false, 1}, {"パイオニア11号", "Pioneer 11", true, false, 1},
@@ -405,6 +410,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"ベピコロンボ", "BepiColombo", false, false, 16}, {"JUICE", "JUICE", false, false, 17},
         {"エウロパ・クリッパー", "Europa Clipper", false, false, 18}, {"ルーシー", "Lucy", false, false, 19},
         {"サイキ", "Psyche", false, false, 20}, {"ヘラ", "Hera", false, false, 21},
+        {"ガリレオの大気圏突入機", "Galileo Probe", false, true, 99}, {"LICIACube", "LICIACube", false, false, 100},
     };
     for (int i = 0; i < (int)(sizeof PROBES / sizeof PROBES[0]); i++) {
         BodyDef d{};
@@ -565,6 +571,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     static const struct { const char* en; double w0; } PRIME[] = {
         {"Mercury", 329.5988}, {"Venus", 160.20}, {"Mars", 176.630}, {"Ceres", 170.650}, {"Vesta", 285.39}, {"Pluto", 302.695},
         {"Jupiter", 43.3},   // 体系 II
+        {"Churyumov-Gerasimenko", 95.566},   // 上の 2016 年 9 月 30 日の姿勢から（ここでの日数は世界時）
     };
     for (BodyDef& d : v)
         for (const auto& pm : PRIME)

@@ -2467,7 +2467,9 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
 }
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない
-static const double GALILEO_PROBE_RELEASE = -1633.27;  // 1995-07-13 05:30 UTC: ガリレオが大気圏突入機を切り離す
+// 1995-07-13 05:30 UTC: ガリレオが大気圏突入機を切り離す、2022-09-11 23:14 UTC: DART が LICIACube を切り離す（どちらも
+// 切り離した機体の軌跡の始まりで形を替える。軌跡が無ければこの時刻）
+static const double GALILEO_PROBE_RELEASE = -1633.27, DART_LICIACUBE_RELEASE = 8289.468;
 // 2026-09-03 12:29 UTC: ベピコロンボが MTM を切り離す（ESA が地上で切り離しを捉えた 12:41 UTC から、電波が届く 11.5 分を引いた）
 static const double BEPICOLOMBO_MTM_SEPARATION = 9742.020;
 // 着陸機の形（基準からの秒 s）。スカイクレーンの着陸機は背面カバーを切り離した後、降下段をローバーの上に別に描く（*dsUp: 吊り下げで
@@ -2621,7 +2623,15 @@ static void DrawProbes(App& app) {
             aim = SatellitePos(b.d, app.tDays + 1.0 / 86400) - SatellitePos(b.d, app.tDays);
             upHint = Norm(b.pos - app.B[B_EARTH].pos);
         }
-        if (pm == PM_GALILEO && app.tDays < GALILEO_PROBE_RELEASE) pm = PM_GALILEO_PROBE;
+        if (pm == PM_GALILEO && app.tDays < ProbeTrackStart("Galileo Probe", GALILEO_PROBE_RELEASE)) pm = PM_GALILEO_PROBE;
+        if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
+        if (pm == PM_JUPITER_PROBE) {   // 大気圏突入機: 前面シールドを木星に対して進む向きへ
+            const double h = 1.0 / 86400;
+            int jup = B_JUPITER;
+            V3 v = (PosAt(app.B, (int)i, app.tDays + h) - PosAt(app.B, jup, app.tDays + h)) -
+                   (PosAt(app.B, (int)i, app.tDays - h) - PosAt(app.B, jup, app.tDays - h));
+            if (Len(v) > 0) aim = v;
+        }
         if (pm == PM_CASSINI && app.tDays < HuygensRelease()) pm = PM_CASSINI_HUYGENS;
         if (pm == PM_BEPICOLOMBO && app.tDays >= BEPICOLOMBO_MTM_SEPARATION) pm = PM_BEPICOLOMBO_MCS;
         V3 ldUp;

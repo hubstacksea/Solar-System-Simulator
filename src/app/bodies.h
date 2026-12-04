@@ -661,6 +661,9 @@ static void HuygensCoast(double s, V3* fromTitan, V3* titan) {
     *fromTitan = herm(1);
     *titan = herm(7);
 }
+// ホイヘンスを切り離した時の、カッシーニ − ホイヘンス（土星から見た位置。探査機の軌跡の後で定義）
+static V3 HuygensReleaseOffset();
+static const double HUYGENS_JOIN_DAYS = 10;
 // 着陸機 li の時刻 t の位置。bodyAt(i), spinAt(i): その時刻の天体の位置と自転角
 template <class F, class G>
 static V3 LanderPosAt(const std::vector<Body>& B, int li, double t, F bodyAt, G spinAt, bool* active) {
@@ -682,6 +685,13 @@ static V3 LanderPosAt(const std::vector<Body>& B, int li, double t, F bodyAt, G 
     double wt = std::max(0.0, std::min(1.0, (s - (e - 3 * 86400.0)) / (2 * 86400.0)));
     V3 sat = bodyAt(B_SATURN);
     V3 p = sat + titan + fromTitan + (bodyAt(k) - sat - titan) * (wt * wt * (3 - 2 * wt));
+    // 切り離した時は、カッシーニの位置から始める（ホイヘンスの惰性飛行は予測の軌道、カッシーニは再構成の軌道で、切り離しの時に
+    // 1,000 km ほど離れている）。そのずれを HUYGENS_JOIN_DAYS 日かけて 0 にする
+    double wr = (s - g_huygensCoast[0][0]) / (HUYGENS_JOIN_DAYS * 86400);
+    if (wr < 1) {
+        wr = std::max(0.0, wr);
+        p = p + HuygensReleaseOffset() * (1 - wr * wr * (3 - 2 * wr));
+    }
     double wj = std::max(0.0, std::min(1.0, (s - (e - 3600)) / 3600));
     if (wj > 0) {
         V3 fe, te;
@@ -1207,9 +1217,35 @@ struct ProbeSeg {
 struct ProbeTrack {
     std::string name;   // 英語名（探査機ではない天体の軌跡を名前で結び付ける）
     std::vector<ProbeSeg> segs;
+    V3 releaseOff;            // 切り離された機体: 軌跡の始まりでの本体 − この機体（release 日かけて 0 へ）
+    double release = 0;
 };
 static std::vector<ProbeTrack> g_probes;
 static const double PROBE_BLEND_DAYS = 20;
+// 本体から切り離された機体: 本体と切り離した機体の軌跡は別々に求めた解で、切り離した時にも離れている（ガリレオと
+// 大気圏突入機は 15 km、DART と LICIACube は 1 km。離れていく速さは秒速 0.3 m と 1.4 m）。始まりで本体の位置に
+// 合わせ、そのずれを days 日かけて 0 にする
+static const struct { const char* child; const char* parent; double days; } PROBE_RELEASES[] = {
+    {"Galileo Probe", "Galileo", 2.0},
+    {"LICIACube", "DART", 0.1},
+};
+// 名前の軌跡の始まり（切り離した時刻）。無ければ fallback
+static double ProbeTrackStart(const char* name, double fallback) {
+    for (const ProbeTrack& tr : g_probes)
+        if (tr.name == name && !tr.segs.empty()) return tr.segs.front().t.front();
+    return fallback;
+}
+
+// 点列（時刻・位置・速度）の 3 次エルミート補間
+static V3 HermiteAt(const std::vector<double>& T, const std::vector<V3>& P, const std::vector<V3>& Vel, double t) {
+    size_t i = std::upper_bound(T.begin(), T.end(), t) - T.begin();
+    i = std::max<size_t>(1, std::min(i, T.size() - 1));
+    double t0 = T[i - 1], h = T[i] - t0, u = (t - t0) / h;
+    double h00 = 2 * u * u * u - 3 * u * u + 1, h10 = u * u * u - 2 * u * u + u, h01 = -2 * u * u * u + 3 * u * u, h11 = u * u * u - u * u;
+    return P[i - 1] * h00 + Vel[i - 1] * (h * h10) + P[i] * h01 + Vel[i] * (h * h11);
+}
+// 区間内の位置（基準天体から）
+static V3 SegPos(const ProbeSeg& s, double t) { return HermiteAt(s.t, s.p, s.v, t); }
 
 static void LoadProbeTracks() {
     EmbeddedFile f = ProbesBin();
@@ -1251,23 +1287,49 @@ static void LoadProbeTracks() {
         }
         g_probes.push_back(tr);
     }
+    for (const auto& r : PROBE_RELEASES) {
+        ProbeTrack* c = nullptr;
+        const ProbeTrack* par = nullptr;
+        for (ProbeTrack& tr : g_probes) {
+            if (tr.name == r.child) c = &tr;
+            if (tr.name == r.parent) par = &tr;
+        }
+        if (!c || !par || c->segs.empty()) continue;
+        const ProbeSeg& c0 = c->segs.front();
+        double t0 = c0.t.front();
+        for (const ProbeSeg& sg : par->segs)   // 同じ基準天体の区間の時だけ（どちらも太陽中心）
+            if (sg.body == c0.body && sg.t.front() <= t0 && t0 <= sg.t.back()) {
+                c->releaseOff = SegPos(sg, t0) - SegPos(c0, t0);
+                c->release = r.days;
+            }
+    }
 }
 
-// 点列（時刻・位置・速度）の 3 次エルミート補間
-static V3 HermiteAt(const std::vector<double>& T, const std::vector<V3>& P, const std::vector<V3>& Vel, double t) {
-    size_t i = std::upper_bound(T.begin(), T.end(), t) - T.begin();
-    i = std::max<size_t>(1, std::min(i, T.size() - 1));
-    double t0 = T[i - 1], h = T[i] - t0, u = (t - t0) / h;
-    double h00 = 2 * u * u * u - 3 * u * u + 1, h10 = u * u * u - 2 * u * u + u, h01 = -2 * u * u * u + 3 * u * u, h11 = u * u * u - u * u;
-    return P[i - 1] * h00 + Vel[i - 1] * (h * h10) + P[i] * h01 + Vel[i] * (h * h11);
-}
-// 区間内の位置（基準天体から）
-static V3 SegPos(const ProbeSeg& s, double t) { return HermiteAt(s.t, s.p, s.v, t); }
 
 static double BlendIn(double x) {   // x = 0 で 1、x >= 1 で 0（滑らかに）
     if (x >= 1) return 0;
     x = std::max(0.0, x);
     return 1 - x * x * (3 - 2 * x);
+}
+
+static V3 HuygensReleaseOffset() {
+    static bool done = false;
+    static V3 off;
+    if (done) return off;
+    if (g_probes.empty()) return V3();   // 探査機の軌跡を読む前は求めない
+    done = true;
+    LoadLanderTracks();
+    if (!g_huygensCoast) return off;
+    double s0 = g_huygensCoast[0][0], t0 = LANDERS[0].t0 + s0 / 86400;
+    for (const ProbeTrack& tr : g_probes)
+        if (tr.name == "Cassini")
+            for (const ProbeSeg& sg : tr.segs)
+                if (sg.body == B_SATURN && sg.t.front() <= t0 && t0 <= sg.t.back()) {
+                    V3 fromTitan, titan;
+                    HuygensCoast(s0, &fromTitan, &titan);
+                    off = SegPos(sg, t0) - (titan + fromTitan);
+                }
+    return off;
 }
 
 // 探査機の位置。planetAt(番号) はその時刻のシミュレータの惑星の位置。データの範囲外では *active = false
@@ -1289,6 +1351,8 @@ static V3 ProbePosAt(const BodyDef& d, double t, F planetAt, bool* active, int* 
     const ProbeSeg& s = S[k];
     if (segOut) *segOut = (int)k;
     V3 pos = SegPos(s, t);
+    const ProbeTrack& tr = g_probes[d.probe];
+    if (tr.release > 0 && t < t0 + tr.release) pos = pos + tr.releaseOff * BlendIn((t - t0) / tr.release);
     if (s.body > 0) return pos + planetAt(s.body);
     if (k > 0 && S[k - 1].body > 0) pos = pos + S[k - 1].deltaEnd * BlendIn((t - s.t.front()) / PROBE_BLEND_DAYS);
     if (k + 1 < S.size() && S[k + 1].body > 0) pos = pos + S[k + 1].deltaStart * BlendIn((s.t.back() - t) / PROBE_BLEND_DAYS);
