@@ -70,6 +70,7 @@ struct BodyDef {
     bool probeCoast = false;   // 探査機: データの終わりより後も等速直線運動で外へ進む（太陽系を脱出する機体）
     int probeModel = 0;        // 探査機: 機体の形（src/ship_model.h の ProbeModel）
     bool probeEnd = false;     // 探査機: データの終わりが運用終了（天体への突入・着地）
+    bool probeLanded = false;  // 探査機: データの終わりで小天体に降りて、その後も地表に残っている（ロゼッタ・NEAR シューメーカー）
     const char* apolloTrack = nullptr;   // アポロ計画の宇宙船: assets/apollo.bin の "飛行/機体"（"Apollo 11/Columbia"）
     int apollo = -1;           // その軌跡の番号（起動時に名前で結び付ける）
     int lander = -1;           // 着陸機: 降りる天体に対する道（src/app/bodies.h の LANDERS、表は assets/landers.bin）をたどる
@@ -298,6 +299,21 @@ inline std::vector<BodyDef> BuildSolarSystem() {
          -0.00144957, -0.00148146, 0.000347, 34323.931738, -1.707481, -2.827428},  // ±0.24°
         {"Apophis", 0.92211737, 0.19124956, 3.329630, 203.270869, 330.895168, 204.705034,
          0.00189815, 0.00020158, 0.031544, 40641.353639, -1.398585, -3.281102},  // ±1.1°
+        // NEAR シューメーカー・スターダスト・ディープ・インパクトが訪れた小惑星と彗星（訪れた頃で合わせた値。マチルダは
+        // 1993〜2001 年、エロスは 1994〜2006 年、アンネフランクは 1996〜2008 年、ヴィルト第 2 彗星は 1999〜2009 年、
+        // テンペル第 1 彗星は 2004〜2012 年、ハートレー第 2 彗星は 2007〜2013 年。彗星はその頃の出現の軌道の解から）
+        {"Mathilde", 2.64698626, 0.26641251, 6.708304, 201.987720, 336.081275, 179.862056,
+         0.03669814, 0.01154515, 0.012065, 8365.917796, -3.126120, -0.869083},  // ±0.16°
+        {"Eros", 1.45828550, 0.22288709, 10.829735, 180.763691, 123.044741, 304.420408,
+         -0.00104817, -0.00049923, -0.009784, 20442.184050, 0.653517, -0.498631},  // ±0.07°
+        {"Annefrank", 2.21263185, 0.06379402, 4.246259, 19.748394, 129.474348, 120.735651,
+         0.00038459, -0.00766908, 0.000142, 10937.016798, -4.775480, -0.868894},  // ±0.06°
+        {"Wild 2", 3.44450042, 0.53802764, 3.240954, 327.980506, 177.872922, 136.154884,
+         0.08491159, 0.01700323, -0.032079, 5623.165751, 0.637993, -0.281867},  // ±0.12°
+        {"Tempel 1", 3.12227255, 0.51927456, 10.536678, 248.685071, 247.759212, 68.988367,
+         0.01736584, -0.02468670, -0.130251, 6520.031789, 1.180132, -0.669320},  // ±0.03°
+        {"Hartley 2", 3.46724932, 0.69480876, 13.597695, 157.911963, 41.106389, 219.821941,
+         0.01577110, -0.00036117, 0.184632, 5572.534270, -1.179025, -0.581404},  // ±0.02°
     };
     //                       名前                          半径    扁平率  質量
     //                       自転軸RA  Dec   自転周期[日]
@@ -390,20 +406,52 @@ inline std::vector<BodyDef> BuildSolarSystem() {
                            KIND_ROCKY, {0.56f, 0.52f, 0.46f}, {0.36f, 0.33f, 0.29f}));
     v.push_back(MakePlanet("アポフィス", "Apophis", 0.17, 0.0, 6.1e10, 0, 0, 0, 0, 0, 0, 270.0, 66.56, 30.56 / 24,
                            KIND_ROCKY, {0.60f, 0.56f, 0.50f}, {0.40f, 0.37f, 0.33f}));
+    // NEAR シューメーカーが訪れたマチルダ（番号 54）とエロス（55）、スターダストが通ったアンネフランク（56）と
+    // ヴィルト第 2 彗星（57）、ディープ・インパクトとスターダストが訪れたテンペル第 1 彗星（58）、ディープ・インパクトが
+    // 訪れたハートレー第 2 彗星（59）。半径は同じ体積の球の値。マチルダ・エロス・ヴィルト第 2・テンペル第 1・
+    // ハートレー第 2 は実際の形（assets/shapes.bin）、アンネフランクは形のモデルが無いので球（実際は 6.6 × 5.0 × 3.4 km）。
+    // 自転: エロス・テンペル第 1 は IAU（NAIF pck00011）、ヴィルト第 2 は形のモデルの軸（赤経 112°・赤緯 -17°）。
+    // マチルダ・アンネフランク・ハートレー第 2 の自転軸は分からない（ハートレー第 2 は 1 軸の回転ではない）ので黄道の北極に。
+    // 自転周期は JPL Small-Body Database（ヴィルト第 2 は分からないので 13.5 時間の目安）。質量はマチルダ・エロスが NEAR の
+    // 測定、ほかは大きさと密度の目安
+    v.push_back(MakePlanet("マチルダ", "Mathilde", 26.4, 0.0, 1.03e17, 0, 0, 0, 0, 0, 0, 270.0, 66.56, 417.7 / 24,
+                           KIND_ROCKY, {0.27f, 0.26f, 0.25f}, {0.15f, 0.14f, 0.13f}));
+    v.push_back(MakePlanet("エロス", "Eros", 8.42, 0.0, 6.687e15, 0, 0, 0, 0, 0, 0, 11.35, 17.22, 360.0 / 1639.38864745,
+                           KIND_ROCKY, {0.62f, 0.55f, 0.46f}, {0.40f, 0.35f, 0.29f}));
+    v.push_back(MakePlanet("アンネフランク", "Annefrank", 2.4, 0.0, 1.4e14, 0, 0, 0, 0, 0, 0, 270.0, 66.56, 15.12 / 24,
+                           KIND_ROCKY, {0.60f, 0.55f, 0.48f}, {0.39f, 0.36f, 0.31f}));
+    {
+        // 彗星の核の色はハレー彗星と同じ。コマと尾はチュリュモフ・ゲラシメンコ彗星と同じ大きさ（目安）
+        static const struct { const char* jp; const char* en; double r, m, ra, dec, per; } NUC[] = {
+            {"ヴィルト第 2 彗星", "Wild 2", 1.92, 2.3e13, 112.0, -17.0, 13.5 / 24},
+            {"テンペル第 1 彗星", "Tempel 1", 2.83, 4.5e13, 255.0, 64.5, 360.0 / 212.807},
+            {"ハートレー第 2 彗星", "Hartley 2", 0.58, 2.6e11, 270.0, 66.56, 18.1 / 24},
+        };
+        for (const auto& n : NUC) {
+            BodyDef c = MakePlanet(n.jp, n.en, n.r, 0.0, n.m, 0, 0, 0, 0, 0, 0, n.ra, n.dec, n.per,
+                                   KIND_ROCKY, {0.24f, 0.22f, 0.20f}, {0.12f, 0.11f, 0.10f});
+            c.comet = true;
+            c.cometScale = 0.3f;
+            v.push_back(c);
+        }
+    }
     // ---- 探査機（並びは tools/make_probe_assets.py と同じ） ----
     //   coast: データの後も直進する, end: データの終わりが運用終了（天体への突入・着地）
     //   機体の形: 0 ボイジャー, 1 パイオニア, 2 ガリレオ, 4 カッシーニ, 6 ニュー・ホライズンズ, 7 パーカー,
     //             8 ジュノー, 9 ロゼッタ, 10 はやぶさ2, 11 オシリス・レックス, 12 DART, 13 JWST,
     //             16 ベピコロンボ, 17 JUICE, 18 エウロパ・クリッパー, 19 ルーシー, 20 サイキ, 21 ヘラ,
-    //             99 木星の大気圏突入機, 100 LICIACube（ProbeModel）
-    //   ガリレオの大気圏突入機と LICIACube は、本体から切り離された後の軌跡（src/app/bodies.h の PROBE_RELEASES）
-    static const struct { const char* jp; const char* en; bool coast, end; int model; } PROBES[] = {
+    //             99 木星の大気圏突入機, 100 LICIACube, 102 メッセンジャー, 103 ドーン, 104 NEAR シューメーカー,
+    //             105 スターダスト, 106 ディープ・インパクト, 107 その衝突機（ProbeModel）
+    //   landed: データの終わりで降りた天体の地表に、その後も残る
+    //   ガリレオの大気圏突入機・LICIACube・ディープ・インパクトの衝突機は、本体から切り離された後の軌跡
+    //   （src/app/bodies.h の PROBE_RELEASES）
+    static const struct { const char* jp; const char* en; bool coast, end; int model; bool landed = false; } PROBES[] = {
         {"ボイジャー1号", "Voyager 1", true, false, 0}, {"ボイジャー2号", "Voyager 2", true, false, 0},
         {"パイオニア10号", "Pioneer 10", true, false, 1}, {"パイオニア11号", "Pioneer 11", true, false, 1},
         {"ガリレオ", "Galileo", false, true, 2}, {"カッシーニ", "Cassini", false, true, 4},
         {"ニュー・ホライズンズ", "New Horizons", true, false, 6},
         {"パーカー・ソーラー・プローブ", "Parker Solar Probe", false, false, 7},
-        {"ジュノー", "Juno", false, false, 8}, {"ロゼッタ", "Rosetta", false, true, 9},
+        {"ジュノー", "Juno", false, false, 8}, {"ロゼッタ", "Rosetta", false, true, 9, true},
         {"はやぶさ2", "Hayabusa2", false, false, 10},
         {"オシリス・レックス", "OSIRIS-REx", false, false, 11}, {"DART", "DART", false, true, 12},
         {"ジェイムズ・ウェッブ宇宙望遠鏡", "James Webb Space Telescope", false, false, 13},
@@ -411,6 +459,10 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"エウロパ・クリッパー", "Europa Clipper", false, false, 18}, {"ルーシー", "Lucy", false, false, 19},
         {"サイキ", "Psyche", false, false, 20}, {"ヘラ", "Hera", false, false, 21},
         {"ガリレオの大気圏突入機", "Galileo Probe", false, true, 99}, {"LICIACube", "LICIACube", false, false, 100},
+        {"メッセンジャー", "MESSENGER", false, true, 102}, {"ドーン", "Dawn", false, false, 103},
+        {"NEAR シューメーカー", "NEAR Shoemaker", false, true, 104, true}, {"スターダスト", "Stardust", false, false, 105},
+        {"ディープ・インパクト", "Deep Impact", false, false, 106},
+        {"ディープ・インパクトの衝突機", "Deep Impact Impactor", false, true, 107},
     };
     for (int i = 0; i < (int)(sizeof PROBES / sizeof PROBES[0]); i++) {
         BodyDef d{};
@@ -419,6 +471,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         d.rotPeriod = 1e9;
         d.kind = KIND_PROBE; d.c1 = {0.85f, 0.82f, 0.70f}; d.c2 = d.c1;
         d.probe = i; d.probeCoast = PROBES[i].coast; d.probeModel = PROBES[i].model; d.probeEnd = PROBES[i].end;
+        d.probeLanded = PROBES[i].landed;
         v.push_back(d);
     }
     // ---- 地球を回る人工衛星（探査機の後ろ）。軌道要素は tools/fetch_tle.py で CelesTrak から取得した値。
@@ -572,6 +625,9 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"Mercury", 329.5988}, {"Venus", 160.20}, {"Mars", 176.630}, {"Ceres", 170.650}, {"Vesta", 285.39}, {"Pluto", 302.695},
         {"Jupiter", 43.3},   // 体系 II
         {"Churyumov-Gerasimenko", 95.566},   // 上の 2016 年 9 月 30 日の姿勢から（ここでの日数は世界時）
+        // IAU の値は力学時の日数なので、ここでの世界時の日数に合わせて ΔT（2001 年・2005 年の 約 64 秒）の分を足す
+        // （エロスは速く回るので 1.2°。NEAR が着地した時の地表の位置が 100 m あまり変わる）
+        {"Eros", 326.07 + 1.218}, {"Tempel 1", 69.2 + 0.159},
     };
     for (BodyDef& d : v)
         for (const auto& pm : PRIME)

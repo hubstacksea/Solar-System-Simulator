@@ -1213,6 +1213,7 @@ struct ProbeSeg {
     V3 deltaStart, deltaEnd;  // 同じ時刻のシミュレータの惑星 − 実際の惑星
     std::vector<double> t;    // J2000 からの日数
     std::vector<V3> p, v;     // 描画座標 km, km/日
+    double mu = 0;            // 0 より大きければ、点の間を 2 体の軌道で補う（基準天体の重力定数 km³/日²）
 };
 struct ProbeTrack {
     std::string name;   // 英語名（探査機ではない天体の軌跡を名前で結び付ける）
@@ -1223,11 +1224,13 @@ struct ProbeTrack {
 static std::vector<ProbeTrack> g_probes;
 static const double PROBE_BLEND_DAYS = 20;
 // 本体から切り離された機体: 本体と切り離した機体の軌跡は別々に求めた解で、切り離した時にも離れている（ガリレオと
-// 大気圏突入機は 15 km、DART と LICIACube は 1 km。離れていく速さは秒速 0.3 m と 1.4 m）。始まりで本体の位置に
+// 大気圏突入機は 15 km、DART と LICIACube は 1 km、ディープ・インパクトと衝突機は 0.4 km。離れていく速さは秒速 0.3 m・
+// 1.4 m・0.3 m）。始まりで本体の位置に
 // 合わせ、そのずれを days 日かけて 0 にする
 static const struct { const char* child; const char* parent; double days; } PROBE_RELEASES[] = {
     {"Galileo Probe", "Galileo", 2.0},
     {"LICIACube", "DART", 0.1},
+    {"Deep Impact Impactor", "Deep Impact", 0.1},
 };
 // 名前の軌跡の始まり（切り離した時刻）。無ければ fallback
 static double ProbeTrackStart(const char* name, double fallback) {
@@ -1244,8 +1247,45 @@ static V3 HermiteAt(const std::vector<double>& T, const std::vector<V3>& P, cons
     double h00 = 2 * u * u * u - 3 * u * u + 1, h10 = u * u * u - 2 * u * u + u, h01 = -2 * u * u * u + 3 * u * u, h11 = u * u * u - u * u;
     return P[i - 1] * h00 + Vel[i - 1] * (h * h10) + P[i] * h01 + Vel[i] * (h * h11);
 }
-// 区間内の位置（基準天体から）
-static V3 SegPos(const ProbeSeg& s, double t) { return HermiteAt(s.t, s.p, s.v, t); }
+// 位置 r0・速度 v0 から dt だけ 2 体の軌道で進めた位置（普遍変数。単位は km・日、mu は km³/日²）
+static V3 KeplerProp(V3 r0, V3 v0, double dt, double mu) {
+    double rn = Len(r0), vr = Dot(r0, v0) / rn, alpha = 2 / rn - Dot(v0, v0) / mu, sm = std::sqrt(mu);
+    auto stumpff = [](double z, double* c, double* s) {
+        if (z > 1e-6) {
+            double q = std::sqrt(z);
+            *c = (1 - std::cos(q)) / z;
+            *s = (q - std::sin(q)) / (q * q * q);
+        } else if (z < -1e-6) {
+            double q = std::sqrt(-z);
+            *c = (std::cosh(q) - 1) / -z;
+            *s = (std::sinh(q) - q) / (q * q * q);
+        } else {
+            *c = 0.5 - z / 24 + z * z / 720;
+            *s = 1.0 / 6 - z / 120 + z * z / 5040;
+        }
+    };
+    double chi = sm * std::fabs(alpha) * dt, c, s;
+    for (int it = 0; it < 50; it++) {
+        double z = alpha * chi * chi;
+        stumpff(z, &c, &s);
+        double f = rn * vr / sm * chi * chi * c + (1 - alpha * rn) * chi * chi * chi * s + rn * chi - sm * dt;
+        double fp = rn * vr / sm * chi * (1 - z * s) + (1 - alpha * rn) * chi * chi * c + rn;
+        double d = f / fp;
+        chi -= d;
+        if (std::fabs(d) < 1e-12 * (1 + std::fabs(chi))) break;
+    }
+    stumpff(alpha * chi * chi, &c, &s);
+    return r0 * (1 - chi * chi / rn * c) + v0 * (dt - chi * chi * chi / sm * s);
+}
+// 区間内の位置（基準天体から）。周回機の長い区間（mu > 0）は、両端の点からそれぞれ 2 体の軌道で進めた位置を重み
+// 3s² − 2s³ で混ぜる（両端の位置と速度はそのまま。tools/make_probe_assets.py の kepler_blend と同じ）
+static V3 SegPos(const ProbeSeg& s, double t) {
+    if (s.mu <= 0) return HermiteAt(s.t, s.p, s.v, t);
+    size_t i = std::upper_bound(s.t.begin(), s.t.end(), t) - s.t.begin();
+    i = std::max<size_t>(1, std::min(i, s.t.size() - 1));
+    double t0 = s.t[i - 1], t1 = s.t[i], u = (t - t0) / (t1 - t0), w = u * u * (3 - 2 * u);
+    return KeplerProp(s.p[i - 1], s.v[i - 1], t - t0, s.mu) * (1 - w) + KeplerProp(s.p[i], s.v[i], t - t1, s.mu) * w;
+}
 
 static void LoadProbeTracks() {
     EmbeddedFile f = ProbesBin();
@@ -1271,7 +1311,14 @@ static void LoadProbeTracks() {
             int32_t body;
             double e[6];
             uint32_t n;
-            if (!rd(&body, 4) || !rd(e, sizeof e) || !rd(&n, 4)) return;
+            if (!rd(&body, 4) || !rd(e, sizeof e)) return;
+            if (body & 0x10000) {   // 2 体の軌道で補う区間（重力定数 km³/s² が続く）
+                double mu;
+                if (!rd(&mu, 8)) return;
+                sg.mu = mu * 86400.0 * 86400.0;
+                body &= 0xffff;
+            }
+            if (!rd(&n, 4)) return;
             sg.body = body;
             sg.trueStart = ecl(e);
             sg.trueEnd = ecl(e + 3);
@@ -1795,6 +1842,9 @@ static void OsculatingOrbit(Body& b, double t) {
     }
 }
 
+// 天体の中心から向き dir（ワールド座標）の地表までの距離 km（形のモデルか、楕円体 + 地形の高さ）。spin: 自転角（NaN なら今の値）
+static double SurfaceRadius(const Body& b, V3 dir, double spin = NAN);
+static bool LandedProbePos(const std::vector<Body>& B, const BodyDef& d, double t, V3* pos, bool active);
 static void UpdateBodies(std::vector<Body>& B, double t) {
     for (Body& b : B) {
         const BodyDef& d = b.d;
@@ -1811,6 +1861,7 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
         } else if (d.probe >= 0) {
             // 惑星は先に更新済み（探査機は配列の最後）
             b.pos = ProbePosAt(d, t, [&](int i) { return B[i].pos; }, &b.active);
+            if (LandedProbePos(B, d, t, &b.pos, b.active)) b.active = true;
         } else if (d.lander >= 0) {
             // 降りる天体と土星は先に更新済み（着陸機は配列の最後）
             b.pos = LanderPosAt(B, d.lander, t, [&](int i) { return B[i].pos; }, [&](int i) { return B[i].spin; }, &b.active);
@@ -1860,11 +1911,12 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
 }
 
 // 楕円体表面までの半径（dir は単位ベクトル）
-static double SurfaceRadius(const Body& b, V3 dir) {
+static double SurfaceRadius(const Body& b, V3 dir, double spin) {
+    if (std::isnan(spin)) spin = b.spin;
     if (b.shape >= 0) {
         // 実際の形: 本体の座標系での向きから、外側の表面までの半径の表を補間する
         const Shape& sh = g_shapes[b.shape];
-        double cs = std::cos(b.spin), sn = std::sin(b.spin);
+        double cs = std::cos(spin), sn = std::sin(spin);
         V3 X = b.ex * cs - b.ez * sn, Z = b.ex * sn + b.ez * cs;
         double x = Dot(dir, X), y = -Dot(dir, Z), z = Dot(dir, b.pole);
         double fl = (std::asin(std::max(-1.0, std::min(1.0, z))) / PI + 0.5) * (sh.nlat - 1);
@@ -1878,7 +1930,7 @@ static double SurfaceRadius(const Body& b, V3 dir) {
     double y = Dot(dir, b.pole);
     double r = 1.0 / std::sqrt((1 - y * y) / (a * a) + y * y / (c * c));
     if (b.terrain >= 0) {   // 地表の高さ（自転込みの本体の座標系で地図を引く）
-        double cs = std::cos(b.spin), sn = std::sin(b.spin);
+        double cs = std::cos(spin), sn = std::sin(spin);
         V3 X = b.ex * cs - b.ez * sn, Z = b.ex * sn + b.ez * cs;
         r += TerrainKm(b, V3(Dot(dir, X), y, Dot(dir, Z)));
     }
@@ -1903,7 +1955,9 @@ static V3 PosAt(const std::vector<Body>& B, int i, double t) {
     }
     if (d.probe >= 0) {
         bool act;
-        return ProbePosAt(d, t, [&](int k) { return PosAt(B, k, t); }, &act);
+        V3 p = ProbePosAt(d, t, [&](int k) { return PosAt(B, k, t); }, &act);
+        LandedProbePos(B, d, t, &p, act);
+        return p;
     }
     if (d.lander >= 0) {
         bool act;
@@ -1937,6 +1991,43 @@ static double SpinAt(const std::vector<Body>& B, int i, double t) {
     double rp = d.rotPeriod == 0 ? d.moonPeriod : d.rotPeriod;
     if (!std::isnan(d.w0)) return std::fmod(b.primeOffset + d.w0 * DEG + 2 * PI * t / rp, 2 * PI);
     return std::fmod(d.spin0 * DEG + 2 * PI * t / rp, 2 * PI);
+}
+
+// 小天体に降りた探査機（ロゼッタ・NEAR シューメーカー）: 軌跡（JPL Horizons）と形のモデルは別々の解なので、降りる所で
+// 地表と 50〜150 m ずれる。最後の区間では地表から 2 m より下へ行かないようにし、データの終わりの後は、最後の点の天体固定の
+// 向きのまま、終わりの時の降りる速さで地表から 2 m の所まで降りて、天体と一緒に回る（実際に今も地表にある）。
+// active: 軌跡のデータの範囲内か。位置を決めたら true
+static bool LandedProbePos(const std::vector<Body>& B, const BodyDef& d, double t, V3* pos, bool active) {
+    if (!d.probeLanded || d.probe < 0 || d.probe >= (int)g_probes.size() || g_probes[d.probe].segs.empty()) return false;
+    const ProbeSeg& s = g_probes[d.probe].segs.back();
+    if (s.body <= 0 || s.body >= (int)B.size() || t < s.t.front() || (!active && t <= s.t.back())) return false;
+    const Body& b = B[s.body];
+    double spin = SpinAt(B, s.body, t);
+    V3 c = PosAt(B, s.body, t);
+    if (active) {
+        V3 rel = *pos - c;
+        double r = Len(rel);
+        if (r <= 0) return false;
+        V3 dir = rel * (1.0 / r);
+        double rs = SurfaceRadius(b, dir, spin) + 0.002;
+        if (r < rs) *pos = c + dir * rs;
+        return true;
+    }
+    auto axes = [&](double sp, V3* X, V3* Z) {
+        double cs = std::cos(sp), sn = std::sin(sp);
+        *X = b.ex * cs - b.ez * sn;
+        *Z = b.ex * sn + b.ez * cs;
+    };
+    double tEnd = s.t.back();
+    V3 X, Z, r = s.p.back();
+    axes(SpinAt(B, s.body, tEnd), &X, &Z);
+    double x = Dot(r, X), y = Dot(r, Z), z = Dot(r, b.pole);
+    axes(spin, &X, &Z);
+    V3 dir = Norm(X * x + Z * y + b.pole * z);
+    double rEnd = Len(r), vDown = -Dot(s.v.back(), r * (1.0 / rEnd));   // km/日
+    double rs = SurfaceRadius(b, dir, spin) + 0.002;
+    *pos = c + dir * std::max(rs, vDown > 0 ? rEnd - vDown * (t - tEnd) : rs);
+    return true;
 }
 
 // 地上の点（天体固定座標 f）から見たターゲットの高度・方位 rad（方位は北から東回り）

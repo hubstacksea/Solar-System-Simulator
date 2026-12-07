@@ -278,7 +278,10 @@ enum ProbeModel {
     PM_BEPICOLOMBO_MCS,
     // ガリレオから切り離した木星の大気圏突入機（-Z が前面シールド）、DART から切り離した小型衛星 LICIACube、
     // LICIACube を積んだままの DART
-    PM_JUPITER_PROBE, PM_LICIACUBE, PM_DART_LICIA, PM_COUNT
+    PM_JUPITER_PROBE, PM_LICIACUBE, PM_DART_LICIA,
+    // メッセンジャー・ドーン・NEAR シューメーカー・スターダスト・ディープ・インパクト（本体）・その衝突機（102〜107 は天体の定義で
+    // 使う番号）と、衝突機を付けたままのディープ・インパクト（2005 年 7 月 3 日に切り離すまで）
+    PM_MESSENGER, PM_DAWN, PM_NEAR, PM_STARDUST, PM_DEEP_IMPACT, PM_DI_IMPACTOR, PM_DEEP_IMPACT_DOCKED, PM_COUNT
 };
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -865,6 +868,96 @@ inline Mesh GenProbeMesh(int model) {
         }
         if (model == PM_DART_LICIA)   // LICIACube を入れた放出機構（2022 年 9 月 11 日に切り離し。取り付けの位置は目安）
             mb.Box({0, -0.75f, 0.25f}, {0.14f, 0.1f, 0.2f}, white, SM_PAINT);
+        break;
+    }
+    case PM_MESSENGER: {
+        // メッセンジャー: 1.42 × 1.27 × 1.85 m の本体、太陽の側に 2.5 × 2 m の日よけ（白いセラミックの布）、両側に回る
+        // 太陽電池パネル（1.5 × 1.65 m。3 分の 2 は熱を返す鏡）、日よけと反対の側に長さ 3.6 m の磁力計のブーム、
+        // 前後の面に平らなアンテナ、底に主エンジン（NASA / APL の値）
+        mb.Box({0, 0, 0}, {0.71f, 0.64f, 0.93f}, gold, SM_METAL);
+        mb.Box({0, 0.95f, 0}, {1.25f, 0.04f, 1.0f}, white, SM_PAINT);   // 日よけ
+        mb.Box({0, 0, -0.95f}, {0.32f, 0.25f, 0.02f}, white, SM_PAINT);   // 平らなアンテナ
+        for (int i = 0; i < 2; i++) {
+            float sx = i ? 1.0f : -1.0f;
+            mb.Tube({sx * 0.71f, 0, 0}, {sx * 1.4f, 0, 0}, 0.04f, 6, metal, SM_METAL);
+            mb.Box({sx * 2.15f, 0, 0}, {0.75f, 0.02f, 0.83f}, panel, SM_GLASS);
+        }
+        mb.Tube({0, -0.64f, 0.5f}, {0, -4.2f, 0.5f}, 0.025f, 6, metal, SM_METAL);   // 磁力計のブーム
+        mb.Tube({0, 0, 0.93f}, {0, 0, 1.15f}, 0.14f, 10, dark, SM_METAL);
+        break;
+    }
+    case PM_DAWN: {
+        // ドーン: 1.64 × 1.27 × 1.77 m の本体、両側に 5 枚ずつの太陽電池パネル（端から端まで 19.7 m）、直径 1.52 m の
+        // 高利得アンテナ、底に 3 基のイオンエンジン（NASA / JPL の値）
+        mb.Box({0, 0, 0}, {0.82f, 0.64f, 0.88f}, gold, SM_METAL);
+        mb.Tube({0, 0, -0.88f}, {0, 0, -1.1f}, 0.06f, 8, metal, SM_METAL);
+        mb.Dish({0, 0, -1.35f}, {0, 0, -1}, 0.76f, 0.22f, white, SM_PAINT);
+        for (int i = 0; i < 2; i++) {
+            float sx = i ? 1.0f : -1.0f;
+            mb.Tube({sx * 0.82f, 0, 0}, {sx * 1.3f, 0, 0}, 0.05f, 6, metal, SM_METAL);
+            for (int k = 0; k < 5; k++) mb.Box({sx * (2.13f + k * 1.66f), 0, 0}, {0.82f, 0.02f, 1.15f}, panel, SM_GLASS);
+        }
+        for (int k = -1; k <= 1; k++) mb.Tube({k * 0.45f, 0, 0.88f}, {k * 0.45f, 0, 1.08f}, 0.16f, 12, dark, SM_METAL);
+        break;
+    }
+    case PM_NEAR: {
+        // NEAR シューメーカー: 幅 1.7 m の八角柱の本体、上面に直径 1.5 m の高利得アンテナと、そのまわりに風車のように並ぶ
+        // 4 枚の太陽電池パネル（1.83 × 1.22 m。アンテナと同じ向きに固定）、下面にカメラなどの観測機器（NASA / APL の値）
+        mb.Revolve(0, 0, {{-0.85f, 0.0f}, {-0.85f, 0.92f}, {0.85f, 0.92f}, {0.85f, 0.0f}}, 8, gold, SM_METAL);
+        mb.Tube({0, 0, -0.85f}, {0, 0, -1.05f}, 0.08f, 8, metal, SM_METAL);
+        mb.Dish({0, 0, -1.3f}, {0, 0, -1}, 0.75f, 0.25f, white, SM_PAINT);
+        for (int i = 0; i < 4; i++) {
+            float sx = i == 0 ? 1.0f : i == 1 ? -1.0f : 0.0f, sy = i == 2 ? 1.0f : i == 3 ? -1.0f : 0.0f;
+            Vector3 h = sx != 0 ? Vector3{0.915f, 0.61f, 0.02f} : Vector3{0.61f, 0.915f, 0.02f};
+            mb.Box({sx * 1.8f, sy * 1.8f, -0.85f}, h, panel, SM_GLASS);
+        }
+        mb.Tube({0.3f, 0, 0.85f}, {0.3f, 0, 1.15f}, 0.12f, 10, dark, SM_METAL);   // カメラ (MSI) など
+        mb.Tube({-0.35f, 0.2f, 0.85f}, {-0.35f, 0.2f, 1.05f}, 0.1f, 8, dark, SM_METAL);
+        break;
+    }
+    case PM_STARDUST: {
+        // スターダスト: 1.7 × 0.66 × 0.66 m の本体、両側に太陽電池パネル（端から端まで 4.8 m）、彗星の塵から守る前面の
+        // ホイップル・シールド、後ろの端に直径 0.81 m の試料回収カプセル、エアロゲルの塵の採集器、直径 0.6 m の
+        // 高利得アンテナ（NASA / JPL の値。形の細部は目安）
+        mb.Box({0, 0, 0}, {0.33f, 0.33f, 0.85f}, gold, SM_METAL);
+        mb.Box({0, -0.6f, -0.2f}, {0.55f, 0.02f, 0.65f}, metal, SM_METAL);   // ホイップル・シールド
+        for (int k = -1; k <= 1; k += 2) mb.Box({k * 1.45f, -0.45f, -0.2f}, {0.12f, 0.02f, 0.5f}, metal, SM_METAL);
+        for (int i = 0; i < 2; i++) {
+            float sx = i ? 1.0f : -1.0f;
+            mb.Tube({sx * 0.33f, 0, 0}, {sx * 0.55f, 0, 0}, 0.04f, 6, metal, SM_METAL);
+            mb.Box({sx * 1.55f, 0, 0}, {1.0f, 0.02f, 0.5f}, panel, SM_GLASS);
+        }
+        mb.Revolve(0, 0, {{0.85f, 0.405f}, {1.12f, 0.3f}, {1.25f, 0.12f}, {1.27f, 0.0f}}, 20, {200, 190, 170, 255}, SM_METAL);
+        mb.Disc({0, 0, 0.85f}, {0, 0, -1}, 0.405f, 20, {120, 84, 50, 255}, SM_METAL);
+        mb.Tube({0, -0.25f, 1.0f}, {0, -0.25f, 1.6f}, 0.03f, 6, metal, SM_METAL);   // 採集器の腕
+        mb.Box({0, -0.25f, 1.85f}, {0.2f, 0.015f, 0.28f}, {210, 214, 222, 255}, SM_METAL);   // エアロゲルの格子
+        mb.Dish({0, 0.33f, -0.95f}, {0, 0, -1}, 0.3f, 0.1f, white, SM_PAINT);
+        break;
+    }
+    case PM_DEEP_IMPACT:
+    case PM_DEEP_IMPACT_DOCKED: {
+        // ディープ・インパクト（本体）: 3.3 × 1.7 × 2.3 m（衝突機込み）。片側に太陽電池パネル、塵から守る板、直径 1 m の
+        // 高利得アンテナ、口径 30 cm の高解像度の望遠鏡 (HRI) と中解像度のカメラ (MRI)。衝突機は本体の下に付けて運んだ
+        // （NASA / JPL / Ball の値。形の細部は目安）
+        mb.Box({0, 0, 0}, {0.8f, 0.55f, 1.0f}, gold, SM_METAL);
+        mb.Tube({0.8f, 0, 0}, {1.0f, 0, 0}, 0.05f, 6, metal, SM_METAL);
+        mb.Box({2.1f, 0, 0}, {1.1f, 0.02f, 0.9f}, panel, SM_GLASS);
+        mb.Box({-0.9f, 0, 0}, {0.03f, 0.7f, 1.05f}, metal, SM_METAL);   // 塵から守る板
+        mb.Tube({0, 0, -1.0f}, {0, 0, -1.25f}, 0.06f, 8, metal, SM_METAL);
+        mb.Dish({0, 0, -1.45f}, {0, 0, -1}, 0.5f, 0.15f, white, SM_PAINT);
+        mb.Tube({0.35f, -0.75f, -0.8f}, {0.35f, -0.75f, 0.9f}, 0.22f, 16, white, SM_PAINT);   // HRI
+        mb.Tube({-0.3f, -0.68f, -0.4f}, {-0.3f, -0.68f, 0.6f}, 0.1f, 10, white, SM_PAINT);    // MRI
+        if (model == PM_DEEP_IMPACT_DOCKED) {
+            mb.Revolve(0, 0.95f, {{-0.5f, 0.0f}, {-0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.0f}}, 6, {176, 112, 64, 255}, SM_METAL);
+        }
+        break;
+    }
+    case PM_DI_IMPACTOR: {
+        // ディープ・インパクトの衝突機: 直径 約 1 m・高さ 約 1 m、重さ 372 kg（そのうち 113 kg が前の銅の板）。
+        // 前（-Z）に狙いを定めるカメラ (ITS)
+        mb.Revolve(0, 0, {{-0.5f, 0.0f}, {-0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.0f}}, 6, {176, 112, 64, 255}, SM_METAL);
+        mb.Tube({0, 0, -0.5f}, {0, 0, -0.72f}, 0.09f, 10, dark, SM_METAL);
+        mb.Disc({0, 0, -0.721f}, {0, 0, -1}, 0.09f, 10, black, SM_METAL);
         break;
     }
     case PM_JWST: {

@@ -1804,7 +1804,9 @@ static void RefreshDeferredAssets(App& app) {
             g_font = f;
         }
     }
+    bool surface = false;   // 地表の形が変わった
     if (g_shapes.empty() && ShapesBin().data) {
+        surface = true;
         LoadShapes();
         for (Body& b : app.B)
             for (size_t k = 0; k < g_shapes.size(); k++)
@@ -1820,7 +1822,11 @@ static void RefreshDeferredAssets(App& app) {
         }
     }
     if (app.belt.a.empty() && AsteroidsBin().data) app.belt = LoadAsteroids();
-    if (app.maps.empty() && MapsBin().data) LoadBodyMaps(app);
+    if (app.maps.empty() && MapsBin().data) {
+        LoadBodyMaps(app);
+        surface = true;
+    }
+    if (surface) RefreshVoyageSurface(app);
     if (!app.earthMonths.id && EarthMonthsJpg().data) app.earthMonths = LoadEmbeddedTexture(EarthMonthsJpg(), ".jpg");
     if (!app.earthClouds.id && EarthCloudsJpg().data) app.earthClouds = LoadEmbeddedTexture(EarthCloudsJpg(), ".jpg");
     if (!g_detail[0].file && app.earthTex) LoadDetail(app, 0, EarthDetailBin());

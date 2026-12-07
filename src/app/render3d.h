@@ -279,10 +279,13 @@ static void DrawCometTails(const App& app) {
             sheet(dust, k, 4e4, len * 0.12, Vector3{1.0f, 0.88f, 0.68f}, 0.45);
         }
 
-        // コマ: 核を中心に、カメラを向く円（中心が明るい）。内側に入ったら薄くする
+        // コマ: 核を中心に、カメラを向く円（中心が明るい）。円の半径の 2 倍より近づいたら、距離の比の 2 乗で薄くする
+        // （円は遠くから見るための形で、近くでは画面いっぱいに広がって空全体が灰色にかすむ。核のそばを通った探査機の
+        // 写真では、核のまわりの空は黒い）
         double comaR = 3e5 * k * act * std::min(2.0, 1.0 / r);
         double dist = Len(rel0);
-        double inside = std::min(1.0, dist / comaR);
+        double inside = std::min(1.0, dist / (2 * comaR));
+        inside *= inside;
         V3 ax = Norm(Cross(c.fwd, c.up)), ay = c.up;
         if (Len(rel0) > 1e-9) {
             V3 vdir = Norm(rel0);
@@ -2467,9 +2470,10 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
 }
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない
-// 1995-07-13 05:30 UTC: ガリレオが大気圏突入機を切り離す、2022-09-11 23:14 UTC: DART が LICIACube を切り離す（どちらも
-// 切り離した機体の軌跡の始まりで形を替える。軌跡が無ければこの時刻）
-static const double GALILEO_PROBE_RELEASE = -1633.27, DART_LICIACUBE_RELEASE = 8289.468;
+// 1995-07-13 05:30 UTC: ガリレオが大気圏突入機を切り離す、2022-09-11 23:14 UTC: DART が LICIACube を切り離す、
+// 2005-07-03 06:00 UTC: ディープ・インパクトが衝突機を切り離す（いずれも切り離した機体の軌跡の始まりで形を替える。軌跡が
+// 無ければこの時刻）
+static const double GALILEO_PROBE_RELEASE = -1633.27, DART_LICIACUBE_RELEASE = 8289.468, DEEP_IMPACT_RELEASE = 2009.75;
 // 2026-09-03 12:29 UTC: ベピコロンボが MTM を切り離す（ESA が地上で切り離しを捉えた 12:41 UTC から、電波が届く 11.5 分を引いた）
 static const double BEPICOLOMBO_MTM_SEPARATION = 9742.020;
 // 着陸機の形（基準からの秒 s）。スカイクレーンの着陸機は背面カバーを切り離した後、降下段をローバーの上に別に描く（*dsUp: 吊り下げで
@@ -2625,9 +2629,15 @@ static void DrawProbes(App& app) {
         }
         if (pm == PM_GALILEO && app.tDays < ProbeTrackStart("Galileo Probe", GALILEO_PROBE_RELEASE)) pm = PM_GALILEO_PROBE;
         if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
-        if (pm == PM_JUPITER_PROBE) {   // 大気圏突入機: 前面シールドを木星に対して進む向きへ
+        if (pm == PM_DEEP_IMPACT && app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) pm = PM_DEEP_IMPACT_DOCKED;
+        if (pm == PM_JUPITER_PROBE || pm == PM_DI_IMPACTOR) {
+            // 大気圏突入機: 前面シールドを木星に対して進む向きへ。ディープ・インパクトの衝突機: 前のカメラを彗星に対して進む向きへ
             const double h = 1.0 / 86400;
-            int jup = B_JUPITER;
+            static int tempel = -1;
+            if (tempel < 0)
+                for (size_t k = 0; k < app.B.size(); k++)
+                    if (std::strcmp(app.B[k].d.en, "Tempel 1") == 0) tempel = (int)k;
+            int jup = pm == PM_DI_IMPACTOR && tempel >= 0 ? tempel : B_JUPITER;
             V3 v = (PosAt(app.B, (int)i, app.tDays + h) - PosAt(app.B, jup, app.tDays + h)) -
                    (PosAt(app.B, (int)i, app.tDays - h) - PosAt(app.B, jup, app.tDays - h));
             if (Len(v) > 0) aim = v;

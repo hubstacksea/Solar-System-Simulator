@@ -14,6 +14,11 @@
     フォボス: Gaskell のモデル、ドナルドジョハンソン: Lucy の DLR チーム。いずれも NASA の惑星データ）
   - ダイモス: Thomas の形状モデル（Viking Orbiter の撮影から。PDS Small Bodies Node の ast-sat.thomas.shape-models）。
     配布元が自動の取得を受け付けないので、ブラウザで取得して作業ディレクトリに置く
+  - エロス: Gaskell の NEAR MSI の形状モデル（NASA NAIF の SPICE 形状データ）。マチルダ: Thomas の形状モデル（NEAR の撮影から。上の
+    Thomas の集まり）
+  - テンペル第 1 彗星・ハートレー第 2 彗星: Thomas et al. (2013) の形状モデル（Deep Impact・Stardust の撮影から）、ヴィルト第 2 彗星:
+    Kirk / Duxbury の形状モデル（Stardust の撮影から。撮れなかった側は楕円体で補ったもの）。NASA PDS Small Bodies Node の
+    dif-c-hriv_its_mri-5-tempel1-shape-v2.0, dif-c-hriv_mri-5-hartley2-shape-v1.0, sdu-c-navcam-5-wild2-shape-model-v2.1
   - ガスプラ・イダ・ハレー彗星: Stooke の形状モデル（Galileo、ハレー彗星は Giotto・Vega の撮影から。PDS Small Bodies Node の small_bodies.stooke.shape-models、
     パブリックドメイン）。配布元が自動の取得を受け付けないので、ブラウザで取得して作業ディレクトリに置く
 頂点が 65,536 個を超えるもの（フォボス）は格子でまとめて間引く。座標を 16 ビットに丸め、外側の表面までの半径の表を加える。
@@ -39,6 +44,7 @@ import numpy as np
 
 UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
 NAIF = "https://naif.jpl.nasa.gov/pub/naif/"
+PDS = "https://pdssbn.astro.umd.edu/holdings/"
 SHAPES = [
     ("Ryugu", "https://data.darts.isas.jaxa.jp/pub/hayabusa2/paper/Watanabe_2019/SHAPE_SFM_49k_v20180804.obj"),
     ("Churyumov-Gerasimenko", "https://pdssbn.astro.umd.edu/holdings/ro-c-multi-5-67p-shape-v2.0/data/triplate/"
@@ -60,6 +66,14 @@ SHAPES = [
     # ダイモス: Thomas の形状モデル（Viking Orbiter の撮影から。PDS Small Bodies Node の ast-sat.thomas.shape-models、
     # NASA の惑星データ）。Stooke と同じく、ブラウザで THOMAS_ZIP を作業ディレクトリに置いておく
     ("Deimos", "thomas:m2deimos.tab"),
+    # NEAR シューメーカーが訪れたマチルダ（Thomas）とエロス（NEAR の DSK）
+    ("Mathilde", "thomas:253mathilde.tab"),
+    ("Eros", NAIF + "generic_kernels/dsk/asteroids/eros/near-a-msi-5-erosshape-v1_0_64q.bds"),
+    # 彗星の核: PDS の板のモデル（頂点は緯度・経度・中心からの距離、板は頂点の 0 からの番号）。ハートレー第 2 彗星のモデルの
+    # 北は長軸の向き（ハレー彗星と同じく、長軸を赤道面に寝かせる）
+    ("Wild 2", PDS + "sdu-c-navcam-5-wild2-shape-model-v2.1/data/wild2_plan_full.tab"),
+    ("Tempel 1", PDS + "dif-c-hriv_its_mri-5-tempel1-shape-v2.0/data/tempel1_2012_plan.tab"),
+    ("Hartley 2", PDS + "dif-c-hriv_mri-5-hartley2-shape-v1.0/data/hartley2_2012_plan.tab"),
 ]
 MAX_VERTS = 60000
 NLON, NLAT = 96, 49
@@ -136,6 +150,21 @@ def read_stooke(work, name, thomas=False):
     return np.array(verts, dtype=float), np.array(faces, dtype=np.int64)
 
 
+def read_pds_plates(path):
+    """PDS の板のモデル: 1 行目に頂点と板の数、続いて頂点（緯度・経度（東が正）・中心からの距離、印）と板（頂点の 0 からの番号）。
+    距離はヴィルト第 2 彗星だけ m、ほかは km"""
+    with open(path, encoding="ascii") as f:
+        rows = [line.split() for line in f if line.strip()]
+    nv, nf = int(rows[0][0]), int(rows[0][1])
+    vr = np.array([[float(x) for x in r[:3]] for r in rows[1:1 + nv]])
+    f = np.array([[int(x) for x in r[:3]] for r in rows[1 + nv:1 + nv + nf]], dtype=np.int64)
+    lat, lon, rad = np.radians(vr[:, 0]), np.radians(vr[:, 1]), vr[:, 2]
+    if "wild2" in os.path.basename(path):
+        rad = rad / 1000.0
+    v = np.stack([rad * np.cos(lat) * np.cos(lon), rad * np.cos(lat) * np.sin(lon), rad * np.sin(lat)], axis=1)
+    return v, f
+
+
 def read_dsk(path):
     import spiceypy as sp
     h = sp.dasopr(path)
@@ -203,7 +232,9 @@ def main():
                 v = v[:, [2, 0, 1]]   # 長軸（モデルの +Z）を +X に（並べ替えは巡回なので右手系のまま）
         else:
             path = fetch(work, url)
-            v, f = read_dsk(path) if path.endswith(".bds") else read_obj(path)
+            v, f = read_dsk(path) if path.endswith(".bds") else read_pds_plates(path) if path.endswith(".tab") else read_obj(path)
+            if name == "Hartley 2":
+                v = v[:, [2, 0, 1]]   # 長軸を +X に
         v, f = decimate(v, f, MAX_VERTS)
         # 三角形の向きをそろえる（法線が中心から外を向くものが多数派になるように）
         a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]

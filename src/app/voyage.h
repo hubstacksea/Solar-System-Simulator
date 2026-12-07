@@ -25,6 +25,7 @@ struct VoyageGoal {
     const char* textJp;
     const char* textEn;
 };
+// （NEAR シューメーカーとドーンの時刻は、イベント一覧の到着と同じ events.h の PROBE_ARRIVALS の軌道投入の時刻）
 static const VoyageGoal VOYAGE_GOALS[] = {
     {"Parker Solar Probe", "202412241153", "Sun", true, "太陽", "the Sun", "太陽に最も近づいた", "Closest approach to the Sun",
      "7 回の金星スイングバイで軌道を縮め、太陽の表面から 約 610 万 km まで近づいた。\n人工物で最も太陽に近く、最も速い", 
@@ -41,6 +42,19 @@ static const VoyageGoal VOYAGE_GOALS[] = {
     {"JUICE", nullptr, "Jupiter", true, "木星", "Jupiter", "木星に到着する直前", "Just before reaching Jupiter",
      "2031 年 7 月に木星を回る軌道に入る予定。軌跡のデータはその手前までなので、ここで旅を終える",
      "It is due to enter orbit around Jupiter in July 2031. The trajectory data ends just before that, so the voyage ends here"},
+    {"NEAR Shoemaker", "200002141533", "Eros", true, "エロス", "Eros", "エロスを回る軌道に入る", "Entering orbit around Eros",
+     "2000 年 2 月 14 日、小惑星を回る初めての探査機になった。1 年かけて、長さ 34 km の\nピーナツのような形の小惑星の形・重力・成分を調べた",
+     "On 14 February 2000 it became the first spacecraft to orbit an asteroid. Over a year it mapped the shape,\ngravity and composition of this 34 km peanut-shaped asteroid"},
+    {"Stardust", "", "Wild 2", true, "ヴィルト第 2 彗星", "Comet Wild 2", "ヴィルト第 2 彗星の核のそばを通過", "Flyby of Comet Wild 2",
+     "2004 年 1 月 2 日、核から 237 km を秒速 6.1 km で通り、エアロゲルで彗星の塵を集めた（JPL Horizons の彗星の\n軌道では 約 280 km）。直径 約 4 km の核には底の平らなくぼ地が並び、あちこちからガスと塵が噴き出していた",
+     "On 2 January 2004 it passed 237 km from the nucleus at 6.1 km/s, catching comet dust in aerogel (about 280 km with\nJPL Horizons' orbit of the comet). The 4 km nucleus was covered in flat-floored hollows, with jets of gas and dust"},
+    {"Deep Impact", "", "Tempel 1", true, "テンペル第 1 彗星", "Comet Tempel 1", "テンペル第 1 彗星の核のそばを通過",
+     "Flyby of Comet Tempel 1",
+     "衝突の 14 分後、核から 約 500 km を通り、衝突で噴き上がった塵の雲を撮った。塵が濃すぎてクレーターは\n見えなかった（2011 年にスターダストが、直径 約 150 m のクレーターを撮った）",
+     "14 minutes after the impact it passed about 500 km from the nucleus, imaging the cloud of debris. The dust was too thick\nto see the crater (in 2011 Stardust photographed it: about 150 m across)"},
+    {"Dawn", "201107160447", "Vesta", true, "ベスタ", "Vesta", "ベスタを回る軌道に入る", "Captured into orbit around Vesta",
+     "2011 年 7 月 16 日、ベスタの重力にとらえられて回り始めた。小惑星帯で 2 番目に重い天体で、\n南極には直径 約 500 km の巨大な衝突盆地レアシルビアがある",
+     "On 16 July 2011 Vesta's gravity captured it into orbit. Vesta is the second most massive body in the asteroid belt,\nwith the giant Rheasilvia impact basin, about 500 km across, at its south pole"},
 };
 static const VoyageGoal* FindVoyageGoal(const BodyDef& d) {
     for (const VoyageGoal& g : VOYAGE_GOALS)
@@ -111,6 +125,42 @@ static const VoyageLeg VOYAGE_LEGS[] = {
      "2016 年 9 月 30 日、マアト地域の「サイス」に秒速 約 90 cm で着地し、12 年の運用を終えた。\n2014 年 11 月に着陸機フィラエが降りたのも同じ核",
      "On 30 September 2016 it touched down at Sais in the Ma'at region at about 90 cm/s, ending 12 years of operations.\nIts lander Philae had come down on the same nucleus in November 2014",
      ""},
+    {"NEAR Shoemaker", "200102121500", "Eros", "NEAR シューメーカー（エロスへの着地）", "NEAR Shoemaker (landing on Eros)",
+     "エロスへの降下を始める", "Starting the descent to Eros",
+     "1 年の観測を終え、着陸のために作られていない機体で、エロスに降りてみることにした。\n高度 約 35 km から 4 時間あまりで 5 回エンジンを噴いて降り、最後まで間近の写真を送った",
+     "After a year of mapping, the team tried setting down on Eros a spacecraft never designed to land.\nFrom about 35 km up it fired its engine five times over four hours, sending close-up images to the end",
+     "エロスに着地", "Touchdown on Eros",
+     "2001 年 2 月 12 日 19:44 UTC、秒速 1.5〜1.8 m で着地した。小惑星への初めての着地で、その後 2 週間あまり\n地表からガンマ線で成分を測り続けた。機体は今もエロスの地表にある（このシミュレータでは軌跡と形のモデルの\nずれで、1 分ほど早く地表に着く）",
+     "At 19:44 UTC on 12 February 2001 it touched down at 1.5 to 1.8 m/s, the first landing on an asteroid. For two more weeks\nit measured the surface composition with its gamma-ray spectrometer. It is still there today (here it reaches the surface\nabout a minute early, from the mismatch between the trajectory and the shape model)",
+     ""},
+    {"Stardust", "20060115", "Tempel 1", "スターダスト NExT（延長ミッション）", "Stardust-NExT (extended mission)",
+     "カプセルを届けて延長ミッションへ", "Capsule delivered; on to the extended mission",
+     "ヴィルト第 2 彗星の塵と星間の塵を入れたカプセルを分離してユタ州に届け、本体は地球をかすめて次の旅へ。\nカプセルは秒速 12.9 km で大気に入った。地球に戻った人工物で最も速い",
+     "It released the capsule with dust from Wild 2 and from interstellar space, which landed in Utah, and swung past Earth\non to its next voyage. The capsule hit the atmosphere at 12.9 km/s, the fastest return of any human-made object",
+     "テンペル第 1 彗星の核のそばを通過", "Flyby of Comet Tempel 1",
+     "2011 年 2 月 15 日、核から 181 km を通った（JPL Horizons の彗星の軌道では 約 200 km）。2005 年に\nディープ・インパクトの衝突機がつくった直径 約 150 m のクレーターを撮った。同じ彗星を 2 回訪れた初めての例",
+     "On 15 February 2011 it passed 181 km from the nucleus (about 200 km with JPL Horizons' orbit of the comet), photographing\nthe crater about 150 m across left by Deep Impact's impactor in 2005: the first return visit to a comet"},
+    {"Deep Impact", "20071231", "Hartley 2", "EPOXI（延長ミッション）", "EPOXI (extended mission)",
+     "地球スイングバイで延長ミッションへ", "On to the extended mission with an Earth flyby",
+     "衝突機を見送った本体は、延長ミッション EPOXI として 3 回の地球スイングバイで向きを変え、\nハートレー第 2 彗星へ向かう。途中では望遠鏡で、恒星の前を横切る系外惑星も観測した",
+     "Its impactor spent, the flyby craft became EPOXI and used three Earth flybys to head for Comet Hartley 2.\nOn the way its telescope also watched exoplanets crossing in front of their stars",
+     "ハートレー第 2 彗星の核のそばを通過", "Flyby of Comet Hartley 2",
+     "2010 年 11 月 4 日、核から 694 km を通った。長さ 2.2 km のピーナツのような形の核から、\n二酸化炭素のガスが氷のかけらを吹き飛ばしていた",
+     "On 4 November 2010 it passed 694 km from the nucleus. From the 2.2 km peanut-shaped nucleus,\njets of carbon dioxide were blasting out chunks of ice"},
+    {"Dawn", "201209050626", "Ceres", "ドーン（ケレスへ）", "Dawn (on to Ceres)", "ベスタを離れてケレスへ", "Leaving Vesta for Ceres",
+     "1 年あまり回ったベスタを、イオンエンジンでゆっくり離れた。2 つの天体を回る初めての探査機になるため、\n小惑星帯で一番大きい準惑星ケレスへ 2 年半かけて向かう",
+     "After more than a year at Vesta it spiralled slowly away on its ion engines, bound for the dwarf planet Ceres,\nthe largest body in the asteroid belt, to become the first spacecraft to orbit two worlds",
+     "ケレスを回る軌道に入る", "Captured into orbit around Ceres",
+     "2015 年 3 月 6 日、ケレスから 約 6 万 km の所で重力にとらえられ、準惑星を回る初めての探査機になった。\nオッカトル・クレーターの明るい点は、地下の塩水から残った炭酸ナトリウムだと分かった",
+     "On 6 March 2015, about 60,000 km out, Ceres's gravity captured it: the first spacecraft to orbit a dwarf planet.\nThe bright spots in Occator crater turned out to be sodium carbonate left behind by briny water from below"},
+    {"MESSENGER", "201504300000", "Mercury", "メッセンジャー（運用の終わり）", "MESSENGER (end of mission)",
+     "最後の周回", "The final orbits",
+     "燃料が尽き、太陽の重力に引かれて軌道の一番低い所がだんだん下がってきた。最後の数週間は、燃料タンクを\n押すためのヘリウムガスを噴いて高度を保ち、地表すれすれから観測を続けた",
+     "With its propellant gone, the Sun's pull kept lowering the low point of its orbit. In the last weeks it vented the helium\nused to pressurize its tanks to stay up a little longer, observing from just above the surface",
+     "水星に衝突", "Impact on Mercury",
+     "2015 年 4 月 30 日 19:26 UTC、秒速 3.91 km で北緯 54° 付近の地表に衝突し、11 年の運用を終えた。直径 約 16 m の\nクレーターができたとみられる。地球からは見えない側だった（このシミュレータでは軌跡（JPL Horizons）と地形の高さの\nずれで、1 分ほど遅れて地表に着く）",
+     "At 19:26 UTC on 30 April 2015 it struck the surface near 54°N at 3.91 km/s, ending 11 years of operations. It is thought\nto have made a crater about 16 m across, on the side of Mercury hidden from Earth (here it reaches the surface about\na minute late, from the mismatch between the trajectory from JPL Horizons and the terrain heights)",
+     ""},
 };
 
 // 区間の中の場面（切り離しや、切り離した機体の突入・着地・通過）。follow: その機体を、場面の followSec 秒前（前の
@@ -153,6 +203,13 @@ static const VoyageScene VOYAGE_SCENES[] = {
     {"DART", 1, "20220926231711", "Dimorphos", "LICIACube", 600, "LICIACube がディモルフォスのそばを通過", "LICIACube flies past Dimorphos",
      "衝突の 約 3 分後、ディモルフォスから 57.7 km を通り、衝突で噴き出したちりが広がる様子を撮った\n（このシミュレータのディモルフォスは公転の位置が近似なので、ここでの距離は少し違う）",
      "About 3 minutes after the impact it passed 57.7 km from Dimorphos, photographing the plume of debris thrown out\nby the impact (Dimorphos's orbital position is approximate in this simulator, so the distance here differs slightly)"},
+    {"Deep Impact", 1, "release:Deep Impact Impactor", "Deep Impact Impactor", nullptr, 0, "衝突機を切り離す", "Impactor released",
+     "衝突の 24 時間前に、重さ 372 kg の衝突機を切り離した。本体は 12 分後にエンジンを噴いて減速し、\n衝突の 14 分後に核から 約 500 km を通る道に移った（切り離しの直後の 2 時間あまりは、別々に求めた\n二つの軌跡の 0.4 km の違いを本体の位置に寄せてつないでいる）",
+     "24 hours before impact it released the 372 kg impactor. Twelve minutes later the flyby craft fired its engine to slow down,\nso as to pass about 500 km from the nucleus 14 minutes after the impact (for the first two hours or so the 0.4 km\ndifference between the two separately reconstructed trajectories is blended out toward the flyby craft's position)"},
+    {"Deep Impact", 1, "20050704054433", "Tempel 1", "Deep Impact Impactor", 300, "衝突機がテンペル第 1 彗星に衝突",
+     "The impactor hits Tempel 1",
+     "最後の 1 時間半に 3 回、自分のカメラで核を見ながら軌道を直し、秒速 10.3 km で衝突した。噴き上がった\n細かい塵から、核の表面が粉のような物質で覆われていることが分かった（軌跡のデータは表面の 約 3 km 手前まで）",
+     "In its last 90 minutes it steered itself three times, watching the nucleus with its own camera, and struck at 10.3 km/s.\nThe fine dust thrown up showed the surface was covered in powdery material (the trajectory data stops about 3 km short of the surface)"},
 };
 static int BodyByName(const App& app, const char* en) {
     if (!en) return -1;
@@ -176,6 +233,8 @@ static double VoyageSceneT(const VoyageScene& sc) {
 static const struct { const char* probe; const char* jp; const char* en; } VOYAGE_ARRIVAL_TEXT[] = {
     {"Hera", "DART が 2022 年に衝突したディモルフォスを調べに来た ESA の探査機。衝突でできたクレーターの大きさと深さ、\n衝突で形が変わったかを、2 機の小型衛星（ミラニとユベンタス）とともに調べる",
      "ESA's probe to study Dimorphos after DART's 2022 impact: the size and depth of the crater and whether the impact\nreshaped it, together with two CubeSats (Milani and Juventas)"},
+    {"MESSENGER", "水星を回った初めての探査機。水星の極のクレーターの、日の当たらない底に氷があることを確かめ、\n4 年あまりで表面全体の地図を作った",
+     "The first spacecraft to orbit Mercury. It confirmed water ice on the permanently shadowed floors of polar craters\nand mapped the whole surface over four years"},
 };
 
 // 巡航中に順に出すひとこと（探査機そのもの・目的・エピソード）。leg: 区間（1 が最初の旅、2 が延長ミッション）
@@ -461,6 +520,81 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "Built by JPL and APL, it was launched on a Falcon Heavy from Kennedy Space Center on 14 October 2024.\nFully fuelled it weighed about 6 tonnes, nearly half of it propellant"},
     {"Europa Clipper", 1, "木星には 2030 年 4 月に着く予定。途中で火星（2025 年 3 月）と地球（2026 年 12 月）でスイングバイする",
      "It is due to reach Jupiter in April 2030, after gravity assists at Mars (March 2025) and Earth (December 2026)"},
+
+    {"NEAR Shoemaker", 1, "NASA の「ディスカバリー計画」（少ない費用で早く作る探査機の計画）の最初のミッション。APL が作り、\n1996 年 2 月 17 日にデルタ II ロケットでケープカナベラルから打ち上げた。重さ約 800 kg",
+     "The first mission of NASA's Discovery Program of low-cost, quickly built probes. Built by APL, it was launched\non a Delta II from Cape Canaveral on 17 February 1996. It weighed about 800 kg"},
+    {"NEAR Shoemaker", 1, "名前は「地球に近づく小惑星へのランデブー」（Near Earth Asteroid Rendezvous）の頭文字。\n2000 年に、惑星科学者ユージン・シューメーカーの名前が加えられた",
+     "Its name stands for Near Earth Asteroid Rendezvous. In 2000 it was renamed in honour of\nthe planetary scientist Eugene Shoemaker"},
+    {"NEAR Shoemaker", 1, "1997 年 6 月に近づいた小惑星マチルダは真っ黒で、密度は水の 1.3 倍ほどしかない。\n中はすき間だらけの岩の寄せ集めと考えられる",
+     "Mathilde, which it passed in June 1997, is pitch black and only about 1.3 times as dense as water,\nprobably a loose pile of rubble full of voids"},
+    {"NEAR Shoemaker", 1, "1998 年 12 月 20 日、エロスを回る軌道に入るためのエンジンの噴射が途中で止まり、エロスを通り過ぎた。\n立て直した後、1 年あまり太陽を回ってエロスに戻ってきた",
+     "On 20 December 1998 the engine burn to enter orbit around Eros aborted, and it sailed past.\nAfter recovering, it circled the Sun for another year and came back"},
+    {"NEAR Shoemaker", 1, "エロスは 1898 年に見つかった、地球に近づく小惑星として最初に知られた天体",
+     "Eros, discovered in 1898, was the first asteroid found to come close to Earth"},
+    {"NEAR Shoemaker", 2, "エロスを回った 1 年で、16 万枚あまりの写真を撮った",
+     "In its year in orbit around Eros it took more than 160,000 images"},
+    {"NEAR Shoemaker", 2, "着陸用の脚は無いので、2 枚の太陽電池パネルの縁と機体の底で地表に触れて止まった",
+     "Having no landing legs, it came to rest on the edges of two solar panels and the bottom of its body"},
+
+    {"Stardust", 1, "塵を集めるのは、テニスラケットのような枠に並べたエアロゲル。ほとんどが空気のとても軽いガラスの泡で、\n秒速 6 km でぶつかる塵を壊さずに受け止める",
+     "Dust was caught in aerogel set in a frame like a tennis racket: an ultralight glass foam that is almost all air,\nable to stop grains arriving at 6 km/s without destroying them"},
+    {"Stardust", 1, "ロッキード・マーティン社が作り、1999 年 2 月 7 日にデルタ II ロケットでケープカナベラルから打ち上げた。\n重さ約 390 kg",
+     "Built by Lockheed Martin, it was launched on a Delta II from Cape Canaveral on 7 February 1999.\nIt weighed about 390 kg"},
+    {"Stardust", 1, "彗星へ向かう途中で、太陽系の外から流れ込む星間の塵も、エアロゲルの裏側で集めた",
+     "On the way to the comet it also collected interstellar dust streaming into the solar system, on the back of its aerogel"},
+    {"Stardust", 1, "2002 年の小惑星アンネフランクへの接近は、ヴィルト第 2 彗星の前の予行演習だった\n（このシミュレータのアンネフランクは形のデータが無いので、球で代えている）",
+     "The 2002 flyby of asteroid Annefrank was a rehearsal for Wild 2\n(this simulator has no shape model for Annefrank, so it is shown as a sphere)"},
+    {"Stardust", 1, "持ち帰った彗星の塵からは、太陽のすぐ近くの高い温度でできた鉱物や、アミノ酸のグリシンが見つかった",
+     "The comet dust it brought back contained minerals formed at high temperatures close to the Sun,\nand the amino acid glycine"},
+    {"Stardust", 2, "NExT は「テンペル第 1 彗星の新しい探査」（New Exploration of Tempel 1）の頭文字",
+     "NExT stands for New Exploration of Tempel 1"},
+    {"Stardust", 2, "2011 年 3 月 24 日、残った燃料を噴き切って運用を終えた",
+     "On 24 March 2011 it burned the last of its propellant and was switched off"},
+
+    {"Deep Impact", 1, "ボール・エアロスペース社が作り、2005 年 1 月 12 日にデルタ II ロケットでケープカナベラルから打ち上げた。\n衝突機を含めた重さは約 1 トン",
+     "Built by Ball Aerospace, it was launched on a Delta II from Cape Canaveral on 12 January 2005.\nWith its impactor it weighed about 1 tonne"},
+    {"Deep Impact", 1, "重さ 372 kg の衝突機のうち 113 kg は、前に付けた銅の板。彗星には銅がほとんど無いので、\n噴き上がった物質を測る時に区別しやすい",
+     "113 kg of the 372 kg impactor was copper plating at the front: comets contain almost no copper,\nso it would not be confused with the comet's own material"},
+    {"Deep Impact", 1, "彗星の核の表面の下に何があるかを、穴を開けて確かめる初めての実験。衝突はアメリカの独立記念日の\n7 月 4 日で、「宇宙の花火」と呼ばれた",
+     "The first experiment to dig into a comet to see what lies beneath the surface. The impact came on 4 July,\nUS Independence Day, and was dubbed cosmic fireworks"},
+    {"Deep Impact", 1, "衝突機には、一般から寄せられた約 62 万人の名前を記録した CD が積まれていた",
+     "The impactor carried a CD with the names of about 620,000 members of the public"},
+    {"Deep Impact", 2, "EPOXI は、系外惑星の観測（EPOCh）と彗星の探査（DIXI）の 2 つの計画の名前を合わせたもの",
+     "EPOXI combines the names of its two parts: an exoplanet survey (EPOCh) and a comet flyby (DIXI)"},
+    {"Deep Impact", 2, "ハートレー第 2 彗星は大きさの割に水を多く出す、とても活発な彗星。核から飛び出す氷のかけらが\n水を補っていると考えられる",
+     "Hartley 2 gives off far more water than a nucleus its size should: chunks of ice blown off the nucleus\nare thought to supply the extra"},
+    {"Deep Impact", 2, "2013 年 8 月に連絡が途絶えた。機体の時計の数が上限に達して、コンピュータが再起動を繰り返したとみられる",
+     "Contact was lost in August 2013, apparently when its clock counter overflowed and the computers kept rebooting"},
+
+    {"MESSENGER", 1, "名前は「水星の表面・宇宙環境・地球化学・測距」の英語の頭文字（MErcury Surface, Space ENvironment,\nGEochemistry, and Ranging）で、英語の「使者」にかけている",
+     "Its name, MErcury Surface, Space ENvironment, GEochemistry, and Ranging, spells out \"messenger\""},
+    {"MESSENGER", 1, "水星のまわりでは日差しが地球の 11 倍にもなる。セラミックの布の日よけを常に太陽へ向け、\n機器を室温に保った",
+     "Sunlight at Mercury is up to 11 times stronger than at Earth. A ceramic-cloth sunshade always faced the Sun,\nkeeping the instruments at room temperature"},
+    {"MESSENGER", 1, "APL が作り、2004 年 8 月 3 日にデルタ II ロケットでケープカナベラルから打ち上げた。\n重さ約 1.1 トンで、その半分あまりが燃料",
+     "Built by APL, it was launched on a Delta II from Cape Canaveral on 3 August 2004.\nIt weighed about 1.1 tonnes, more than half of it propellant"},
+    {"MESSENGER", 1, "水星を回るには、太陽へ落ちていく速さを抑えなければならない。地球・金星・水星で 6 回のスイングバイを重ね、\n6 年半かけて減速した",
+     "To orbit Mercury it had to shed the speed it gained falling toward the Sun. It took six gravity assists at Earth,\nVenus and Mercury, and six and a half years"},
+    {"MESSENGER", 1, "水星を訪れたのは、1974〜75 年のマリナー10号以来 30 年あまりぶり。マリナー10号が撮れなかった\n残りの半分の表面も撮った",
+     "It was the first visit to Mercury since Mariner 10 in 1974-75, more than 30 years earlier,\nand it imaged the half of the surface Mariner 10 never saw"},
+    {"MESSENGER", 2, "4 年あまりで水星を 4,000 回あまり回り、27 万枚あまりの写真を撮った",
+     "In just over four years it circled Mercury more than 4,000 times and took more than 270,000 images"},
+    {"MESSENGER", 2, "水星の表面のあちこちに、明るく浅いくぼみ（ホロウ）を見つけた。揮発しやすい物質が抜けてできたと\n考えられ、今もできつつあるのかもしれない",
+     "It found bright, shallow hollows all over the surface, thought to form as volatile material escapes;\nsome may still be forming today"},
+
+    {"Dawn", 1, "イオンエンジンでキセノンのイオンを秒速 約 30 km で噴き出して進む。力は紙 1 枚の重さほどだが、\n何年も噴き続け、合わせて秒速 約 11.5 km も速さを変えた。探査機が自分のエンジンで変えた速さで最大",
+     "Its ion engines shot out xenon ions at about 30 km/s. The thrust was about the weight of a sheet of paper,\nbut over years it added up to a change of about 11.5 km/s, more than any other spacecraft's own engines"},
+    {"Dawn", 1, "JPL が運用し、オービタル・サイエンシズ社が作った。2007 年 9 月 27 日にデルタ II ロケットで\nケープカナベラルから打ち上げた。重さ約 1.2 トン",
+     "Operated by JPL and built by Orbital Sciences, it was launched on a Delta II from Cape Canaveral\non 27 September 2007. It weighed about 1.2 tonnes"},
+    {"Dawn", 1, "太陽電池パネルは端から端まで約 20 m。太陽から遠い小惑星帯でもイオンエンジンを動かせるよう大きく作った",
+     "Its solar arrays spanned about 20 m, big enough to run the ion engines in the asteroid belt far from the Sun"},
+    {"Dawn", 1, "名前の「ドーン（夜明け）」は、太陽系ができたばかりの頃の姿を残すベスタとケレスを調べることから",
+     "Its name means the dawn of the solar system, whose early days Vesta and Ceres preserve"},
+    {"Dawn", 1, "地球に落ちてくる隕石のうち HED 隕石と呼ばれる仲間はベスタから来たと考えられていて、\nドーンの観測で確かめられた",
+     "The HED meteorites that fall to Earth were thought to come from Vesta, and Dawn confirmed it"},
+    {"Dawn", 2, "ケレスでは、高さ 約 4 km の孤立した山「アフナ山」を見つけた。泥のような氷が噴き出してできた\n氷の火山と考えられている",
+     "At Ceres it found Ahuna Mons, a lone mountain about 4 km high, thought to be an ice volcano\nbuilt by erupting muddy ice"},
+    {"Dawn", 2, "姿勢を変えるための燃料ヒドラジンが尽きて、2018 年 11 月 1 日に運用を終えた。今もケレスを回っていて、\n少なくとも 20 年は落ちない（このシミュレータの軌跡は運用の終わりまで）",
+     "It ran out of hydrazine for pointing and fell silent on 1 November 2018. It still orbits Ceres and will not crash\nfor at least 20 years (the trajectory in this simulator stops at the end of the mission)"},
 };
 
 // 探査機 d の区間 leg（1 が最初の旅、2 以降が延長ミッション）
@@ -572,9 +706,10 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
         UpdateBodies(B, t);
         return Len(B[i].pos - B[k].pos);
     };
-    // 小天体に降りて終わる区間（ロゼッタ）: 描いている形の地表から 1 m の高さに着いた時を終わりにする（形のモデルの細かさの分、
-    // 軌跡の終わりは地表から数 m ずれる）
-    if (vleg && vleg->end && !vleg->end[0] && endBody > B_PLUTO && B[endBody].d.kind == KIND_ROCKY) {
+    // 岩石の天体に降りるか衝突して終わる区間（ロゼッタ・NEAR シューメーカー・メッセンジャー）: 描いている地表（形のモデルか地形）
+    // から 1 m の高さに着いた時を終わりにする（形のモデルや地形の細かさの分、軌跡の終わりは地表から数 m ずれる。メッセンジャーの
+    // 軌跡は衝突の後も地下へ続く）
+    if (vleg && vleg->end && !vleg->end[0] && endBody > 0 && B[endBody].d.kind == KIND_ROCKY) {
         auto alt = [&](double t) {
             UpdateBodies(B, t);
             V3 d = B[i].pos - B[endBody].pos;
@@ -750,10 +885,18 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
 static int VoyageFocusAt(const App& app, double t) {
     if (app.apolloMission < 0) {
         int f = app.voyMain >= 0 ? app.voyMain : app.voyProbe;
+        // 旅の終わりの前に、追う機体のデータが終わって（衝突）から 20 秒たったら旅の探査機に戻す（ディープ・インパクトの
+        // 衝突機の 14 分後に、本体が核のそばを通る）
+        auto ended = [&](int b) {
+            const BodyDef& d = app.B[b].d;
+            if (!d.probeEnd || d.probe < 0 || d.probe >= (int)g_probes.size() || g_probes[d.probe].segs.empty()) return false;
+            return t > g_probes[d.probe].segs.back().t.back() + 20.0 / 86400;
+        };
         for (size_t k = 0; k < app.voySteps.size(); k++) {
             const VoyageStep& st = app.voySteps[k];
             bool last = k + 1 == app.voySteps.size();
-            if (st.follow >= 0 && t >= st.followFrom && (last || t <= st.t + VOY_CARD_LEAD_SEC / 86400)) f = st.follow;
+            if (st.follow >= 0 && t >= st.followFrom && (last || (t <= st.t + VOY_CARD_LEAD_SEC / 86400 && !ended(st.follow))))
+                f = st.follow;
         }
         return f;
     }
@@ -1250,6 +1393,22 @@ static bool StartVoyage(App& app, int i, int leg, int scene, double t) {
     return true;
 }
 
+// ブラウザ版: 形のモデルか地図（地形）が起動の後に届いたら、地表に降りるか衝突して終わる区間（ロゼッタ・NEAR シューメーカー・
+// メッセンジャー）の終わりの時刻を、届いた地表で求め直す
+static void RefreshVoyageSurface(App& app) {
+    if (!app.voyageOn || app.apolloMission >= 0 || app.voyMain < 0) return;
+    const VoyageLeg* l = FindVoyageLeg(app.B[app.voyMain].d, app.voyLeg);
+    if (!l || !l->end || l->end[0]) return;
+    std::vector<VoyageStep> steps;
+    double length;
+    BuildVoyage(app, app.voyMain, app.voyLeg, &steps, &length);
+    if (steps.size() != app.voySteps.size()) return;
+    app.voySteps = steps;
+    app.voyLength = length;
+    app.voyDone = false;
+    SampleVoyageTrack(app);
+}
+
 // アポロ計画の飛行 mission を始める。scene: 場面の番号（0 が打ち上げ、負なら末尾から）。t が有効ならその時刻から
 static bool StartApollo(App& app, int mission, int scene, double t) {
     if (mission < 0 || mission >= APOLLO_COUNT) return false;
@@ -1592,7 +1751,7 @@ static void VoyageCardText(const App& app, const VoyageStep& st, std::string* ti
             *text = b;
             break;
         case VS_FLYBY:
-            snprintf(b, sizeof b, T(UI_VOY_FLYBY), name(st.body).c_str());
+            snprintf(b, sizeof b, T(app.B[st.body].d.comet ? UI_VOY_FLYBY_COMET : UI_VOY_FLYBY), name(st.body).c_str());
             *title = b;
             snprintf(b, sizeof b, T(UI_VOY_FLYBY_D), FmtDist(st.dist).c_str(), app.B[st.body].d.radius * 2);
             *text = b;

@@ -278,12 +278,14 @@ static void CivilFromJdn(long long jdn, long long* y, int* m, int* d) {
 // J2000 からの日数 → 年月日・時分秒（UTC）
 struct CivilTime { long long y; int mo, d, h, mi, s; };
 static CivilTime CivilOf(double tDays) {
-    double days = tDays + 2451545.0 + 0.5;   // ユリウス日 + 0.5（日付の変わり目が 0 時）
+    // 2000 年 1 月 1 日 0 時からの日数で日付と時刻に分ける（先にユリウス日を足すと、桁が大きくなって 0.1 ミリ秒ほどの
+    // 誤差が出て、ちょうどの秒が 1 秒前に切り捨てられる）
+    double days = tDays + 0.5;
     double fl = std::floor(days);
     long long secs = (long long)std::floor((days - fl) * 86400.0 + 1e-6);
     if (secs >= 86400) { secs -= 86400; fl += 1; }
     CivilTime c;
-    CivilFromJdn((long long)fl, &c.y, &c.mo, &c.d);
+    CivilFromJdn((long long)fl + 2451545, &c.y, &c.mo, &c.d);
     c.h = (int)(secs / 3600); c.mi = (int)(secs / 60 % 60); c.s = (int)(secs % 60);
     return c;
 }

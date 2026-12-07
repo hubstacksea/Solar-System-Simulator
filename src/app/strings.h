@@ -124,6 +124,7 @@
     X(VOY_SWINGBY, "%sでスイングバイ", "Gravity assist at %s") \
     X(VOY_SWINGBY_D, "高度 %s。太陽に対する速さが 秒速 %.1f km → %.1f km に", "Altitude %s. Speed relative to the Sun: %.1f → %.1f km/s") \
     X(VOY_FLYBY, "小惑星%sに接近", "Flyby of asteroid %s") \
+    X(VOY_FLYBY_COMET, "%sに接近", "Flyby of comet %s") \
     X(VOY_FLYBY_D, "中心から %s（実際の軌跡）。平均の直径 約 %.1f km", "%s from its center (actual trajectory). Mean diameter about %.1f km") \
     X(VOY_PLANNED, "（予定）", " (planned)") \
     X(VOY_TARGET_EARTH, "目標の%sが地球に最接近", "The target %s passes closest to Earth") \
@@ -172,6 +173,7 @@
     X(EV_END, "%sの運用終了（%sへ突入）", "%s: end of mission (enters %s)") \
     X(EV_ARRIVE_SMALL, "%sが%sに到着", "%s arrives at %s") \
     X(EV_END_LAND, "%sの運用終了（%sに降下）", "%s: end of mission (descends to %s)") \
+    X(EV_END_IMPACT, "%sの運用終了（%sに衝突）", "%s: end of mission (impacts %s)") \
     X(EV_IMPACT, "%sが%sに衝突", "%s impacts %s") \
     X(EV_LANDING, "%sが%sに着陸", "%s lands on %s") \
     X(EV_LANDING_D, "パラシュートで 2 時間 28 分かけて降下（着地の 10 分前から）", "A 2 h 28 min parachute descent (from 10 minutes before landing)") \

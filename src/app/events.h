@@ -489,6 +489,14 @@ static std::vector<AstroEvent> FindEvents(const App& app, double t0) {
 }
 
 // 探査機のできごと: 惑星への最接近（フライバイ）、周回機の到着（周回軌道に入る最初の最接近）、運用終了（突入の 10 分前）
+static double ParseDateDigits(const std::string& s0);
+// 小天体への到着（周回開始）を、軌跡からの決め方（初めて半径の 100 倍より近づいた時）の代わりに、運用チームの発表した
+// 軌道投入の時刻（UTC）にする探査機（ゆっくり近づくので、決め方では 1〜15 日早くなる）
+static const struct { const char* probe; const char* body; const char* when; } PROBE_ARRIVALS[] = {
+    {"NEAR Shoemaker", "Eros", "200002141533"},
+    {"Dawn", "Vesta", "201107160447"},
+    {"Dawn", "Ceres", "201503061239"},
+};
 static std::vector<AstroEvent> FindProbeEvents(const App& app) {
     std::vector<AstroEvent> out;
     for (size_t i = 0; i < app.B.size(); i++) {
@@ -516,6 +524,8 @@ static std::vector<AstroEvent> FindProbeEvents(const App& app) {
                         ev.t = b;
                         break;
                     }
+                for (const auto& a : PROBE_ARRIVALS)
+                    if (std::strcmp(a.probe, d.en) == 0 && std::strcmp(a.body, app.B[sg.body].d.en) == 0) ev.t = ParseDateDigits(a.when);
                 ev.probe = (int)i;
                 ev.body = sg.body;
                 ev.dist = Len(SegPos(sg, ev.t));
@@ -639,7 +649,11 @@ static std::string EventTitle(const App& app, const AstroEvent& ev) {
         case EV_HISTORY: return TR(HISTORY[ev.moon].jp, HISTORY[ev.moon].en);
         case EV_VOYAGE: return VoyageName(app, ev.probe, ev.moon);
         case EV_APOLLO: return TR(APOLLO_MISSIONS[ev.moon].jp, APOLLO_MISSIONS[ev.moon].en);
-        default: snprintf(b, sizeof b, T(ev.body > B_PLUTO ? UI_EV_END_LAND : UI_EV_END), name(ev.probe), name(ev.body)); break;
+        default: {   // 運用の終わり: 小天体に降りた（ロゼッタ・NEAR シューメーカー）、岩石の天体に衝突、ガスの惑星に突入
+            UiId id = app.B[ev.probe].d.probeLanded ? UI_EV_END_LAND : app.B[ev.body].d.kind == KIND_ROCKY ? UI_EV_END_IMPACT : UI_EV_END;
+            snprintf(b, sizeof b, T(id), name(ev.probe), name(ev.body));
+            break;
+        }
     }
     return b;
 }

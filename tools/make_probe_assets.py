@@ -13,10 +13,11 @@
   探査機ごと: char[32] 英語名, uint32 区間の数
     区間ごと: int32 基準天体（0: 太陽, それ以外: シミュレータの惑星番号）,
               float64[3] 区間の始まりでの基準天体の実際の位置, float64[3] 終わりでの位置（太陽中心）,
+              （基準天体に 0x10000 を足した区間は、点の間を 2 体の軌道で補う。続けて float64 重力定数 [km^3/s^2]）
               uint32 点の数, 点ごとに float64 時刻 [J2000 からの日数], float64[3] 位置 [km], float32[3] 速度 [km/s]
 
 使い方: python3 tools/make_probe_assets.py <作業ディレクトリ> [出力先=assets]
-（Horizons の結果を作業ディレクトリにキャッシュする。初回は数百 MB を取得し数十分かかる）
+（Horizons の結果を作業ディレクトリにキャッシュする。初回は数百 MB を取得し数十分かかる。2 体の軌道で補う区間に NumPy を使う）
 """
 import hashlib
 import json
@@ -37,6 +38,8 @@ J2000 = 2451545.0
 PLANETS = {1: (199, 0.38709927, 3.301e23), 2: (299, 0.72333566, 4.867e24), 3: (399, 1.00000261, 5.972e24), 4: (499, 1.52371034, 6.417e23),
            5: (599, 5.20288700, 1.898e27), 6: (699, 9.53667594, 5.683e26), 7: (799, 19.18916464, 8.681e25),
            8: (899, 30.06992276, 1.024e26), 9: (999, 39.48211675, 1.303e22),
+           31: (2000001, 2.77, 9.38e20, 1e6),     # ケレス（ドーン。周回に入る 2 か月前の 100 万 km から相対位置で持つ）
+           32: (2000004, 2.36, 2.59e20, 1e6),     # ベスタ（ドーン）
            37: (1000012, 3.47, 1e13, 1e5),        # チュリュモフ・ゲラシメンコ彗星 (67P)
            38: ("162173;", 1.19, 4.5e11, 1e5),    # リュウグウ
            39: (2101955, 1.13, 7.3e10, 1e5),      # ベンヌ
@@ -52,8 +55,16 @@ PLANETS = {1: (199, 0.38709927, 3.301e23), 2: (299, 0.72333566, 4.867e24), 3: (3
            50: ("21900;", 5.12, 1e17, 5e5),       # オルス
            51: ("617;", 5.21, 1.2e18, 5e5),       # パトロクロス
            52: ("98943;", 1.03, 1e11, 5e5),       # トリフネ（はやぶさ2 の延長ミッション）
-           53: ("99942;", 0.92, 6.1e10, 2e3)}     # アポフィス（OSIRIS-APEX。2,000 km より近づいたら到着として周回の区間に）
-SMALL = {43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53}
+           53: ("99942;", 0.92, 6.1e10, 2e3),     # アポフィス（OSIRIS-APEX。2,000 km より近づいたら到着として周回の区間に）
+           # NEAR シューメーカー・スターダスト・ディープ・インパクトが訪れた小惑星と彗星。Horizons の天体の軌道は探査機の
+           # 航法の解と同じもの（中心にできる）。アンネフランクだけは中心にできないので、太陽中心の位置の差で
+           54: (2000253, 2.65, 1.03e17, 5e5),     # マチルダ
+           55: (2000433, 1.46, 6.687e15, 5e5),    # エロス
+           56: ("5535;", 2.21, 1.4e14, 5e5),      # アンネフランク
+           57: (1000107, 3.44, 2.3e13, 5e5),      # ヴィルト第 2 彗星
+           58: (1000093, 3.12, 4.5e13, 5e5),      # テンペル第 1 彗星
+           59: (1000041, 3.47, 2.6e11, 5e5)}      # ハートレー第 2 彗星
+SMALL = {43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 56}
 
 # 名前, Horizons ID, データの範囲, 天体への接近: (天体番号, 探す範囲の始まり, 終わり, 刻み[, 追加の指定])[, 探査機の指定]
 # （時刻は Horizons が力学時 TDB として扱う。世界時より 1 分ほど進んでいる）
@@ -63,10 +74,16 @@ SMALL = {43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53}
 #   ロゼッタは Horizons の軌跡で核の表面に止まる時）,
 #   {"align": 名前}（切り離された機体: 相対位置で持つ区間の始まりを、先に作った本体の同じ天体の区間の始まりにそろえる。
 #   区間の境目の前後でシミュレータの天体の位置の誤差を足し込む時刻を同じにして、本体とのずれを出さないため）,
+#   {"tol": km}（相対位置を間引く時の許容の誤差。ドーンはベスタ・ケレスの扁平な形で 2 体の軌道から外れるので、低い軌道を
+#   長く回る間の点が多くなる。高度 35 km〜数千 km の軌道で目に見えない 2 km に）,
+#   {"kepler": 重力定数 km^3/s^2}（点の間を 2 体の軌道で補う。両端の点からそれぞれ 2 体の軌道で進めた位置を、なめらかな重みで
+#   混ぜる（両端の位置と速度はそのまま）。何年も低い軌道を回る周回機（メッセンジャー・ドーン）は、3 次の補間では近点のまわりに
+#   点がたくさん要るので。シミュレータも同じ補い方をする（src/app/bodies.h の KeplerBlend）),
 #   {"impact": 天体番号}（データの終わりから、その天体の 1 気圧の高さの楕円体に入るまでを 2 体の軌道で延ばす。Horizons の
 #   軌跡は運用の終わりの後も続くが、その先は解によって扱いが違う（カッシーニは雲頂の下で止まりかける）ので使わない）
 # 探査機の指定: {"fine": [(始まり, 終わり, 刻み)]}（太陽中心の区間も細かく取り、50 m まで間引かない。切り離しの前後で、
-#   本体と切り離した機体が同じ所から離れていくように）
+#   本体と切り離した機体が同じ所から離れていくように）, {"via": 天体番号}（Horizons で太陽中心の位置が求まらない機体:
+#   その天体からの位置にその天体の太陽中心の位置を足す。ディープ・インパクトの衝突機）
 # ホームポジション: Horizons ではその天体を中心にできず、探査機と天体の軌道も別々の解で数 km〜十数 km 食い違うので、
 # 範囲の間は天体から地球の方向へこの距離の点に置く（はやぶさ2 はリュウグウの地球側 20 km を基本の待機位置にした）
 PROBES = [
@@ -162,12 +179,56 @@ PROBES += [
     ("LICIACube", -210, "2022-09-11 23:16", "2023-04-01", [
         (41, "2022-09-25", "2022-09-28", "1m", {"align": "DART"})], {"fine": [("2022-09-11 23:16", "2022-09-13", "10m")]}),
 ]
+# メッセンジャー（地球 1 回・金星 2 回・水星 3 回のスイングバイの後、2011 年 3 月 18 日に水星を回る軌道へ。2015 年 4 月 30 日に
+# 水星に衝突）。周回の間は 5 分ごとに取り、点の間を 2 体の軌道で補って間引く（12 時間・8 時間の周期で 4 年あまり回る）。
+# 軌跡は衝突の後も地下へ続くので、衝突の少し後で切る（シミュレータの地形の高さで終わりを決める）
+PROBES += [
+    ("MESSENGER", -236, "2004-08-03 07:20", "2015-04-30 19:20", [
+        (3, "2004-08-03 07:20", "2004-08-10", "10m"), (3, "2005-07-26", "2005-08-09", "5m"),
+        (2, "2006-10-17", "2006-10-31", "5m"), (2, "2007-05-29", "2007-06-12", "2m"),
+        (1, "2008-01-08", "2008-01-20", "2m"), (1, "2008-09-30", "2008-10-12", "2m"), (1, "2009-09-23", "2009-10-05", "2m"),
+        (1, "2011-03-01", "2015-04-30 19:20", "5m", {"kepler": 22031.78, "tail": 60, "until": "2015-04-30 19:29"})]),
+    # ドーン（火星スイングバイの後、2011〜2012 年にベスタ、2015〜2018 年にケレスを回る。軌跡は 2018 年 11 月 1 日の運用の
+    # 終わりまで。その後もケレスを回り続けている）
+    ("Dawn", -203, "2007-09-27 12:45", "2018-11-01", [
+        (3, "2007-09-27 12:45", "2007-10-05", "10m"), (4, "2009-02-11", "2009-02-25", "2m"),
+        (32, "2011-05-01", "2012-10-01", "10m", {"radius": 1e6, "kepler": 17.288, "tol": 2.0}),
+        (31, "2014-12-01", "2018-11-01", "10m", {"radius": 1e6, "kepler": 62.6284, "tol": 2.0})]),
+    # NEAR シューメーカー（マチルダのそばを通り、地球スイングバイの後、1998 年 12 月のエロスへの軌道投入の失敗、2000 年 2 月に
+    # エロスを回る軌道へ。2001 年 2 月 12 日にエロスに着陸）。軌跡は着陸の後もエロスの上に続くので、中心に一番近づいた
+    # 19:45 TDB で切る（その次の 19:46 の点は、着地点を別に求めた位置で 170 m 離れている）
+    ("NEAR Shoemaker", -93, "1996-02-19 02:10", "2001-02-12 19:40", [
+        (3, "1996-02-19 02:10", "1996-02-26", "10m"), (54, "1997-06-25", "1997-06-30", "1m"),
+        (3, "1998-01-16", "1998-01-30", "5m"), (55, "1998-12-20", "1998-12-27", "2m"),
+        (55, "2000-01-01", "2001-02-12 19:40", "10m", {"tail": 60, "until": "2001-02-12 19:45"})]),
+    # スターダスト（アンネフランク・ヴィルト第 2 彗星のそばを通り、2006 年 1 月 15 日に塵の入ったカプセルを地球に届けた。
+    # 延長ミッション NExT で 2011 年 2 月 15 日にテンペル第 1 彗星のそばを通った）
+    ("Stardust", -29, "1999-02-07 21:40", "2011-03-13", [
+        (3, "1999-02-07 21:40", "1999-02-15", "10m"), (3, "2001-01-08", "2001-01-22", "5m"),
+        (56, "2002-11-01", "2002-11-04", "1m"), (57, "2003-12-30", "2004-01-05", "1m"),
+        (3, "2006-01-08", "2006-01-22", "5m"), (3, "2009-01-07", "2009-01-21", "5m"),
+        (58, "2011-02-12", "2011-02-18", "1m")]),
+    # ディープ・インパクト（2005 年 7 月 4 日に衝突機をテンペル第 1 彗星に当て、そばを通った。延長ミッション EPOXI で地球
+    # スイングバイを 3 回して、2010 年 11 月 4 日にハートレー第 2 彗星のそばを通った。軌跡は 2013 年 8 月の通信の途絶まで）。
+    # 衝突機は 7 月 3 日 06:00 UTC に切り離した後の軌跡（本体はその 15 分ほど後に軌道を変えた）。Horizons の衝突機の軌跡は
+    # 核を突き抜けて続く（中心から 0.3 km を通る直線）ので、核の表面（半径 約 3 km）に着く 05:44:33 UTC（公表の衝突の時刻は
+    # 05:44:34 UTC）の 1 秒手前、05:45:38 TDB の点まで（Horizons の時刻は 0.03 秒ずれるので、問い合わせの範囲は 05:45:39 まで）。
+    # 太陽中心の位置は Horizons に無いので、彗星に対する位置から求める
+    ("Deep Impact", -140, "2005-01-12 19:30", "2013-08-08", [
+        (3, "2005-01-12 19:30", "2005-01-20", "10m"), (58, "2005-07-01", "2005-07-07", "1m"),
+        (3, "2007-12-24", "2008-01-07", "5m"), (3, "2008-12-22", "2009-01-05", "5m"), (3, "2010-06-20", "2010-07-04", "5m"),
+        (59, "2010-11-01", "2010-11-08", "1m")],
+     {"fine": [("2005-07-03 05:30", "2005-07-03 07:00", "1m"), ("2005-07-03 07:00", "2005-07-05", "10m")]}),
+    ("Deep Impact Impactor", -70, "2005-07-03 06:01", "2005-07-04 05:45:39", [
+        (58, "2005-07-01", "2005-07-04 05:45:38", "1m", {"align": "Deep Impact", "tail": 10, "until": "2005-07-04 05:45:38"})],
+     {"via": 58, "fine": [("2005-07-03 06:01", "2005-07-03 07:00", "1m"), ("2005-07-03 07:00", "2005-07-05", "10m")]}),
+]
 # 探査機ではない天体の軌跡（アポフィスは 2029 年 4 月 13 日に地球の中心から 3.8 万 km を通り、地球の重力で軌道が
 # 変わる。シミュレータの軌道要素ではこの距離を表せないので、前後の期間は Horizons の軌跡で動かす）
 PROBES += [("Apophis", "99942;", "2024-01-01", "2060-12-31", [(3, "2029-03-01", "2029-05-31", "10m")])]
 COARSE = "1d"
 # 太陽に極端に近づく機体は太陽中心の区間も細かく取る（パーカーは近日点で 1 日に 140° 近く回り込む）
-COARSE_BY_PROBE = {"Parker Solar Probe": "1h"}
+COARSE_BY_PROBE = {"Parker Solar Probe": "1h", "Deep Impact Impactor": "10m"}
 MAX_ROWS = 40000
 
 
@@ -293,13 +354,67 @@ def hermite(p0, v0, p1, v1, t0, t1, t):
     return tuple(h00 * p0[k] + h10 * hs * v0[k] + h01 * p1[k] + h11 * hs * v1[k] for k in range(3))
 
 
-def decimate(samples, tol):
+def kepler_batch(r0, v0, dt, mu):
+    """位置 r0 [km]・速度 v0 [km/s] から dt [s]（配列）だけ 2 体の軌道で進めた位置（普遍変数。Curtis の方法）"""
+    import numpy as np
+    r0, v0, dt = np.asarray(r0, float), np.asarray(v0, float), np.asarray(dt, float)
+    rn = np.linalg.norm(r0)
+    vr = np.dot(r0, v0) / rn
+    alpha = 2 / rn - np.dot(v0, v0) / mu
+    sm = math.sqrt(mu)
+
+    def stumpff(z):
+        c, s = np.empty_like(z), np.empty_like(z)
+        pos, neg, mid = z > 1e-6, z < -1e-6, np.abs(z) <= 1e-6
+        q = np.sqrt(z[pos])
+        c[pos], s[pos] = (1 - np.cos(q)) / z[pos], (q - np.sin(q)) / q ** 3
+        q = np.sqrt(-z[neg])
+        c[neg], s[neg] = (np.cosh(q) - 1) / -z[neg], (np.sinh(q) - q) / q ** 3
+        zm = z[mid]
+        c[mid], s[mid] = 0.5 - zm / 24 + zm * zm / 720, 1 / 6 - zm / 120 + zm * zm / 5040
+        return c, s
+
+    chi = sm * abs(alpha) * dt
+    for _ in range(50):
+        z = alpha * chi * chi
+        c, s = stumpff(z)
+        f = rn * vr / sm * chi * chi * c + (1 - alpha * rn) * chi ** 3 * s + rn * chi - sm * dt
+        fp = rn * vr / sm * chi * (1 - z * s) + (1 - alpha * rn) * chi * chi * c + rn
+        d = f / fp
+        chi = chi - d
+        if np.all(np.abs(d) < 1e-12 * (1 + np.abs(chi))):
+            break
+    z = alpha * chi * chi
+    c, s = stumpff(z)
+    ff = 1 - chi * chi / rn * c
+    gg = dt - chi ** 3 / sm * s
+    return ff[:, None] * r0[None, :] + gg[:, None] * v0[None, :]
+
+
+def kepler_blend(p0, v0, p1, v1, t0, t1, t, mu):
+    """2 体の軌道で補った位置（t は配列）。両端から進めた位置を、重み 3s^2 - 2s^3 で混ぜる"""
+    import numpy as np
+    t = np.asarray(t, float)
+    s = (t - t0) / (t1 - t0)
+    w = (s * s * (3 - 2 * s))[:, None]
+    a = kepler_batch(p0, v0, (t - t0) * 86400.0, mu)
+    b = kepler_batch(p1, v1, (t - t1) * 86400.0, mu)
+    return (1 - w) * a + w * b
+
+
+def decimate(samples, tol, mu=None):
     """エルミート補間で間の点が tol(位置) 以内に収まる範囲で点を減らす"""
     if len(samples) <= 2:
         return samples
 
     def ok(i, j):
         (t0, p0, v0), (t1, p1, v1) = samples[i], samples[j]
+        if mu and j > i + 1:
+            import numpy as np
+            mid = samples[i + 1:j]
+            q = kepler_blend(p0, v0, p1, v1, t0, t1, [x[0] for x in mid], mu)
+            err = np.linalg.norm(q - np.array([x[1] for x in mid]), axis=1)
+            return all(e <= tol(x[1], x[0]) for e, x in zip(err, mid))
         for k in range(i + 1, j):
             t, p, _ = samples[k]
             q = hermite(p0, v0, p1, v1, t0, t1, t)
@@ -359,25 +474,34 @@ def main():
         print(name, flush=True)
         popts = more[0] if more else {}
         jd0, jd1 = jd_of(s0), jd_of(s1)
-        helio = horizons(work, cmd, "10", jd0, jd1, COARSE_BY_PROBE.get(name, COARSE))
+        def helio_of(ja, jb, step):
+            if "via" not in popts:
+                return horizons(work, cmd, "10", ja, jb, step)
+            c = PLANETS[popts["via"]][0]
+            rel = horizons(work, cmd, c, ja, jb, step)
+            body = horizons(work, c, "10", ja, jb, step)
+            return [(t, tuple(p[k] + pb[k] for k in range(3)), tuple(v[k] + vb[k] for k in range(3)))
+                    for (t, p, v), (_, pb, vb) in zip(rel, body)]
+
+        helio = helio_of(jd0, jd1, COARSE_BY_PROBE.get(name, COARSE))
         windows = []   # (惑星番号, 相対位置の点, 始まりと終わりの惑星の位置)
         fine_helio = []
         fine_spans = []   # 太陽中心の区間も細かく持つ範囲
         for a, b, step in popts.get("fine", []):
             ja, jb = max(jd0, jd_of(a)), min(jd1, jd_of(b))
-            fine_helio += horizons(work, cmd, "10", ja, jb, step)
+            fine_helio += helio_of(ja, jb, step)
             fine_spans.append((ja - J2000, jb - J2000))
 
         def fetch(planet, ja, jb, step, opts):
             if "home" in opts:
                 return home_position(work, planet, ja, jb, step, opts["home"])
             if planet in SMALL:
-                hel = horizons(work, cmd, "10", ja, jb, step)
+                hel = helio_of(ja, jb, step)
                 body = horizons(work, PLANETS[planet][0], "10", ja, jb, step)
                 rel = [(t, tuple(p[k] - pb[k] for k in range(3)), tuple(v[k] - vb[k] for k in range(3)))
                        for (t, p, v), (_, pb, vb) in zip(hel, body)]
                 return rel, hel
-            return horizons(work, cmd, PLANETS[planet][0], ja, jb, step), horizons(work, cmd, "10", ja, jb, step)
+            return horizons(work, cmd, PLANETS[planet][0], ja, jb, step), helio_of(ja, jb, step)
 
         for planet, a, b, step, *extra in encounters:
             opts = extra[0] if extra else {}
@@ -386,7 +510,8 @@ def main():
             if "tail" in opts:   # 終わりの前を 1 分ごとに足す（同じ時刻の点は一つに）
                 je = jd_of(opts["until"]) if "until" in opts else jb   # 1 分ごとの点が終わりの時刻に乗るよう、終わりから数える
                 # （問い合わせの時刻は 0.1 秒単位に丸めるので、終わりの点が落ちないよう 30 秒先まで頼んで、終わりより後は捨てる）
-                r2, h2 = fetch(planet, je - opts["tail"] / 1440.0, je + 0.5 / 1440, "1m", opts)
+                # （データの終わりを越えて頼むと Horizons が断るので、探査機のデータの範囲の終わりまで）
+                r2, h2 = fetch(planet, je - opts["tail"] / 1440.0, max(je, min(je + 0.5 / 1440, jd1)), "1m", opts)
                 r2 = [x for x in r2 if x[0] <= je - J2000 + 1e-5]
                 h2 = h2[:len(r2)]
                 rel = sorted({round(x[0] * 1440): x for x in rel + r2}.values())
@@ -407,7 +532,7 @@ def main():
             inside = [math.sqrt(sum(x * x for x in r[1])) < R for r in rel]
             if "align" in opts:   # 本体の区間の始まりから入っているとする（そこからこの機体が影響圏を出るまで）
                 ta = starts[(opts["align"], planet)]
-                first = next(i for i, r in enumerate(rel) if r[0] >= ta - 1e-9)
+                first = next(i for i, r in enumerate(rel) if r[0] >= ta - 1e-6)
                 assert abs(rel[first][0] - ta) < 1e-6, (name, "the sample grids differ")
                 for i in range(first):
                     inside[i] = False
@@ -426,7 +551,7 @@ def main():
                     e += 1
                 pts = rel[k:e + 1]
                 ends = [tuple(hel[i][1][j] - rel[i][1][j] for j in range(3)) for i in (k, e)]
-                windows.append((planet, pts, ends))
+                windows.append((planet, pts, ends, (opts.get("kepler"), opts.get("tol"))))
                 starts.setdefault((name, planet), pts[0][0])
                 # 区間の境目の点は太陽中心でも持つ（前後の区間とつなぐため）
                 fine_helio += [hel[k], hel[e]]
@@ -441,28 +566,31 @@ def main():
         # 太陽中心の点列を窓の位置で切り分け、窓の区間を間に挟む（境目の点は前後の区間で共有）
         segs = []
         hi = 0
-        for planet, pts, ends in windows:
+        for planet, pts, ends, kt in windows:
             ta, tb = pts[0][0], pts[-1][0]
             before = [s for s in allh[hi:] if s[0] <= ta + 1e-9]
             if len(before) >= 2:
-                segs.append((0, before, None))
-            segs.append((planet, pts, ends))
+                segs.append((0, before, None, (None, None)))
+            segs.append((planet, pts, ends, kt))
             hi = next((i for i, s in enumerate(allh) if s[0] >= tb - 1e-9), len(allh))
         rest = allh[hi:]
         if len(rest) >= 2:
-            segs.append((0, rest, None))
+            segs.append((0, rest, None, (None, None)))
 
         blob += struct.pack("<32sI", name.encode()[:31], len(segs))
         total = 0
-        for body, pts, ends in segs:
+        for body, pts, ends, (mu, tol) in segs:
             if body == 0:   # 細かく持つ範囲は 50 m まで
                 d = decimate(pts, lambda p, t: 0.05 if any(a <= t <= b for a, b in fine_spans)
                              else max(50.0, 2e-7 * math.sqrt(sum(x * x for x in p))))
-            else:   # 小惑星のそばは数 km まで近づくので細かく（50 m）
-                floor = 0.05 if body in SMALL else 0.5
-                d = decimate(pts, lambda p, t: max(floor, 1e-5 * math.sqrt(sum(x * x for x in p))))
+            else:   # 小惑星・彗星のそばは数 km まで近づくので細かく（50 m）
+                floor = tol or (0.05 if body in SMALL or body >= 54 else 0.5)
+                d = decimate(pts, lambda p, t: max(floor, 1e-5 * math.sqrt(sum(x * x for x in p))), mu)
             e0, e1 = ends if ends else ((0, 0, 0), (0, 0, 0))
-            blob += struct.pack("<i6dI", body, *e0, *e1, len(d))
+            if mu:   # 2 体の軌道で補う区間: 天体の番号に 0x10000 を足し、重力定数を続ける
+                blob += struct.pack("<i6dd", body | 0x10000, *e0, *e1, mu) + struct.pack("<I", len(d))
+            else:
+                blob += struct.pack("<i6dI", body, *e0, *e1, len(d))
             for t, p, v in d:
                 blob += struct.pack("<4d3f", t, *p, *v)
             total += len(d)
