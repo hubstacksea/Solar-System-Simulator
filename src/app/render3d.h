@@ -279,13 +279,16 @@ static void DrawCometTails(const App& app) {
             sheet(dust, k, 4e4, len * 0.12, Vector3{1.0f, 0.88f, 0.68f}, 0.45);
         }
 
-        // コマ: 核を中心に、カメラを向く円（中心が明るい）。円の半径の 2 倍より近づいたら、距離の比の 2 乗で薄くする
-        // （円は遠くから見るための形で、近くでは画面いっぱいに広がって空全体が灰色にかすむ。核のそばを通った探査機の
-        // 写真では、核のまわりの空は黒い）
+        // コマ: 核を中心に、カメラを向く円（中心が明るい）。円は遠くから見た時の光で、明るさは見やすく強めてある。
+        // 実際のコマの面の明るさは、核から 3 万 km で核の面の明るさの数百万分の 1、500 km でも 10 万分の 1 ほど（推定。
+        // テンペル第 1 彗星の Afρ を 1 m ほどとして）で、コマの中から見ても空は暗い（核のそばを通った探査機の写真でも、
+        // 核のまわりの空は黒い）。
+        // 円の半径の 3 倍から 1 倍まで近づく間に薄くし、円の中では描かない（中では円が画面いっぱいに広がり、空全体が
+        // 灰色にかすむ）
         double comaR = 3e5 * k * act * std::min(2.0, 1.0 / r);
         double dist = Len(rel0);
-        double inside = std::min(1.0, dist / (2 * comaR));
-        inside *= inside;
+        double inside = std::max(0.0, std::min(1.0, (dist / comaR - 1) / 2));
+        inside = inside * inside * (3 - 2 * inside);
         V3 ax = Norm(Cross(c.fwd, c.up)), ay = c.up;
         if (Len(rel0) > 1e-9) {
             V3 vdir = Norm(rel0);

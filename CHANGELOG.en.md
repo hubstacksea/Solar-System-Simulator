@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.15 (2026-12-07)
+
+- Fixed the whole sky turning hazy grey once you were inside a comet's coma (for example while Deep Impact approached Comet Tempel 1). The coma is drawn as it looks from afar and brightened so that it is easy to see, so it now fades out between three times and once its radius and is not drawn inside it. A real coma's surface brightness is a few millionths of the nucleus's at 30,000 km from the nucleus and about a hundred-thousandth even at 500 km (an estimate), and in spacecraft images the sky around a nucleus is black
+
 ## 2.76.14 (2026-12-07)
 
 - Five new spacecraft voyages: MESSENGER (into Mercury orbit on 18 March 2011 after six gravity assists at Earth, Venus and Mercury), Dawn (into orbit around Vesta on 16 July 2011 after a Mars flyby), NEAR Shoemaker (past asteroid Mathilde and into orbit around Eros on 14 February 2000), Stardust (past asteroid Annefrank and past the nucleus of Comet Wild 2 on 2 January 2004) and Deep Impact (its impactor hits Comet Tempel 1 on 4 July 2005, and 14 minutes later it passes about 500 km from the nucleus). Cruise notes are included
