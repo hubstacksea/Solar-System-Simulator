@@ -2230,9 +2230,18 @@ static void DrawVoyageHud(const App& app) {
     UiId head = app.apolloMission < 0 ? UI_VOY_HEAD : APOLLO_MISSIONS[app.apolloMission].program == PROG_ARTEMIS ? UI_ARTEMIS_HEAD : UI_APOLLO_HEAD;
     snprintf(b, sizeof b, T(head), VoyageName(app, VoyageMainBody(app), app.voyLeg).c_str());
     Txt(b, x, y, fs + 3, {255, 220, 120, 255}); y += lh + 6;
-    double elapsed = std::max(0.0, app.tDays - app.voySteps.front().t);
-    if (const VoyageGoal* g = app.apolloMission < 0 && app.voyLeg <= 1 ? FindVoyageGoal(app.B[VoyageMainBody(app)].d) : nullptr; g && g->launch)
-        elapsed = app.tDays - ParseDateDigits(g->launch);   // 途中から始まる旅は、打ち上げから
+    // 打ち上げからの経過（延長ミッションなどの 2 番目からの区間も、軌跡の始まりの打ち上げから。軌跡が途中から始まる旅は
+    // 打ち上げの時刻から）
+    double launch = app.voySteps.front().t;
+    if (app.apolloMission < 0) {
+        const BodyDef& pd = app.B[VoyageMainBody(app)].d;
+        const VoyageGoal* g = FindVoyageGoal(pd);
+        if (g && g->launch) launch = ParseDateDigits(g->launch);
+        else if (pd.probe >= 0 && pd.probe < (int)g_probes.size() && !g_probes[pd.probe].segs.empty() &&
+                 g_probes[pd.probe].segs.front().body == B_EARTH)
+            launch = g_probes[pd.probe].segs.front().t.front();
+    }
+    double elapsed = std::max(0.0, app.tDays - launch);
     snprintf(b, sizeof b, T(UI_VOY_DATE), FmtDate(app.tDays).c_str());
     Txt(b, x, y, fs, WHITE); y += lh;
     if (app.apolloMission >= 0) {   // 打ち上げからの経過時間（時:分:秒）

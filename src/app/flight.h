@@ -808,7 +808,8 @@ static BodyFrame BodyFrameOf(const Body& b) {
 
 static bool HeldByGround(const App& app, int ref) {
     const Ship& s = app.ship;
-    if (app.physics || app.autopilot || app.warpT >= 0 || s.speed != 0 || s.thrusting || s.ref != ref) return false;
+    // ワープは移った後の到着の演出の間も（地表に降りた探査機へのワープで、その間に天体と一緒に回る機体から置いていかれないよう）
+    if (app.physics || app.autopilot || (app.warpT >= 0 && !app.warpJumped) || s.speed != 0 || s.thrusting || s.ref != ref) return false;
     const Body& b = app.B[ref];
     return b.d.kind != KIND_PROBE && SurfaceDist(b, ShipWorld(app)) <= 100;
 }
