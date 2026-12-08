@@ -119,6 +119,10 @@
     X(VOY_RATE_D, "1 秒で %.1f 日", "%.1f days/s") \
     X(VOY_LAUNCH, "地球を出発", "Departing Earth") \
     X(VOY_LAUNCH_D, "%s の旅が始まる", "The voyage of %s begins") \
+    X(VOY_LAUNCH_T, "\n打ち上げは %s UTC（公開されている軌跡は、その %s 後のここから始まる）", "\nIt was launched at %s UTC (the published trajectory starts %s later, here)") \
+    X(VOY_GAP_M, "%d 分", "%d min") \
+    X(VOY_GAP_HM, "%d 時間 %d 分", "%d h %d min") \
+    X(VOY_GAP_DH, "%d 日 %d 時間", "%d d %d h") \
     X(VOY_ESCAPE, "地球の重力圏を脱出", "Leaving Earth's sphere of influence") \
     X(VOY_ESCAPE_D, "地球から %s。ここから先は太陽の重力が主役になる。太陽に対する速さ 秒速 %.1f km", "%s from Earth; the Sun's gravity now dominates. Speed relative to the Sun: %.1f km/s") \
     X(VOY_SWINGBY, "%sでスイングバイ", "Gravity assist at %s") \

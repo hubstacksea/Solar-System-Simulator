@@ -31,7 +31,6 @@ struct VoyageGoal {
     const char* startTitleEn = nullptr;
     const char* startTextJp = nullptr;
     const char* startTextEn = nullptr;
-    const char* launch = nullptr;   // 打ち上げの時刻 "YYYYMMDDhhmm"（UTC。旅の表示の「出発から」に使う）
 };
 // （NEAR シューメーカーとドーンの時刻は、イベント一覧の到着と同じ events.h の PROBE_ARRIVALS の軌道投入の時刻）
 static const VoyageGoal VOYAGE_GOALS[] = {
@@ -73,9 +72,36 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "At 13:51 UTC on 13 June 2010 it hit the atmosphere at about 12 km/s. The spacecraft burned up; the capsule came down\nin the Woomera desert in Australia, after a 7-year journey of about 6 billion km (the trajectory data stops at about 190 km up)",
      "はやぶさ（地球への帰還）", "Hayabusa (return to Earth)", "地球への帰り道", "On the way home",
      "2003 年 5 月に打ち上げ、2005 年 11 月に小惑星イトカワに着地して試料を取った。旅はここ、2009 年 1 月の\n帰り道の途中から（往路とイトカワのそばは、使える質の軌跡が公開されていないので入れていない）",
-     "Launched in May 2003, it touched down on asteroid Itokawa in November 2005 to collect samples. The voyage picks up here,\non the way home in January 2009 (no usable trajectory of the outbound trip or the stay at Itokawa has been published)",
-     "200305090429"},   // 打ち上げは日本時間 13:29
+     "Launched in May 2003, it touched down on asteroid Itokawa in November 2005 to collect samples. The voyage picks up here,\non the way home in January 2009 (no usable trajectory of the outbound trip or the stay at Itokawa has been published)"},
 };
+// 打ち上げ（ロケットが発射台を離れた）時刻 "YYYYMMDDhhmm[ss]"（UTC）。公開されている軌跡は、ロケットから離れた後の
+// 数十分〜2 日後から始まるので、旅の出発のカードにこの時刻を出し、「出発から」もここから数える。
+// 出典: JPL Horizons の各探査機の説明。無いものと Horizons の日付が違うボイジャー 1 号（9 月 6 日）は NASA の NSSDCA・
+// ミッションのページ（ガリレオ・ユリシーズはスペースシャトルの発射の時刻）
+struct ProbeLaunch { const char* probe; const char* t; };
+static const ProbeLaunch PROBE_LAUNCHES[] = {
+    {"Pioneer 10", "197203030149"}, {"Pioneer 11", "197304060211"},
+    {"Voyager 2", "197708201429"}, {"Voyager 1", "197709051256"},
+    {"Galileo", "198910181653"}, {"Ulysses", "19901006114715"},
+    {"NEAR Shoemaker", "19960217204317"}, {"Cassini", "199710150843"},
+    {"Stardust", "19990207210415"}, {"Hayabusa", "200305090429"},
+    {"Rosetta", "20040302071751"}, {"MESSENGER", "20040803061556"},
+    {"Deep Impact", "20050112184708"}, {"New Horizons", "200601191900"},
+    {"Dawn", "200709271134"}, {"Juno", "201108051625"},
+    {"Hayabusa2", "201412030422"}, {"OSIRIS-REx", "201609082305"},
+    {"Parker Solar Probe", "201808120731"}, {"BepiColombo", "201810200145"},
+    {"Lucy", "202110160934"}, {"DART", "20211124062102"},
+    {"James Webb Space Telescope", "202112251220"}, {"JUICE", "202304141214"},
+    {"Psyche", "20231013141943"}, {"Hera", "202410071452"},
+    {"Europa Clipper", "202410141606"},
+};
+static double ProbeLaunchT(const BodyDef& d) {
+    for (const ProbeLaunch& l : PROBE_LAUNCHES)
+        if (std::strcmp(l.probe, d.en) == 0)   // 秒まで分かるものは秒も
+            return ParseDateDigits(std::string(l.t, 12)) + (std::strlen(l.t) == 14 ? std::atoi(l.t + 12) / 86400.0 : 0.0);
+    return NAN;
+}
+
 static const VoyageGoal* FindVoyageGoal(const BodyDef& d) {
     for (const VoyageGoal& g : VOYAGE_GOALS)
         if (std::strcmp(g.probe, d.en) == 0) return &g;
@@ -685,8 +711,8 @@ static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.
 // 探査機 i の打ち上げの時刻: 旅に書いた打ち上げの時刻か、地球から始まる軌跡の始まり。分からなければ NAN
 static double VoyageLaunchT(const App& app, int i) {
     const BodyDef& d = app.B[i].d;
-    const VoyageGoal* g = FindVoyageGoal(d);
-    if (g && g->launch) return ParseDateDigits(g->launch);
+    double t = ProbeLaunchT(d);
+    if (std::isfinite(t)) return t;
     if (d.probe >= 0 && d.probe < (int)g_probes.size() && !g_probes[d.probe].segs.empty() && g_probes[d.probe].segs.front().body == B_EARTH)
         return g_probes[d.probe].segs.front().t.front();
     return NAN;
@@ -1851,6 +1877,15 @@ static void VoyageCardText(const App& app, const VoyageStep& st, std::string* ti
             *title = T(UI_VOY_LAUNCH);
             snprintf(b, sizeof b, T(UI_VOY_LAUNCH_D), TR(pr.jp, pr.en));
             *text = b;
+            if (double tl = ProbeLaunchT(pr); std::isfinite(tl) && st.t - tl > 1.0 / 1440) {   // 軌跡が打ち上げより後から始まる
+                int m = (int)std::lround((st.t - tl) * 1440);
+                char gap[64];
+                if (m < 60) snprintf(gap, sizeof gap, T(UI_VOY_GAP_M), m);
+                else if (m < 1440) snprintf(gap, sizeof gap, T(UI_VOY_GAP_HM), m / 60, m % 60);
+                else snprintf(gap, sizeof gap, T(UI_VOY_GAP_DH), m / 1440, (m % 1440) / 60);
+                snprintf(b, sizeof b, T(UI_VOY_LAUNCH_T), FmtMinute(tl).c_str(), gap);
+                *text += b;
+            }
             break;
         case VS_ESCAPE:
             *title = T(UI_VOY_ESCAPE);

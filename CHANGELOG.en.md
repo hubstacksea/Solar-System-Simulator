@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.20 (2026-12-08)
+
+- The "Departing Earth" card of a spacecraft voyage now gives the actual launch time (for Voyager 1: "It was launched at 1977-09-05 12:56 UTC (the published trajectory starts 1 h 13 min later, here)"). A voyage starts where the published trajectory starts, after separation from the rocket, 13 minutes to 1 day 5 hours (NEAR Shoemaker) after launch. The time since launch at the top left and the years on extended-mission arrival cards now count from this launch time too (they used to count from the start of the trajectory). Launch times come from JPL Horizons' description of each spacecraft; those it lacks, and Voyager 1, which it dates 6 September, come from NASA's NSSDCA and mission pages (for Galileo and Ulysses, the Space Shuttle's liftoff)
+
 ## 2.76.19 (2026-12-08)
 
 - The "years since launch, gravity assists, AU flown" line on the arrival card of an extended mission now counts from launch too, matching the time since launch at the top left (it used to count from the start of the leg: OSIRIS-APEX at Apophis goes from 5.6 years, 3 assists and 38.3 AU to 12.7 years, 5 assists and 79.8 AU, and Stardust NExT at Comet Tempel 1 from 4.9 years, 1 assist and 27.6 AU to 12.0 years, 3 assists and 58.5 AU). The distance flown before the leg is added by following the trajectory, the same way as within the leg
