@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.19 (2026-12-08)
+
+- The "years since launch, gravity assists, AU flown" line on the arrival card of an extended mission now counts from launch too, matching the time since launch at the top left (it used to count from the start of the leg: OSIRIS-APEX at Apophis goes from 5.6 years, 3 assists and 38.3 AU to 12.7 years, 5 assists and 79.8 AU, and Stardust NExT at Comet Tempel 1 from 4.9 years, 1 assist and 27.6 AU to 12.0 years, 3 assists and 58.5 AU). The distance flown before the leg is added by following the trajectory, the same way as within the leg
+
 ## 2.76.18 (2026-12-08)
 
 - The time since launch at the top left of a spacecraft voyage now counts from launch on extended missions and other later legs too (it used to count from the start of the leg: at the end of Ulysses's mission it showed 14 y 291 d instead of 18 y 267 d)

@@ -682,6 +682,16 @@ static const VoyageLeg* FindVoyageLeg(const BodyDef& d, int leg) {
 // 旅の探査機（名前・ひとこと・共有のリンクに使う。追っている機体 voyProbe は場面で切り離した機体に替わる）
 static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.voyMain >= 0 ? app.voyMain : app.voyProbe; }
 
+// 探査機 i の打ち上げの時刻: 旅に書いた打ち上げの時刻か、地球から始まる軌跡の始まり。分からなければ NAN
+static double VoyageLaunchT(const App& app, int i) {
+    const BodyDef& d = app.B[i].d;
+    const VoyageGoal* g = FindVoyageGoal(d);
+    if (g && g->launch) return ParseDateDigits(g->launch);
+    if (d.probe >= 0 && d.probe < (int)g_probes.size() && !g_probes[d.probe].segs.empty() && g_probes[d.probe].segs.front().body == B_EARTH)
+        return g_probes[d.probe].segs.front().t.front();
+    return NAN;
+}
+
 // 地球から出発する軌跡を持つ探査機か（地球を回る人工衛星は除く）。途中から始まる軌跡は、始まりの説明があれば
 static bool VoyageCapable(const App& app, int i) {
     const BodyDef& d = app.B[i].d;
@@ -921,6 +931,28 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
             n.d1 = dk;
         }
         t += segBody > 0 ? 1.0 / 48 : 1.0;
+    }
+
+    // 延長ミッションの区間: 到着の行の回数と距離は打ち上げから数えるので、打ち上げからこの区間の始まりまでの分を足す
+    // （地球から始まる軌跡で、到着の行を出す区間だけ。数え方は上と同じ。位置は探査機と太陽だけ求める）
+    if (leg > 1 && !(vleg && vleg->end) && S.front().body == B_EARTH) {
+        double tl = S.front().t.front();
+        for (const AstroEvent& ev : app.probeEvents)
+            if (ev.probe == i && ev.kind == EV_FLYBY && ev.body <= B_PLUTO && ev.t > tl + 0.5 && ev.t <= t0 + 0.5) swingbys++;
+        bool have = false;
+        V3 prev;
+        for (double u = tl;; ) {
+            double uu = std::min(u, t0);
+            int segBody = 0;
+            for (const ProbeSeg& sg : S)
+                if (sg.t.front() <= uu && uu <= sg.t.back()) segBody = sg.body;
+            V3 p = PosAt(B, i, uu) - PosAt(B, B_SUN, uu);
+            if (have) *length += Len(p - prev);
+            prev = p;
+            have = true;
+            if (uu >= t0) break;
+            u += segBody > 0 ? 1.0 / 48 : 1.0;
+        }
     }
 
     VoyageStep end;
@@ -1870,8 +1902,10 @@ static void VoyageCardText(const App& app, const VoyageStep& st, std::string* ti
             }
             const VoyageLeg* lg = FindVoyageLeg(pr, app.voyLeg);
             if (lg && lg->end) break;   // 運用の終わりなどの区間には、出発からの年数と飛んだ距離を付けない
-            if (g && g->startTitleJp) break;   // 地球を出発しない旅も（年数が出発からにならない）
-            double years = (st.t - app.voySteps.front().t) / 365.25;
+            if (g && g->startTitleJp) break;   // 地球を出発しない旅も（打ち上げからの飛行距離が分からない）
+            double launch = VoyageLaunchT(app, VoyageMainBody(app));
+            if (!std::isfinite(launch)) break;
+            double years = (st.t - launch) / 365.25;   // 延長ミッションの区間も、打ち上げから（スイングバイ・飛行距離も）
             snprintf(b, sizeof b, T(UI_VOY_SUMMARY), years, st.count, app.voyLength / AU_KM);
             *text += (text->empty() ? "" : "\n") + std::string(b);
             break;
@@ -2232,15 +2266,8 @@ static void DrawVoyageHud(const App& app) {
     Txt(b, x, y, fs + 3, {255, 220, 120, 255}); y += lh + 6;
     // 打ち上げからの経過（延長ミッションなどの 2 番目からの区間も、軌跡の始まりの打ち上げから。軌跡が途中から始まる旅は
     // 打ち上げの時刻から）
-    double launch = app.voySteps.front().t;
-    if (app.apolloMission < 0) {
-        const BodyDef& pd = app.B[VoyageMainBody(app)].d;
-        const VoyageGoal* g = FindVoyageGoal(pd);
-        if (g && g->launch) launch = ParseDateDigits(g->launch);
-        else if (pd.probe >= 0 && pd.probe < (int)g_probes.size() && !g_probes[pd.probe].segs.empty() &&
-                 g_probes[pd.probe].segs.front().body == B_EARTH)
-            launch = g_probes[pd.probe].segs.front().t.front();
-    }
+    double launch = app.apolloMission < 0 ? VoyageLaunchT(app, VoyageMainBody(app)) : NAN;
+    if (!std::isfinite(launch)) launch = app.voySteps.front().t;
     double elapsed = std::max(0.0, app.tDays - launch);
     snprintf(b, sizeof b, T(UI_VOY_DATE), FmtDate(app.tDays).c_str());
     Txt(b, x, y, fs, WHITE); y += lh;
