@@ -281,7 +281,9 @@ enum ProbeModel {
     PM_JUPITER_PROBE, PM_LICIACUBE, PM_DART_LICIA,
     // メッセンジャー・ドーン・NEAR シューメーカー・スターダスト・ディープ・インパクト（本体）・その衝突機（102〜107 は天体の定義で
     // 使う番号）と、衝突機を付けたままのディープ・インパクト（2005 年 7 月 3 日に切り離すまで）
-    PM_MESSENGER, PM_DAWN, PM_NEAR, PM_STARDUST, PM_DEEP_IMPACT, PM_DI_IMPACTOR, PM_DEEP_IMPACT_DOCKED, PM_COUNT
+    PM_MESSENGER, PM_DAWN, PM_NEAR, PM_STARDUST, PM_DEEP_IMPACT, PM_DI_IMPACTOR, PM_DEEP_IMPACT_DOCKED,
+    // ユリシーズ・はやぶさ（109・110 は天体の定義で使う番号）と、カプセルを付けたままのはやぶさ（2010 年 6 月 13 日に切り離すまで）
+    PM_ULYSSES, PM_HAYABUSA, PM_HAYABUSA_CAPSULE, PM_COUNT
 };
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -949,6 +951,46 @@ inline Mesh GenProbeMesh(int model) {
         mb.Tube({-0.3f, -0.68f, -0.4f}, {-0.3f, -0.68f, 0.6f}, 0.1f, 10, white, SM_PAINT);    // MRI
         if (model == PM_DEEP_IMPACT_DOCKED) {
             mb.Revolve(0, 0.95f, {{-0.5f, 0.0f}, {-0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.0f}}, 6, {176, 112, 64, 255}, SM_METAL);
+        }
+        break;
+    }
+    case PM_ULYSSES: {
+        // ユリシーズ: 3.2 × 3.3 × 2.1 m の本体、上（地球の側。この軸のまわりに回って姿勢を保つ）に直径 1.65 m の高利得
+        // アンテナ、横に原子力電池（RTG）1 基、反対の横に長さ 5.6 m の磁力計などのブーム、下に長さ 7.5 m の軸の向きの
+        // アンテナ（ESA の値。形の細部は目安。端から端まで 72 m の線のアンテナは細すぎるので描かない）
+        mb.Box({0, 0, 0}, {1.6f, 1.65f, 1.05f}, gold, SM_METAL);
+        mb.Tube({0, 0, -1.05f}, {0, 0, -1.3f}, 0.08f, 8, metal, SM_METAL);
+        mb.Dish({0, 0, -1.6f}, {0, 0, -1}, 0.825f, 0.3f, white, SM_PAINT);
+        mb.Tube({0, 0, -1.6f}, {0, 0, -2.1f}, 0.03f, 6, metal, SM_METAL);   // 給電部
+        mb.Tube({1.6f, 0, 0.2f}, {1.75f, 0, 0.2f}, 0.08f, 6, metal, SM_METAL);
+        rtg({1.75f, 0, 0.2f}, {2.9f, 0, 0.2f}, 0.21f);
+        mb.Tube({-1.6f, 0, 0.2f}, {-7.2f, 0, 0.2f}, 0.025f, 6, metal, SM_METAL);   // 磁力計などのブーム
+        mb.Box({-7.25f, 0, 0.2f}, {0.12f, 0.08f, 0.08f}, white, SM_PAINT);
+        mb.Tube({0, 0, 1.05f}, {0, 0, 8.55f}, 0.012f, 4, metal, SM_METAL);
+        break;
+    }
+    case PM_HAYABUSA:
+    case PM_HAYABUSA_CAPSULE: {
+        // はやぶさ: 1.0 × 1.6 × 1.1 m の箱形の本体、上（地球の側）に直径 1.5 m の高利得アンテナ、両側に太陽電池パネル
+        // （アンテナと同じ向き）、下にサンプラーホーン（長さ 約 1 m の筒）、横に 4 基のイオンエンジンと、直径 40 cm の
+        // 試料回収カプセル（JAXA の値。パネルの大きさと、エンジン・カプセルの位置は目安）
+        mb.Box({0, 0, 0}, {0.5f, 0.8f, 0.55f}, gold, SM_METAL);
+        mb.Tube({0, 0, -0.55f}, {0, 0, -0.7f}, 0.07f, 8, metal, SM_METAL);
+        mb.Dish({0, 0, -0.95f}, {0, 0, -1}, 0.75f, 0.25f, white, SM_PAINT);
+        for (int i = 0; i < 2; i++) {
+            float sx = i ? 1.0f : -1.0f;
+            mb.Tube({sx * 0.5f, 0, -0.3f}, {sx * 0.75f, 0, -0.3f}, 0.04f, 6, metal, SM_METAL);
+            for (int k = 0; k < 2; k++)
+                mb.Box({sx * (1.25f + k * 1.0f), 0, -0.3f}, {0.48f, 0.6f, 0.015f}, panel, SM_GLASS);
+        }
+        mb.Tube({0, 0, 0.55f}, {0, 0, 1.55f}, 0.08f, 10, metal, SM_METAL);   // サンプラーホーン
+        mb.Tube({0, 0, 1.55f}, {0, 0, 1.6f}, 0.14f, 10, metal, SM_METAL);
+        for (int k = 0; k < 4; k++)   // イオンエンジン
+            mb.Tube({(k % 2 ? 0.17f : -0.17f), -0.8f, (k / 2 ? 0.2f : -0.14f)}, {(k % 2 ? 0.17f : -0.17f), -0.95f, (k / 2 ? 0.2f : -0.14f)},
+                    0.1f, 12, dark, SM_METAL);
+        if (model == PM_HAYABUSA_CAPSULE) {   // 試料回収カプセル（前面の熱シールドを外へ向ける）
+            mb.Tube({0, 0.8f, 0.15f}, {0, 0.95f, 0.15f}, 0.2f, 20, {200, 190, 170, 255}, SM_METAL);
+            mb.Disc({0, 0.951f, 0.15f}, {0, 1, 0}, 0.2f, 20, {120, 84, 50, 255}, SM_METAL);
         }
         break;
     }

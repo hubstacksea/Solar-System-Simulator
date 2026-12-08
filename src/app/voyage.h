@@ -24,6 +24,14 @@ struct VoyageGoal {
     const char* titleEn;
     const char* textJp;
     const char* textEn;
+    // 地球を出発しない旅（軌跡のデータが途中から始まる。はやぶさ）: 旅の名前と、始まりの見出し・説明
+    const char* nameJp = nullptr;
+    const char* nameEn = nullptr;
+    const char* startTitleJp = nullptr;
+    const char* startTitleEn = nullptr;
+    const char* startTextJp = nullptr;
+    const char* startTextEn = nullptr;
+    const char* launch = nullptr;   // 打ち上げの時刻 "YYYYMMDDhhmm"（UTC。旅の表示の「出発から」に使う）
 };
 // （NEAR シューメーカーとドーンの時刻は、イベント一覧の到着と同じ events.h の PROBE_ARRIVALS の軌道投入の時刻）
 static const VoyageGoal VOYAGE_GOALS[] = {
@@ -55,6 +63,18 @@ static const VoyageGoal VOYAGE_GOALS[] = {
     {"Dawn", "201107160447", "Vesta", true, "ベスタ", "Vesta", "ベスタを回る軌道に入る", "Captured into orbit around Vesta",
      "2011 年 7 月 16 日、ベスタの重力にとらえられて回り始めた。小惑星帯で 2 番目に重い天体で、\n南極には直径 約 500 km の巨大な衝突盆地レアシルビアがある",
      "On 16 July 2011 Vesta's gravity captured it into orbit. Vesta is the second most massive body in the asteroid belt,\nwith the giant Rheasilvia impact basin, about 500 km across, at its south pole"},
+    // ユリシーズの極の上の時刻は、軌跡で太陽の緯度（自転軸は IAU の値）が最も高くなった時
+    {"Ulysses", "199409130300", "Sun", true, "太陽の南極の上空", "above the Sun's south pole", "太陽の南極の上空に達した",
+     "Over the Sun's south pole",
+     "1994 年 9 月 13 日、太陽の南緯 80.2° の上空、太陽から 2.3 AU に達した。太陽の極の上を飛んだ初めての探査機。\n活動の極小期で、極の上には秒速 約 750 km の速い太陽風が吹いていた",
+     "On 13 September 1994 it reached 80.2° south of the Sun's equator, 2.3 AU from the Sun: the first spacecraft to fly over\nthe Sun's poles. It was solar minimum, and fast solar wind of about 750 km/s streamed from the pole"},
+    {"Hayabusa", nullptr, "Earth", false, "地球", "Earth", "地球の大気に突入", "Entering Earth's atmosphere",
+     "2010 年 6 月 13 日 13:51 UTC（日本時間 22:51）、秒速 約 12 km で大気に入った。本体は燃え尽き、カプセルは\nオーストラリアのウーメラ砂漠に降りた。7 年、約 60 億 km の旅（軌跡のデータは高度 約 190 km まで）",
+     "At 13:51 UTC on 13 June 2010 it hit the atmosphere at about 12 km/s. The spacecraft burned up; the capsule came down\nin the Woomera desert in Australia, after a 7-year journey of about 6 billion km (the trajectory data stops at about 190 km up)",
+     "はやぶさ（地球への帰還）", "Hayabusa (return to Earth)", "地球への帰り道", "On the way home",
+     "2003 年 5 月に打ち上げ、2005 年 11 月に小惑星イトカワに着地して試料を取った。旅はここ、2009 年 1 月の\n帰り道の途中から（往路とイトカワのそばは、使える質の軌跡が公開されていないので入れていない）",
+     "Launched in May 2003, it touched down on asteroid Itokawa in November 2005 to collect samples. The voyage picks up here,\non the way home in January 2009 (no usable trajectory of the outbound trip or the stay at Itokawa has been published)",
+     "200305090429"},   // 打ち上げは日本時間 13:29
 };
 static const VoyageGoal* FindVoyageGoal(const BodyDef& d) {
     for (const VoyageGoal& g : VOYAGE_GOALS)
@@ -82,6 +102,11 @@ struct VoyageLeg {
     const char* end = nullptr;
 };
 static const VoyageLeg VOYAGE_LEGS[] = {
+    {"Ulysses", "199409130300", "Sun", "ユリシーズ（太陽の両極を巡る）", "Ulysses (over both poles of the Sun)",
+     "太陽の両極を巡る", "Over both poles of the Sun",
+     "黄道面にほぼ垂直な軌道（傾き 79°）で太陽を 6.2 年で回り、南と北の極の上を交互に通る。\n11 年の太陽活動の周期の極小期・極大期・次の極小期に、3 回ずつ両極を巡った",
+     "On an orbit tilted 79° to the ecliptic it circled the Sun every 6.2 years, passing over the south and north poles in turn:\nthree times each, at solar minimum, solar maximum and the next minimum of the 11-year cycle",
+     "", "", "", "", "scene"},
     {"Hayabusa2", "20201205", "Torifune", "はやぶさ2（延長ミッション）", "Hayabusa2 (extended mission)",
      "カプセルを届けて延長ミッションへ", "Capsule delivered; on to the extended mission",
      "リュウグウの試料の入ったカプセルを分離してオーストラリアに届け、本体は地球をかすめて次の旅へ",
@@ -179,6 +204,27 @@ struct VoyageScene {
     const char* textEn;
 };
 static const VoyageScene VOYAGE_SCENES[] = {
+    {"Ulysses", 2, "19950731070000", "Sun", nullptr, 0, "太陽の北極の上空に", "Over the Sun's north pole",
+     "1995 年 7 月 31 日、北緯 80.2° に達した。3 月の近日点のまわりで、南極から北極まで 1 年足らずで駆け抜けた。\n極小期の太陽風は、赤道の近くは遅く、緯度が 約 20° より高い所ではどこでも秒速 約 750 km だった",
+     "On 31 July 1995 it reached 80.2° north. Around perihelion in March it swept from the south pole to the north in under a year.\nAt solar minimum the wind was slow near the equator but about 750 km/s everywhere above about 20° latitude"},
+    {"Ulysses", 2, "20001123220000", "Sun", nullptr, 0, "2 周目: 太陽の南極の上空に", "Second orbit: over the south pole",
+     "2000 年 11 月、活動の極大期に南極の上へ戻った。極の上にも遅く乱れた太陽風が吹き、極の磁場は\n向きが入れ替わる途中だった",
+     "In November 2000 it returned over the south pole at solar maximum. Slow, disturbed wind blew even over the pole,\nand the polar magnetic field was in the middle of reversing"},
+    {"Ulysses", 2, "20011011050000", "Sun", nullptr, 0, "2 周目: 太陽の北極の上空に", "Second orbit: over the north pole",
+     "2001 年 10 月、北極の上へ。太陽の磁場の南北の向きが、6 年前とは入れ替わっていた", 
+     "In October 2001 it passed over the north pole. The Sun's magnetic field had flipped since its visit six years earlier"},
+    {"Ulysses", 2, "20070207010000", "Sun", nullptr, 0, "3 周目: 太陽の南極の上空に", "Third orbit: over the south pole",
+     "2007 年 2 月、次の極小期に南極の上へ。極の速い太陽風は 12 年前と同じように吹いていたが、\n圧力は 約 20% 低かった",
+     "In February 2007, at the next solar minimum, it was over the south pole again. Fast wind streamed from the pole as\n12 years before, but its pressure was about 20% lower"},
+    {"Ulysses", 2, "20080113100000", "Sun", nullptr, 0, "3 周目: 太陽の北極の上空に", "Third orbit: over the north pole",
+     "2008 年 1 月、最後の北極の上の通過。3 周で太陽の両極を 3 回ずつ巡った",
+     "January 2008 brought its last pass over the north pole, completing three visits to each pole"},
+    {"Ulysses", 2, "20090630201500", "Sun", nullptr, 0, "運用の終わり", "End of mission",
+     "原子力電池の出力が年々落ち、燃料のヒドラジンが凍るおそれが出てきた。予定の 5 年を大きく超える\n18 年あまり働き、2009 年 6 月 30 日 20:15 UTC に送信機を切った。今も太陽の極を巡る軌道を回っている",
+     "As its RTG's output declined year by year, its hydrazine fuel was in danger of freezing. After more than 18 years,\nfar beyond its planned 5, its transmitter was switched off at 20:15 UTC on 30 June 2009. It still circles over the Sun's poles"},
+    {"Hayabusa", 1, "20100613105100", "Earth", nullptr, 0, "カプセルを切り離す", "Capsule released",
+     "地球から 約 7 万 km、日本時間 19:51 に、イトカワの微粒子が入ったカプセルを切り離した。カプセルの軌跡の\nデータは無いので、ここでは本体だけを描いている（カプセルは本体とほぼ同じ道で大気に入った）",
+     "About 70,000 km from Earth, at 19:51 JST, it released the capsule holding grains from Itokawa. There is no trajectory\ndata for the capsule, so only the spacecraft is shown (the capsule entered the atmosphere on almost the same path)"},
     {"Galileo", 1, "release:Galileo Probe", "Galileo Probe", nullptr, 0, "大気圏突入機を切り離す", "Atmospheric probe released",
      "木星に着く 5 か月前に大気圏突入機を切り離した。突入機はそのまま木星へ向かい、本体は 2 週間後に\nエンジンを噴いて木星を回る軌道へ向かう道に移った（切り離しの直後の 2 日は、別々に求めた二つの軌跡の\n15 km の違いを本体の位置に寄せてつないでいる）",
      "Five months before arrival it released its atmospheric probe, which flew on toward Jupiter; two weeks later\nthe orbiter fired its engine to head for orbit instead (for the first two days the 15 km difference between\nthe two separately reconstructed trajectories is blended out toward the orbiter's position)"},
@@ -595,6 +641,34 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "At Ceres it found Ahuna Mons, a lone mountain about 4 km high, thought to be an ice volcano\nbuilt by erupting muddy ice"},
     {"Dawn", 2, "姿勢を変えるための燃料ヒドラジンが尽きて、2018 年 11 月 1 日に運用を終えた。今もケレスを回っていて、\n少なくとも 20 年は落ちない（このシミュレータの軌跡は運用の終わりまで）",
      "It ran out of hydrazine for pointing and fell silent on 1 November 2018. It still orbits Ceres and will not crash\nfor at least 20 years (the trajectory in this simulator stops at the end of the mission)"},
+
+    {"Ulysses", 1, "ESA が作り、1990 年 10 月 6 日にスペースシャトル・ディスカバリーから送り出した。重さ約 370 kg。\n2 段の上段ロケットで、当時の人工物で最も速く地球を離れた",
+     "Built by ESA, it was deployed from the Space Shuttle Discovery on 6 October 1990. It weighed about 370 kg,\nand two upper stages sent it away from Earth faster than any spacecraft before it"},
+    {"Ulysses", 1, "太陽の極の上へ行くには、地球の公転の速さ（秒速 30 km）ごと向きを変えなければならず、ロケットでは\nとても足りない。そこで木星の重力で、黄道面の外へ投げ上げてもらった",
+     "Flying over the Sun's poles means turning Earth's whole 30 km/s orbital speed sideways, far beyond any rocket.\nSo Jupiter's gravity was used to fling it out of the plane of the planets"},
+    {"Ulysses", 1, "太陽から 5 AU まで離れるので、太陽電池ではなく原子力電池（RTG）1 基で電気をまかなった",
+     "Since it would travel 5 AU from the Sun, its power came not from solar panels but from a single RTG"},
+    {"Ulysses", 1, "名前は、ダンテの『神曲』の中で「人の住まない世界」を目指して船出するユリシーズ（オデュッセウス）から",
+     "It is named after Ulysses (Odysseus) in Dante's Inferno, who sails off in search of the uninhabited world"},
+    {"Ulysses", 2, "1996 年、思いがけず百武彗星の尾を横切った。核から 3.8 AU（約 5.7 億 km）も離れた所で、\n彗星の尾の長さの当時の記録になった",
+     "In 1996 it unexpectedly crossed the tail of Comet Hyakutake 3.8 AU (about 570 million km) from the nucleus,\nsetting what was then the record for the length of a comet's tail"},
+    {"Ulysses", 2, "太陽系の外から流れ込む星間のヘリウムの原子や塵も、直接とらえて測った",
+     "It also caught and measured interstellar helium atoms and dust streaming into the solar system"},
+    {"Ulysses", 2, "太陽風の磁場の強さ（太陽から外への向きの成分）は、極の上でも赤道の近くでもほぼ同じだと分かった",
+     "It found that the strength of the solar wind's outward magnetic field is about the same over the poles as near the equator"},
+    {"Ulysses", 2, "ESA と NASA の共同の計画。機体は ESA、打ち上げと原子力電池は NASA が受け持った",
+     "A joint ESA-NASA mission: ESA built the spacecraft, NASA provided the launch and the RTG"},
+
+    {"Hayabusa", 1, "2003 年 5 月 9 日に M-V ロケットで鹿児島の内之浦から打ち上げた。重さ約 510 kg。\nイオンエンジンで小惑星へ行き、試料を持ち帰る技術を試す探査機だった",
+     "It was launched on an M-V rocket from Uchinoura, Kagoshima, on 9 May 2003. It weighed about 510 kg,\nand was built to test ion-engine travel to an asteroid and the return of samples"},
+    {"Hayabusa", 1, "イトカワは長さ 約 535 m の、ラッコのような形の小惑星。名前は日本のロケット開発の父、糸川英夫から",
+     "Itokawa is a sea-otter-shaped asteroid about 535 m long, named after Hideo Itokawa, the father of Japanese rocketry"},
+    {"Hayabusa", 1, "イトカワを離れる前に燃料が漏れ、2005 年 12 月から 7 週間ほど通信が途絶えた。立て直しに時間が\nかかり、帰りは予定の 2007 年から 3 年延びた",
+     "Before leaving Itokawa it sprang a fuel leak, and contact was lost for about seven weeks from December 2005.\nRecovery took so long that its return slipped three years, from 2007 to 2010"},
+    {"Hayabusa", 1, "2009 年 11 月、動いていたイオンエンジンが止まった。壊れていない部分どうし（A の中和器と B のイオン源）を\nつないで動かし、帰り道を続けた",
+     "In November 2009 its working ion engine failed. Engineers combined the healthy parts of two engines\n(the neutralizer of A and the ion source of B) and kept it heading home"},
+    {"Hayabusa", 1, "カプセルからはイトカワの微粒子 約 1,500 個が見つかった。小惑星の物質を地球に持ち帰った初めての例",
+     "About 1,500 grains from Itokawa were found in the capsule: the first material ever brought back from an asteroid"},
 };
 
 // 探査機 d の区間 leg（1 が最初の旅、2 以降が延長ミッション）
@@ -608,12 +682,13 @@ static const VoyageLeg* FindVoyageLeg(const BodyDef& d, int leg) {
 // 旅の探査機（名前・ひとこと・共有のリンクに使う。追っている機体 voyProbe は場面で切り離した機体に替わる）
 static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.voyMain >= 0 ? app.voyMain : app.voyProbe; }
 
-// 地球から出発する軌跡を持つ探査機か（地球を回る人工衛星は除く）
+// 地球から出発する軌跡を持つ探査機か（地球を回る人工衛星は除く）。途中から始まる軌跡は、始まりの説明があれば
 static bool VoyageCapable(const App& app, int i) {
     const BodyDef& d = app.B[i].d;
     if (d.kind != KIND_PROBE || d.tleN > 0 || d.probe < 0 || d.probe >= (int)g_probes.size()) return false;
     const std::vector<ProbeSeg>& S = g_probes[d.probe].segs;
-    return !S.empty() && S.front().body == B_EARTH;
+    const VoyageGoal* g = FindVoyageGoal(d);
+    return !S.empty() && (S.front().body == B_EARTH || (g && g->startTitleJp));
 }
 
 // 区間の出発の時刻（最初の旅は軌跡の始まり、延長ミッションは地球への最接近の 6 時間前か決まった時刻）。見つからなければ NaN
@@ -735,7 +810,7 @@ static void BuildVoyage(const App& app, int i, int leg, std::vector<VoyageStep>*
     VoyageStep launch;
     launch.kind = VS_LAUNCH;
     launch.t = t0;
-    launch.body = fromDate ? endBody : B_EARTH;
+    launch.body = fromDate ? endBody : S.front().body == B_EARTH ? B_EARTH : -1;
     steps->push_back(launch);
 
     // スイングバイ・到着（探査機のできごとの一覧から）。速さの変化は惑星の影響圏の出入りで比べる
@@ -1343,6 +1418,7 @@ static void VoyageSetSpeed(App& app, int speed) {
 static std::string VoyageName(const App& app, int i, int leg) {
     if (app.apolloMission >= 0) return TR(APOLLO_MISSIONS[app.apolloMission].jp, APOLLO_MISSIONS[app.apolloMission].en);
     if (const VoyageLeg* l = leg > 1 ? FindVoyageLeg(app.B[i].d, leg) : nullptr) return TR(l->nameJp, l->nameEn);
+    if (const VoyageGoal* g = leg <= 1 ? FindVoyageGoal(app.B[i].d) : nullptr; g && g->nameJp) return TR(g->nameJp, g->nameEn);
     return TR(app.B[i].d.jp, app.B[i].d.en);
 }
 
@@ -1735,6 +1811,11 @@ static void VoyageCardText(const App& app, const VoyageStep& st, std::string* ti
                 *text = TR(l->startTextJp, l->startTextEn);
                 break;
             }
+            if (const VoyageGoal* g = app.voyLeg <= 1 ? FindVoyageGoal(pr) : nullptr; g && g->startTitleJp) {
+                *title = TR(g->startTitleJp, g->startTitleEn);
+                *text = TR(g->startTextJp, g->startTextEn);
+                break;
+            }
             *title = T(UI_VOY_LAUNCH);
             snprintf(b, sizeof b, T(UI_VOY_LAUNCH_D), TR(pr.jp, pr.en));
             *text = b;
@@ -1789,6 +1870,7 @@ static void VoyageCardText(const App& app, const VoyageStep& st, std::string* ti
             }
             const VoyageLeg* lg = FindVoyageLeg(pr, app.voyLeg);
             if (lg && lg->end) break;   // 運用の終わりなどの区間には、出発からの年数と飛んだ距離を付けない
+            if (g && g->startTitleJp) break;   // 地球を出発しない旅も（年数が出発からにならない）
             double years = (st.t - app.voySteps.front().t) / 365.25;
             snprintf(b, sizeof b, T(UI_VOY_SUMMARY), years, st.count, app.voyLength / AU_KM);
             *text += (text->empty() ? "" : "\n") + std::string(b);
@@ -2149,6 +2231,8 @@ static void DrawVoyageHud(const App& app) {
     snprintf(b, sizeof b, T(head), VoyageName(app, VoyageMainBody(app), app.voyLeg).c_str());
     Txt(b, x, y, fs + 3, {255, 220, 120, 255}); y += lh + 6;
     double elapsed = std::max(0.0, app.tDays - app.voySteps.front().t);
+    if (const VoyageGoal* g = app.apolloMission < 0 && app.voyLeg <= 1 ? FindVoyageGoal(app.B[VoyageMainBody(app)].d) : nullptr; g && g->launch)
+        elapsed = app.tDays - ParseDateDigits(g->launch);   // 途中から始まる旅は、打ち上げから
     snprintf(b, sizeof b, T(UI_VOY_DATE), FmtDate(app.tDays).c_str());
     Txt(b, x, y, fs, WHITE); y += lh;
     if (app.apolloMission >= 0) {   // 打ち上げからの経過時間（時:分:秒）

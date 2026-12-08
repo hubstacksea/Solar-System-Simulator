@@ -649,8 +649,9 @@ static std::string EventTitle(const App& app, const AstroEvent& ev) {
         case EV_HISTORY: return TR(HISTORY[ev.moon].jp, HISTORY[ev.moon].en);
         case EV_VOYAGE: return VoyageName(app, ev.probe, ev.moon);
         case EV_APOLLO: return TR(APOLLO_MISSIONS[ev.moon].jp, APOLLO_MISSIONS[ev.moon].en);
-        default: {   // 運用の終わり: 小天体に降りた（ロゼッタ・NEAR シューメーカー）、岩石の天体に衝突、ガスの惑星に突入
-            UiId id = app.B[ev.probe].d.probeLanded ? UI_EV_END_LAND : app.B[ev.body].d.kind == KIND_ROCKY ? UI_EV_END_IMPACT : UI_EV_END;
+        default: {   // 運用の終わり: 小天体に降りた（ロゼッタ・NEAR シューメーカー）、岩石の天体に衝突、ガスの惑星や地球の大気に突入
+            UiId id = app.B[ev.probe].d.probeLanded ? UI_EV_END_LAND
+                      : app.B[ev.body].d.kind == KIND_ROCKY && ev.body != B_EARTH ? UI_EV_END_IMPACT : UI_EV_END;
             snprintf(b, sizeof b, T(id), name(ev.probe), name(ev.body));
             break;
         }

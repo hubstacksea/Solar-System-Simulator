@@ -392,7 +392,11 @@ int main(int argc, char** argv) {
     for (const City& c : CITIES) allText += c.jp;
     for (const StarName& n : app.sky.names) allText += n.jp;
     for (const TourStop& st : TOUR) allText += st.jp;
-    for (const VoyageGoal& g : VOYAGE_GOALS) allText += std::string(g.targetJp) + g.titleJp + g.textJp;
+    for (const VoyageGoal& g : VOYAGE_GOALS) {
+        allText += std::string(g.targetJp) + g.titleJp + g.textJp;
+        for (const char* s : {g.nameJp, g.startTitleJp, g.startTextJp})
+            if (s) allText += s;
+    }
     for (const auto& a : VOYAGE_ARRIVAL_TEXT) allText += a.jp;
     for (const VoyageTip& t : VOYAGE_TIPS) allText += t.jp;
     for (const VoyageLeg& l : VOYAGE_LEGS) allText += std::string(l.nameJp) + l.startTitleJp + l.startTextJp + l.endTitleJp + l.endTextJp;

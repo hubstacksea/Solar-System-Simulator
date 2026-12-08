@@ -2479,6 +2479,8 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
 static const double GALILEO_PROBE_RELEASE = -1633.27, DART_LICIACUBE_RELEASE = 8289.468, DEEP_IMPACT_RELEASE = 2009.75;
 // 2026-09-03 12:29 UTC: ベピコロンボが MTM を切り離す（ESA が地上で切り離しを捉えた 12:41 UTC から、電波が届く 11.5 分を引いた）
 static const double BEPICOLOMBO_MTM_SEPARATION = 9742.020;
+// 2010-06-13 10:51 UTC: はやぶさが試料回収カプセルを切り離す（JAXA の発表の 19:51 JST。カプセルの軌跡は無い）
+static const double HAYABUSA_CAPSULE_RELEASE = 3815.952;
 // 着陸機の形（基準からの秒 s）。スカイクレーンの着陸機は背面カバーを切り離した後、降下段をローバーの上に別に描く（*dsUp: 吊り下げで
 // 伸ばした長さ m。降下段を描かない時は負）
 static int LanderModel(int li, double s, double* dsUp) {
@@ -2633,6 +2635,7 @@ static void DrawProbes(App& app) {
         if (pm == PM_GALILEO && app.tDays < ProbeTrackStart("Galileo Probe", GALILEO_PROBE_RELEASE)) pm = PM_GALILEO_PROBE;
         if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
         if (pm == PM_DEEP_IMPACT && app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) pm = PM_DEEP_IMPACT_DOCKED;
+        if (pm == PM_HAYABUSA && app.tDays < HAYABUSA_CAPSULE_RELEASE) pm = PM_HAYABUSA_CAPSULE;
         if (pm == PM_JUPITER_PROBE || pm == PM_DI_IMPACTOR) {
             // 大気圏突入機: 前面シールドを木星に対して進む向きへ。ディープ・インパクトの衝突機: 前のカメラを彗星に対して進む向きへ
             const double h = 1.0 / 86400;

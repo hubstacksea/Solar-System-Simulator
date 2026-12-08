@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.16 (2026-12-08)
+
+- Added Ulysses to the spacecraft voyages (ESA and NASA: launched on 6 October 1990, it left the plane of the planets with a Jupiter flyby on 8 February 1992 and reached 80.2° south over the Sun's south pole on 13 September 1994). `&leg=2` covers its three passes over each pole of the Sun up to the end of the mission, when its transmitter was switched off at 20:15 UTC on 30 June 2009. The polar passes are timed where the trajectory reaches its highest solar latitude
+- Added the original Hayabusa's return to Earth to the spacecraft voyages, from 26 January 2009 on the way home, where JPL Horizons' trajectory begins, until it enters Earth's atmosphere at 13:51 UTC on 13 June 2010 (the data stops at about 190 km up). The outbound trip and the stay at Itokawa are left out because no usable trajectory has been published (the Itokawa-relative trajectories in NASA's PDS jump by tens of metres to tens of kilometres and pass through the asteroid at the first touchdown). A scene marks the capsule release at 10:51 UTC, and the spacecraft carries the capsule until then (the capsule itself is not shown, as its trajectory is not available). The voyage's time since launch counts from the launch on 9 May 2003
+- Added simple models of Ulysses and Hayabusa (the details are approximate) and cruise notes for both
+- The event list now says that a spacecraft ending in Earth's atmosphere enters it rather than impacts it
+
 ## 2.76.15 (2026-12-07)
 
 - Fixed the whole sky turning hazy grey once you were inside a comet's coma (for example while Deep Impact approached Comet Tempel 1). The coma is drawn as it looks from afar and brightened so that it is easy to see, so it now fades out between three times and once its radius and is not drawn inside it. A real coma's surface brightness is a few millionths of the nucleus's at 30,000 km from the nucleus and about a hundred-thousandth even at 500 km (an estimate), and in spacecraft images the sky around a nucleus is black
