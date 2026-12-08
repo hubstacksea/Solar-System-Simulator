@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.76.17 (2026-12-08)
+
+- Fixed Ulysses disappearing in the last scene of its voyage (the end of the mission at 20:15 UTC on 30 June 2009). The trajectory's daily points fell at the launch time of day, so the data stopped at 19:05 (dynamical time) that day. That day now has points every 10 minutes, up to 20:30
+
 ## 2.76.16 (2026-12-08)
 
 - Added Ulysses to the spacecraft voyages (ESA and NASA: launched on 6 October 1990, it left the plane of the planets with a Jupiter flyby on 8 February 1992 and reached 80.2° south over the Sun's south pole on 13 September 1994). `&leg=2` covers its three passes over each pole of the Sun up to the end of the mission, when its transmitter was switched off at 20:15 UTC on 30 June 2009. The polar passes are timed where the trajectory reaches its highest solar latitude
