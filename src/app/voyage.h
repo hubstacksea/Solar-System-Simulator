@@ -73,6 +73,13 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "はやぶさ（地球への帰還）", "Hayabusa (return to Earth)", "地球への帰り道", "On the way home",
      "2003 年 5 月に打ち上げ、2005 年 11 月に小惑星イトカワに着地して試料を取った。旅はここ、2009 年 1 月の\n帰り道の途中から（往路とイトカワのそばは、使える質の軌跡が公開されていないので入れていない）",
      "Launched in May 2003, it touched down on asteroid Itokawa in November 2005 to collect samples. The voyage picks up here,\non the way home in January 2009 (no usable trajectory of the outbound trip or the stay at Itokawa has been published)"},
+    // 天問 1 号の軌跡は有志の観測から求めたもので、火星を回る軌道に入る噴射を含まない（火星への最接近で旅を終える）
+    {"Tianwen-1", "", "Mars", true, "火星", "Mars", "火星を回る軌道に入る", "Entering orbit around Mars",
+     "2021 年 2 月 10 日 11:52 UTC、エンジンを噴いて減速し、火星を回る軌道に入った。5 月 14 日 23:18 UTC には着陸機が\nユートピア平原に降り、探査車「祝融」が走り出した（この軌跡は有志の観測から求めた非公式のもので、軌道に入る\n噴射を含まないので、火星に最も近づいた所で旅を終える）",
+     "At 11:52 UTC on 10 February 2021 it fired its engine and was captured into orbit around Mars. At 23:18 UTC on 14 May\nits lander touched down on Utopia Planitia and the Zhurong rover drove off (this trajectory is an unofficial one derived from\nvolunteers' observations and does not include the capture burn, so the voyage ends at closest approach)"},
+    {"Chandrayaan-3", nullptr, "Moon", false, "月", "the Moon", "月の南極域に着陸", "Landing near the Moon's south pole",
+     "2023 年 8 月 23 日 12:33 UTC ごろ、南緯 69.4° の高地に着陸した。月の南極域への初めての着陸で、インドは\n月に軟着陸した 4 番目の国になった。探査車プラギャンが 約 100 m 走り、地表に硫黄があることを確かめた",
+     "Around 12:33 UTC on 23 August 2023 it touched down on the highlands at 69.4° south: the first landing in the Moon's\nsouth polar region, making India the fourth country to soft-land on the Moon. The Pragyan rover drove about 100 m\nand confirmed sulphur in the soil"},
 };
 // 打ち上げ（ロケットが発射台を離れた）時刻 "YYYYMMDDhhmm[ss]"（UTC）。公開されている軌跡は、ロケットから離れた後の
 // 数十分〜2 日後から始まるので、旅の出発のカードにこの時刻を出し、「出発から」もここから数える。
@@ -93,6 +100,7 @@ static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"Lucy", "202110160934"}, {"DART", "20211124062102"},
     {"James Webb Space Telescope", "202112251220"}, {"JUICE", "202304141214"},
     {"Psyche", "20231013141943"}, {"Hera", "202410071452"},
+    {"Mars Orbiter Mission", "201311050908"}, {"Tianwen-1", "202007230441"}, {"Chandrayaan-3", "202307140905"},
     {"Europa Clipper", "202410141606"},
 };
 static double ProbeLaunchT(const BodyDef& d) {
@@ -282,6 +290,24 @@ static const VoyageScene VOYAGE_SCENES[] = {
      "The impactor hits Tempel 1",
      "最後の 1 時間半に 3 回、自分のカメラで核を見ながら軌道を直し、秒速 10.3 km で衝突した。噴き上がった\n細かい塵から、核の表面が粉のような物質で覆われていることが分かった（軌跡のデータは表面の 約 3 km 手前まで）",
      "In its last 90 minutes it steered itself three times, watching the nucleus with its own camera, and struck at 10.3 km/s.\nThe fine dust thrown up showed the surface was covered in powdery material (the trajectory data stops about 3 km short of the surface)"},
+    // マンガルヤーン・チャンドラヤーン 3 号の噴射の時刻は、軌跡の加速度から 2 体の重力の分を引いた残りが表れた時（ISRO の
+    // 発表の時刻と 1 分以内で合う）
+    {"Mars Orbiter Mission", 1, "20131130191900", "Earth", nullptr, 0, "火星へ向かう噴射", "Burn for Mars",
+     "地球を回りながら、近地点でエンジンを噴くたびに遠地点を高さ 約 19 万 km まで上げてきた。11 月 30 日 19:19 UTC\n（インド時間 12 月 1 日 0:49）から 23 分の 6 回目の噴射で、地球を離れて火星へ向かう道に乗った",
+     "Circling Earth, it had raised its apogee to about 190,000 km with a burn at each perigee. A sixth burn of 23 minutes\nfrom 19:19 UTC on 30 November (00:49 on 1 December in India) sent it away from Earth on the way to Mars"},
+    {"Chandrayaan-3", 1, "20230731183300", "Earth", nullptr, 0, "月へ向かう噴射", "Burn for the Moon",
+     "2 週間あまり地球を回りながら、エンジンを噴くたびに遠地点を 3.6 万 km から 12.7 万 km まで上げてきた。\n7 月 31 日 18:33 UTC（インド時間 8 月 1 日 0:03）から 約 20 分、近地点で噴いて月へ向かう道に乗った",
+     "For over two weeks it circled Earth, raising its apogee from 36,000 to 127,000 km with each burn.\nFrom 18:33 UTC on 31 July (00:03 on 1 August in India) a burn of about 20 minutes at perigee sent it toward the Moon"},
+    {"Chandrayaan-3", 1, "20230805134300", "Moon", nullptr, 0, "月を回る軌道に入る", "Captured into lunar orbit",
+     "8 月 5 日、月に最も近い所で 約 30 分エンジンを噴いて減速し、高さ 約 180 × 18,000 km の長円の軌道に入った。\nそれから 10 日かけて、高さ 約 150 km のほぼ円い軌道まで下げた",
+     "On 5 August a burn of about 30 minutes at closest approach slowed it into an elliptical orbit about 180 × 18,000 km high.\nOver the next ten days it lowered this to a nearly circular orbit about 150 km up"},
+    {"Chandrayaan-3", 1, "release:Chandrayaan-3 Propulsion Module", "Moon", nullptr, 0, "推進モジュールと分かれる",
+     "Separation from the propulsion module",
+     "8 月 17 日、探査車プラギャンを積んだ着陸機ヴィクラムが推進モジュールと分かれた。推進モジュールは月を回りながら\n地球の光を観測し、着陸機は自分のエンジンで高さ 約 30 × 130 km の軌道まで下げた（分かれた直後の 2 時間あまりは、\n別々に求めた二つの軌跡の 0.2 km の違いを着陸機の位置に寄せてつないでいる）",
+     "On 17 August the Vikram lander, carrying the Pragyan rover, separated from the propulsion module, which stayed in orbit\nto observe Earth's light. Vikram used its own engines to lower its orbit to about 30 × 130 km (for the first two hours or so\nthe 0.2 km difference between the two separately reconstructed trajectories is blended out toward the lander's position)"},
+    {"Chandrayaan-3", 1, "20230823121400", "Moon", nullptr, 0, "着陸に向けて降り始める", "Starting the powered descent",
+     "高さ 約 30 km から、4 基のエンジンで減速を始めた。約 19 分かけて降り、高さ 150 m ほどで一度止まって\n着陸する場所を確かめてから降りた",
+     "From about 30 km up it began braking with its four engines. The descent took about 19 minutes; at around 150 m\nit hovered to check the landing spot before setting down"},
 };
 static int BodyByName(const App& app, const char* en) {
     if (!en) return -1;
@@ -695,6 +721,41 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "In November 2009 its working ion engine failed. Engineers combined the healthy parts of two engines\n(the neutralizer of A and the ion source of B) and kept it heading home"},
     {"Hayabusa", 1, "カプセルからはイトカワの微粒子 約 1,500 個が見つかった。小惑星の物質を地球に持ち帰った初めての例",
      "About 1,500 grains from Itokawa were found in the capsule: the first material ever brought back from an asteroid"},
+
+    {"Mars Orbiter Mission", 1, "インド宇宙研究機関（ISRO）の初めての惑星探査機。2013 年 11 月 5 日、PSLV ロケットで\nシュリーハリコータから打ち上げた。重さ 1,340 kg（そのうち燃料が 852 kg）",
+     "The Indian Space Research Organisation's first planetary mission, launched on a PSLV rocket from Sriharikota\non 5 November 2013. It weighed 1,340 kg, 852 kg of it propellant"},
+    {"Mars Orbiter Mission", 1, "PSLV は火星へ直接送るには力が足りないので、まず地球を回る長円の軌道に入り、近地点で\nエンジンを噴いて少しずつ遠地点を上げてから火星へ向かった",
+     "The PSLV was not powerful enough to send it straight to Mars, so it first went into an elongated Earth orbit and raised\nits apogee step by step with burns at perigee before heading for Mars"},
+    {"Mars Orbiter Mission", 1, "費用は 約 45 億ルピー（約 7,400 万ドル）。宇宙を舞台にしたハリウッド映画の制作費より安いと話題になった",
+     "It cost about 4.5 billion rupees (about 74 million dollars), less than some Hollywood space films"},
+    {"Mars Orbiter Mission", 1, "大気のメタンを測る装置やカラーカメラなど、5 つの観測装置（合わせて 15 kg）を積んでいる",
+     "It carries five instruments weighing 15 kg in all, including a methane sensor and a colour camera"},
+    {"Mars Orbiter Mission", 1, "火星を回る軌道は高さ 約 370 × 8 万 km の長円で、1 周 約 3 日。遠い所からは、火星の全体を\n1 枚の写真に収められる",
+     "Its Martian orbit is an ellipse about 370 × 80,000 km high, taking about three days per lap. From the far end\nit can fit the whole planet in a single picture"},
+
+    {"Tianwen-1", 1, "中国の初めての火星探査機。周回機・着陸機・探査車をまとめて送り、1 回の旅で周回・着陸・走行の\nすべてを成し遂げた",
+     "China's first Mars mission. It sent an orbiter, lander and rover together and achieved orbiting, landing\nand roving all on its first attempt"},
+    {"Tianwen-1", 1, "2020 年 7 月 23 日、長征 5 号ロケットで海南島の文昌から打ち上げた。重さ 約 5 トン",
+     "It was launched on a Long March 5 from Wenchang on Hainan Island on 23 July 2020, weighing about 5 tonnes"},
+    {"Tianwen-1", 1, "名前の「天問」は、古代中国の詩人 屈原が、天と自然について 170 あまりの問いを連ねた詩から",
+     "Its name, \"Questions to Heaven\", comes from a poem by the ancient Chinese poet Qu Yuan that asks over 170 questions about the sky and nature"},
+    {"Tianwen-1", 1, "この軌跡は中国の公式のものではない。世界の有志がアマチュアの電波望遠鏡で探査機の電波を受け、\n位置を求めたもの",
+     "This trajectory is not an official Chinese one: volunteers around the world picked up the spacecraft's signals\nwith amateur radio telescopes and worked out its position"},
+    {"Tianwen-1", 1, "2020 年 10 月 9 日、太陽を回る途中で大きくエンジンを噴き（深宇宙機動）、火星へ向かう道を整えた",
+     "On 9 October 2020, partway around the Sun, it made a large burn (a deep-space manoeuvre) to set its course for Mars"},
+    {"Tianwen-1", 1, "探査車「祝融」の名前は、中国の神話の火の神から。重さ 240 kg で、火星の地面を 1.9 km 走った",
+     "The Zhurong rover is named after the god of fire in Chinese mythology. Weighing 240 kg, it drove 1.9 km across Mars"},
+
+    {"Chandrayaan-3", 1, "2019 年のチャンドラヤーン 2 号の着陸機は、着陸の直前に高さ 約 2 km で通信が途絶え、月面に墜落した。\n3 号はそのやり直しで、脚を丈夫にし、着陸できる範囲を広げて作られた",
+     "Chandrayaan-2's lander lost contact about 2 km up just before landing in 2019 and crashed. Chandrayaan-3 was the retry,\nwith sturdier legs and a larger landing zone"},
+    {"Chandrayaan-3", 1, "2023 年 7 月 14 日、LVM3 ロケットでシュリーハリコータから打ち上げた。重さ 3,900 kg（推進モジュール\n2,148 kg、着陸機と探査車 1,752 kg）",
+     "It was launched on an LVM3 rocket from Sriharikota on 14 July 2023, weighing 3,900 kg (propulsion module 2,148 kg,\nlander and rover 1,752 kg)"},
+    {"Chandrayaan-3", 1, "強いロケットで一気に月へ向かわず、地球を回りながら少しずつ軌道を広げて、燃料を節約した",
+     "Instead of flying straight to the Moon on a powerful rocket, it saved fuel by widening its Earth orbit step by step"},
+    {"Chandrayaan-3", 1, "着陸機ヴィクラムの名前は、インドの宇宙開発の父 ヴィクラム・サラバイから。探査車プラギャンは\nサンスクリット語で「知恵」",
+     "The Vikram lander is named after Vikram Sarabhai, father of the Indian space programme; Pragyan means \"wisdom\" in Sanskrit"},
+    {"Chandrayaan-3", 1, "着陸機と探査車は、月の昼の 1 日（地球の 約 14 日）だけ働くように作られている。着陸した場所は\n「シヴァ・シャクティ・ポイント」と名付けられた",
+     "The lander and rover were built to work for one lunar day (about 14 Earth days). The landing site was named\nShiv Shakti Point"},
 };
 
 // 探査機 d の区間 leg（1 が最初の旅、2 以降が延長ミッション）
@@ -1053,7 +1114,14 @@ static int VoyageFocusAt(const App& app, double t) {
 }
 
 // 右上の図の原点: 探査機の旅は太陽、アポロ計画は地球
-static int VoyageOrigin(const App& app) { return app.apolloMission >= 0 ? B_EARTH : B_SUN; }
+// 地球と月のまわりの旅（アポロ・アルテミス計画と、月へ行く探査機の旅。チャンドラヤーン 3 号）: 右上の図を地球中心にする
+static bool VoyageGeo(const App& app) {
+    if (app.apolloMission >= 0) return true;
+    int i = VoyageMainBody(app);
+    const VoyageGoal* g = i >= 0 && app.voyLeg <= 1 ? FindVoyageGoal(app.B[i].d) : nullptr;
+    return g && g->body && std::strcmp(g->body, "Moon") == 0;
+}
+static int VoyageOrigin(const App& app) { return VoyageGeo(app) ? B_EARTH : B_SUN; }
 
 // 右上の小さな全体図のために、全行程の位置（原点から）を等間隔の時刻で求めておく。アポロ計画では月の位置も
 static void SampleVoyageTrack(App& app) {
@@ -1071,7 +1139,7 @@ static void SampleVoyageTrack(App& app) {
         UpdateBodies(B, t);
         app.voyTrack.push_back(B[VoyageFocusAt(app, t)].pos - B[o].pos);
         app.voyTrackT.push_back(t);
-        if (app.apolloMission >= 0) app.voyMoonTrack.push_back(B[B_MOON].pos - B[o].pos);
+        if (VoyageGeo(app)) app.voyMoonTrack.push_back(B[B_MOON].pos - B[o].pos);
     }
     for (const VoyageStep& st : app.voySteps) {
         UpdateBodies(B, st.t);
@@ -1938,6 +2006,8 @@ static void VoyageCardText(const App& app, const VoyageStep& st, std::string* ti
             const VoyageLeg* lg = FindVoyageLeg(pr, app.voyLeg);
             if (lg && lg->end) break;   // 運用の終わりなどの区間には、出発からの年数と飛んだ距離を付けない
             if (g && g->startTitleJp) break;   // 地球を出発しない旅も（打ち上げからの飛行距離が分からない）
+            // 月への旅も（年は 0.1 に満たず、太陽に対する飛行距離はほとんど地球の公転の分）
+            if (st.body == B_MOON) break;
             double launch = VoyageLaunchT(app, VoyageMainBody(app));
             if (!std::isfinite(launch)) break;
             double years = (st.t - launch) / 365.25;   // 延長ミッションの区間も、打ち上げから（スイングバイ・飛行距離も）
@@ -2008,7 +2078,7 @@ static void PrepareVoyageLocal(App& app, int k) {
     double reach = st.kind == VS_LAUNCH || st.kind == VS_ESCAPE ? app.B[B_EARTH].soi * 1.3 : d0 * 4;
     double t0 = app.voySteps.front().t, t1 = app.voySteps.back().t;
     auto edge = [&](double dir) {
-        double h = 1.0 / 1440, hmax = app.apolloMission >= 0 ? 2.0 / 24 : 60.0;   // 1 分から倍々に（アポロは前後 2 時間まで）
+        double h = 1.0 / 1440, hmax = VoyageGeo(app) ? 2.0 / 24 : 60.0;   // 1 分から倍々に（地球と月のまわりは前後 2 時間まで）
         while (h < hmax && Len(relAt(std::max(t0, std::min(t1, st.t + dir * h)))) < reach) h *= 2;
         return std::min(h, hmax);
     };
@@ -2017,8 +2087,8 @@ static void PrepareVoyageLocal(App& app, int k) {
     L.span = std::max(before, after);
     relAt(st.t);
     L.center = B[body].pos - B[o].pos;
-    // 月を回るアポロは、月も動くと周回の輪がずれて重なり螺旋のようになるので、月から見た道にする
-    L.follow = app.apolloMission >= 0 && body == B_MOON;
+    // 月を回るアポロ（と月へ行く探査機）は、月も動くと周回の輪がずれて重なり螺旋のようになるので、月から見た道にする
+    L.follow = VoyageGeo(app) && body == B_MOON;
     const int N = 400;
     for (int j = 0; j <= N; j++) {
         double t = st.t - before + (before + after) * j / N;
@@ -2094,7 +2164,8 @@ static void DrawVoyageMapLocal(const App& app, Rectangle r, int ls, float fa) {
 static void DrawVoyageMapWhole(const App& app, Rectangle r, float fa) {
     double range = 0;
     for (const V3& p : app.voyTrack) range = std::max(range, std::sqrt(p.x * p.x + p.z * p.z));
-    range = std::max(range * 1.08, app.apolloMission >= 0 ? 20000.0 : 0.05 * AU_KM);
+    bool geo = VoyageGeo(app);
+    range = std::max(range * 1.08, geo ? 20000.0 : 0.05 * AU_KM);
     float cx = r.x + r.width * 0.5f, cy = r.y + r.height * 0.5f + 6, R = r.width * 0.5f - 10;
     double k = R / range;
     auto proj = [&](V3 p) { return Vector2{(float)(cx + p.x * k), (float)(cy + p.z * k)}; };
@@ -2107,7 +2178,7 @@ static void DrawVoyageMapWhole(const App& app, Rectangle r, float fa) {
         if (CheckCollisionPointRec(a, in)) DrawCircleV(a, rad, col);
     };
     const V3 sun = app.B[VoyageOrigin(app)].pos;
-    if (app.apolloMission >= 0) {   // 地球中心: 月の通る道（細く）と今の月、中心の地球
+    if (geo) {   // 地球中心: 月の通る道（細く）と今の月、中心の地球
         const Body& moon = app.B[B_MOON];
         Color col = BodyColor(moon, 0.8f);
         col.a = 90;
@@ -2116,7 +2187,7 @@ static void DrawVoyageMapWhole(const App& app, Rectangle r, float fa) {
         dot(proj(moon.pos - sun), 3.0f, Alpha(col, fa));
     }
     // 惑星の軌道と今の位置（全体図の外まで広がる軌道も、図の中の部分は描く）
-    for (int i = 1; i <= B_PLUTO && app.apolloMission < 0; i++) {
+    for (int i = 1; i <= B_PLUTO && !geo; i++) {
         const Body& b = app.B[i];
         if (b.orbit.size() < 2 || b.d.a_au * AU_KM * (1 - 0.25) > range * 1.5) continue;
         Color col = BodyColor(b, 0.8f);
@@ -2130,7 +2201,7 @@ static void DrawVoyageMapWhole(const App& app, Rectangle r, float fa) {
         col.a = 230;
         dot(proj(b.pos - sun), 2.5f, Alpha(col, fa));
     }
-    DrawCircleV({cx, cy}, 3.5f, app.apolloMission >= 0 ? Alpha(BodyColor(app.B[B_EARTH], 1.0f), fa) : Alpha({255, 220, 120, 255}, fa));
+    DrawCircleV({cx, cy}, 3.5f, geo ? Alpha(BodyColor(app.B[B_EARTH], 1.0f), fa) : Alpha({255, 220, 120, 255}, fa));
     // 探査機の道
     size_t now = 0;
     while (now + 1 < app.voyTrackT.size() && app.voyTrackT[now + 1] <= app.tDays) now++;
@@ -2156,7 +2227,7 @@ static void DrawVoyageMapWhole(const App& app, Rectangle r, float fa) {
     float bw = (float)(unit * k);
     char b[32];
     snprintf(b, sizeof b, "%g AU", unit / AU_KM);
-    if (app.apolloMission >= 0) {   // 地球と月のまわりは km で
+    if (geo) {   // 地球と月のまわりは km で
         unit = std::pow(10.0, std::floor(std::log10(range * 0.6)));
         bw = (float)(unit * k);
         snprintf(b, sizeof b, "%s", FmtDist(unit).c_str());

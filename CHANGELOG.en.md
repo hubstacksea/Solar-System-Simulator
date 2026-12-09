@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.77.0 (2026-12-09)
+
+- Three Indian and Chinese spacecraft join the spacecraft voyages (with simple models, whose details are approximate, and notes for the cruise)
+  - Mars Orbiter Mission (India's Mars orbiter): from launch on 5 November 2013, through the burn for Mars at 19:19 UTC on 30 November after raising its apogee around Earth, to entering Mars orbit on 24 September 2014. Its arrival card and the event list now describe it (the first Asian nation, and the first on its first attempt, to reach Mars orbit)
+  - Tianwen-1 (China's Mars mission): from launch on 23 July 2020 to closest approach to Mars (614 km up) on 10 February 2021. The JPL Horizons trajectory is an unofficial one derived from volunteers' observations and does not include the capture burn, so the voyage ends at closest approach (the card says so)
+  - Chandrayaan-3 (India's lunar lander): from launch on 14 July 2023, through raising its apogee around Earth, the burn for the Moon, capture into lunar orbit, separation from the propulsion module and the start of the powered descent, to landing near the Moon's south pole (69.4° S) around 12:33 UTC on 23 August. The propulsion module flies on after separation. Burn times were found from the accelerations in the trajectory. The Earth-centered trajectory joins the Moon-centered one directly, without a Sun-centered piece in between, and the map at the top right is Earth-centered as for Apollo. The lander stays on the surface afterwards (fixed to the ground including the wobble of the Moon's axis)
+- The "Surface" search tab gains landing sites on the Moon and Mars: the Soviet Luna 9, 16, 17 (Lunokhod 1), 20, 21 (Lunokhod 2) and 24, China's Chang'e 3, 5 and 6, India's Chandrayaan-3, and on Mars, Mars 3 (a candidate site) and Utopia Planitia for Tianwen-1 and Zhurong. Lunar coordinates are those LROC measured by finding the hardware in its images (Luna 9 is an estimate; Chandrayaan-3 is from ISRO)
+
 ## 2.76.20 (2026-12-08)
 
 - The "Departing Earth" card of a spacecraft voyage now gives the actual launch time (for Voyager 1: "It was launched at 1977-09-05 12:56 UTC (the published trajectory starts 1 h 13 min later, here)"). A voyage starts where the published trajectory starts, after separation from the rocket, 13 minutes to 1 day 5 hours (NEAR Shoemaker) after launch. The time since launch at the top left and the years on extended-mission arrival cards now count from this launch time too (they used to count from the start of the trajectory). Launch times come from JPL Horizons' description of each spacecraft; those it lacks, and Voyager 1, which it dates 6 September, come from NASA's NSSDCA and mission pages (for Galileo and Ulysses, the Space Shuttle's liftoff)

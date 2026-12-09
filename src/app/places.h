@@ -310,10 +310,27 @@ static const City CITIES[] = {
     {"タウルス・リットロウ谷（アポロ17号）", "Taurus-Littrow (Apollo 17)", 20.19, 30.77, B_MOON, NAN},
     {"月の南極", "Lunar south pole", -89.9, 0.0, B_MOON, NAN},
     {"フォン・カルマン・クレーター（嫦娥4号、月の裏側）", "Von Karman crater (Chang'e 4, far side)", -45.44, 177.6, B_MOON, NAN},
+    // ソ連・中国・インドの着陸地点（経度は東が正）。ルナ 16〜24 号と嫦娥 3 号は LROC（月周回機 LRO のカメラの班）が写真で機体を
+    // 見つけて求めた座標（2016 年の表。ルナ 17・21 号は着陸機の位置。ルノホートはそこから走った）。嫦娥 5・6 号も LROC の
+    // 座標。チャンドラヤーン 3 号は ISRO の発表。ルナ 9 号は機体が見つかっておらず、2026 年の論文（Pinault ほか）の有力な候補の位置
+    {"ルナ9号の着陸地点（1966年2月3日、初めての月面軟着陸。位置は推定）", "Luna 9 landing site (3 Feb 1966, first soft landing on the Moon; position estimated)", 7.03, -64.33, B_MOON, NAN},
+    {"ルナ16号の着陸地点（1970年9月20日、無人機で初めて月の石を持ち帰った）", "Luna 16 landing site (20 Sep 1970, first robotic sample return)", -0.5137, 56.3638, B_MOON, NAN},
+    {"ルナ17号・ルノホート1号の着陸地点（1970年11月17日、初めての月面探査車）", "Luna 17 / Lunokhod 1 landing site (17 Nov 1970, first rover on the Moon)", 38.2376, -35.0016, B_MOON, NAN},
+    {"ルナ20号の着陸地点（1972年2月21日）", "Luna 20 landing site (21 Feb 1972)", 3.7863, 56.6242, B_MOON, NAN},
+    {"ルナ21号・ルノホート2号の着陸地点（1973年1月15日、探査車が約 39 km 走った）", "Luna 21 / Lunokhod 2 landing site (15 Jan 1973; the rover drove about 39 km)", 25.9994, 30.4076, B_MOON, NAN},
+    {"ルナ24号の着陸地点（1976年8月18日、ソ連の最後の月探査）", "Luna 24 landing site (18 Aug 1976, the last Soviet lunar mission)", 12.7142, 62.2129, B_MOON, NAN},
+    {"嫦娥3号の着陸地点（2013年12月14日、中国の初めての月面着陸）", "Chang'e 3 landing site (14 Dec 2013, China's first lunar landing)", 44.1214, -19.5117, B_MOON, NAN},
+    {"嫦娥5号の着陸地点（2020年12月1日、44 年ぶりに月の石を持ち帰った）", "Chang'e 5 landing site (1 Dec 2020, the first lunar sample return in 44 years)", 43.0576, -51.9161, B_MOON, NAN},
+    {"嫦娥6号の着陸地点（2024年6月1日、初めて月の裏側の石を持ち帰った）", "Chang'e 6 landing site (1 Jun 2024, first samples from the far side)", -41.6385, -153.9852, B_MOON, NAN},
+    {"チャンドラヤーン3号の着陸地点（2023年8月23日、初めて月の南極域に着陸）", "Chandrayaan-3 landing site (23 Aug 2023, first landing in the south polar region)", -69.373, 32.319, B_MOON, NAN},
     // 火星（経度は東が正）
     {"ジェゼロ・クレーター（パーシビアランス）", "Jezero crater (Perseverance)", 18.44, 77.45, B_MARS, NAN},
     {"ゲール・クレーター（キュリオシティ）", "Gale crater (Curiosity)", -4.59, 137.44, B_MARS, NAN},
     {"クリュセ平原（バイキング1号）", "Chryse Planitia (Viking 1)", 22.27, -47.95, B_MARS, NAN},
+    // マルス 3 号は 2013 年に火星周回機 MRO の写真から有志が見つけた候補の位置（ソ連の発表は南緯 45°・西経 158°）。
+    // 祝融号は天問 1 号の着陸機の位置（MRO の HiRISE の写真による）
+    {"マルス3号の着陸地点（1971年12月2日、初めての火星軟着陸。直後に通信が途絶えた。位置は候補）", "Mars 3 landing site (2 Dec 1971, first soft landing on Mars; contact was lost moments later; candidate position)", -45.0445, -157.9807, B_MARS, NAN},
+    {"ユートピア平原（天問1号・祝融号、2021年5月14日）", "Utopia Planitia (Tianwen-1 / Zhurong, 14 May 2021)", 25.066, 109.925, B_MARS, NAN},
     // 金星の着陸機の着陸地点（経度は東が正。Wikipedia の List of landings on extraterrestrial bodies による。ベネラ 8〜10 号は
     // 半径 150 km ほどの範囲。ベガ 1 号は記事によって北緯 8.05°・東経 176.89° とも）
     {"ベネラ7号の着陸地点（1970年12月15日、初めての金星着陸）", "Venera 7 landing site (15 Dec 1970, first landing on Venus)", -5.0, -9.0, B_VENUS, NAN},

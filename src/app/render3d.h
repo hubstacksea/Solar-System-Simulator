@@ -2481,6 +2481,8 @@ static const double GALILEO_PROBE_RELEASE = -1633.27, DART_LICIACUBE_RELEASE = 8
 static const double BEPICOLOMBO_MTM_SEPARATION = 9742.020;
 // 2010-06-13 10:51 UTC: はやぶさが試料回収カプセルを切り離す（JAXA の発表の 19:51 JST。カプセルの軌跡は無い）
 static const double HAYABUSA_CAPSULE_RELEASE = 3815.952;
+// 2023-08-17 07:45 UTC: チャンドラヤーン 3 号の着陸機が推進モジュールと分かれる（推進モジュールの軌跡が無い時の代わり）
+static const double CH3_SEPARATION = 8628.823;
 // 着陸機の形（基準からの秒 s）。スカイクレーンの着陸機は背面カバーを切り離した後、降下段をローバーの上に別に描く（*dsUp: 吊り下げで
 // 伸ばした長さ m。降下段を描かない時は負）
 static int LanderModel(int li, double s, double* dsUp) {
@@ -2636,6 +2638,19 @@ static void DrawProbes(App& app) {
         if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
         if (pm == PM_DEEP_IMPACT && app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) pm = PM_DEEP_IMPACT_DOCKED;
         if (pm == PM_HAYABUSA && app.tDays < HAYABUSA_CAPSULE_RELEASE) pm = PM_HAYABUSA_CAPSULE;
+        if (pm == PM_VIKRAM && app.tDays < ProbeTrackStart("Chandrayaan-3 Propulsion Module", CH3_SEPARATION)) pm = PM_CH3_STACK;
+        if (pm == PM_VIKRAM) {
+            // チャンドラヤーン 3 号の着陸機: 減速の間はエンジン（+Z）を月に対して進む向きへ、遅くなるにつれて上（-Z）を天頂へ
+            // （秒速 300 m から起こし始め、秒速 60 m で真上。降下の間の実際の姿勢は公開されていないので目安）
+            const double h = 1.0 / 86400;
+            V3 up = Norm(b.pos - app.B[B_MOON].pos);
+            V3 v = (PosAt(app.B, (int)i, app.tDays + h) - PosAt(app.B, B_MOON, app.tDays + h)) -
+                   (PosAt(app.B, (int)i, app.tDays - h) - PosAt(app.B, B_MOON, app.tDays - h));
+            double sp = Len(v) / (2 * h * 86400) * 1000, f = std::max(0.0, std::min(1.0, (sp - 60) / 240));
+            f = f * f * (3 - 2 * f);
+            aim = up * (1 - f) - (sp > 0 ? Norm(v) : V3()) * f;
+            upHint = app.B[B_MOON].pole;
+        }
         if (pm == PM_JUPITER_PROBE || pm == PM_DI_IMPACTOR) {
             // 大気圏突入機: 前面シールドを木星に対して進む向きへ。ディープ・インパクトの衝突機: 前のカメラを彗星に対して進む向きへ
             const double h = 1.0 / 86400;

@@ -283,8 +283,12 @@ enum ProbeModel {
     // 使う番号）と、衝突機を付けたままのディープ・インパクト（2005 年 7 月 3 日に切り離すまで）
     PM_MESSENGER, PM_DAWN, PM_NEAR, PM_STARDUST, PM_DEEP_IMPACT, PM_DI_IMPACTOR, PM_DEEP_IMPACT_DOCKED,
     // ユリシーズ・はやぶさ（109・110 は天体の定義で使う番号）と、カプセルを付けたままのはやぶさ（2010 年 6 月 13 日に切り離すまで）
-    PM_ULYSSES, PM_HAYABUSA, PM_HAYABUSA_CAPSULE, PM_COUNT
+    PM_ULYSSES, PM_HAYABUSA, PM_HAYABUSA_CAPSULE,
+    // マンガルヤーン・天問 1 号・チャンドラヤーン 3 号の着陸機ヴィクラム（-Z が上）・その推進モジュール（112〜115 は天体の定義で
+    // 使う番号）と、着陸機を載せたままの推進モジュール（2023 年 8 月 17 日に分かれるまで）
+    PM_MOM, PM_TIANWEN1, PM_VIKRAM, PM_CH3_PM, PM_CH3_STACK, PM_COUNT
 };
+static_assert(PM_MOM == 112 && PM_CH3_PM == 115, "番号は src/solar_data.h の探査機の定義で使う");
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
 // SIM_LEN（機械船の長さの向きの位置は推定）
@@ -992,6 +996,79 @@ inline Mesh GenProbeMesh(int model) {
             mb.Tube({0, 0.8f, 0.15f}, {0, 0.95f, 0.15f}, 0.2f, 20, {200, 190, 170, 255}, SM_METAL);
             mb.Disc({0, 0.951f, 0.15f}, {0, 1, 0}, 0.2f, 20, {120, 84, 50, 255}, SM_METAL);
         }
+        break;
+    }
+    case PM_MOM: {
+        // マンガルヤーン（Mars Orbiter Mission）: 約 1.5 m の立方体の本体、上（地球の側）に直径 2.2 m の高利得アンテナ、
+        // 片側に 1.4 × 1.8 m の太陽電池パネル 3 枚、下に 440 N の主エンジン（JPL Horizons の説明と ISRO の値。パネルの並び方と
+        // 観測装置の位置は目安）
+        mb.Box({0, 0, 0.75f}, {0.75f, 0.75f, 0.75f}, gold, SM_METAL);
+        mb.Tube({0, 0, 0}, {0, 0, -0.25f}, 0.08f, 8, metal, SM_METAL);
+        mb.Dish({0, 0, -0.6f}, {0, 0, -1}, 1.1f, 0.35f, white, SM_PAINT);
+        mb.Tube({0, 0, -0.6f}, {0, 0, -1.0f}, 0.04f, 6, metal, SM_METAL);   // 給電部
+        mb.Tube({0.75f, 0, 0.75f}, {1.2f, 0, 0.75f}, 0.04f, 6, metal, SM_METAL);
+        for (int k = 0; k < 3; k++) mb.Box({1.9f + k * 1.42f, 0, 0.75f}, {0.7f, 0.9f, 0.015f}, panel, SM_GLASS);
+        mb.Revolve(0, 0, {{1.5f, 0.1f}, {1.7f, 0.15f}, {1.95f, 0.24f}}, 14, metal, SM_METAL);   // 主エンジン
+        mb.Box({-0.5f, -0.5f, -0.1f}, {0.12f, 0.12f, 0.1f}, dark, SM_METAL);   // カラーカメラなど
+        mb.Box({-0.5f, 0.45f, -0.08f}, {0.15f, 0.1f, 0.08f}, dark, SM_METAL);
+        mb.Tube({-0.75f, 0.3f, 0.4f}, {-1.0f, 0.3f, 0.4f}, 0.12f, 10, white, SM_PAINT);   // 中利得アンテナ
+        break;
+    }
+    case PM_TIANWEN1: {
+        // 天問 1 号: 六角柱の周回機、上に着陸機と探査車を包んだ突入カプセル（先の開き 70° の円錐の前面シールドを周回機の側に、
+        // 背面カバーを外に）、両側の太陽電池パネル（端から端まで 13.6 m）、直径 2.5 m の高利得アンテナ、下に 3,000 N の主エンジン
+        // （Li ほか 2021 Space Science Reviews と CAST の値。カプセルの直径 3 m と本体の大きさ、アンテナの位置は目安）
+        const Color shell = {214, 214, 208, 255}, shield = {150, 112, 70, 255};
+        mb.Prism({0, 0, 0}, {0, 0, 1.6f}, 1.25f, 6, 0, gold, SM_METAL);
+        mb.Revolve(0, 0, {{1.6f, 0.15f}, {1.85f, 0.25f}, {2.2f, 0.42f}}, 16, metal, SM_METAL);   // 主エンジン
+        mb.Revolve(0, 0, {{-0.02f, 0.001f}, {-0.05f, 0.35f}, {-0.6f, 1.5f}}, 28, shield, SM_METAL);   // 前面シールド
+        mb.Revolve(0, 0, {{-0.6f, 1.5f}, {-0.75f, 1.45f}, {-1.55f, 0.95f}, {-2.25f, 0.62f}, {-2.3f, 0.001f}}, 28, shell, SM_PAINT);
+        for (int sx = -1; sx <= 1; sx += 2) {
+            mb.Tube({sx * 1.08f, 0, 0.8f}, {sx * 1.55f, 0, 0.8f}, 0.05f, 6, metal, SM_METAL);
+            for (int k = 0; k < 2; k++) mb.Box({sx * (2.22f + k * 2.6f), 0, 0.8f}, {1.27f, 0.85f, 0.02f}, panel, SM_GLASS);
+        }
+        mb.Tube({0, 1.08f, 0.5f}, {0, 2.9f, 0.5f}, 0.05f, 6, metal, SM_METAL);
+        mb.Tube({0, 2.9f, 0.5f}, {0, 2.9f, -0.1f}, 0.05f, 6, metal, SM_METAL);
+        mb.Dish({0, 2.9f, -0.35f}, {0, 0, -1}, 1.25f, 0.3f, white, SM_PAINT);
+        break;
+    }
+    case PM_VIKRAM:
+    case PM_CH3_PM:
+    case PM_CH3_STACK: {
+        // チャンドラヤーン 3 号（ISRO の値: 着陸機の本体 2.0 × 2.0 × 1.166 m、800 N の絞れるエンジン 4 基、重さ 着陸機 1,752 kg・
+        // 推進モジュール 2,148 kg）。脚の開き、太陽電池パネルの大きさ、推進モジュールの大きさは目安。
+        // 着陸機は -Z が上で、原点は脚の下の端の 2 m 上（地表に残る探査機を置く高さ）
+        const Color foil = {200, 168, 90, 255}, leg = {176, 176, 180, 255};
+        auto vikram = [&](float dz) {   // dz: 着陸機を -Z へずらす量
+            float zb = 1.38f - dz, zt = zb - 1.166f;   // 本体の底と上面
+            mb.Box({0, 0, (zb + zt) / 2}, {1.0f, 1.0f, 0.583f}, foil, SM_METAL);
+            mb.Box({0, 1.02f, (zb + zt) / 2}, {0.82f, 0.02f, 0.5f}, panel, SM_GLASS);   // 側面の太陽電池
+            mb.Box({1.02f, 0, (zb + zt) / 2 + 0.15f}, {0.02f, 0.6f, 0.3f}, panel, SM_GLASS);
+            for (int k = 0; k < 4; k++) {
+                float sx = k & 1 ? 1.0f : -1.0f, sy = k & 2 ? 1.0f : -1.0f;
+                mb.Tube({sx * 0.85f, sy * 0.85f, zb - 0.5f}, {sx * 1.3f, sy * 1.3f, zb + 0.6f}, 0.04f, 6, leg, SM_METAL);   // 脚
+                mb.Tube({sx * 0.95f, sy * 0.95f, zb}, {sx * 1.3f, sy * 1.3f, zb + 0.6f}, 0.025f, 6, leg, SM_METAL);
+                mb.Disc({sx * 1.3f, sy * 1.3f, zb + 0.62f}, {0, 0, 1}, 0.17f, 12, leg, SM_METAL);
+                mb.Revolve(sx * 0.45f, sy * 0.45f, {{zb, 0.08f}, {zb + 0.12f, 0.1f}, {zb + 0.28f, 0.16f}}, 10, metal, SM_METAL);   // エンジン
+            }
+            mb.Tube({0.5f, -0.5f, zt}, {0.5f, -0.5f, zt - 0.3f}, 0.03f, 6, metal, SM_METAL);   // 上面のアンテナ
+            mb.Dish({0.5f, -0.5f, zt - 0.4f}, {0, 0, -1}, 0.25f, 0.08f, white, SM_PAINT);
+            mb.Box({-0.5f, 0.4f, zt - 0.05f}, {0.1f, 0.1f, 0.05f}, metal, SM_METAL);   // レーザー反射器
+            mb.Box({-1.02f, 0, zb - 0.3f}, {0.02f, 0.4f, 0.25f}, foil, SM_METAL);   // 探査車の出る側の扉
+        };
+        if (model == PM_VIKRAM) {
+            vikram(0);
+            break;
+        }
+        // 推進モジュール: 本体、片側の太陽電池パネル、下に主エンジン、上に着陸機を載せる台、地球を見る装置 (SHAPE)
+        float z0 = model == PM_CH3_STACK ? 2.2f : 0.0f;   // 一体の時は着陸機の下へずらす
+        mb.Box({0, 0, z0 + 0.85f}, {1.0f, 1.0f, 0.85f}, gold, SM_METAL);
+        mb.Tube({0, 0, z0}, {0, 0, z0 - 0.25f}, 0.6f, 16, metal, SM_METAL);
+        mb.Tube({1.0f, 0, z0 + 0.85f}, {1.4f, 0, z0 + 0.85f}, 0.05f, 6, metal, SM_METAL);
+        mb.Box({2.55f, 0, z0 + 0.85f}, {1.15f, 0.8f, 0.02f}, panel, SM_GLASS);
+        mb.Revolve(0, 0, {{z0 + 1.7f, 0.1f}, {z0 + 1.9f, 0.15f}, {z0 + 2.15f, 0.24f}}, 14, metal, SM_METAL);
+        mb.Box({-0.6f, -1.05f, z0 + 0.5f}, {0.15f, 0.05f, 0.15f}, dark, SM_METAL);
+        if (model == PM_CH3_STACK) vikram(1.38f - (z0 - 0.25f));   // 着陸機の底を台の上に
         break;
     }
     case PM_DI_IMPACTOR: {

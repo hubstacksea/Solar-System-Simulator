@@ -441,9 +441,11 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     //             8 ジュノー, 9 ロゼッタ, 10 はやぶさ2, 11 オシリス・レックス, 12 DART, 13 JWST,
     //             16 ベピコロンボ, 17 JUICE, 18 エウロパ・クリッパー, 19 ルーシー, 20 サイキ, 21 ヘラ,
     //             99 木星の大気圏突入機, 100 LICIACube, 102 メッセンジャー, 103 ドーン, 104 NEAR シューメーカー,
-    //             105 スターダスト, 106 ディープ・インパクト, 107 その衝突機, 109 ユリシーズ, 110 はやぶさ（ProbeModel）
+    //             105 スターダスト, 106 ディープ・インパクト, 107 その衝突機, 109 ユリシーズ, 110 はやぶさ,
+    //             112 マンガルヤーン, 113 天問 1 号, 114 チャンドラヤーン 3 号の着陸機, 115 その推進モジュール（ProbeModel）
     //   landed: データの終わりで降りた天体の地表に、その後も残る
-    //   ガリレオの大気圏突入機・LICIACube・ディープ・インパクトの衝突機は、本体から切り離された後の軌跡
+    //   ガリレオの大気圏突入機・LICIACube・ディープ・インパクトの衝突機・チャンドラヤーン 3 号の推進モジュールは、本体から
+    //   切り離された後の軌跡
     //   （src/app/bodies.h の PROBE_RELEASES）
     static const struct { const char* jp; const char* en; bool coast, end; int model; bool landed = false; } PROBES[] = {
         {"ボイジャー1号", "Voyager 1", true, false, 0}, {"ボイジャー2号", "Voyager 2", true, false, 0},
@@ -464,6 +466,9 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"ディープ・インパクト", "Deep Impact", false, false, 106},
         {"ディープ・インパクトの衝突機", "Deep Impact Impactor", false, true, 107},
         {"ユリシーズ", "Ulysses", false, false, 109}, {"はやぶさ", "Hayabusa", false, true, 110},
+        {"マンガルヤーン", "Mars Orbiter Mission", false, false, 112}, {"天問1号", "Tianwen-1", false, false, 113},
+        {"チャンドラヤーン3号", "Chandrayaan-3", false, false, 114, true},
+        {"チャンドラヤーン3号の推進モジュール", "Chandrayaan-3 Propulsion Module", false, false, 115},
     };
     for (int i = 0; i < (int)(sizeof PROBES / sizeof PROBES[0]); i++) {
         BodyDef d{};

@@ -505,6 +505,8 @@ static std::vector<AstroEvent> FindProbeEvents(const App& app) {
         const std::vector<ProbeSeg>& S = g_probes[d.probe].segs;
         for (const ProbeSeg& sg : S) {
             if (sg.body <= 0) continue;
+            // 月中心の区間（チャンドラヤーン 3 号と推進モジュール。月を回る軌道への投入と着陸は旅の場面と終点で知らせる）
+            if (sg.body == B_MOON) continue;
             // 周回機: 長い区間か、データの最後の区間（周回に入るところや到着の直前でデータが終わる機体）
             bool orbiter = sg.t.back() - sg.t.front() > 200 || (&sg == &S.back() && sg.t.back() - sg.t.front() > 60);
             if (orbiter && app.B[sg.body].d.kind == KIND_ROCKY && app.B[sg.body].d.a_au > 0 && sg.body > B_MOON) {
@@ -559,7 +561,9 @@ static std::vector<AstroEvent> FindProbeEvents(const App& app) {
                 if (Len(sg.p[j]) < Len(sg.p[best])) best = j;
             }
             if (best == 0) continue;  // 打ち上げ直後の地球からの出発
-            if (&sg == &S.front() && sg.t[best] - sg.t.front() < 1.0) continue;   // 打ち上げ直後の待機軌道（まだ地球を離れていない）
+            // 打ち上げ直後の待機軌道（まだ地球を離れていない）と、打ち上げから地球を回りながら軌道を上げていく区間（マンガルヤーン・
+            // チャンドラヤーン 3 号は数週間）の近地点。地球中心の最初の区間は、どの探査機も打ち上げから地球を離れるまで
+            if (&sg == &S.front() && (sg.t[best] - sg.t.front() < 1.0 || sg.body == B_EARTH)) continue;
             if (orbiter && best + 1 == sg.t.size()) continue;   // 到着の前にデータが終わる（JUICE）
             bool beforeArrival = false;   // 周回に入る少し前に影響圏をかすめただけの接近（ベピコロンボ）
             for (const ProbeSeg& o : S)
@@ -1242,6 +1246,9 @@ static const TourStop TOUR[] = {
     {2, EV_ARRIVE, "Rosetta", "Churyumov-Gerasimenko", "20140806",
      "彗星を初めて周回した探査機。11 月には着陸機フィラエを\n核の表面に降ろした",
      "The first spacecraft to orbit a comet. In November it sent\nthe lander Philae down to the surface of the nucleus"},
+    {2, EV_ARRIVE, "Mars Orbiter Mission", "Mars", "20140924",
+     "インドの初めての火星探査機。アジアの国で初めて、また初めての挑戦で火星を回る軌道に入った。\n予定の 6 か月を大きく越え、2022 年 4 月に通信が途絶えるまで 7 年半近く火星を回った",
+     "India's first Mars mission: the first Asian nation, and the first on its first attempt, to reach Mars orbit.\nPlanned for six months, it circled Mars for nearly seven and a half years until contact was lost in April 2022"},
     {2, EV_FLYBY, "New Horizons", "Pluto", "20150714",
      "冥王星を初めて間近に見た探査機。ハート形に広がる窒素の氷の平原\n「スプートニク平原」を撮影した",
      "The first close look at Pluto. It revealed the heart-shaped\nnitrogen-ice plain, Sputnik Planitia"},

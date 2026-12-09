@@ -1231,6 +1231,7 @@ static const struct { const char* child; const char* parent; double days; } PROB
     {"Galileo Probe", "Galileo", 2.0},
     {"LICIACube", "DART", 0.1},
     {"Deep Impact Impactor", "Deep Impact", 0.1},
+    {"Chandrayaan-3 Propulsion Module", "Chandrayaan-3", 0.1},
 };
 // 名前の軌跡の始まり（切り離した時刻）。無ければ fallback
 static double ProbeTrackStart(const char* name, double fallback) {
@@ -1379,6 +1380,15 @@ static V3 HuygensReleaseOffset() {
     return off;
 }
 
+// 地球中心の区間 e と月中心の区間 m の境目（時刻 t）での、シミュレータの月 − 実際の月（地球中心）。月中心の区間は
+// 「シミュレータの月 + 相対位置」なので、地球中心の区間の端にこれを足すと境目で位置が跳ばない（チャンドラヤーン 3 号）
+static const double PROBE_MOON_BLEND_DAYS = 0.25;
+static V3 ProbeMoonGap(const ProbeSeg& e, const ProbeSeg& m, double t) {
+    bool mFirst = m.t.front() < e.t.front();
+    V3 trueMoon = (mFirst ? m.trueEnd : m.trueStart) - (mFirst ? e.trueStart : e.trueEnd);
+    return MoonGeoPos(t) - trueMoon;
+}
+
 // 探査機の位置。planetAt(番号) はその時刻のシミュレータの惑星の位置。データの範囲外では *active = false
 // （脱出する機体はデータの終わりの速度のまま進む）
 template <class F>
@@ -1400,6 +1410,12 @@ static V3 ProbePosAt(const BodyDef& d, double t, F planetAt, bool* active, int* 
     V3 pos = SegPos(s, t);
     const ProbeTrack& tr = g_probes[d.probe];
     if (tr.release > 0 && t < t0 + tr.release) pos = pos + tr.releaseOff * BlendIn((t - t0) / tr.release);
+    if (s.body == B_EARTH) {   // 月中心の区間とじかにつながる地球中心の区間: 境目でのずれを足し込む
+        if (k + 1 < S.size() && S[k + 1].body == B_MOON)
+            pos = pos + ProbeMoonGap(s, S[k + 1], S[k + 1].t.front()) * BlendIn((S[k + 1].t.front() - t) / PROBE_MOON_BLEND_DAYS);
+        if (k > 0 && S[k - 1].body == B_MOON)
+            pos = pos + ProbeMoonGap(s, S[k - 1], s.t.front()) * BlendIn((t - s.t.front()) / PROBE_MOON_BLEND_DAYS);
+    }
     if (s.body > 0) return pos + planetAt(s.body);
     if (k > 0 && S[k - 1].body > 0) pos = pos + S[k - 1].deltaEnd * BlendIn((t - s.t.front()) / PROBE_BLEND_DAYS);
     if (k + 1 < S.size() && S[k + 1].body > 0) pos = pos + S[k + 1].deltaStart * BlendIn((s.t.back() - t) / PROBE_BLEND_DAYS);
@@ -1620,6 +1636,19 @@ static void SetMoonOrientation(Body& b, double t) {
     V3 Q = Norm(Cross(EquToRender(0, 90), b.pole));
     b.primeOffset = std::atan2(-Dot(Q, b.ez), Dot(Q, b.ex));
     b.spin = std::fmod(b.primeOffset + W * DEG, 2 * PI);
+}
+
+// 時刻 t の月の天体固定の軸（X: 経度 0°、Z: 西経 90°、P: 北極。どれも描画座標）。自転軸の向きも t の値
+static void MoonFixedAxesAt(double t, V3* X, V3* Z, V3* P) {
+    double ra, dec, W;
+    MoonOrientation(t, &ra, &dec, &W);
+    V3 ex, ez, pole = EquToRender(ra, dec);
+    EquatorBasis(pole, &ex, &ez);
+    V3 Q = Norm(Cross(EquToRender(0, 90), pole));
+    double sp = std::atan2(-Dot(Q, ez), Dot(Q, ex)) + W * DEG, cs = std::cos(sp), sn = std::sin(sp);
+    *X = ex * cs - ez * sn;
+    *Z = ex * sn + ez * cs;
+    *P = pole;
 }
 
 // 惑星のシミュレータ上の位置（任意の時刻）
@@ -2019,11 +2048,16 @@ static bool LandedProbePos(const std::vector<Body>& B, const BodyDef& d, double 
         *Z = b.ex * sn + b.ez * cs;
     };
     double tEnd = s.t.back();
-    V3 X, Z, r = s.p.back();
-    axes(SpinAt(B, s.body, tEnd), &X, &Z);
-    double x = Dot(r, X), y = Dot(r, Z), z = Dot(r, b.pole);
-    axes(spin, &X, &Z);
-    V3 dir = Norm(X * x + Z * y + b.pole * z);
+    V3 X, Z, P = b.pole, r = s.p.back();
+    // 月（チャンドラヤーン 3 号）は秤動で自転軸も首を振るので、データの終わりと今のそれぞれの時刻の軸で地表に固定する
+    // （今の軸だけで測ると、何年も後には 3° ほど（月面で 約 90 km）ずれる）
+    if (s.body == B_MOON) MoonFixedAxesAt(tEnd, &X, &Z, &P);
+    else axes(SpinAt(B, s.body, tEnd), &X, &Z);
+    double x = Dot(r, X), y = Dot(r, Z), z = Dot(r, P);
+    P = b.pole;
+    if (s.body == B_MOON) MoonFixedAxesAt(t, &X, &Z, &P);
+    else axes(spin, &X, &Z);
+    V3 dir = Norm(X * x + Z * y + P * z);
     double rEnd = Len(r), vDown = -Dot(s.v.back(), r * (1.0 / rEnd));   // km/日
     double rs = SurfaceRadius(b, dir, spin) + 0.002;
     *pos = c + dir * std::max(rs, vDown > 0 ? rEnd - vDown * (t - tEnd) : rs);
