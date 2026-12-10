@@ -1391,9 +1391,10 @@ static V3 ProbeMoonGap(const ProbeSeg& e, const ProbeSeg& m, double t) {
 }
 
 // 探査機の位置。planetAt(番号) はその時刻のシミュレータの惑星の位置。データの範囲外では *active = false
-// （脱出する機体はデータの終わりの速度のまま進む）
+// （脱出する機体はデータの終わりの速度のまま進む）。segIn: この番号の区間で求める（軌跡を区間ごとに描く時。区間の境目の時刻では
+// 前の区間が選ばれ、惑星中心の区間なら「今の」惑星の位置に足すことになるので）
 template <class F>
-static V3 ProbePosAt(const BodyDef& d, double t, F planetAt, bool* active, int* segOut = nullptr) {
+static V3 ProbePosAt(const BodyDef& d, double t, F planetAt, bool* active, int* segOut = nullptr, int segIn = -1) {
     *active = false;
     if (d.probe < 0 || d.probe >= (int)g_probes.size() || g_probes[d.probe].segs.empty()) return V3(1e15, 0, 0);
     const std::vector<ProbeSeg>& S = g_probes[d.probe].segs;
@@ -1406,6 +1407,7 @@ static V3 ProbePosAt(const BodyDef& d, double t, F planetAt, bool* active, int* 
     }
     size_t k = 0;
     while (k + 1 < S.size() && S[k].t.back() < t) k++;
+    if (segIn >= 0 && segIn < (int)S.size()) k = (size_t)segIn;
     const ProbeSeg& s = S[k];
     if (segOut) *segOut = (int)k;
     V3 pos = SegPos(s, t);

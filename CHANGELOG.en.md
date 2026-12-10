@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.82.0 (2026-12-10)
+
+- Seen from far from the Sun, the region inside Jupiter's orbit was a tangle of lines in which even the planets' orbits were lost. The Sun-centred part of the trajectory of a spacecraft that is not the target is now drawn only half an orbit either side of the present (using the period around the Sun from its current position and speed, at most 1,000 days, or 365 days either side on an orbit escaping the Sun) instead of from launch to end (the target spacecraft is still drawn in full). The orbit lines of asteroids and comets (including Ceres and Eris) are drawn only when they are the target (there are over 20 inside Jupiter's orbit alone, burying the planets' orbits)
+- Spacecraft trajectories no longer have a stray straight line drawn after passing a planet or other body, from the start of the Sun-centred part to where that body is now (the first point of the part was computed from the preceding planet-centred part, added to the planet's current position)
+
 ## 2.81.0 (2026-12-10)
 
 - In the desktop version, the screen no longer freezes for about 0.15 seconds when approaching the Moon or Mars (at about 1,300 km and 4,000 km up). When the fine elevation window has to be built with the screen waiting, it is now built on all CPU cores (from about 0.16 to 0.03–0.04 seconds on a 12-core test machine, with results identical to the bit), and a window left unused after flying away is kept and reused on returning to the same area instead of being rebuilt every time

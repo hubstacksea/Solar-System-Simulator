@@ -63,6 +63,9 @@ static void DrawOrbits(App& app) {
         if (d.parent < 0 || !b.active) continue;   // データの期間の外（打ち上げ前の人工衛星など）は軌道線も描かない
         // アポロ・アルテミスを追う間は、太陽を回る天体の軌道は惑星だけ（小惑星・彗星の何十本もの線が、太陽の方向に集まって月や宇宙船の後ろを横切る）
         if (app.apolloMission >= 0 && d.parent == 0 && (int)i > B_NEPTUNE) continue;
+        // 小惑星・彗星（冥王星より後の太陽を回る天体）の軌道は、ターゲットにした時だけ（木星の内側だけで 20 本あまりあり、
+        // 惑星の軌道が埋もれる）
+        if (d.parent == 0 && (int)i > B_PLUTO && (int)i != app.target) continue;
         V3 center = d.parent == 0 ? V3() : app.B[d.parent].pos;
         if (d.parent > 0 && Len(c.pos - center) > d.moonA * 60) continue;  // 衛星の軌道は近くでだけ表示
         if (Len(c.pos - b.pos) < d.radius * 40) continue;  // 自分の軌道線が天体を貫いて見えるのを防ぐ
@@ -136,7 +139,9 @@ static void DrawOrbits(App& app) {
         }
         rlEnd();
     }
-    // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く。ターゲット以外は控えめに）。太陽中心の区間は全体を、
+    // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く。ターゲット以外は控えめに）。太陽中心の区間は、ターゲットは
+    // 全体を、ほかは今の前後 半周ずつ（今の位置と速さから求めた太陽を回る周期で。最長 1000 日、太陽から抜け出す軌道なら前後 365 日。
+    // 全体を描くと、何十機もの何年分もの周回が木星の内側で束になって惑星の軌道も見えなくなる）。
     // 惑星中心の区間は今の惑星の位置を中心に前後 60 日分を描く（周回中の何年分もの軌道が重ならないように）。
     // 下の表の探査機がその天体を回っている間だけは、前後 1 周分（軌道の向きが天体の形や太陽の重力で少しずつ回るので、60 日分だと
     // 向きの違う何十〜何百周分が束になる。マンガルヤーンは 1 周 3.2 日で 1 周に 0.25° ずつ回り、40 周分が重なる）
@@ -150,8 +155,24 @@ static void DrawOrbits(App& app) {
         if (Len(c.pos - b.pos) < 0.1) continue;  // 寄り添っている時は、軌跡が視界の中央を貫くので描かない
         bool tgt = (int)i == app.target;
         auto planetAt = [&](int k) { return app.B[k].pos; };
-        for (const ProbeSeg& sg : g_probes[b.d.probe].segs) {
+        double helioW = 1e30;   // 太陽中心の区間を描く、今の前後の日数
+        if (!tgt) {
+            const double h = 1.0 / 1440;
+            bool act;
+            V3 p = ProbePosAt(b.d, app.tDays, planetAt, &act) - app.B[B_SUN].pos;
+            V3 v = (ProbePosAt(b.d, app.tDays + h, planetAt, &act) - ProbePosAt(b.d, app.tDays - h, planetAt, &act)) * (1.0 / (2 * h * 86400));
+            double mu = 6.674e-20 * app.B[B_SUN].d.mass, e = Dot(v, v) / 2 - mu / Len(p);   // km³/s²、km²/s²
+            helioW = e < 0 ? std::min(1000.0, PI * std::sqrt(std::pow(-mu / (2 * e), 3) / mu) / 86400) : 365;
+        }
+        const std::vector<ProbeSeg>& segs = g_probes[b.d.probe].segs;
+        for (const ProbeSeg& sg : segs) {
             double ta = sg.t.front(), tb = sg.t.back();
+            int si = (int)(&sg - segs.data());
+            if (sg.body == 0) {
+                ta = std::max(ta, app.tDays - helioW);
+                tb = std::min(tb, app.tDays + helioW);
+                if (ta >= tb) continue;
+            }
             bool one = false;
             if (sg.body > 0)
                 for (const OneOrbit& o : ONE_ORBIT)
@@ -190,7 +211,7 @@ static void DrawOrbits(App& app) {
                 for (int k = 0; k < nsub; k++) {
                     double tt = std::max(ta, std::min(tb, sg.t[j] + (sg.t[j + 1] - sg.t[j]) * k / (double)nsub));
                     bool act;
-                    V3 pnt = sg.body > 0 ? app.B[sg.body].pos + SegPos(sg, tt) : ProbePosAt(b.d, tt, planetAt, &act);
+                    V3 pnt = sg.body > 0 ? app.B[sg.body].pos + SegPos(sg, tt) : ProbePosAt(b.d, tt, planetAt, &act, nullptr, si);
                     if (have) {
                         unsigned char a = (unsigned char)(tgt ? (prevT <= app.tDays ? 150 : 60) : (prevT <= app.tDays ? 45 : 18));
                         rlColor4ub(255, 196, 120, a);
@@ -203,7 +224,7 @@ static void DrawOrbits(App& app) {
             }
             if (have) {   // 区間の最後の点まで
                 bool act;
-                V3 pnt = sg.body > 0 ? app.B[sg.body].pos + SegPos(sg, tb) : ProbePosAt(b.d, tb, planetAt, &act);
+                V3 pnt = sg.body > 0 ? app.B[sg.body].pos + SegPos(sg, tb) : ProbePosAt(b.d, tb, planetAt, &act, nullptr, si);
                 rlColor4ub(255, 196, 120, (unsigned char)(tgt ? (prevT <= app.tDays ? 150 : 60) : (prevT <= app.tDays ? 45 : 18)));
                 Vector3 p0 = ToF(prev - c.pos), p1 = ToF(pnt - c.pos);
                 rlVertex3f(p0.x, p0.y, p0.z);
