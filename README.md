@@ -366,7 +366,7 @@ After building, run `cpack` in the build directory.
 | T / Shift+T | Autopilot / autopilot with automatic engine selection |
 | Right mouse button (hold) | Zoom |
 | V | Chase view / cockpit view |
-| O / L | Orbit lines (the path driven by a target rover; asteroid and comet orbits only for the target) / moon markers |
+| O / L | Orbit lines (the path driven by a target rover; like their names and markers, trajectories of spacecraft and orbits of asteroids other than the target only within 1 AU) / moon markers |
 | C | Constellations (off → lines → lines and names) |
 | [ / ] | Time scale (x1 real time to 1 year per second). Affects both orbits/rotation of the bodies and the ship's acceleration and movement. Below x1 come x0 (the bodies' clock stops; the ship moves as at x1) and negative scales (-x1 to -1 year per second: the bodies' clock runs backwards and the ship moves as at the same positive scale) |
 | P / Backspace | Pause time / sync to current time at x1 |

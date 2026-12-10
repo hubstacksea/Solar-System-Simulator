@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.83.0 (2026-12-11)
+
+- The trajectories of spacecraft and the orbits of asteroids that are not the target are no longer drawn at the distances where their names and markers are hidden (more than 1 AU from the ship), where only bare lines were left. Within 1 AU, asteroid orbits are drawn a little fainter than those of planets and moons
+- The orbits of the dwarf planets Ceres and Eris and of comets, which 2.82.0 drew only for the target, are drawn again as strongly as the planets' (it was confusing for them to vanish when not the target)
+
 ## 2.82.0 (2026-12-10)
 
 - Seen from far from the Sun, the region inside Jupiter's orbit was a tangle of lines in which even the planets' orbits were lost. The Sun-centred part of the trajectory of a spacecraft that is not the target is now drawn only half an orbit either side of the present (using the period around the Sun from its current position and speed, at most 1,000 days, or 365 days either side on an orbit escaping the Sun) instead of from launch to end (the target spacecraft is still drawn in full). The orbit lines of asteroids and comets (including Ceres and Eris) are drawn only when they are the target (there are over 20 inside Jupiter's orbit alone, burying the planets' orbits)

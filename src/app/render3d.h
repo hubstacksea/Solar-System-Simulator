@@ -63,14 +63,15 @@ static void DrawOrbits(App& app) {
         if (d.parent < 0 || !b.active) continue;   // データの期間の外（打ち上げ前の人工衛星など）は軌道線も描かない
         // アポロ・アルテミスを追う間は、太陽を回る天体の軌道は惑星だけ（小惑星・彗星の何十本もの線が、太陽の方向に集まって月や宇宙船の後ろを横切る）
         if (app.apolloMission >= 0 && d.parent == 0 && (int)i > B_NEPTUNE) continue;
-        // 小惑星・彗星（冥王星より後の太陽を回る天体）の軌道は、ターゲットにした時だけ（木星の内側だけで 20 本あまりあり、
-        // 惑星の軌道が埋もれる）
-        if (d.parent == 0 && (int)i > B_PLUTO && (int)i != app.target) continue;
         V3 center = d.parent == 0 ? V3() : app.B[d.parent].pos;
         if (d.parent > 0 && Len(c.pos - center) > d.moonA * 60) continue;  // 衛星の軌道は近くでだけ表示
         if (Len(c.pos - b.pos) < d.radius * 40) continue;  // 自分の軌道線が天体を貫いて見えるのを防ぐ
+        // 小惑星（準惑星・彗星は除く）は、名前とマーカーを出さない遠さ（1 AU より遠い。DrawMarkers）では軌道も描かず、近くでも
+        // 惑星・衛星の軌道より薄く（木星の内側だけで 20 本近くあり、同じ濃さでは惑星の軌道が埋もれる）
+        bool asteroid = BodyClass(app, (int)i) == BC_ASTEROID;
+        if ((int)i != app.target && asteroid && Len(CamRel(c, b.pos)) > AU_KM) continue;
         Color col = BodyColor(b, 0.8f);
-        col.a = (int)i == app.target ? 150 : (d.parent == 0 ? 70 : 55);
+        col.a = (int)i == app.target ? 150 : asteroid ? 40 : (d.parent == 0 ? 70 : 55);
         rlCheckRenderBatchLimit((int)b.orbit.size() * 2);
         rlBegin(RL_LINES);
         rlColor4ub(col.r, col.g, col.b, col.a);
@@ -154,6 +155,7 @@ static void DrawOrbits(App& app) {
         if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない
         if (Len(c.pos - b.pos) < 0.1) continue;  // 寄り添っている時は、軌跡が視界の中央を貫くので描かない
         bool tgt = (int)i == app.target;
+        if (!tgt && Len(CamRel(c, b.pos)) > AU_KM) continue;   // 名前とマーカーを出さない遠さ（1 AU より遠い。DrawMarkers）では軌跡も描かない
         auto planetAt = [&](int k) { return app.B[k].pos; };
         double helioW = 1e30;   // 太陽中心の区間を描く、今の前後の日数
         if (!tgt) {
