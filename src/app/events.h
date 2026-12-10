@@ -1245,6 +1245,11 @@ static const TourStop TOUR[] = {
     {2, EV_ARRIVE, "Cassini", "Saturn", "20040701",
      "環の隙間をくぐって土星を回る軌道に入った。13 年間の観測で、\nエンケラドゥスの地下の海から噴き出す水を見つけた",
      "It passed through a gap in the rings into orbit around Saturn. Over 13 years\nit found water jets erupting from the subsurface ocean of Enceladus"},
+    {2, EV_ARRIVE, "Venus Express", "Venus", "20060411",
+     "ESA の初めての金星探査機。24 時間で回る、北極の近くの上を通る長円の軌道から、雲と大気と、大気が宇宙へ逃げる\n"
+     "ようすを 8 年あまり調べた。2014 年 11 月に燃料が尽きて通信が途絶えた",
+     "ESA's first Venus mission. From a 24-hour elliptical orbit passing over the north polar region, it studied the clouds,\n"
+     "the atmosphere and its escape to space for over eight years, until it ran out of propellant in November 2014"},
     {2, EV_ARRIVE, "Rosetta", "Churyumov-Gerasimenko", "20140806",
      "彗星を初めて周回した探査機。11 月には着陸機フィラエを\n核の表面に降ろした",
      "The first spacecraft to orbit a comet. In November it sent\nthe lander Philae down to the surface of the nucleus"},

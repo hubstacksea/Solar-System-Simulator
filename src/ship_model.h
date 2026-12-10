@@ -288,9 +288,9 @@ enum ProbeModel {
     // 使う番号）と、着陸機を載せたままの推進モジュール（2023 年 8 月 17 日に分かれるまで）
     PM_MOM, PM_TIANWEN1, PM_VIKRAM, PM_CH3_PM, PM_CH3_STACK, PM_SLIM,
     // あかつき（118 は天体の定義で使う番号）
-    PM_AKATSUKI, PM_COUNT
+    PM_AKATSUKI, PM_VENUS_EXPRESS, PM_COUNT
 };
-static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117 && PM_AKATSUKI == 118, "番号は src/solar_data.h の探査機の定義で使う");
+static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117 && PM_AKATSUKI == 118 && PM_VENUS_EXPRESS == 119, "番号は src/solar_data.h の探査機の定義で使う");
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
 // SIM_LEN（機械船の長さの向きの位置は推定）
@@ -1111,6 +1111,23 @@ inline Mesh GenProbeMesh(int model) {
         mb.Revolve(0, 0, {{0.72f, 0.08f}, {0.86f, 0.12f}, {1.0f, 0.18f}}, 14, {226, 226, 222, 255}, SM_PAINT);   // 主エンジン
         for (int k = 0; k < 4; k++)   // 金星を撮るカメラ（IR1・IR2・UVI・LIR）
             mb.Tube({-0.45f + k * 0.3f, 0.52f, 0.3f}, {-0.45f + k * 0.3f, 0.66f, 0.3f}, 0.08f, 10, dark, SM_METAL);
+        break;
+    }
+    case PM_VENUS_EXPRESS: {
+        // ヴィーナス・エクスプレス: マーズ・エクスプレスと同じ設計の 1.5 × 1.8 × 1.4 m の箱（熱を返す金色の断熱材）、両側に 2 枚ずつの
+        // 太陽電池パネル（合わせて 5.7 m²、端から端まで 約 8 m）、直径 1.3 m と 0.3 m の高利得アンテナ、400 N の主エンジン（ESA の値。
+        // パネルの縦横の比と、アンテナの付く面は目安）
+        mb.Box({0, 0, 0}, {0.75f, 0.9f, 0.7f}, gold, SM_METAL);
+        mb.Tube({0, 0, -0.7f}, {0, 0, -0.8f}, 0.08f, 8, metal, SM_METAL);
+        mb.Dish({0, 0, -0.8f}, {0, 0, -1}, 0.65f, 0.16f, white, SM_PAINT);    // 直径 1.3 m のアンテナ
+        mb.Dish({0.5f, 0.9f, -0.3f}, {0, 1, 0}, 0.15f, 0.04f, white, SM_PAINT);   // 直径 0.3 m のアンテナ（金星が地球に近い時）
+        for (int k = 0; k < 2; k++) {
+            float sx = k ? 1.0f : -1.0f;
+            mb.Tube({sx * 0.75f, 0, 0}, {sx * 1.05f, 0, 0}, 0.03f, 6, metal, SM_METAL);   // パネルの腕
+            for (int j = 0; j < 2; j++)
+                mb.Box({sx * (1.79f + j * 1.49f), 0, 0}, {0.73f, 0.48f, 0.015f}, panel, SM_GLASS);
+        }
+        mb.Revolve(0, 0, {{0.7f, 0.07f}, {0.82f, 0.1f}, {0.95f, 0.16f}}, 14, metal, SM_METAL);   // 主エンジン
         break;
     }
     case PM_DI_IMPACTOR: {

@@ -143,7 +143,7 @@ static void DrawOrbits(App& app) {
     struct OneOrbit { const char* probe; const char* body; };
     static const OneOrbit ONE_ORBIT[] = {{"Mars Orbiter Mission", "Mars"}, {"MESSENGER", "Mercury"}, {"Dawn", "Vesta"},
                                          {"Dawn", "Ceres"}, {"SLIM", "Moon"}, {"OSIRIS-REx", "Bennu"},
-                                         {"Akatsuki", "Venus"}};
+                                         {"Akatsuki", "Venus"}, {"Venus Express", "Venus"}};
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
         if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない

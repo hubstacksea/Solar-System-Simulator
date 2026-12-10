@@ -106,6 +106,7 @@ static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"Psyche", "20231013141943"}, {"Hera", "202410071452"},
     {"Mars Orbiter Mission", "201311050908"}, {"Tianwen-1", "202007230441"}, {"Chandrayaan-3", "202307140905"},
     {"SLIM", "20230906234211"}, {"Akatsuki", "20100520215822"},
+    {"Venus Express", "20051109033334"},
     {"Europa Clipper", "202410141606"},
 };
 static double ProbeLaunchT(const BodyDef& d) {
@@ -345,6 +346,17 @@ static const VoyageScene VOYAGE_SCENES[] = {
      "20 分あまり噴いて減速した",
      "With its main engine broken, it slowed down by firing four small thrusters meant for turning the spacecraft,\nfor just over 20 minutes "
      "from 23:51 UTC on 6 December (08:51 on the 7th in Japan)"},
+    // ヴィーナス・エクスプレスの噴射の時刻は ESA の発表（終わりが 10:07 中央ヨーロッパ夏時間）と、軌跡の加速度の表れた時
+    {"Venus Express", 1, "20060411071000", "Venus", nullptr, 0, "金星を回る軌道に入る噴射", "The orbit insertion burn",
+     "4 月 11 日 7 時すぎ（UTC）から 400 N の主エンジンを 約 50 分噴き、金星に対する速さを 15% 落として、金星を回る\n"
+     "長い長円の軌道（遠い所は 33 万 km）に入った",
+     "From just after 07:00 UTC on 11 April it fired its 400 N main engine for about 50 minutes, cutting its speed relative to\n"
+     "Venus by 15% and dropping into a long elliptical orbit reaching 330,000 km out"},
+    {"Venus Express", 1, "20060507133000", "Venus", nullptr, 0, "24 時間で回る軌道へ", "Into the 24-hour orbit",
+     "4 月 15 日から 5 月 6 日までの 7 回の噴射で遠い所を下げ、5 月 7 日、高さ 約 250 × 66,000 km、1 周 24 時間の\n"
+     "観測の軌道に入った。金星に最も近づくのは北極の近くの上空",
+     "Seven burns between 15 April and 6 May lowered its far point, and on 7 May it reached its working orbit, about\n"
+     "250 × 66,000 km high and 24 hours per lap. Its closest approach comes over the north polar region"},
 };
 static int BodyByName(const App& app, const char* en) {
     if (!en) return -1;
@@ -769,6 +781,11 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "It carries five instruments weighing 15 kg in all, including a methane sensor and a colour camera"},
     {"Mars Orbiter Mission", 1, "火星を回る軌道は高さ 約 370 × 8 万 km の長円で、1 周 約 3 日。遠い所からは、火星の全体を\n1 枚の写真に収められる",
      "Its Martian orbit is an ellipse about 370 × 80,000 km high, taking about three days per lap. From the far end\nit can fit the whole planet in a single picture"},
+    {"Mars Orbiter Mission", 1, "火星を回る間の軌跡は JPL Horizons のものを直して使っている。いくつもの解をつないだもので、継ぎ目で\n"
+     "位置が跳ぶ所が 約 270 か所（多くは数十 km、大きい所は 1,000 km あまり）あり、重力の計算でつないだ（継ぎ目の前後 数時間〜1 日の道は推定）",
+     "Its trajectory around Mars is a repaired version of the JPL Horizons one, which is stitched from many solutions and\n"
+     "jumps at about 270 seams, mostly by tens of km and at most by just over 1,000 km. Those were joined with gravity\n"
+     "calculations (a few hours to a day around each seam is an estimate)"},
 
     {"Tianwen-1", 1, "中国の初めての火星探査機。周回機・着陸機・探査車をまとめて送り、1 回の旅で周回・着陸・走行の\nすべてを成し遂げた",
      "China's first Mars mission. It sent an orbiter, lander and rover together and achieved orbiting, landing\nand roving all on its first attempt"},
@@ -824,6 +841,27 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "The trajectory around Venus is a repaired version of the JPL Horizons one, which is stitched from many solutions and\n"
      "jumps by a few km to over a hundred km at the seams. Those were joined with gravity calculations (a few hours to a day\n"
      "around each seam is an estimate)"},
+    {"Venus Express", 1, "ESA の初めての金星探査機。2005 年 11 月 9 日、バイコヌールからソユーズ・フレガートで打ち上げた。重さ 1,270 kg\n"
+     "（そのうち燃料 570 kg）",
+     "ESA's first Venus mission, launched from Baikonur on a Soyuz-Fregat on 9 November 2005. It weighed 1,270 kg,\n"
+     "570 kg of it propellant"},
+    {"Venus Express", 1, "火星を回るマーズ・エクスプレスと同じ設計で、同じ会社が作った。金星は太陽に近く暑いので、断熱材を\n"
+     "黒から金色に替え、熱を逃がす板を大きくした",
+     "It shared the design of Mars Express and was built by the same industrial teams. Venus is closer to the Sun and hotter,\n"
+     "so the insulation was changed from black to gold and the radiators were made larger"},
+    {"Venus Express", 1, "南極の上で形を変えながら渦を巻く雲、オゾンの層、水素と酸素が宇宙へ逃げていくようす、最近の火山活動の\n"
+     "手がかりなどを見つけた",
+     "It found a shape-shifting vortex swirling over the south pole, an ozone layer, hydrogen and oxygen escaping to space, and hints of\n"
+     "recent volcanic activity"},
+    {"Venus Express", 1, "予定の 500 日を越えて 8 年あまり金星を回った。2014 年 6〜7 月には最も近い所を 約 130 km まで下げ、\n"
+     "大気の上の方をかすめて調べた（この軌跡は 10 分ごとの点なので、そこまでの低さは描けていない）",
+     "Planned for 500 days, it orbited Venus for over eight years. In June and July 2014 it lowered its closest approach to\n"
+     "about 130 km to probe the upper atmosphere (the trajectory here has points every 10 minutes, so it does not show it\n"
+     "dipping that low)"},
+    {"Venus Express", 1, "2014 年 11 月、最も近い所を上げる噴射の途中で燃料が尽きたとみられ、28 日に通信が途絶えた。\n"
+     "軌跡はこの日まで。その後、金星の大気に落ちた",
+     "In November 2014 it apparently ran out of propellant midway through burns to raise its closest approach, and contact\n"
+     "was lost on the 28th. The trajectory ends there; it later fell into Venus's atmosphere"},
 };
 
 // 探査機 d の区間 leg（1 が最初の旅、2 以降が延長ミッション）
