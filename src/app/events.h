@@ -565,6 +565,8 @@ static std::vector<AstroEvent> FindProbeEvents(const App& app) {
             // チャンドラヤーン 3 号は数週間）の近地点。地球中心の最初の区間は、どの探査機も打ち上げから地球を離れるまで
             if (&sg == &S.front() && (sg.t[best] - sg.t.front() < 1.0 || sg.body == B_EARTH)) continue;
             if (orbiter && best + 1 == sg.t.size()) continue;   // 到着の前にデータが終わる（JUICE）
+            // 月に近づいて月中心の区間へ移る所で地球中心の区間が終わる（SLIM）: 地球に最も近いのは区間の端で、接近ではない
+            if (best + 1 == sg.t.size() && sg.body == B_EARTH && &sg != &S.back() && (&sg + 1)->body == B_MOON) continue;
             bool beforeArrival = false;   // 周回に入る少し前に影響圏をかすめただけの接近（ベピコロンボ）
             for (const ProbeSeg& o : S)
                 if (&o != &sg && o.body == sg.body && o.t.front() > sg.t.back() && o.t.front() - sg.t.back() < 60 &&

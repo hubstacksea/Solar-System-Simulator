@@ -469,6 +469,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"マンガルヤーン", "Mars Orbiter Mission", false, false, 112}, {"天問1号", "Tianwen-1", false, false, 113},
         {"チャンドラヤーン3号", "Chandrayaan-3", false, false, 114, true},
         {"チャンドラヤーン3号の推進モジュール", "Chandrayaan-3 Propulsion Module", false, false, 115},
+        {"SLIM", "SLIM", false, false, 117, true},
     };
     for (int i = 0; i < (int)(sizeof PROBES / sizeof PROBES[0]); i++) {
         BodyDef d{};

@@ -137,7 +137,12 @@ static void DrawOrbits(App& app) {
         rlEnd();
     }
     // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く。ターゲット以外は控えめに）。太陽中心の区間は全体を、
-    // 惑星中心の区間は今の惑星の位置を中心に前後 60 日分を描く（周回中の何年分もの軌道が重ならないように）
+    // 惑星中心の区間は今の惑星の位置を中心に前後 60 日分を描く（周回中の何年分もの軌道が重ならないように）。
+    // 下の表の探査機がその天体を回っている間だけは、前後 1 周分（軌道の向きが天体の形や太陽の重力で少しずつ回るので、60 日分だと
+    // 向きの違う何十〜何百周分が束になる。マンガルヤーンは 1 周 3.2 日で 1 周に 0.25° ずつ回り、40 周分が重なる）
+    struct OneOrbit { const char* probe; const char* body; };
+    static const OneOrbit ONE_ORBIT[] = {{"Mars Orbiter Mission", "Mars"}, {"MESSENGER", "Mercury"}, {"Dawn", "Vesta"},
+                                         {"Dawn", "Ceres"}, {"SLIM", "Moon"}, {"OSIRIS-REx", "Bennu"}};
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
         if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない
@@ -146,20 +151,43 @@ static void DrawOrbits(App& app) {
         auto planetAt = [&](int k) { return app.B[k].pos; };
         for (const ProbeSeg& sg : g_probes[b.d.probe].segs) {
             double ta = sg.t.front(), tb = sg.t.back();
+            bool one = false;
+            if (sg.body > 0)
+                for (const OneOrbit& o : ONE_ORBIT)
+                    if (std::strcmp(b.d.en, o.probe) == 0 && std::strcmp(app.B[sg.body].d.en, o.body) == 0) one = true;
             if (sg.body > 0) {
-                ta = std::max(ta, app.tDays - 60);
-                tb = std::min(tb, app.tDays + 60);
+                double w = 60;
+                if (one && app.tDays > ta && app.tDays < tb) {
+                    const double h = 1.0 / 1440;
+                    V3 p = SegPos(sg, app.tDays), v = (SegPos(sg, app.tDays + h) - SegPos(sg, app.tDays - h)) * (1.0 / (2 * h * 86400));
+                    double mu = 6.674e-20 * app.B[sg.body].d.mass, e = Dot(v, v) / 2 - mu / Len(p);   // km³/s²、km²/s²
+                    if (e < 0) w = std::min(w, 2 * PI * std::sqrt(std::pow(-mu / (2 * e), 3) / mu) / 86400);
+                }
+                ta = std::max(ta, app.tDays - w);
+                tb = std::min(tb, app.tDays + w);
                 if (ta >= tb) continue;
             }
-            rlCheckRenderBatchLimit((int)sg.t.size() * 8 + 8);
+            // 点の間を分ける数。表の探査機は、天体から見て 約 2° ごとに分ける（2 体の軌道で補う区間や、小さな軌道を数時間おきの点で
+            // 持つ区間は点の間が長く、4 つでは角ばる）。ほかは 4 つ
+            auto subsOf = [&](size_t j) {
+                if (!one) return 4;
+                auto rate = [&](size_t k) { return Len(Cross(sg.p[k], sg.v[k])) / std::max(1e-9, Dot(sg.p[k], sg.p[k])); };   // rad/日
+                double a = std::max(rate(j), rate(j + 1)) * (sg.t[j + 1] - sg.t[j]);
+                return (int)std::max(4.0, std::min(512.0, std::ceil(a / 0.035)));
+            };
+            int total = 0;
+            for (size_t j = 0; j + 1 < sg.t.size(); j++)
+                if (!(sg.t[j + 1] < ta || sg.t[j] > tb)) total += subsOf(j);
+            rlCheckRenderBatchLimit(total * 2 + 8);
             rlBegin(RL_LINES);
             bool have = false;
             V3 prev;
             double prevT = 0;
             for (size_t j = 0; j + 1 < sg.t.size(); j++) {
                 if (sg.t[j + 1] < ta || sg.t[j] > tb) continue;
-                for (int k = 0; k < 4; k++) {
-                    double tt = std::max(ta, std::min(tb, sg.t[j] + (sg.t[j + 1] - sg.t[j]) * k / 4.0));
+                int nsub = subsOf(j);
+                for (int k = 0; k < nsub; k++) {
+                    double tt = std::max(ta, std::min(tb, sg.t[j] + (sg.t[j + 1] - sg.t[j]) * k / (double)nsub));
                     bool act;
                     V3 pnt = sg.body > 0 ? app.B[sg.body].pos + SegPos(sg, tt) : ProbePosAt(b.d, tt, planetAt, &act);
                     if (have) {
@@ -2483,6 +2511,8 @@ static const double BEPICOLOMBO_MTM_SEPARATION = 9742.020;
 static const double HAYABUSA_CAPSULE_RELEASE = 3815.952;
 // 2023-08-17 07:45 UTC: チャンドラヤーン 3 号の着陸機が推進モジュールと分かれる（推進モジュールの軌跡が無い時の代わり）
 static const double CH3_SEPARATION = 8628.823;
+// SLIM が月面で止まった時（軌跡で止まる 2024-01-19 15:19 TDB = 15:17:51 UTC。JAXA の発表は 15:20 UTC）
+static const double SLIM_TOUCHDOWN = 8784.13740;
 // 着陸機の形（基準からの秒 s）。スカイクレーンの着陸機は背面カバーを切り離した後、降下段をローバーの上に別に描く（*dsUp: 吊り下げで
 // 伸ばした長さ m。降下段を描かない時は負）
 static int LanderModel(int li, double s, double* dsUp) {
@@ -2639,8 +2669,9 @@ static void DrawProbes(App& app) {
         if (pm == PM_DEEP_IMPACT && app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) pm = PM_DEEP_IMPACT_DOCKED;
         if (pm == PM_HAYABUSA && app.tDays < HAYABUSA_CAPSULE_RELEASE) pm = PM_HAYABUSA_CAPSULE;
         if (pm == PM_VIKRAM && app.tDays < ProbeTrackStart("Chandrayaan-3 Propulsion Module", CH3_SEPARATION)) pm = PM_CH3_STACK;
-        if (pm == PM_VIKRAM) {
-            // チャンドラヤーン 3 号の着陸機: 減速の間はエンジン（+Z）を月に対して進む向きへ、遅くなるにつれて上（-Z）を天頂へ
+        bool slimNear = pm == PM_SLIM && Len(b.pos - app.B[B_MOON].pos) < 3000;
+        if (pm == PM_VIKRAM || slimNear) {
+            // チャンドラヤーン 3 号の着陸機と SLIM: 減速の間はエンジン（+Z）を月に対して進む向きへ、遅くなるにつれて上（-Z）を天頂へ
             // （秒速 300 m から起こし始め、秒速 60 m で真上。降下の間の実際の姿勢は公開されていないので目安）
             const double h = 1.0 / 86400;
             V3 up = Norm(b.pos - app.B[B_MOON].pos);
@@ -2650,6 +2681,17 @@ static void DrawProbes(App& app) {
             f = f * f * (3 - 2 * f);
             aim = up * (1 - f) - (sp > 0 ? Norm(v) : V3()) * f;
             upHint = app.B[B_MOON].pole;
+        }
+        Quaternion qLand = {0, 0, 0, 1};
+        double landF = 0;
+        if (slimNear && app.tDays > SLIM_TOUCHDOWN) {
+            // SLIM は着地の時に横へ倒れ、太陽電池（+Y の面）を西へ向けて止まった（SORA-Q の画像。倒れた向きは目安）。
+            // 8 秒かけて倒す。横の姿勢: 上面（-Z）を北へ、+Y を西へ（+X が天頂、-X の面が地表）
+            V3 up = Norm(b.pos - app.B[B_MOON].pos), pole = app.B[B_MOON].pole;
+            V3 north = Norm(pole - up * Dot(pole, up)), east = Cross(north, up);
+            qLand = QuatFromBasis(north, east * -1.0);
+            landF = std::min(1.0, (app.tDays - SLIM_TOUCHDOWN) * 86400 / 8);
+            landF = landF * landF * (3 - 2 * landF);
         }
         if (pm == PM_JUPITER_PROBE || pm == PM_DI_IMPACTOR) {
             // 大気圏突入機: 前面シールドを木星に対して進む向きへ。ディープ・インパクトの衝突機: 前のカメラを彗星に対して進む向きへ
@@ -2680,6 +2722,7 @@ static void DrawProbes(App& app) {
             if (Len(dd) > 0) upHint = Cross(dd, ldUp);   // ローバーの前（+X）を走ってきた向きへ（+Y = 前 × 天頂）
         }
         Quaternion q = QuatFromBasis(Len(aim) > 1e-6 ? aim : V3(1, 0, 0), upHint);
+        if (landF > 0) q = QuaternionSlerp(q, qLand, (float)landF);
         if (apModel >= 0) {
             pm = apModel;
             q = ApolloPose(app, (int)i, pm);

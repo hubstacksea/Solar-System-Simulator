@@ -286,9 +286,9 @@ enum ProbeModel {
     PM_ULYSSES, PM_HAYABUSA, PM_HAYABUSA_CAPSULE,
     // マンガルヤーン・天問 1 号・チャンドラヤーン 3 号の着陸機ヴィクラム（-Z が上）・その推進モジュール（112〜115 は天体の定義で
     // 使う番号）と、着陸機を載せたままの推進モジュール（2023 年 8 月 17 日に分かれるまで）
-    PM_MOM, PM_TIANWEN1, PM_VIKRAM, PM_CH3_PM, PM_CH3_STACK, PM_COUNT
+    PM_MOM, PM_TIANWEN1, PM_VIKRAM, PM_CH3_PM, PM_CH3_STACK, PM_SLIM, PM_COUNT
 };
-static_assert(PM_MOM == 112 && PM_CH3_PM == 115, "番号は src/solar_data.h の探査機の定義で使う");
+static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117, "番号は src/solar_data.h の探査機の定義で使う");
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
 // SIM_LEN（機械船の長さの向きの位置は推定）
@@ -1069,6 +1069,27 @@ inline Mesh GenProbeMesh(int model) {
         mb.Revolve(0, 0, {{z0 + 1.7f, 0.1f}, {z0 + 1.9f, 0.15f}, {z0 + 2.15f, 0.24f}}, 14, metal, SM_METAL);
         mb.Box({-0.6f, -1.05f, z0 + 0.5f}, {0.15f, 0.05f, 0.15f}, dark, SM_METAL);
         if (model == PM_CH3_STACK) vikram(1.38f - (z0 - 0.25f));   // 着陸機の底を台の上に
+        break;
+    }
+    case PM_SLIM: {
+        // SLIM（JAXA の値: 1.5 × 1.5 × 2 m。2 基の主エンジン、側面の薄い太陽電池、着地の衝撃を受ける脚）。脚の数と形、
+        // アンテナの位置は目安。-Z が上で、立った時は脚の下の端が原点の 2 m 下、横に倒れた時は -X の面が原点の 2 m 下
+        // （地表に残る探査機を置く高さ。src/app/render3d.h で着地の後に横へ倒す）
+        const Color body = {196, 196, 200, 255}, cell = {40, 36, 60, 255}, leg = {176, 176, 180, 255};
+        const float cx = -1.25f;   // 本体の中心
+        mb.Box({cx, 0, 0.95f}, {0.75f, 0.75f, 0.65f}, body, SM_PAINT);
+        mb.Box({cx, 0.76f, 0.85f}, {0.7f, 0.01f, 0.5f}, cell, SM_GLASS);   // 側面の太陽電池（着地の後は西を向いた）
+        mb.Box({cx - 0.3f, 0, 0.25f}, {0.3f, 0.3f, 0.06f}, gold, SM_METAL);   // 上面の機器
+        mb.Tube({cx + 0.35f, 0.3f, 0.3f}, {cx + 0.35f, 0.3f, 0.05f}, 0.03f, 6, metal, SM_METAL);   // アンテナ
+        mb.Dish({cx + 0.35f, 0.3f, 0.0f}, {0, 0, -1}, 0.2f, 0.06f, white, SM_PAINT);
+        for (int k = 0; k < 2; k++)   // 主エンジン
+            mb.Revolve(cx + (k ? 0.32f : -0.32f), 0, {{1.6f, 0.08f}, {1.72f, 0.11f}, {1.88f, 0.17f}}, 12, metal, SM_METAL);
+        for (int k = 0; k < 4; k++) {   // 脚（下の端に衝撃を吸う格子の台）
+            float sx = k & 1 ? 0.55f : -0.55f, sy = k & 2 ? 1.0f : -1.0f;
+            float fx = cx + sx * 1.2f, fy = sy * 0.9f;
+            mb.Tube({cx + sx, sy * 0.6f, 1.3f}, {fx, fy, 1.92f}, 0.035f, 6, leg, SM_METAL);
+            mb.Box({fx, fy, 1.96f}, {0.12f, 0.12f, 0.04f}, leg, SM_METAL);
+        }
         break;
     }
     case PM_DI_IMPACTOR: {

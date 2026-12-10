@@ -80,6 +80,10 @@ static const VoyageGoal VOYAGE_GOALS[] = {
     {"Chandrayaan-3", nullptr, "Moon", false, "月", "the Moon", "月の南極域に着陸", "Landing near the Moon's south pole",
      "2023 年 8 月 23 日 12:33 UTC ごろ、南緯 69.4° の高地に着陸した。月の南極域への初めての着陸で、インドは\n月に軟着陸した 4 番目の国になった。探査車プラギャンが 約 100 m 走り、地表に硫黄があることを確かめた",
      "Around 12:33 UTC on 23 August 2023 it touched down on the highlands at 69.4° south: the first landing in the Moon's\nsouth polar region, making India the fourth country to soft-land on the Moon. The Pragyan rover drove about 100 m\nand confirmed sulphur in the soil"},
+    // SLIM の着地の時刻・場所・姿勢は JAXA と Wikipedia から
+    {"SLIM", nullptr, "Moon", false, "月", "the Moon", "神酒の海の西に着陸", "Landing west of Mare Nectaris",
+     "2024 年 1 月 19 日 15:20 UTC（日本時間 20 日 0:20）、シオリ・クレーターのそばに着陸し、日本は月に軟着陸した 5 番目の国に\nなった。目標の 100 m 以内に降りたが、降りる途中でエンジンのノズルが 1 つ外れ、横に倒れて太陽電池が西を向いた。\n直前に放した小型ロボット LEV-1・LEV-2（SORA-Q）が月面で動き、LEV-2 が倒れた SLIM を撮った",
+     "At 15:20 UTC on 19 January 2024 it touched down beside the crater Shioli, making Japan the fifth country to soft-land on\nthe Moon. It came down within 100 m of its target, but lost an engine nozzle on the way and toppled onto its side with its\nsolar cells facing west. The small robots LEV-1 and LEV-2 (SORA-Q), released just before, worked on the surface and\nLEV-2 photographed the toppled SLIM"},
 };
 // 打ち上げ（ロケットが発射台を離れた）時刻 "YYYYMMDDhhmm[ss]"（UTC）。公開されている軌跡は、ロケットから離れた後の
 // 数十分〜2 日後から始まるので、旅の出発のカードにこの時刻を出し、「出発から」もここから数える。
@@ -101,6 +105,7 @@ static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"James Webb Space Telescope", "202112251220"}, {"JUICE", "202304141214"},
     {"Psyche", "20231013141943"}, {"Hera", "202410071452"},
     {"Mars Orbiter Mission", "201311050908"}, {"Tianwen-1", "202007230441"}, {"Chandrayaan-3", "202307140905"},
+    {"SLIM", "20230906234211"},
     {"Europa Clipper", "202410141606"},
 };
 static double ProbeLaunchT(const BodyDef& d) {
@@ -308,6 +313,26 @@ static const VoyageScene VOYAGE_SCENES[] = {
     {"Chandrayaan-3", 1, "20230823121400", "Moon", nullptr, 0, "着陸に向けて降り始める", "Starting the powered descent",
      "高さ 約 30 km から、4 基のエンジンで減速を始めた。約 19 分かけて降り、高さ 150 m ほどで一度止まって\n着陸する場所を確かめてから降りた",
      "From about 30 km up it began braking with its four engines. The descent took about 19 minutes; at around 150 m\nit hovered to check the landing spot before setting down"},
+    // SLIM の場面の時刻は、直した軌跡（tools/make_probe_assets.py の REPAIR）で、月に最も近づいた時、地球から最も遠い時、
+    // 加速度から 2 体の重力の分を引いた残りが表れた時（噴射）。月を回る軌道に入る噴射の終わりは JAXA の発表（16:51 日本時間）と合う
+    {"SLIM", 1, "20231004064800", "Moon", nullptr, 0, "月でスイングバイ", "Lunar swingby",
+     "地球を回る長円の軌道で、近地点の噴射を 3 回重ねて月へ向かい、10 月 4 日に月の上空 約 5,000 km を通った。\n月の重力で軌道を大きく広げ、遠回りして月へ戻る道に乗った（燃料を節約するため）",
+     "After three perigee burns on its elongated Earth orbit it headed for the Moon, passing about 5,000 km above it on 4 October.\nThe Moon's gravity flung it onto a wide orbit, a long way round back to the Moon that saved fuel"},
+    {"SLIM", 1, "20231106014100", "Earth", nullptr, 0, "地球から最も遠い所", "Farthest from Earth",
+     "11 月 6 日、地球から 約 138 万 km（月までの 3.6 倍）まで離れた。ここでは太陽の重力も効いて軌道が変わり、\n12 月の終わりに月に追いつく道になる",
+     "On 6 November it reached about 1.38 million km from Earth, 3.6 times as far as the Moon. Out here the Sun's gravity\nalso shapes the orbit, bending it onto a path that catches up with the Moon at the end of December"},
+    {"SLIM", 1, "20231225074700", "Moon", nullptr, 0, "月を回る軌道に入る", "Captured into lunar orbit",
+     "12 月 25 日 07:47 UTC から 約 4 分エンジンを噴いて減速し、07:51 UTC（日本時間 16:51）に、月の両極の上を通る\n高さ 約 600 × 4,000 km の長円の軌道に入った（1 周 約 6.4 時間）",
+     "From 07:47 UTC on 25 December a burn of about four minutes slowed it, and at 07:51 UTC it was in an elliptical orbit\nabout 600 × 4,000 km high passing over the Moon's poles (one lap takes about 6.4 hours)"},
+    {"SLIM", 1, "20240114082800", "Moon", nullptr, 0, "高さ 600 km の円い軌道へ", "Down to a circular orbit 600 km up",
+     "1 月 14 日、月に最も近い所で 約 5 分噴いて遠月点を下げ、高さ 約 600 km のほぼ円い軌道にした",
+     "On 14 January a burn of about five minutes at its lowest point brought the far end down, leaving a nearly circular orbit\nabout 600 km up"},
+    {"SLIM", 1, "20240119134000", "Moon", nullptr, 0, "近月点を 15 km へ", "Lowest point down to 15 km",
+     "1 月 17 日までに近月点を 150 km へ、19 日 13:40 UTC の噴射で 15 km へ下げ、着陸に向けた軌道に入った\n（16〜17 日に近月点を 150 km へ下げた噴射は軌跡のデータに無く、この 1 日の道は推定でつないでいる）",
+     "By 17 January it had lowered its closest approach to 150 km, and a burn at 13:40 UTC on the 19th took it down to 15 km,\nready for landing (the burn down to 150 km on the 16th or 17th is missing from the trajectory data, so that day's path\nis an estimate)"},
+    {"SLIM", 1, "20240119145900", "Moon", nullptr, 0, "着陸に向けて降り始める", "Starting the powered descent",
+     "近月点の 15 km から 2 基の主エンジンで減速を始めた。月面の写真をクレーターの地図と照らして自分の位置を求め、\n目標へ向かって降りる（軌跡のデータは着地した後に月面より 6.4 km 上、着陸地点から 約 1 km の所にあるので、\n降りる間に少しずつ着陸地点へ寄せている）",
+     "From 15 km up it began braking with its two main engines, matching its camera images against a crater map to find its\nposition and steer for the target (the trajectory data ends 6.4 km above the surface and about 1 km from the landing site,\nso it is moved there gradually during the descent)"},
 };
 static int BodyByName(const App& app, const char* en) {
     if (!en) return -1;
@@ -756,6 +781,17 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "The Vikram lander is named after Vikram Sarabhai, father of the Indian space programme; Pragyan means \"wisdom\" in Sanskrit"},
     {"Chandrayaan-3", 1, "着陸機と探査車は、月の昼の 1 日（地球の 約 14 日）だけ働くように作られている。着陸した場所は\n「シヴァ・シャクティ・ポイント」と名付けられた",
      "The lander and rover were built to work for one lunar day (about 14 Earth days). The landing site was named\nShiv Shakti Point"},
+
+    {"SLIM", 1, "2023 年 9 月 7 日 8:42（日本時間）、X 線天文衛星 XRISM と一緒に H-IIA ロケット 47 号機で種子島から打ち上げた。\n打ち上げの時の重さ 約 590 kg の小さな着陸機",
+     "It was launched from Tanegashima at 08:42 Japan time on 7 September 2023 on H-IIA flight 47, together with the X-ray\nastronomy satellite XRISM. A small lander of about 590 kg at launch"},
+    {"SLIM", 1, "「月面のスナイパー」と呼ばれ、狙った所の 100 m 以内に降りる「ピンポイント着陸」を確かめるための機体。\nこれまでの着陸は、数 km〜十数 km の広さの範囲のどこかを狙うものだった",
+     "Nicknamed the \"Moon Sniper\", it was built to prove a pinpoint landing within 100 m of a chosen spot; earlier landings\naimed only somewhere inside a zone kilometres across"},
+    {"SLIM", 1, "月へ真っすぐ向かわず、月のスイングバイと太陽の重力を使って 4 か月かけて大回りし、燃料を節約した",
+     "Rather than heading straight for the Moon, it took four months looping out with a lunar swingby and the Sun's gravity,\nsaving fuel"},
+    {"SLIM", 1, "この軌跡は JPL Horizons のものを直して使っている。いくつもの解をつないだもので、継ぎ目で位置が跳んだり、\n2 週間分の位置がずれていたりする所があり、そこを重力の計算でつないだ（継ぎ目の前後数時間〜1 日の道は推定）",
+     "This trajectory is a repaired version of the JPL Horizons one, which is stitched from many solutions: it jumps at the\nseams and is offset for two weeks. Those parts were joined with gravity calculations (a few hours to a day around each\nseam is an estimate)"},
+    {"SLIM", 1, "横倒しで着いたが、9 日後に西から日が当たって目を覚まし、月の夜を 3 回越えた。最後に応答したのは\n2024 年 4 月",
+     "Though it landed on its side, it woke nine days later when the sunlight came from the west, and survived three lunar\nnights. It last answered in April 2024"},
 };
 
 // 探査機 d の区間 leg（1 が最初の旅、2 以降が延長ミッション）

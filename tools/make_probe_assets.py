@@ -130,13 +130,20 @@ PROBES = [
     ("Hayabusa2", -37, "2014-12-03 06:20", "2026-12-31", [
         (3, "2014-12-03 06:20", "2014-12-12", "10m"), (3, "2015-11-25", "2015-12-12", "10m"),
         (38, "2018-06-27 09:00", "2019-11-13 01:00", "1h", {"home": 20.0}), (3, "2020-11-28", "2020-12-12", "10m"),
-        (52, "2026-07-03", "2026-07-08", "2m")]),
+        (52, "2026-07-03", "2026-07-08", "2m")],
+     # 打ち上げの後の地球のそばで、軌道決定の解の継ぎ目（12 月 5 日・9 日の 0 時）で位置が 約 2,000 km 跳ぶ。下の「壊れた軌跡を
+     # 直す」で直す（重力は地球・月・太陽）
+     {"repair": {"center": 399, "mu": 398600.435, "name": "Earth", "third": [(301, 4902.800), (10, 1.32712440018e11)], "range": ("2014-12-03 06:20", "2014-12-12")}}),
     ("OSIRIS-REx", -64, "2016-09-09 00:00", "2030-03-22", [
         (3, "2016-09-09 00:00", "2016-09-14", "10m"), (3, "2017-09-15", "2017-09-29", "10m"),
-        (39, "2018-12-03 19:00", "2021-05-10 20:00", "10m"), (3, "2023-09-17", "2023-10-01", "10m"),
+        # ベンヌのそばは半径 約 1 km の軌道を数時間おきの点で持つので、2 m まで細かく
+        (39, "2018-12-03 19:00", "2021-05-10 20:00", "10m", {"tol": 0.002}), (3, "2023-09-17", "2023-10-01", "10m"),
         # OSIRIS-APEX: 地球スイングバイ 2 回と、アポフィスの地球接近の翌日の地球接近、アポフィスへの到着
         (3, "2025-09-14", "2025-10-04", "10m"), (3, "2027-03-06", "2027-03-26", "10m"), (3, "2029-04-05", "2029-04-22", "10m"),
-        (53, "2029-04-15", "2030-03-21", "20m")]),
+        (53, "2029-04-15", "2030-03-21", "20m")],
+     # ベンヌのそばで、軌道決定の解の継ぎ目で位置が跳ぶ（2019-01-31 は 2 km の所で 3.3 km、2021-01-01 は 26 km）。軌道の大きさに
+     # 合わせて、ずれの目安を 0.005 倍にして直す（小さな軌道修正は、速度の変わり方で噴射と見分けて手を入れない）
+     {"repair": {"center": 2101955, "mu": 4.892e-9, "name": "Bennu", "scale": 0.005, "range": ("2018-12-03 19:00", "2021-05-10 20:00")}}),
     ("DART", -135, "2021-11-24 07:20", "2022-09-26 23:14", [
         (3, "2021-11-24 07:20", "2021-11-30", "10m"), (41, "2022-09-25", "2022-09-26 23:14", "1m")],
      {"fine": [("2022-09-11 12:00", "2022-09-13", "10m")]}),
@@ -203,7 +210,10 @@ PROBES += [
     ("NEAR Shoemaker", -93, "1996-02-19 02:10", "2001-02-12 19:40", [
         (3, "1996-02-19 02:10", "1996-02-26", "10m"), (54, "1997-06-25", "1997-06-30", "1m"),
         (3, "1998-01-16", "1998-01-30", "5m"), (55, "1998-12-20", "1998-12-27", "2m"),
-        (55, "2000-01-01", "2001-02-12 19:40", "10m", {"tail": 60, "until": "2001-02-12 19:45"})]),
+        (55, "2000-01-01", "2001-02-12 19:40", "10m", {"tail": 60, "until": "2001-02-12 19:45"})],
+     # エロスに近づく 2000 年 1〜2 月に、軌道決定の解の継ぎ目で位置が 16〜46 km 跳ぶ。ずれの目安を 0.05 倍にして直す（軌道修正は
+     # 噴射と見分けて手を入れない。着陸に向けて降りる 2001-02-12 12:00 より後はそのまま）
+     {"repair": {"center": 2000433, "mu": 4.463e-4, "name": "Eros", "scale": 0.05, "range": ("2000-01-01", "2001-02-12 12:00")}}),
     # スターダスト（アンネフランク・ヴィルト第 2 彗星のそばを通り、2006 年 1 月 15 日に塵の入ったカプセルを地球に届けた。
     # 延長ミッション NExT で 2011 年 2 月 15 日にテンペル第 1 彗星のそばを通った）
     ("Stardust", -29, "1999-02-07 21:40", "2011-03-13", [
@@ -234,7 +244,9 @@ PROBES += [
     # はやぶさ（JAXA。2005 年にイトカワに着地。Horizons にあるのは帰り道の 2009 年 1 月 26 日から、2010 年 6 月 13 日に
     # 大気に入る所（高度 約 190 km）までだけ。往路とイトカワのそばは、使える質の軌跡が公開されていないので入れない）
     ("Hayabusa", -130, "2009-01-26 04:21", "2010-06-13 13:52:17", [
-        (3, "2010-06-05", "2010-06-13 13:52:17", "10m", {"tail": 60, "until": "2010-06-13 13:52:17"})]),
+        (3, "2010-06-05", "2010-06-13 13:52:17", "10m", {"tail": 60, "until": "2010-06-13 13:52:17"})],
+     # 地球へ戻る途中の 6 月 9 日 6 時に、軌道決定の解の継ぎ目で位置が 1,758 km 跳ぶ。直す（大気に入る 13 日 12 時より後はそのまま）
+     {"repair": {"center": 399, "mu": 398600.435, "name": "Earth", "third": [(301, 4902.800), (10, 1.32712440018e11)], "range": ("2010-06-05", "2010-06-13 12:00")}}),
 ]
 # インド・中国の探査機
 # マンガルヤーン（インドの火星周回機 Mars Orbiter Mission。2013 年 11 月 5 日に打ち上げ、地球を回る軌道で 6 回エンジンを噴いて
@@ -244,7 +256,13 @@ PROBES += [
 PROBES += [
     ("Mars Orbiter Mission", -3, "2013-11-05 09:55", "2022-04-01", [
         (3, "2013-11-05 09:55", "2013-12-04", "10m"),
-        (4, "2014-09-20", "2022-04-01", "10m", {"kepler": 42828.37, "tol": 2.0})]),
+        (4, "2014-09-20", "2022-04-01", "10m", {"kepler": 42828.37, "tol": 2.0})],
+     # 火星を回る間の軌跡は、軌道決定の解（多くは 1 日ずつ）をつないだもので、継ぎ目で位置が跳ぶ（2 km を超えるのが 約 280 か所、
+     # 2020〜2021 年は 0 時の継ぎ目ごとに 100〜1,000 km）。SLIM と同じように直す（下の「壊れた軌跡を直す」。重力は火星と扁平さ）
+     # データにある噴射（ここは手を入れない）: 火星を回る軌道に入る噴射（秒速 約 1.08 km）と、2017 年 1 月の、火星の影に長く
+     # 入らないよう軌道を変えた噴射（秒速 約 97 m）
+     {"repair": {"center": 499, "range": ("2014-09-20", "2022-04-01"),
+                 "burns": [("2014-09-24 01:30", "2014-09-24 02:30"), ("2017-01-17 14:50", "2017-01-17 15:20")]}}),
     # 天問 1 号（中国の火星探査機。2020 年 7 月 23 日に打ち上げ、2021 年 2 月 10 日に火星を回る軌道へ）。Horizons の軌跡は
     # 中国の公式のものではなく、有志が電波と光で追跡して求めたもの。火星を回る軌道に入る噴射は含まず、火星に最も近づいた
     # 1 時間後で終わる
@@ -262,6 +280,33 @@ PROBES += [
     # 着陸機の解と数十 m 違うので、分かれた時から使う）。軌跡は月を回る間の 8 月 24 日まで（その後 11 月に地球を回る軌道へ移った）
     ("Chandrayaan-3 Propulsion Module", -169, "2023-08-17 07:45", "2023-08-24", [
         (10, "2023-08-17 07:45", "2023-08-24", "2m", {"tol": 0.02, "kepler": 4902.80})]),
+]
+# SLIM（JAXA の小型月着陸機。2023 年 9 月 7 日に打ち上げ、地球を回る長円軌道で近地点の噴射を重ねて 10 月 4 日に月でスイング
+# バイし、地球から 138 万 km まで大回りして 12 月 25 日に月を回る軌道へ。2024 年 1 月 19 日 15:20 UTC に着陸）。Horizons の軌跡は
+# いくつもの解をつないだもので、そのままでは使えない所がある（REPAIR を参照）ので、地球中心の 1 分ごとの軌跡を直してから使う。
+# 区間: 地球中心 → 月の影響圏（半径 66,100 km）に入った所から月中心（スイングバイ）→ 地球中心（地球の影響圏を出る間は太陽中心）
+# → 12 月 14 日に月の影響圏に入った所から着陸まで月中心（12 月 20〜23 日に一度だけ影響圏の少し外へ出るが、月中心のまま持つ）。
+# 境目は 10 分ごとの点の上（前の区間の終わりは 1 分あとにして、境目の点が問い合わせの時刻の丸めで落ちないように）。
+# 着地の後、15:23 TDB まで
+PROBES += [
+    ("SLIM", -240, "2023-09-07 00:32", "2024-01-19 15:23", [
+        (3, "2023-09-07 00:32", "2023-10-03 12:22", "10m"),
+        (10, "2023-10-03 12:22", "2023-10-05 01:13", "2m", {"radius": 1e7}),
+        (3, "2023-10-05 01:12", "2023-12-14 18:13", "10m"),
+        (10, "2023-12-14 18:12", "2024-01-19 15:23", "2m", {"radius": 1e7, "tail": 60, "tol": 0.02, "kepler": 4902.80})],
+     {"repair": {"range": ("2023-09-07 00:32", "2024-02-01 00:00"), "until": "2024-01-19 14:50",
+                 # 着地した後の位置が、月の中心から 1,742.98 km（Horizons の説明の着陸地点の高さ -0.79 km = 1,736.61 km より
+                 # 6.4 km 上）で、南緯 13.294°・東経 25.228°（着陸地点（Wikipedia。LRO の写真で求めた位置）から 約 1 km）。
+                 # 降下を始めた 15:00 から止まった 15:19 までに、少しずつ着陸地点へ寄せる。高さはシミュレータの地形
+                 # （着陸地点で月の中心から 1,736.502 km）の 2 m 上。経度は、シミュレータで測ると下の moon_fixed より 0.0033° 西に
+                 # 出る（月面で 約 100 m）ので、その分を足す
+                 "landing": ("2024-01-19 15:00", "2024-01-19 15:19", -13.3160, 25.2510 + 0.0033, 1736.504),
+                 # データにある噴射（ここは手を入れない）: 地球を回る間の近地点の 3 回、月へ向かう道の修正、月を回る軌道への投入、
+                 # 遠月点を下げて高さ 600 km の円軌道へ、近月点を 15 km へ下げる
+                 "burns": [("2023-09-11 13:15", "2023-09-11 13:35"), ("2023-09-26 00:55", "2023-09-26 01:20"),
+                           ("2023-09-30 17:30", "2023-09-30 17:55"), ("2023-12-13 21:00", "2023-12-13 22:00"),
+                           ("2023-12-25 07:40", "2023-12-25 08:00"), ("2024-01-14 08:20", "2024-01-14 08:40"),
+                           ("2024-01-19 13:30", "2024-01-19 13:50")]}}),
 ]
 # 探査機ではない天体の軌跡（アポフィスは 2029 年 4 月 13 日に地球の中心から 3.8 万 km を通り、地球の重力で軌道が
 # 変わる。シミュレータの軌道要素ではこの距離を表せないので、前後の期間は Horizons の軌跡で動かす）
@@ -481,6 +526,563 @@ def decimate(samples, tol, mu=None):
     return [samples[k] for k in keep]
 
 
+# ---------------------------------------------------------------- 壊れた軌跡を直す（SLIM・マンガルヤーン・はやぶさ・はやぶさ 2・
+# オシリス・レックス・NEAR シューメーカー）。下は SLIM の説明。ほかは同じやり方で、点は 10 分ごと、重力は中心の天体（マンガルヤーンは
+# 火星の扁平さも、地球のそばは月と太陽も）。噴射は時間帯を指定するか、速度の変わり方で継ぎ目と見分けて手を入れない
+# SLIM の Horizons の軌跡は、軌道決定の解（多くは 1 日ずつ）をつないだもので、次の所がある:
+#   - 2023-12-25 23:52〜2024-01-09 00:01 TDB: 月中心の位置に、地球から月へのベクトルがもう一つ足されている（地球から 77 万 km）
+#   - 解の継ぎ目で位置が跳ぶ（多くは 0 時。地球を回る間・大回りの間で 40〜790 km、月を回る間で 3〜3,100 km）。月を回る間の
+#     2024-01-17 0 時は、前の解が近月点を 150 km に下げる噴射を含まない予測のまま（後の解はもう 150 × 613 km の軌道）
+#   - 外れた点の固まり（2023-09-11 02:37〜03:06 は 30 万 km、2024-01-13 15:53〜16:03 は 180 万 km まで外れる。ほかに数 km〜数十 km）
+#   - 位置は正しいのに速度だけが壊れている点
+# 直し方:
+#   1. 余分なベクトルを引く（引くと前後とつながる長円軌道 高さ 約 630 × 3,990 km になる）
+#   2. 地球と月の重力だけで 1 分先を予測し、1 km 以上外れた所を調べる（噴射の時間帯は除く）。2 時間以内に元の道へ戻るなら
+#      外れた点の固まりとして、前後の正しい点からの重力の道で置き換える
+#   3. 戻らなければ解の継ぎ目。後の解を重力だけで過去へ戻した道が前の解と 3 km 以内で出会えば、そこで乗り移る（前の解に
+#      入っていない噴射。2024-01-14 17 時ごろの小さな修正 1.6 m/s）。出会わなければ、前の解を先へ延ばした道と後の解を過去へ戻した
+#      道を、継ぎ目の前の 1 時間〜1 日（跳びが大きいほど長く。前の噴射より前にはかけない）で、月（遠い所では地球）からの
+#      距離と向きを別々に混ぜてなめらかにつなぐ（高さはいつも二つの道の間）。この間の道は推定で、2024-01-17 は高さ 600 km の
+#      円軌道から近月点 150 km の軌道へ 1 日かけて移る（実際は噴射で移った）
+#   4. 速度がデータと位置の差で合わない点は、位置の差から求め直す
+#   降下（2024-01-19 14:50 TDB から）は、強い噴射を跳びと取り違えないよう 2.〜4. をしない
+#   5. 着地した後の位置が月面より 6.4 km 上、着陸地点から 約 1 km 離れているので、降下の間に少しずつ寄せる（"landing"）
+import numpy as np   # noqa: E402（直す処理だけで使う）
+
+MU_E, MU_M = 398600.435, 4902.800
+DT = 60.0
+
+
+def moon_fixed(d):
+    """J2000 からの日数 d（TDB）での、黄道座標から月面に固定した座標（x: 経度 0°、z: 北極）への回転（IAU 2009 の向き。
+    シミュレータの MoonFixedAxesAt と同じ式）"""
+    T = d / 36525
+    E = [math.radians(a + b * d) for a, b in ((125.045, -0.0529921), (250.089, -0.1059842), (260.008, 13.0120009),
+                                              (176.625, 13.3407154), (357.529, 0.9856003), (311.589, 26.4057084),
+                                              (134.963, 13.0649930), (276.617, 0.3287146), (34.226, 1.7484877),
+                                              (15.134, -0.1589763), (119.743, 0.0036096), (239.961, 0.1643573),
+                                              (25.053, 12.9590088))]
+    S, C = math.sin, math.cos
+    ra = (269.9949 + 0.0031 * T - 3.8787 * S(E[0]) - 0.1204 * S(E[1]) + 0.0700 * S(E[2]) - 0.0172 * S(E[3]) + 0.0072 * S(E[5])
+          - 0.0052 * S(E[9]) + 0.0043 * S(E[12]))
+    dec = (66.5392 + 0.0130 * T + 1.5419 * C(E[0]) + 0.0239 * C(E[1]) - 0.0278 * C(E[2]) + 0.0068 * C(E[3]) - 0.0029 * C(E[5])
+           + 0.0009 * C(E[6]) + 0.0008 * C(E[9]) - 0.0009 * C(E[12]))
+    W = (38.3213 + 13.17635815 * d - 1.4e-12 * d * d + 3.5610 * S(E[0]) + 0.1208 * S(E[1]) - 0.0642 * S(E[2]) + 0.0158 * S(E[3])
+         + 0.0252 * S(E[4]) - 0.0066 * S(E[5]) - 0.0047 * S(E[6]) - 0.0046 * S(E[7]) + 0.0028 * S(E[8]) + 0.0052 * S(E[9])
+         + 0.0040 * S(E[10]) + 0.0019 * S(E[11]) - 0.0044 * S(E[12]))
+    def rz(t):
+        return np.array([[C(t), S(t), 0], [-S(t), C(t), 0], [0, 0, 1]])
+    def rx(t):
+        return np.array([[1, 0, 0], [0, C(t), S(t)], [0, -S(t), C(t)]])
+    eps = math.radians(23.4392911)
+    return rz(math.radians(W)) @ rx(math.pi / 2 - math.radians(dec)) @ rz(math.pi / 2 + math.radians(ra)) @ rx(-eps)
+
+
+def smooth(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def dsmooth(x):
+    return 6 * x * (1 - x) if 0 < x < 1 else 0.0
+
+
+class Track:
+    """軌跡（SLIM は地球中心の 1 分ごと。Lp, Lv は月の位置と速度）。npd: 1 日の点の数、tol: 重力だけの道と合うとみなすずれ km"""
+    npd = 1440
+    tol = 0.5
+    scan_tol = 1.0      # 1 点先の予測がこれ以上外れた所を調べる km
+    back_min = 720      # 継ぎ目の前のどこまで乗り移る所を探すか 分
+    fade_min = 20       # 乗り移った後に残りのずれを消す時間 分
+    splice_miss = 3.0   # 後の解を過去へ戻した道が前の解とこれ以内で出会えば乗り移る km
+    min_w = 1 / 24      # 混ぜる窓の短さの下限 日
+    blend_rate = 0.005  # 混ぜる窓: ずれをこの速さ km/s で消す長さ（下限 min_w、上限 1 日）
+    blend_vel = False   # 混ぜた所の速度を、二つの道の速度から求める（False は前後の点の位置の差から）
+    names = ("Moon", "Earth")   # 混ぜる中心の名前（ログ）
+    h = 10.0            # 重力で進める刻み 秒
+    quick = None        # 1 点先の予測が scan_tol 以内で合う点（前もってまとめて求めた時。None は 1 点ずつ調べる）
+
+    def __init__(self, T, P, V, Lp, Lv):
+        self.T, self.P, self.V = np.array(T), np.array(P, float), np.array(V, float)
+        self.Lp, self.Lv = np.asarray(Lp, float), np.asarray(Lv, float)
+        self.dt = 86400.0 / self.npd
+        self.mpp = 1440 // self.npd   # 1 点の間の分
+        self.fade = self.n(self.fade_min)
+
+    def n(self, minutes):
+        """minutes 分の点の数"""
+        return int(round(minutes * self.npd / 1440))
+
+    def moon(self, t):
+        k = min(max(int(math.floor((t - self.T[0]) * 1440 + 1e-9)), 0), len(self.T) - 2)
+        h = 60.0
+        s = (t - self.T[k]) * 86400.0 / h
+        h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+        return h00 * self.Lp[k] + h10 * h * self.Lv[k] + h01 * self.Lp[k + 1] + h11 * h * self.Lv[k + 1]
+
+    def accel(self, p, t):
+        m = self.moon(t)
+        d = p - m
+        return -MU_E * p / np.linalg.norm(p)**3 - MU_M * d / np.linalg.norm(d)**3 - MU_M * m / np.linalg.norm(m)**3
+
+    def prop(self, t0, p, v, t1, h=None):
+        h = self.h if h is None else h
+        sec = (t1 - t0) * 86400.0
+        n = max(1, int(math.ceil(abs(sec) / h)))
+        hh = sec / n
+        t = t0
+        for _ in range(n):
+            a1 = self.accel(p, t)
+            p2, v2 = p + v * hh / 2, v + a1 * hh / 2
+            a2 = self.accel(p2, t + hh / 172800)
+            p3, v3 = p + v2 * hh / 2, v + a2 * hh / 2
+            a3 = self.accel(p3, t + hh / 172800)
+            p4, v4 = p + v3 * hh, v + a3 * hh
+            a4 = self.accel(p4, t + hh / 86400)
+            p, v = p + hh / 6 * (v + 2 * v2 + 2 * v3 + v4), v + hh / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
+            t += hh / 86400
+        return p, v
+
+    def vok(self, i, j):
+        """点 i のデータの速度で j へ進めた位置が点 j と合うか"""
+        q, _ = self.prop(self.T[i], self.P[i], self.V[i], self.T[j])
+        return np.linalg.norm(q - self.P[j]) < self.tol
+
+    def vel(self, i):
+        """点 i の速度: データの速度が前か後の点と合えばそれ、どちらとも合わなければ前の点との位置の差から"""
+        if (i > 0 and self.vok(i, i - 1)) or (i + 1 < len(self.T) and self.vok(i, i + 1)):
+            return self.V[i]
+        return (self.P[i] - self.P[i - 1]) / self.dt + self.accel(self.P[i], self.T[i]) * self.dt / 2
+
+    def is_burn(self, i, k):
+        """i から k の間のずれが、データにある噴射か（見分けない時は False）"""
+        return False
+
+    def consistent(self, k, m=3, tol=None):
+        """k から m 点先まで、データの速度で重力だけの道が合うか"""
+        tol = self.tol if tol is None else tol
+        p, v, t = self.P[k], self.V[k], self.T[k]
+        for j in range(k + 1, k + m + 1):
+            p, v = self.prop(t, p, v, self.T[j])
+            t = self.T[j]
+            if np.linalg.norm(p - self.P[j]) > tol:
+                return False
+        return True
+
+
+def frame_fix(tr, log=print):
+    """月中心の位置に地球から月へのベクトルがもう一つ足されている所を直す"""
+    bad = np.linalg.norm(tr.P - 2 * tr.Lp, axis=1) < 20000
+    if bad.any():
+        idx = np.where(bad)[0]
+        log("frame: %d points %d .. %d" % (len(idx), idx[0], idx[-1]))
+        tr.P[bad] -= tr.Lp[bad]
+        tr.V[bad] -= tr.Lv[bad]
+
+
+def scan(tr, i0, i1, burns, tol=1.0):
+    T, P = tr.T, tr.P
+    events = []
+    i = i0
+    inburn = lambda k: any(a <= k <= b for a, b in burns)
+    while i < i1 - 4:
+        if inburn(i) or inburn(i + 1) or (tr.quick is not None and tr.quick[i]):
+            i += 1
+            continue
+        v = tr.vel(i)
+        q, _ = tr.prop(T[i], P[i], v, T[i + 1])
+        err = np.linalg.norm(q - P[i + 1])
+        if err < tol:
+            i += 1
+            continue
+        back = None
+        p, vv, t = P[i].copy(), v.copy(), T[i]
+        for j in range(i + 2, min(i + 1 + tr.n(120), i1)):
+            p, vv = tr.prop(t, p, vv, T[j])
+            t = T[j]
+            if np.linalg.norm(p - P[j]) < tol + 0.01 * (j - i) * tr.mpp and tr.consistent(j, 2):
+                back = j
+                break
+        if back is not None:
+            events.append(["outlier", i, back, err, v])
+            i = back
+            continue
+        k = i + 1
+        while k < i1 - 4 and not tr.consistent(k, 3):
+            k += 1
+        events.append(["jump", i, k, err, v])
+        i = k
+    return events
+
+
+def fix_outlier(tr, i, j, vi):
+    """i と j の間の点を、両側からの重力の道を混ぜたもので置き換える"""
+    vj = tr.V[j]
+    for k in range(i + 1, j):
+        pa, va = tr.prop(tr.T[i], tr.P[i], vi, tr.T[k])
+        pb, vb = tr.prop(tr.T[j], tr.P[j], vj, tr.T[k])
+        s = (k - i) / (j - i)
+        w = smooth(s)
+        tr.P[k] = pa * (1 - w) + pb * w
+        tr.V[k] = va * (1 - w) + vb * w
+
+
+def fix_jump(tr, i, k, vi, prev_end, log=print):
+    """前の解（..i）と後の解（k..）の継ぎ目をつなぐ。prev_end: これより前は動かさない（前のできごとの終わり）"""
+    T, P, V = tr.T, tr.P, tr.V
+    tk, pk, vk = T[k], P[k].copy(), V[k].copy()
+    # (a) 後の解を重力だけで過去へ戻し、前の解と出会う所（前の解に入っていない噴射の所）を探す
+    lo = max(prev_end + 1, i - tr.n(tr.back_min))
+    best, bt = 1e18, None
+    p, v, t = pk.copy(), vk.copy(), tk
+    back = {}
+    for j in range(k - 1, lo - 1, -1):
+        p, v = tr.prop(t, p, v, T[j])
+        t = T[j]
+        back[j] = (p.copy(), v.copy())
+        if j <= i:
+            d = np.linalg.norm(p - P[j])
+            if d < best:
+                best, bt = d, j
+    if best < tr.splice_miss and bt is not None and lo + tr.n(30) < bt < i - 2:
+        # 前の解の bt で後の解へ乗り移る（そこで噴射したとみなす。残りのずれは 20 分かけて消す）
+        D = back[bt][0] - P[bt]
+        for j in range(bt + 1, k):
+            s = (j - bt) / float(tr.fade)
+            P[j] = back[j][0] - D * (1 - smooth(s))
+            V[j] = back[j][1] + D * dsmooth(s) / (tr.fade * tr.dt)
+        log("  splice at %d (%.0f min before), miss %.1f km, dv %.1f m/s" % (bt, (i - bt) * tr.mpp, best, np.linalg.norm(back[bt][1] - V[bt]) * 1000))
+        return bt
+    # (b) 前の解を重力で先へ延ばした道 A と、後の解を過去へ戻した道 B を、窓の中で混ぜる。月（遠い所では地球）
+    #     からの距離と向きを別々に混ぜるので、高さはいつも二つの道の間（月の中には入らない）
+    D = np.linalg.norm(pk - tr.prop(T[i], P[i], vi, tk)[0])   # 前の解を後の解の始まりまで進めた所とのずれ
+    W = max(tr.min_w, D / tr.blend_rate / 86400)
+    W = min(W, 1.0, T[i] - T[prev_end])
+    a = max(prev_end, int(math.ceil((T[i] - W - T[0]) * tr.npd)))
+    P0 = P.copy()
+    A, VA = {}, {}
+    V0 = V.copy()
+    p, v, t = P0[i].copy(), vi.copy(), T[i]
+    for j in range(a, k + 1):
+        if j <= i:
+            A[j], VA[j] = P0[j], V0[j]
+        else:
+            p, v = tr.prop(t, p, v, T[j])
+            t = T[j]
+            A[j], VA[j] = p.copy(), v.copy()
+    B, VB = {k: pk}, {k: vk}
+    p, v, t = pk.copy(), vk.copy(), tk
+    for j in range(k - 1, a - 1, -1):
+        p, v = tr.prop(t, p, v, T[j])
+        t = T[j]
+        B[j], VB[j] = p.copy(), v.copy()
+    moon_c = np.linalg.norm(P[i] - tr.Lp[i]) < 66100
+    for j in range(a, k):
+        c = tr.Lp[j] if moon_c else np.zeros(3)
+        s = smooth((T[j] - T[a]) / (tk - T[a]))
+        ra, rb = A[j] - c, B[j] - c
+        na, nb = np.linalg.norm(ra), np.linalg.norm(rb)
+        ua, ub = ra / na, rb / nb
+        om = math.acos(max(-1.0, min(1.0, float(ua @ ub))))
+        u = ua if om < 1e-9 else (math.sin((1 - s) * om) * ua + math.sin(s * om) * ub) / math.sin(om)
+        P[j] = c + u * ((1 - s) * na + s * nb)
+    for j in range(a, k):
+        if tr.blend_vel:   # 二つの道の速度を混ぜる（点の間隔が長いと位置の差からの速度は近点で狂う）
+            x = (T[j] - T[a]) / (tk - T[a])
+            s = smooth(x)
+            V[j] = (1 - s) * VA[j] + s * VB[j] + (B[j] - A[j]) * dsmooth(x) / ((tk - T[a]) * 86400.0)
+        else:
+            V[j] = (P[j + 1] - P[j - 1]) / (2 * tr.dt)
+    log("  blend %s, offset %.1f km, window %.1f h" % (tr.names[0] if moon_c else tr.names[1], D, (tk - T[a]) * 24))
+    return a
+
+
+def clean(tr, i1, burns, log=print):
+    if tr.Lp.any():
+        frame_fix(tr, log)
+    events = scan(tr, 1, i1, burns, tr.scan_tol)
+    found = [(e[1], e[2]) for e in events if tr.is_burn(e[1], e[2])]   # データにある噴射（見分ける時だけ）
+    if found:
+        log("burns in data: %d" % len(found))
+        events = [e for e in events if (e[1], e[2]) not in found]
+        burns = sorted(burns + found)
+    prev_end = 1
+    for kind, i, k, err, vi in events:
+        # 窓は、前の大きな跳びと噴射より前にはかけない（小さなものはまたいでよい。混ぜる元の道は直した後のもの）
+        prev_end = max([1] + [b for a_, b in burns if b < i] + [e[2] for e in events if e[2] <= i and e[0] == "jump" and e[3] > 50])
+        log("%s %d..%d %.1f km" % (kind, i, k, err))
+        if kind == "outlier":
+            fix_outlier(tr, i, k, vi)
+        else:
+            fix_jump(tr, i, k, vi, prev_end, log)
+    return events
+
+
+def repaired_source(work, cmd, spec):
+    """直した地球中心の 1 分ごとの軌跡から、horizons() と同じ形で位置を返す関数"""
+    import numpy as np
+    ja, jb = (jd_of(x) for x in spec["range"])
+
+    def dedup(X):   # 区切って取った境目で 0.02 秒しか違わない点が重なるので除く
+        out = []
+        for x in X:
+            if out and x[0] - out[-1][0] < 0.5 / 1440:
+                continue
+            out.append(x)
+        return out
+    G, L = dedup(horizons(work, cmd, 399, ja, jb, "1m")), dedup(horizons(work, 301, 399, ja, jb, "1m"))
+    assert len(G) == len(L) and all(abs(a[0] - b[0]) < 1e-9 for a, b in zip(G, L))
+    tr = Track([x[0] for x in G], [x[1] for x in G], [x[2] for x in G], [x[1] for x in L], [x[2] for x in L])
+    idx = lambda s: int(round((jd_of(s) - J2000 - tr.T[0]) * 1440))
+    events = clean(tr, idx(spec["until"]), [(idx(a), idx(b)) for a, b in spec["burns"]], log=lambda s: print("  " + s, flush=True))
+    if "landing" in spec:   # 降下の間に、月面に固定した座標で少しずつ着陸地点へ寄せる
+        a, b = idx(spec["landing"][0]), idx(spec["landing"][1])
+        lat, lon, r = (math.radians(spec["landing"][2]), math.radians(spec["landing"][3]), spec["landing"][4])
+        site = r * np.array([math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)])
+        off = site - moon_fixed(tr.T[b]) @ (tr.P[b] - tr.Lp[b])
+        for j in range(a, len(tr.T)):
+            tr.P[j] = tr.P[j] + moon_fixed(tr.T[j]).T @ off * smooth((j - a) / (b - a))
+        for j in range(a, len(tr.T) - 1):
+            tr.V[j] = (tr.P[j + 1] - tr.P[j - 1]) / (2 * DT)
+        print("  landing: moved %.3f km (%.3f km down)" % (np.linalg.norm(off), np.linalg.norm(tr.P[b] - tr.Lp[b] + moon_fixed(tr.T[b]).T @ off)
+                                                         - np.linalg.norm(tr.P[b] - tr.Lp[b])), flush=True)
+    print("  repaired: %d outliers, %d seams" % (sum(e[0] == "outlier" for e in events), sum(e[0] == "jump" for e in events)), flush=True)
+
+    def query(center, a, b, step):
+        earth = horizons(work, 399, "10", a, b, step)
+        out = []
+        for t, pe, ve in earth:
+            n = int(round((t - tr.T[0]) * 1440))
+            assert abs(tr.T[n] - t) < 2e-6, (t, tr.T[n])
+            p, v = tr.P[n], tr.V[n]
+            if str(center) == "10":
+                p, v = p + np.array(pe), v + np.array(ve)
+            elif str(center) == "301":
+                p, v = p - tr.Lp[n], v - tr.Lv[n]
+            else:
+                assert str(center) == "399"
+            out.append((t, tuple(float(x) for x in p), tuple(float(x) for x in v)))
+        return out
+    return query
+
+
+class MarsTrack(Track):
+    """火星中心の 10 分ごとの軌跡（マンガルヤーン）。重力は火星の質点と扁平さ (J2)。近火点の 1 点先の予測は 0.5 km 以内で合う
+    （残りはもっと細かい重力の形）"""
+    npd = 144
+    tol = 1.0
+    scan_tol = 2.0
+    back_min = 1440
+    fade_min = 120
+    min_w = 0.5
+    blend_rate = 0.002
+    blend_vel = True
+    names = ("Mars", "Mars")
+    h = 60.0
+    MU, J2, RE = 42828.37, 1.96045e-3, 3396.19
+
+    def __init__(self, T, P, V):
+        z = np.zeros((len(T), 3))
+        super().__init__(T, P, V, z, z)
+        d = (self.T[0] + self.T[-1]) / 2   # 火星の北極の向き（IAU 2009。この 7 年半で 0.01° しか動かない）
+        ra, de = math.radians(317.68143 - 0.1061 * d / 36525), math.radians(52.88650 - 0.0609 * d / 36525)
+        q = np.array([math.cos(de) * math.cos(ra), math.cos(de) * math.sin(ra), math.sin(de)])
+        eps = math.radians(23.4392911)
+        self.Z = np.array([q[0], q[1] * math.cos(eps) + q[2] * math.sin(eps), -q[1] * math.sin(eps) + q[2] * math.cos(eps)])
+
+    def accel(self, p, t):
+        r = np.linalg.norm(p, axis=-1)[..., None]
+        z = (p @ self.Z)[..., None]
+        k = 1.5 * self.J2 * self.MU * self.RE**2 / r**5
+        return -self.MU * p / r**3 + k * (p * (5 * z * z / r**2 - 1) - 2 * z * self.Z)
+
+    def find_quick(self):
+        """全部の点を、データの速度で 1 点先までまとめて進め、合う所を quick に入れる"""
+        p, v = self.P[:-1].copy(), self.V[:-1].copy()
+        n = int(round(self.dt / self.h))
+        hh = self.dt / n
+        for _ in range(n):
+            a1 = self.accel(p, 0)
+            p2, v2 = p + v * hh / 2, v + a1 * hh / 2
+            a2 = self.accel(p2, 0)
+            p3, v3 = p + v2 * hh / 2, v + a2 * hh / 2
+            a3 = self.accel(p3, 0)
+            p4, v4 = p + v3 * hh, v + a3 * hh
+            a4 = self.accel(p4, 0)
+            p, v = p + hh / 6 * (v + 2 * v2 + 2 * v3 + v4), v + hh / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
+        err = np.linalg.norm(p - self.P[1:], axis=1)
+        self.quick = np.append(err < self.scan_tol, False)
+
+
+def repaired_mars_source(work, cmd, spec):
+    """直した火星中心の 10 分ごとの軌跡から、horizons() と同じ形で位置を返す関数（直す範囲の外は Horizons のまま）"""
+    ja, jb = (jd_of(x) for x in spec["range"])
+    out = []
+    for x in horizons(work, cmd, 499, ja, jb, "10m"):
+        if out and x[0] - out[-1][0] < 0.5 / 1440:   # 区切って取った境目で重なる点
+            continue
+        out.append(x)
+    tr = MarsTrack([x[0] for x in out], [x[1] for x in out], [x[2] for x in out])
+    assert np.allclose(np.diff(tr.T), 1 / 144, atol=2e-6)
+    tr.find_quick()
+    idx = lambda s: int(round((jd_of(s) - J2000 - tr.T[0]) * 144))
+    events = clean(tr, len(tr.T) - 1, [(idx(a), idx(b)) for a, b in spec.get("burns", [])], log=lambda s: print("  " + s, flush=True))
+    print("  repaired: %d outliers, %d seams" % (sum(e[0] == "outlier" for e in events), sum(e[0] == "jump" for e in events)), flush=True)
+
+    def rel_at(t):   # 直した火星中心の位置と速度（点の間は 3 次の補間）
+        x = (t - tr.T[0]) * 144
+        k = int(round(x))
+        if abs(x - k) < 2e-4:
+            return tr.P[k], tr.V[k]
+        k = min(max(int(math.floor(x)), 0), len(tr.T) - 2)
+        h = tr.dt
+        s = (t - tr.T[k]) * 86400.0 / h
+        h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+        d00, d10, d01, d11 = (6 * s**2 - 6 * s) / h, 3 * s**2 - 4 * s + 1, (-6 * s**2 + 6 * s) / h, 3 * s**2 - 2 * s
+        p = h00 * tr.P[k] + h10 * h * tr.V[k] + h01 * tr.P[k + 1] + h11 * h * tr.V[k + 1]
+        v = d00 * tr.P[k] + d10 * tr.V[k] + d01 * tr.P[k + 1] + d11 * tr.V[k + 1]
+        return p, v
+
+    def query(center, a, b, step):
+        raw = horizons(work, cmd, center, a, b, step)
+        inside = any(tr.T[0] <= t <= tr.T[-1] for t, _, _ in raw)
+        assert not inside or str(center) in ("499", "10"), center
+        mars = horizons(work, 499, center, a, b, step) if inside and str(center) != "499" else None
+        res = []
+        for n, (t, p, v) in enumerate(raw):
+            if tr.T[0] <= t <= tr.T[-1]:
+                rp, rv = rel_at(t)
+                if mars is not None:
+                    assert abs(mars[n][0] - t) < 1e-9
+                    rp, rv = rp + np.array(mars[n][1]), rv + np.array(mars[n][2])
+                p, v = tuple(float(x) for x in rp), tuple(float(x) for x in rv)
+            res.append((t, p, v))
+        return res
+    return query
+
+
+class CenterTrack(Track):
+    """天体中心の軌跡（10 分ごと）。重力は中心の天体の質点と、ほかの天体（third: [(重力定数, 位置, 速度)]。同じ時刻の点）"""
+    npd = 144
+    tol = 1.0
+    scan_tol = 2.0
+    back_min = 1440
+    fade_min = 120
+    min_w = 0.5
+    blend_rate = 0.002
+    blend_vel = True
+    h = 60.0
+
+    def __init__(self, T, P, V, mu, third, name):
+        z = np.zeros((len(T), 3))
+        super().__init__(T, P, V, z, z)
+        self.mu, self.third, self.names = mu, third, (name, name)
+
+    def is_burn(self, i, k):
+        """噴射なら速度が変わり、位置のずれはその変化 × 時間の半分くらい。継ぎ目は位置だけが跳び、速度はほとんど変わらない"""
+        q, w = self.prop(self.T[i], self.P[i], self.V[i], self.T[k])
+        dp, dv = np.linalg.norm(q - self.P[k]), np.linalg.norm(w - self.V[k]) * (self.T[k] - self.T[i]) * 86400.0
+        return dp < 5 * dv
+
+    def scale(self, k):
+        """小さな天体のそば（軌道が数 km）では、ずれの目安をみな k 倍にする"""
+        self.tol, self.scan_tol, self.splice_miss = self.tol * k, self.scan_tol * k, self.splice_miss * k
+        self.blend_rate *= k
+
+    def body_at(self, k, t):
+        mu, Q, W = self.third[k]
+        i = min(max(int(math.floor((t - self.T[0]) * self.npd + 1e-9)), 0), len(self.T) - 2)
+        h = self.dt
+        s = (t - self.T[i]) * 86400.0 / h
+        return ((2 * s**3 - 3 * s**2 + 1) * Q[i] + (s**3 - 2 * s**2 + s) * h * W[i] + (-2 * s**3 + 3 * s**2) * Q[i + 1]
+                + (s**3 - s**2) * h * W[i + 1])
+
+    def accel(self, p, t):
+        a = -self.mu * p / np.linalg.norm(p)**3
+        for k, (mu, _, _) in enumerate(self.third):
+            q = self.body_at(k, t)
+            d = q - p
+            a = a + mu * (d / np.linalg.norm(d)**3 - q / np.linalg.norm(q)**3)
+        return a
+
+    def find_quick(self):
+        """ほかの天体の重力を入れない時: 全部の点をデータの速度で 1 点先までまとめて進め、合う所を quick に入れる"""
+        assert not self.third
+        p, v = self.P[:-1].copy(), self.V[:-1].copy()
+        acc = lambda x: -self.mu * x / np.linalg.norm(x, axis=1)[:, None]**3
+        n = int(round(self.dt / self.h))
+        hh = self.dt / n
+        for _ in range(n):
+            a1 = acc(p)
+            p2, v2 = p + v * hh / 2, v + a1 * hh / 2
+            a2 = acc(p2)
+            p3, v3 = p + v2 * hh / 2, v + a2 * hh / 2
+            a3 = acc(p3)
+            p4, v4 = p + v3 * hh, v + a3 * hh
+            a4 = acc(p4)
+            p, v = p + hh / 6 * (v + 2 * v2 + 2 * v3 + v4), v + hh / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
+        self.quick = np.append(np.linalg.norm(p - self.P[1:], axis=1) < self.scan_tol, False)
+
+
+def repaired_center_source(work, cmd, spec):
+    """直した天体中心の 10 分ごとの軌跡から、horizons() と同じ形で位置を返す関数（直す範囲の外は Horizons のまま）。
+    spec: center（Horizons の天体の番号）, mu, name, range, third（[(Horizons の番号, 重力定数)]）, burns"""
+    ja, jb = (jd_of(x) for x in spec["range"])
+    c = spec["center"]
+
+    def get(target):
+        out = []
+        for x in horizons(work, target, c, ja, jb, "10m"):
+            if out and x[0] - out[-1][0] < 0.5 / 1440:   # 区切って取った境目で重なる点
+                continue
+            out.append(x)
+        return out
+    G = get(cmd)
+    third = []
+    for code, mu in spec.get("third", []):
+        X = get(code)
+        assert len(X) == len(G) and all(abs(a[0] - b[0]) < 1e-9 for a, b in zip(X, G))
+        third.append((mu, np.array([x[1] for x in X]), np.array([x[2] for x in X])))
+    tr = CenterTrack([x[0] for x in G], [x[1] for x in G], [x[2] for x in G], spec["mu"], third, spec["name"])
+    tr.scale(spec.get("scale", 1.0))
+    assert np.allclose(np.diff(tr.T), 1 / 144, atol=2e-6)
+    if not third:
+        tr.find_quick()
+    idx = lambda s: int(round((jd_of(s) - J2000 - tr.T[0]) * 144))
+    events = clean(tr, len(tr.T) - 1, [(idx(a), idx(b)) for a, b in spec.get("burns", [])], log=lambda s: print("  " + s, flush=True))
+    print("  repaired: %d outliers, %d seams" % (sum(e[0] == "outlier" for e in events), sum(e[0] == "jump" for e in events)), flush=True)
+
+    def rel_at(t):   # 直した位置と速度（点の間は 3 次の補間）
+        x = (t - tr.T[0]) * 144
+        k = int(round(x))
+        if abs(x - k) < 2e-4:
+            return tr.P[k], tr.V[k]
+        k = min(max(int(math.floor(x)), 0), len(tr.T) - 2)
+        h = tr.dt
+        s = (t - tr.T[k]) * 86400.0 / h
+        h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+        d00, d10, d01, d11 = (6 * s**2 - 6 * s) / h, 3 * s**2 - 4 * s + 1, (-6 * s**2 + 6 * s) / h, 3 * s**2 - 2 * s
+        return (h00 * tr.P[k] + h10 * h * tr.V[k] + h01 * tr.P[k + 1] + h11 * h * tr.V[k + 1],
+                d00 * tr.P[k] + d10 * tr.V[k] + d01 * tr.P[k + 1] + d11 * tr.V[k + 1])
+
+    def query(center, a, b, step):
+        raw = horizons(work, cmd, center, a, b, step)
+        inside = any(tr.T[0] <= t <= tr.T[-1] for t, _, _ in raw)
+        assert not inside or str(center) in (str(c), "10"), center
+        body = horizons(work, c, center, a, b, step) if inside and str(center) != str(c) else None
+        res = []
+        for n, (t, p, v) in enumerate(raw):
+            if tr.T[0] <= t <= tr.T[-1]:
+                rp, rv = rel_at(t)
+                if body is not None:
+                    assert abs(body[n][0] - t) < 1e-9
+                    rp, rv = rp + np.array(body[n][1]), rv + np.array(body[n][2])
+                p, v = tuple(float(x) for x in rp), tuple(float(x) for x in rv)
+            res.append((t, p, v))
+        return res
+    return query, tr
+
+
 def soi(idx):
     _, a, m, *radius = PLANETS[idx]
     return radius[0] if radius else a * AU * (m / MSUN) ** 0.4
@@ -514,9 +1116,21 @@ def main():
         print(name, flush=True)
         popts = more[0] if more else {}
         jd0, jd1 = jd_of(s0), jd_of(s1)
+        src = None
+        if "repair" in popts:
+            rp = popts["repair"]
+            if rp.get("center") == 499:
+                src = repaired_mars_source(work, cmd, rp)
+            elif "center" in rp:
+                src = repaired_center_source(work, cmd, rp)[0]
+            else:
+                src = repaired_source(work, cmd, rp)
+
+        def hz(center, ja, jb, step):   # この探査機の軌跡（直すものは直した軌跡から）
+            return src(center, ja, jb, step) if src else horizons(work, cmd, center, ja, jb, step)
         def helio_of(ja, jb, step):
             if "via" not in popts:
-                return horizons(work, cmd, "10", ja, jb, step)
+                return hz("10", ja, jb, step)
             c = PLANETS[popts["via"]][0]
             rel = horizons(work, cmd, c, ja, jb, step)
             body = horizons(work, c, "10", ja, jb, step)
@@ -541,7 +1155,7 @@ def main():
                 rel = [(t, tuple(p[k] - pb[k] for k in range(3)), tuple(v[k] - vb[k] for k in range(3)))
                        for (t, p, v), (_, pb, vb) in zip(hel, body)]
                 return rel, hel
-            return horizons(work, cmd, PLANETS[planet][0], ja, jb, step), helio_of(ja, jb, step)
+            return hz(PLANETS[planet][0], ja, jb, step), helio_of(ja, jb, step)
 
         for planet, a, b, step, *extra in encounters:
             opts = extra[0] if extra else {}

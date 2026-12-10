@@ -4,6 +4,18 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.78.0 (2026-12-10)
+
+- Japan's SLIM lunar lander joins the spacecraft voyages (with a simple model, whose details are approximate, and notes for the cruise): from launch on 7 September 2023, through the lunar swingby, the farthest point from Earth, capture into lunar orbit, lowering to a 600 km circular orbit, lowering the lowest point to 15 km and the start of the powered descent, to landing beside the crater Shioli west of Mare Nectaris at 15:20 UTC on 19 January 2024. It stays on the surface afterwards, lying on its side with its solar cells facing west as it really did. The landing site is also added to the "Surface" search tab
+  - SLIM's JPL Horizons trajectory is stitched from many solutions: it jumps at the seams and is offset for two weeks, so it was repaired by joining those parts with gravity calculations (a few hours to a day around each seam is an estimate, as a card says). The data ends 6.4 km above the surface and about 1 km from the landing site, so the spacecraft is moved there gradually during the descent
+- The Mars Orbiter Mission's trajectory around Mars no longer looks like a messy bundle of offset lines. The Horizons trajectory is stitched from orbit-determination solutions and jumped at 270 seams; these were joined with calculations of Mars's gravity (including its oblateness). The Mars orbit insertion burn and the January 2017 manoeuvre are kept as they are
+- The same repair is applied where the following trajectories jumped at orbit-determination seams (burns are told apart by how the velocity changes, and kept as they are)
+  - Hayabusa2: near Earth after launch (5 and 9 December 2014, about 2,000 km)
+  - Hayabusa: on the way back to Earth (9 June 2010, 1,758 km)
+  - OSIRIS-REx: at Bennu (3.3 km on 31 January 2019, 26 km on 1 January 2021 and others)
+  - NEAR Shoemaker: approaching Eros (January–February 2000, 16–46 km)
+- While the Mars Orbiter Mission (Mars), MESSENGER (Mercury), Dawn (Vesta and Ceres), SLIM (the Moon) and OSIRIS-REx (Bennu) orbit their bodies, their trajectory lines now cover one orbit before and after the present, drawn in steps of about 2° as seen from the body. Before, 60 days either side were drawn, piling up dozens of orbits, and long gaps between points looked angular. OSIRIS-REx's trajectory at Bennu is now stored to 2 m. Other spacecraft lines are drawn as before
+
 ## 2.77.0 (2026-12-09)
 
 - Three Indian and Chinese spacecraft join the spacecraft voyages (with simple models, whose details are approximate, and notes for the cruise)

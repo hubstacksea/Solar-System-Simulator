@@ -312,7 +312,7 @@ static const City CITIES[] = {
     {"フォン・カルマン・クレーター（嫦娥4号、月の裏側）", "Von Karman crater (Chang'e 4, far side)", -45.44, 177.6, B_MOON, NAN},
     // ソ連・中国・インドの着陸地点（経度は東が正）。ルナ 16〜24 号と嫦娥 3 号は LROC（月周回機 LRO のカメラの班）が写真で機体を
     // 見つけて求めた座標（2016 年の表。ルナ 17・21 号は着陸機の位置。ルノホートはそこから走った）。嫦娥 5・6 号も LROC の
-    // 座標。チャンドラヤーン 3 号は ISRO の発表。ルナ 9 号は機体が見つかっておらず、2026 年の論文（Pinault ほか）の有力な候補の位置
+    // 座標。チャンドラヤーン 3 号は ISRO の発表、SLIM は Wikipedia（シオリ・クレーターのそば）。ルナ 9 号は機体が見つかっておらず、2026 年の論文（Pinault ほか）の有力な候補の位置
     {"ルナ9号の着陸地点（1966年2月3日、初めての月面軟着陸。位置は推定）", "Luna 9 landing site (3 Feb 1966, first soft landing on the Moon; position estimated)", 7.03, -64.33, B_MOON, NAN},
     {"ルナ16号の着陸地点（1970年9月20日、無人機で初めて月の石を持ち帰った）", "Luna 16 landing site (20 Sep 1970, first robotic sample return)", -0.5137, 56.3638, B_MOON, NAN},
     {"ルナ17号・ルノホート1号の着陸地点（1970年11月17日、初めての月面探査車）", "Luna 17 / Lunokhod 1 landing site (17 Nov 1970, first rover on the Moon)", 38.2376, -35.0016, B_MOON, NAN},
@@ -323,6 +323,7 @@ static const City CITIES[] = {
     {"嫦娥5号の着陸地点（2020年12月1日、44 年ぶりに月の石を持ち帰った）", "Chang'e 5 landing site (1 Dec 2020, the first lunar sample return in 44 years)", 43.0576, -51.9161, B_MOON, NAN},
     {"嫦娥6号の着陸地点（2024年6月1日、初めて月の裏側の石を持ち帰った）", "Chang'e 6 landing site (1 Jun 2024, first samples from the far side)", -41.6385, -153.9852, B_MOON, NAN},
     {"チャンドラヤーン3号の着陸地点（2023年8月23日、初めて月の南極域に着陸）", "Chandrayaan-3 landing site (23 Aug 2023, first landing in the south polar region)", -69.373, 32.319, B_MOON, NAN},
+    {"SLIM の着陸地点（2024年1月19日、目標の 100 m 以内へのピンポイント着陸）", "SLIM landing site (19 Jan 2024, pinpoint landing within 100 m of its target)", -13.3160, 25.2510, B_MOON, NAN},
     // 火星（経度は東が正）
     {"ジェゼロ・クレーター（パーシビアランス）", "Jezero crater (Perseverance)", 18.44, 77.45, B_MARS, NAN},
     {"ゲール・クレーター（キュリオシティ）", "Gale crater (Curiosity)", -4.59, 137.44, B_MARS, NAN},
