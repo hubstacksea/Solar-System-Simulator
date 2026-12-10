@@ -142,7 +142,8 @@ static void DrawOrbits(App& app) {
     // 向きの違う何十〜何百周分が束になる。マンガルヤーンは 1 周 3.2 日で 1 周に 0.25° ずつ回り、40 周分が重なる）
     struct OneOrbit { const char* probe; const char* body; };
     static const OneOrbit ONE_ORBIT[] = {{"Mars Orbiter Mission", "Mars"}, {"MESSENGER", "Mercury"}, {"Dawn", "Vesta"},
-                                         {"Dawn", "Ceres"}, {"SLIM", "Moon"}, {"OSIRIS-REx", "Bennu"}};
+                                         {"Dawn", "Ceres"}, {"SLIM", "Moon"}, {"OSIRIS-REx", "Bennu"},
+                                         {"Akatsuki", "Venus"}};
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
         if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない

@@ -308,6 +308,53 @@ PROBES += [
                            ("2023-12-25 07:40", "2023-12-25 08:00"), ("2024-01-14 08:20", "2024-01-14 08:40"),
                            ("2024-01-19 13:30", "2024-01-19 13:50")]}}),
 ]
+# あかつき（JAXA の金星探査機。2010 年 5 月 20 日に打ち上げ、12 月 7 日（日本時間）に金星を回る軌道に入る噴射がエンジンの故障で
+# 2 分半で止まり、金星のそばを通り過ぎた。5 年かけて太陽を回り、2015 年 12 月 7 日に姿勢を変える小さなエンジンで噴射をやり直して
+# 金星を回る軌道に入った。2024 年 4 月に通信が途絶えた）。軌跡は JAXA と JPL の軌道決定の解で、2024 年 4 月 26 日まで
+# （その後は予備の解と予測なので使わない）。金星を回る間は 10 分ごとに取り、点の間を 2 体の軌道で補う
+PROBES += [
+    ("Akatsuki", -5, "2010-05-21 01:00", "2024-04-25 23:50", [
+        (3, "2010-05-21 01:00", "2010-05-28", "10m"), (2, "2010-12-03", "2010-12-10", "2m"),
+        (2, "2015-11-25", "2024-04-25 23:50", "10m", {"kepler": 324858.592, "tol": 2.0})],
+     # 金星を回る間の軌跡は、軌道決定の解をつないだもので、継ぎ目で位置が跳ぶ（2 km を超えるのが 約 280 か所、多くは 2〜35 km）。
+     # マンガルヤーンと同じように直す（重力は金星と太陽。噴射は速度の変わり方で見分けて、そのまま）
+     {"repair": {"center": 299, "mu": 324858.592, "name": "Venus", "third": [(10, 1.32712440018e11)],
+                 "range": ("2015-11-25", "2024-04-25 23:50")}}),
+]
+# 惑星などのそばの区間で、軌道決定の解の継ぎ目で位置が跳ぶ所（下の「壊れた軌跡を直す」で、重力は BODIES の天体）。
+# 探査機ごとに [(天体, 始め, 終わり, 点の間 分)]。噴射とフライバイの最接近（重力の形が細かくて合わない所）は、速度の変わり方で
+# 見分けて手を入れない。直さない所: ディープ・インパクトと衝突機のテンペル第 1 彗星のそば（2005 年 7 月 3 日の跳びが、衝突機を
+# 切り離した後の本体の噴射と重なる）、スターダストの打ち上げ直後（データの 2 点目で跳び、混ぜる余地が無い）
+SEAM_REPAIRS = {
+    "Voyager 1": [("Saturn", "1980-09-15", "1981-01-15", 10)],                     # 1981-01-01 に 6.4 万 km（土星から 6,500 万 km）
+    "Voyager 2": [("Neptune", "1989-07-01", "1989-10-15", 10)],
+    "Pioneer 10": [("Jupiter", "1973-10-15", "1974-01-31", 10)],                   # 1973-12-24 に 1.9 万 km
+    "Pioneer 11": [("Earth", "1973-04-06 02:35", "1973-04-15", 10), ("Jupiter", "1974-10-15", "1975-01-31", 10),
+                   ("Saturn", "1979-07-15", "1979-10-31", 10)],
+    "Galileo": [("Venus", "1990-01-25", "1990-02-25", 10), ("Earth", "1990-11-25", "1990-12-20", 10),
+                ("Jupiter", "1995-09-01", "2003-09-21 12:00", 20)],                # 木星を回る 8 年で 37 か所（最大 407 km）
+    "Cassini": [("Venus", "1999-06-10", "1999-07-10", 10),
+                ("Saturn", "2004-03-01", "2017-09-15 04:00", 20)],                 # 土星を回る 13 年で 59 か所（最大 2,883 km）
+    "New Horizons": [("Jupiter", "2007-01-15", "2007-04-15", 10)],
+    "Parker Solar Probe": [("Venus", "2018-09-25", "2018-10-12", 10)],
+    "Juno": [("Jupiter", "2016-06-01", "2028-09-01", 10)],
+    "Rosetta": [("Earth", "2004-03-02 09:40", "2004-03-10", 10), ("Earth", "2005-02-25", "2005-03-15", 10),
+                ("Mars", "2007-02-15", "2007-03-10", 10), ("Earth", "2009-11-05", "2009-11-25", 10)],
+    "Hayabusa2": [("Earth", "2015-11-25", "2015-12-12", 10), ("Earth", "2020-11-28", "2020-12-12", 10)],
+    "OSIRIS-REx": [("Earth", "2016-09-09 00:00", "2016-09-14", 10)],
+    "James Webb Space Telescope": [("Earth", "2021-12-25 13:10", "2031-10-18", 60)],
+    "BepiColombo": [("Venus", "2020-10-05", "2020-10-25", 10), ("Mercury", "2026-09-01", "2027-04-10", 10)],
+    "Europa Clipper": [("Earth", "2024-10-14 16:20", "2024-10-21", 10)],
+    "Hera": [("Didymos", "2026-07-20", "2026-11-04 00:00", 10)],
+    "MESSENGER": [("Venus", "2007-05-29", "2007-06-12", 2), ("Mercury", "2011-03-01", "2015-04-30 12:00", 5)],
+    "Dawn": [("Vesta", "2011-05-01", "2012-10-01", 10), ("Ceres", "2014-12-01", "2018-11-01", 10)],
+    "NEAR Shoemaker": [("Eros", "1998-12-20", "1998-12-27", 2)],
+    "Stardust": [("Earth", "1999-02-08", "1999-02-15", 10), ("Earth", "2006-01-08", "2006-01-22", 5),
+                 ("Earth", "2009-01-07", "2009-01-21", 5)],
+    "Deep Impact": [("Earth", "2007-12-24", "2008-01-07", 5)],
+    "Ulysses": [("Earth", "1990-10-06 19:05", "1990-10-13", 10)],
+    "Chandrayaan-3": [("Earth", "2023-07-14 09:23", "2023-08-04 23:00", 10)],      # 月中心の区間との境目の手前まで
+}
 # 探査機ではない天体の軌跡（アポフィスは 2029 年 4 月 13 日に地球の中心から 3.8 万 km を通り、地球の重力で軌道が
 # 変わる。シミュレータの軌道要素ではこの距離を表せないので、前後の期間は Horizons の軌跡で動かす）
 PROBES += [("Apophis", "99942;", "2024-01-01", "2060-12-31", [(3, "2029-03-01", "2029-05-31", "10m")])]
@@ -962,7 +1009,8 @@ def repaired_mars_source(work, cmd, spec):
 
 
 class CenterTrack(Track):
-    """天体中心の軌跡（10 分ごと）。重力は中心の天体の質点と、ほかの天体（third: [(重力定数, 位置, 速度)]。同じ時刻の点）"""
+    """天体中心の軌跡（step 分ごと。ふつうは 10 分）。重力は中心の天体の質点と、扁平さ（j2: (J2, 赤道半径 km, 北極の赤経, 赤緯)）、
+    ほかの天体（third: [(重力定数, 位置, 速度)]。同じ時刻の点）"""
     npd = 144
     tol = 1.0
     scan_tol = 2.0
@@ -973,10 +1021,19 @@ class CenterTrack(Track):
     blend_vel = True
     h = 60.0
 
-    def __init__(self, T, P, V, mu, third, name):
+    def __init__(self, T, P, V, mu, third, name, step=10, j2=None):
+        self.npd = 1440 // step
         z = np.zeros((len(T), 3))
         super().__init__(T, P, V, z, z)
         self.mu, self.third, self.names = mu, third, (name, name)
+        self.j2 = None
+        if j2:
+            J2, R, ra, de = j2
+            ra, de = math.radians(ra), math.radians(de)
+            q = np.array([math.cos(de) * math.cos(ra), math.cos(de) * math.sin(ra), math.sin(de)])
+            eps = math.radians(23.4392911)   # 赤道座標から黄道座標へ
+            Z = np.array([q[0], q[1] * math.cos(eps) + q[2] * math.sin(eps), -q[1] * math.sin(eps) + q[2] * math.cos(eps)])
+            self.j2 = (1.5 * J2 * mu * R * R, Z)
 
     def is_burn(self, i, k):
         """噴射なら速度が変わり、位置のずれはその変化 × 時間の半分くらい。継ぎ目は位置だけが跳び、速度はほとんど変わらない"""
@@ -997,8 +1054,18 @@ class CenterTrack(Track):
         return ((2 * s**3 - 3 * s**2 + 1) * Q[i] + (s**3 - 2 * s**2 + s) * h * W[i] + (-2 * s**3 + 3 * s**2) * Q[i + 1]
                 + (s**3 - s**2) * h * W[i + 1])
 
+    def central(self, p):
+        """中心の天体の重力（p は 1 点でも、点の並びでも）"""
+        r = np.linalg.norm(p, axis=-1)[..., None]
+        a = -self.mu * p / r**3
+        if self.j2:
+            k, Z = self.j2
+            z = (p @ Z)[..., None]
+            a = a + k / r**5 * (p * (5 * z * z / r**2 - 1) - 2 * z * Z)
+        return a
+
     def accel(self, p, t):
-        a = -self.mu * p / np.linalg.norm(p)**3
+        a = self.central(p)
         for k, (mu, _, _) in enumerate(self.third):
             q = self.body_at(k, t)
             d = q - p
@@ -1006,33 +1073,65 @@ class CenterTrack(Track):
         return a
 
     def find_quick(self):
-        """ほかの天体の重力を入れない時: 全部の点をデータの速度で 1 点先までまとめて進め、合う所を quick に入れる"""
-        assert not self.third
+        """全部の点をデータの速度で 1 点先までまとめて進め、合う所を quick に入れる（ほかの天体は、各点から s 割り進んだ時刻の
+        位置を点の間の 3 次の補間で）"""
         p, v = self.P[:-1].copy(), self.V[:-1].copy()
-        acc = lambda x: -self.mu * x / np.linalg.norm(x, axis=1)[:, None]**3
+        h = self.dt
+        def bodies(s):
+            h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+            return [(mu, h00 * Q[:-1] + h10 * h * W[:-1] + h01 * Q[1:] + h11 * h * W[1:]) for mu, Q, W in self.third]
+        def acc(x, s):
+            a = self.central(x)
+            for mu, q in bodies(s):
+                d = q - x
+                a = a + mu * (d / np.linalg.norm(d, axis=1)[:, None]**3 - q / np.linalg.norm(q, axis=1)[:, None]**3)
+            return a
         n = int(round(self.dt / self.h))
         hh = self.dt / n
-        for _ in range(n):
-            a1 = acc(p)
+        for m in range(n):
+            s0 = m / n
+            a1 = acc(p, s0)
             p2, v2 = p + v * hh / 2, v + a1 * hh / 2
-            a2 = acc(p2)
+            a2 = acc(p2, s0 + 0.5 / n)
             p3, v3 = p + v2 * hh / 2, v + a2 * hh / 2
-            a3 = acc(p3)
+            a3 = acc(p3, s0 + 0.5 / n)
             p4, v4 = p + v3 * hh, v + a3 * hh
-            a4 = acc(p4)
+            a4 = acc(p4, s0 + 1.0 / n)
             p, v = p + hh / 6 * (v + 2 * v2 + 2 * v3 + v4), v + hh / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
         self.quick = np.append(np.linalg.norm(p - self.P[1:], axis=1) < self.scan_tol, False)
 
 
-def repaired_center_source(work, cmd, spec):
-    """直した天体中心の 10 分ごとの軌跡から、horizons() と同じ形で位置を返す関数（直す範囲の外は Horizons のまま）。
-    spec: center（Horizons の天体の番号）, mu, name, range, third（[(Horizons の番号, 重力定数)]）, burns"""
+# 軌跡を直す時の重力: 中心の天体の重力定数 km³/s²、扁平さ（J2, 赤道半径 km, 北極の赤経, 赤緯。IAU 2015）、ほかの天体
+# （Horizons の番号と重力定数）。重力定数は JPL の惑星・衛星の暦（DE440 と各衛星系の解）、J2 は各天体の重力場の解
+# （木星は Juno、土星は Cassini、ベスタ・ケレスは Dawn）。小天体の重力定数は質量の見積もりから（どれも、ずれの見分けに足りる精度）
+SUN_GM = (10, 1.32712440018e11)
+BODIES = {
+    "Earth": {"center": 399, "mu": 398600.435, "j2": (1.08263e-3, 6378.137, 0.0, 90.0), "third": [(301, 4902.800), SUN_GM]},
+    "Venus": {"center": 299, "mu": 324858.592, "third": [SUN_GM]},
+    "Mercury": {"center": 199, "mu": 22031.868, "third": [SUN_GM]},
+    "Mars": {"center": 499, "mu": 42828.37, "j2": (1.96045e-3, 3396.19, 317.681, 52.887), "third": [SUN_GM]},
+    "Jupiter": {"center": 599, "mu": 126686531.9, "j2": (0.014696514, 71492.0, 268.056595, 64.495303),
+                "third": [(501, 5959.916), (502, 3202.739), (503, 9887.834), (504, 7179.289), SUN_GM]},
+    "Saturn": {"center": 699, "mu": 37931206.2, "j2": (0.016290573, 60330.0, 40.589, 83.537), "third": [(606, 8978.14), SUN_GM]},
+    "Neptune": {"center": 899, "mu": 6835099.5, "j2": (0.003408, 25225.0, 299.36, 43.46), "third": [(801, 1428.495), SUN_GM]},
+    "Vesta": {"center": 2000004, "mu": 17.288, "j2": (0.0318, 265.0, 309.031, 42.235), "third": [SUN_GM]},
+    "Ceres": {"center": 2000001, "mu": 62.6284, "j2": (0.02675, 470.0, 291.418, 66.764), "third": [SUN_GM]},
+    "Eros": {"center": 2000433, "mu": 4.463e-4, "third": [SUN_GM]},
+    "Didymos": {"center": 20065803, "mu": 3.5e-8, "third": [SUN_GM]},
+}
+
+
+def repaired_center_source(work, cmd, spec, base=None):
+    """直した天体中心の step 分ごとの軌跡から、horizons() と同じ形で位置を返す関数（直す範囲の外は base（無ければ Horizons）の
+    まま）。spec: center（Horizons の天体の番号）, mu, name, range, step（分。ふつうは 10）, j2, third（[(Horizons の番号,
+    重力定数)]）, burns, scale"""
     ja, jb = (jd_of(x) for x in spec["range"])
     c = spec["center"]
+    step = spec.get("step", 10)
 
     def get(target):
         out = []
-        for x in horizons(work, target, c, ja, jb, "10m"):
+        for x in horizons(work, target, c, ja, jb, "%dh" % (step // 60) if step % 60 == 0 else "%dm" % step):
             if out and x[0] - out[-1][0] < 0.5 / 1440:   # 区切って取った境目で重なる点
                 continue
             out.append(x)
@@ -1043,17 +1142,16 @@ def repaired_center_source(work, cmd, spec):
         X = get(code)
         assert len(X) == len(G) and all(abs(a[0] - b[0]) < 1e-9 for a, b in zip(X, G))
         third.append((mu, np.array([x[1] for x in X]), np.array([x[2] for x in X])))
-    tr = CenterTrack([x[0] for x in G], [x[1] for x in G], [x[2] for x in G], spec["mu"], third, spec["name"])
+    tr = CenterTrack([x[0] for x in G], [x[1] for x in G], [x[2] for x in G], spec["mu"], third, spec["name"], step, spec.get("j2"))
     tr.scale(spec.get("scale", 1.0))
-    assert np.allclose(np.diff(tr.T), 1 / 144, atol=2e-6)
-    if not third:
-        tr.find_quick()
-    idx = lambda s: int(round((jd_of(s) - J2000 - tr.T[0]) * 144))
+    assert np.allclose(np.diff(tr.T), 1 / tr.npd, atol=2e-6)
+    tr.find_quick()
+    idx = lambda s: int(round((jd_of(s) - J2000 - tr.T[0]) * tr.npd))
     events = clean(tr, len(tr.T) - 1, [(idx(a), idx(b)) for a, b in spec.get("burns", [])], log=lambda s: print("  " + s, flush=True))
     print("  repaired: %d outliers, %d seams" % (sum(e[0] == "outlier" for e in events), sum(e[0] == "jump" for e in events)), flush=True)
 
     def rel_at(t):   # 直した位置と速度（点の間は 3 次の補間）
-        x = (t - tr.T[0]) * 144
+        x = (t - tr.T[0]) * tr.npd
         k = int(round(x))
         if abs(x - k) < 2e-4:
             return tr.P[k], tr.V[k]
@@ -1066,7 +1164,7 @@ def repaired_center_source(work, cmd, spec):
                 d00 * tr.P[k] + d10 * tr.V[k] + d01 * tr.P[k + 1] + d11 * tr.V[k + 1])
 
     def query(center, a, b, step):
-        raw = horizons(work, cmd, center, a, b, step)
+        raw = base(center, a, b, step) if base else horizons(work, cmd, center, a, b, step)
         inside = any(tr.T[0] <= t <= tr.T[-1] for t, _, _ in raw)
         assert not inside or str(center) in (str(c), "10"), center
         body = horizons(work, c, center, a, b, step) if inside and str(center) != str(c) else None
@@ -1117,14 +1215,22 @@ def main():
         popts = more[0] if more else {}
         jd0, jd1 = jd_of(s0), jd_of(s1)
         src = None
-        if "repair" in popts:
-            rp = popts["repair"]
-            if rp.get("center") == 499:
-                src = repaired_mars_source(work, cmd, rp)
-            elif "center" in rp:
-                src = repaired_center_source(work, cmd, rp)[0]
-            else:
-                src = repaired_source(work, cmd, rp)
+        reps = popts.get("repair", [])
+        reps = (reps if isinstance(reps, list) else [reps]) + [{"body": b, "range": (a, e), "step": st}
+                                                              for b, a, e, st in SEAM_REPAIRS.get(name, [])]
+        if reps:
+            # 直す所が何か所もある時は並べる（前のものの上に重ねる）
+            for rp in reps:
+                if rp.get("center") == 499:
+                    assert src is None
+                    src = repaired_mars_source(work, cmd, rp)
+                elif "center" in rp:
+                    src = repaired_center_source(work, cmd, rp, src)[0]
+                elif "body" in rp:   # 中心の天体の重力は上の BODIES から
+                    src = repaired_center_source(work, cmd, dict(BODIES[rp["body"]], name=rp["body"], **rp), src)[0]
+                else:
+                    assert src is None
+                    src = repaired_source(work, cmd, rp)
 
         def hz(center, ja, jb, step):   # この探査機の軌跡（直すものは直した軌跡から）
             return src(center, ja, jb, step) if src else horizons(work, cmd, center, ja, jb, step)

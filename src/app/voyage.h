@@ -105,7 +105,7 @@ static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"James Webb Space Telescope", "202112251220"}, {"JUICE", "202304141214"},
     {"Psyche", "20231013141943"}, {"Hera", "202410071452"},
     {"Mars Orbiter Mission", "201311050908"}, {"Tianwen-1", "202007230441"}, {"Chandrayaan-3", "202307140905"},
-    {"SLIM", "20230906234211"},
+    {"SLIM", "20230906234211"}, {"Akatsuki", "20100520215822"},
     {"Europa Clipper", "202410141606"},
 };
 static double ProbeLaunchT(const BodyDef& d) {
@@ -333,6 +333,18 @@ static const VoyageScene VOYAGE_SCENES[] = {
     {"SLIM", 1, "20240119145900", "Moon", nullptr, 0, "着陸に向けて降り始める", "Starting the powered descent",
      "近月点の 15 km から 2 基の主エンジンで減速を始めた。月面の写真をクレーターの地図と照らして自分の位置を求め、\n目標へ向かって降りる（軌跡のデータは着地した後に月面より 6.4 km 上、着陸地点から 約 1 km の所にあるので、\n降りる間に少しずつ着陸地点へ寄せている）",
      "From 15 km up it began braking with its two main engines, matching its camera images against a crater map to find its\nposition and steer for the target (the trajectory data ends 6.4 km above the surface and about 1 km from the landing site,\nso it is moved there gradually during the descent)"},
+    // あかつきの噴射の時刻は JPL Horizons の説明（2010 年）と JAXA の発表（2015 年）。軌跡の加速度の表れた時と 1 分以内で合う
+    {"Akatsuki", 1, "20101206234900", "Venus", nullptr, 0, "金星を回る軌道に入る噴射", "The orbit insertion burn",
+     "12 月 6 日 23:49 UTC（日本時間 7 日 8:49）、金星を回る軌道に入るため主エンジンを噴き始めたが、燃料を押す配管の弁が\n塩の結晶で詰まり、"
+     "約 2 分半で止まった（予定は 12 分）。減速が足りず、金星の上空 約 550 km を通り過ぎた",
+     "At 23:49 UTC on 6 December (08:49 on the 7th in Japan) it began its burn into Venus orbit, but a valve in the line\npressurizing the fuel "
+     "was jammed by salt deposits and the engine stopped after about two and a half minutes of a planned\n12. Without enough braking it flew past "
+     "about 550 km above Venus"},
+    {"Akatsuki", 1, "20151206235100", "Venus", nullptr, 0, "5 年ぶりにもう一度", "A second try, five years on",
+     "主エンジンは壊れて使えないので、姿勢を変えるための小さなエンジン 4 基を、12 月 6 日 23:51 UTC（日本時間 7 日 8:51）から\n"
+     "20 分あまり噴いて減速した",
+     "With its main engine broken, it slowed down by firing four small thrusters meant for turning the spacecraft,\nfor just over 20 minutes "
+     "from 23:51 UTC on 6 December (08:51 on the 7th in Japan)"},
 };
 static int BodyByName(const App& app, const char* en) {
     if (!en) return -1;
@@ -792,6 +804,26 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "This trajectory is a repaired version of the JPL Horizons one, which is stitched from many solutions: it jumps at the\nseams and is offset for two weeks. Those parts were joined with gravity calculations (a few hours to a day around each\nseam is an estimate)"},
     {"SLIM", 1, "横倒しで着いたが、9 日後に西から日が当たって目を覚まし、月の夜を 3 回越えた。最後に応答したのは\n2024 年 4 月",
      "Though it landed on its side, it woke nine days later when the sunlight came from the west, and survived three lunar\nnights. It last answered in April 2024"},
+    {"Akatsuki", 1, "2010 年 5 月 21 日 6:58（日本時間）、H-IIA ロケット 17 号機で種子島から打ち上げた。太陽の光の圧力で進む\n"
+     "帆の実験機 IKAROS も同じロケットで打ち上げた。重さ 約 500 kg の、日本の初めての金星探査機",
+     "It was launched from Tanegashima at 06:58 Japan time on 21 May 2010 on H-IIA flight 17, together with IKAROS, an experiment\n"
+     "in sailing on the pressure of sunlight. At about 500 kg it was Japan's first Venus probe"},
+    {"Akatsuki", 1, "金星は分厚い雲に覆われ、雲の上では秒速 約 100 m の風が吹いて、4 日ほどで金星を一周する（金星の自転は\n"
+     "243 日）。この「スーパーローテーション」の仕組みを、赤外線と紫外線のカメラで雲を撮って調べる",
+     "Venus is covered in thick cloud, and at the cloud tops winds of about 100 m/s carry the atmosphere round the planet in\n"
+     "about four days (Venus itself turns once in 243). It photographs the clouds in infrared and ultraviolet to study\n"
+     "this \"super-rotation\""},
+    {"Akatsuki", 1, "高利得アンテナは直径 1.6 m の平らな板。皿の形だと太陽の光を一点に集めて熱くなるので、平らにした",
+     "Its high-gain antenna is a flat plate 1.6 m across: a dish would focus sunlight and overheat, so it was made flat"},
+    {"Akatsuki", 1, "金星を通り過ぎた後は、金星より内側（太陽から 0.61〜0.74 AU）を 203 日で回った。金星は 225 日で回るので、\n"
+     "5 年たってもう一度追いつく。作られた時の想定より太陽に近く、熱に耐えながら待った",
+     "After missing Venus it circled the Sun inside Venus's orbit (0.61–0.74 AU) every 203 days. Venus takes 225, so the\n"
+     "two met again five years later. It waited out the heat, closer to the Sun than it had been designed for"},
+    {"Akatsuki", 1, "金星を回る間の軌跡は JPL Horizons のものを直して使っている。いくつもの解をつないだもので、継ぎ目で\n"
+     "位置が数 km〜百数十 km 跳ぶので、重力の計算でつないだ（継ぎ目の前後 数時間〜1 日の道は推定）",
+     "The trajectory around Venus is a repaired version of the JPL Horizons one, which is stitched from many solutions and\n"
+     "jumps by a few km to over a hundred km at the seams. Those were joined with gravity calculations (a few hours to a day\n"
+     "around each seam is an estimate)"},
 };
 
 // 探査機 d の区間 leg（1 が最初の旅、2 以降が延長ミッション）

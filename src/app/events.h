@@ -1251,6 +1251,12 @@ static const TourStop TOUR[] = {
     {2, EV_ARRIVE, "Mars Orbiter Mission", "Mars", "20140924",
      "インドの初めての火星探査機。アジアの国で初めて、また初めての挑戦で火星を回る軌道に入った。\n予定の 6 か月を大きく越え、2022 年 4 月に通信が途絶えるまで 7 年半近く火星を回った",
      "India's first Mars mission: the first Asian nation, and the first on its first attempt, to reach Mars orbit.\nPlanned for six months, it circled Mars for nearly seven and a half years until contact was lost in April 2022"},
+    {2, EV_ARRIVE, "Akatsuki", "Venus", "20151207",
+     "日本の探査機で初めて、ほかの惑星を回る軌道に入った。雲の上の大気の流れを調べ、着いた直後には長さ 約 1 万 km の\n"
+     "弓の形の模様が雲の上に止まっているのを見つけた。2024 年 4 月に通信が途絶え、2025 年 9 月に運用を終えた",
+     "The first Japanese spacecraft to orbit another planet. It studied the flow of the upper atmosphere, and just after\n"
+     "arriving found a bow-shaped feature about 10,000 km long standing still above the clouds. Contact was lost in April 2024,\n"
+     "and the mission ended in September 2025"},
     {2, EV_FLYBY, "New Horizons", "Pluto", "20150714",
      "冥王星を初めて間近に見た探査機。ハート形に広がる窒素の氷の平原\n「スプートニク平原」を撮影した",
      "The first close look at Pluto. It revealed the heart-shaped\nnitrogen-ice plain, Sputnik Planitia"},

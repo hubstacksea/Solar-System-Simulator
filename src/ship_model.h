@@ -286,9 +286,11 @@ enum ProbeModel {
     PM_ULYSSES, PM_HAYABUSA, PM_HAYABUSA_CAPSULE,
     // マンガルヤーン・天問 1 号・チャンドラヤーン 3 号の着陸機ヴィクラム（-Z が上）・その推進モジュール（112〜115 は天体の定義で
     // 使う番号）と、着陸機を載せたままの推進モジュール（2023 年 8 月 17 日に分かれるまで）
-    PM_MOM, PM_TIANWEN1, PM_VIKRAM, PM_CH3_PM, PM_CH3_STACK, PM_SLIM, PM_COUNT
+    PM_MOM, PM_TIANWEN1, PM_VIKRAM, PM_CH3_PM, PM_CH3_STACK, PM_SLIM,
+    // あかつき（118 は天体の定義で使う番号）
+    PM_AKATSUKI, PM_COUNT
 };
-static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117, "番号は src/solar_data.h の探査機の定義で使う");
+static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117 && PM_AKATSUKI == 118, "番号は src/solar_data.h の探査機の定義で使う");
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
 // SIM_LEN（機械船の長さの向きの位置は推定）
@@ -1090,6 +1092,25 @@ inline Mesh GenProbeMesh(int model) {
             mb.Tube({cx + sx, sy * 0.6f, 1.3f}, {fx, fy, 1.92f}, 0.035f, 6, leg, SM_METAL);
             mb.Box({fx, fy, 1.96f}, {0.12f, 0.12f, 0.04f}, leg, SM_METAL);
         }
+        break;
+    }
+    case PM_AKATSUKI: {
+        // あかつき: 1.45 × 1.04 × 1.44 m の箱の本体、両側に 1 枚 約 1.4 m² の太陽電池パドル（端から端まで 5.1 m）、上（地球の側）に
+        // 直径 1.6 m の平面アンテナ（熱がこもらないよう皿形でなく平ら）、下に 500 N のセラミックの主エンジン（JAXA の値。パドルの
+        // 縦横の比と腕の長さ、カメラの位置は目安）
+        mb.Box({0, 0, 0}, {0.725f, 0.52f, 0.72f}, gold, SM_METAL);
+        mb.Tube({0, 0, -0.72f}, {0, 0, -0.85f}, 0.1f, 8, metal, SM_METAL);
+        mb.Tube({0, 0, -0.85f}, {0, 0, -0.88f}, 0.8f, 32, white, SM_PAINT);   // 平面アンテナ
+        mb.Disc({0, 0, -0.881f}, {0, 0, -1}, 0.8f, 32, {200, 200, 196, 255}, SM_PAINT);
+        mb.Disc({0, 0, -0.849f}, {0, 0, 1}, 0.8f, 32, white, SM_PAINT);
+        for (int k = 0; k < 2; k++) {
+            float sx = k ? 1.0f : -1.0f;
+            mb.Tube({sx * 0.725f, 0, 0}, {sx * 1.1f, 0, 0}, 0.03f, 6, metal, SM_METAL);   // パドルの腕
+            mb.Box({sx * 1.825f, 0, 0}, {0.725f, 0.48f, 0.015f}, panel, SM_GLASS);
+        }
+        mb.Revolve(0, 0, {{0.72f, 0.08f}, {0.86f, 0.12f}, {1.0f, 0.18f}}, 14, {226, 226, 222, 255}, SM_PAINT);   // 主エンジン
+        for (int k = 0; k < 4; k++)   // 金星を撮るカメラ（IR1・IR2・UVI・LIR）
+            mb.Tube({-0.45f + k * 0.3f, 0.52f, 0.3f}, {-0.45f + k * 0.3f, 0.66f, 0.3f}, 0.08f, 10, dark, SM_METAL);
         break;
     }
     case PM_DI_IMPACTOR: {
