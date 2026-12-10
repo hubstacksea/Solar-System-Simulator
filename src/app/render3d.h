@@ -879,6 +879,10 @@ struct DetailBuild {
     int m = 0, mrow = 0;
     bool done = false;
 };
+// 展開した区画（最近使ったものだけ残す。細かい標高ごと）。同じ細かい標高の組み立ては同時に 1 つだけ
+static std::map<int, std::vector<unsigned short>> g_detailTiles[6];
+static std::map<int, unsigned> g_detailUsed[6];
+static unsigned g_detailStamp[6];
 // 窓 b（x0・y0・box・sx を決めたもの）の値を区画から組み立てる。budget 秒ほど進める（0 以下は最後まで）。
 // GPU には触らない（別のスレッドでも組み立てられる）
 static void BuildDetailStep(const DetailMap& D, int k, DetailBuild& b, double budget) {
@@ -888,13 +892,9 @@ static void BuildDetailStep(const DetailMap& D, int k, DetailBuild& b, double bu
     const bool polar = sx > 1;
     auto t0 = std::chrono::steady_clock::now();
     auto over = [&] { return budget > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() > budget; };
-    // 展開した区画（最近使ったものだけ残す。細かい標高ごと）
-    static std::map<int, std::vector<unsigned short>> caches[6];
-    static std::map<int, unsigned> useds[6];
-    static unsigned stamps[6];
-    unsigned& stamp = stamps[k];
-    std::map<int, std::vector<unsigned short>>& cache = caches[k];
-    std::map<int, unsigned>& used = useds[k];
+    unsigned& stamp = g_detailStamp[k];
+    std::map<int, std::vector<unsigned short>>& cache = g_detailTiles[k];
+    std::map<int, unsigned>& used = g_detailUsed[k];
     if (b.done) return;
     if (b.win.empty()) {
         b.win.assign((size_t)N * N, 0);
@@ -1025,6 +1025,160 @@ static void BuildDetailStep(const DetailMap& D, int k, DetailBuild& b, double bu
     }
 }
 static void BuildDetail(const DetailMap& D, int k, DetailBuild& b) { BuildDetailStep(D, k, b, 0); }
+
+#if !defined(__EMSCRIPTEN__)
+// n 個の仕事 fn(i) を CPU のすべてのコアで分けて進める
+template <class F>
+static void ParallelFor(int n, F fn) {
+    int nt = std::max(1, std::min(n, (int)std::thread::hardware_concurrency()));
+    std::atomic<int> next{0};
+    auto work = [&] {
+        for (int i; (i = next.fetch_add(1)) < n;) fn(i);
+    };
+    std::vector<std::thread> th;
+    for (int t = 1; t < nt; t++) th.emplace_back(work);
+    work();
+    for (std::thread& t : th) t.join();
+}
+// BuildDetail と同じ窓（値・GPU に載せる画素とも 1 ビットも違わない）を、すべてのコアで組み立てる。画面を止めて組み立てる時
+// （窓が無い時と画面の保存）に使う。使う区画を先に数えてまとめて展開し、窓の行・縮小の段の行を分けて作る
+static void BuildDetailParallel(const DetailMap& D, int k, DetailBuild& b) {
+    const int N = DetailMap::N;
+    const int x0 = b.x0, y0 = b.y0, box = b.box;
+    const double sx = b.sx;
+    const bool polar = sx > 1;
+    unsigned& stamp = g_detailStamp[k];
+    std::map<int, std::vector<unsigned short>>& cache = g_detailTiles[k];
+    std::map<int, unsigned>& used = g_detailUsed[k];
+    b.win.assign((size_t)N * N, 0);
+    stamp++;
+    const unsigned short sea = D.fmt == 1 ? 127 : 20000;   // 地球の陸の無い区画は海面
+    // 窓の行 j が読む画素の並び: fn(区画, 行の中の位置, 区画の中の位置, 画素数)。BuildDetailStep の読み方と同じ
+    struct Span { int gy, xs, n, pad; double wpx; };
+    auto span = [&](int j) {   // 全球の窓の行 j
+        Span r;
+        r.gy = y0 + j;
+        double c = std::cos(PI * (0.5 - (r.gy + 0.5) / D.H));
+        r.wpx = D.fmt == 1 ? 1.0 : r.gy == 0 || r.gy == D.H - 1 ? D.W : std::min((double)D.W, std::max(sx, 1.0 / std::max(c, 1e-9)));
+        if (r.wpx <= 1.0 + 1e-9) {
+            r.pad = 0, r.xs = x0, r.n = N;
+        } else {
+            r.pad = polar ? 0 : (int)std::min(std::ceil(r.wpx / 2) + 1, (D.W - N) / 2.0);
+            r.n = polar ? D.W : N + 2 * r.pad;
+            r.xs = x0 - r.pad;
+        }
+        return r;
+    };
+    auto runs = [&](int j, auto fn) {
+        if (box >= 0) {
+            const DetailMap::Box& B = D.boxes[box];
+            int bx0 = B.c0 * D.tile, by0 = B.r0 * D.tile, bw = B.cols * D.tile, bh = B.rows * D.tile;
+            int gy = std::max(0, std::min(bh - 1, y0 + j - by0)), tr = gy / D.tile, py = gy % D.tile;
+            for (int i = 0; i < N;) {
+                int dx = x0 + i - bx0;
+                dx -= D.W * (int)std::floor((double)dx / D.W + 0.5);
+                int gx = std::max(0, std::min(bw - 1, dx)), tc = gx / D.tile, px = gx % D.tile;
+                int run = dx < 0 || dx >= bw ? 1 : std::min(N - i, D.tile - px);
+                fn(B.first + tr * B.cols + tc, i, py * D.tile + px, run);
+                i += run;
+            }
+            return;
+        }
+        Span r = span(j);
+        int tr = r.gy / D.tile, py = r.gy % D.tile;
+        for (int i = 0; i < r.n;) {
+            int gx = ((r.xs + i) % D.W + D.W) % D.W, tc = gx / D.tile, px = gx % D.tile;
+            int run = std::min(r.n - i, D.tile - px);
+            fn(tr * D.cols + tc, i, py * D.tile + px, run);
+            i += run;
+        }
+    };
+    // 使う区画（同じ区画を「最近使った」にする）と、まだ展開していない区画を、まとめて展開する
+    std::vector<char> need(D.pos.size(), 0);
+    for (int j = 0; j < N; j++) runs(j, [&](int t, int, int, int) { need[t] = 1; });
+    std::vector<int> todo;
+    for (int t = 0; t < (int)need.size(); t++)
+        if (need[t]) {
+            used[t] = stamp;
+            if (!cache.count(t)) todo.push_back(t);
+        }
+    std::vector<std::vector<unsigned short>> dec(todo.size());
+    ParallelFor((int)todo.size(), [&](int a) { dec[a] = DecodeDetailTile(D, todo[a]); });
+    for (size_t a = 0; a < todo.size(); a++) cache.emplace(todo[a], std::move(dec[a]));
+    auto tileData = [&](int t) -> const unsigned short* {   // ここから先は読むだけ（別々のスレッドから）
+        const std::vector<unsigned short>& v = cache.find(t)->second;
+        return v.empty() ? nullptr : v.data();
+    };
+    // 窓の行（64 行ずつ）
+    ParallelFor(N / 64, [&](int part) {
+        std::vector<unsigned short> src;
+        RowMean m;
+        for (int j = part * 64; j < part * 64 + 64; j++) {
+            unsigned short* row = &b.win[(size_t)j * N];
+            Span r = box >= 0 ? Span{} : span(j);
+            bool direct = box >= 0 || r.wpx <= 1.0 + 1e-9;
+            unsigned short* out = row;
+            if (!direct) {
+                src.resize(r.n);
+                out = src.data();
+            }
+            runs(j, [&](int t, int i, int off, int run) {
+                const unsigned short* p = tileData(t);
+                if (!p) std::fill(out + i, out + i + run, sea);
+                else std::memcpy(out + i, p + off, run * sizeof(unsigned short));
+            });
+            if (direct) continue;
+            m.Set(src.data(), r.n, polar);
+            for (int i = 0; i < N; i++) {
+                double ctr = r.pad + (i + 0.5) * sx;
+                row[i] = (unsigned short)std::lround(m.Mean(ctr - r.wpx / 2, ctr + r.wpx / 2));
+            }
+        }
+    });
+    for (auto it = used.begin(); it != used.end();) {   // 今の窓で使わなかった区画は、多ければ捨てる
+        if (cache.size() > 48 && it->second != stamp) {
+            cache.erase(it->first);
+            it = used.erase(it);
+        } else ++it;
+    }
+    b.row = N;
+    b.done = true;
+    if (D.fmt == 1) {
+        b.px.assign(b.win.begin(), b.win.end());
+        return;
+    }
+    // 縮小の段（BuildDetailStep と同じく、値のまま 2x2 を平均。上位・下位バイトに分けて、すべての段を続けて並べる）
+    size_t total = 0;
+    for (int m = N; m >= 1; m /= 2) total += (size_t)m * m * 2;
+    b.px.resize(total);
+    std::vector<unsigned> lv(b.win.begin(), b.win.end()), half;
+    size_t at = 0;
+    b.levels = 0;
+    for (int m = N;; m /= 2) {
+        const int h = m / 2;
+        half.assign((size_t)h * h, 0);
+        unsigned char* dst = b.px.data() + at;
+        ParallelFor((m + 63) / 64, [&](int part) {
+            for (int y = part * 64; y < std::min(part * 64 + 64, m); y++) {
+                for (int x = 0; x < m; x++) {
+                    unsigned u = lv[(size_t)y * m + x];
+                    dst[2 * ((size_t)y * m + x)] = (unsigned char)(u >> 8);
+                    dst[2 * ((size_t)y * m + x) + 1] = (unsigned char)(u & 255);
+                }
+                if (y & 1)
+                    for (int x = 0; x < h; x++) {
+                        size_t a = (size_t)(y - 1) * m + 2 * x;
+                        half[(size_t)(y / 2) * h + x] = (lv[a] + lv[a + 1] + lv[a + m] + lv[a + m + 1] + 2) / 4;
+                    }
+            }
+        });
+        at += (size_t)m * m * 2;
+        b.levels++;
+        if (m == 1) break;
+        lv.swap(half);
+    }
+}
+#endif
 // 組み立てた窓を使い始める（高度・衝突の計算と GPU）
 static void ApplyDetail(App& app, int k, DetailBuild& b) {
     DetailMap& D = g_detail[k];
@@ -1034,7 +1188,7 @@ static void ApplyDetail(App& app, int k, DetailBuild& b) {
     D.y0 = b.y0;
     D.sx = b.sx;
     D.box = b.box;
-    D.active = true;
+    D.active = D.built = true;
     if (D.fmt == 1) {
         UpdateTexture(app.detailTex[k], b.px.data());
         GenTextureMipmaps(&app.detailTex[k]);
@@ -1052,7 +1206,8 @@ static void ApplyDetail(App& app, int k, DetailBuild& b) {
 // 地域だけのもの（boxes）は、カメラに一番近い地域が窓の半分より近い時だけ、その地域の窓を作る（地域の外の画素は
 // 地域の縁の値で埋める。重みは 0）。組み直し（約 0.1 秒、極の窓に切り替える時は 0.2〜0.4 秒）は、窓がある間は別のスレッドで
 // 進め、できるまで今の窓を使う（画面が止まらない）。窓が無い時（地表に降りた時など）と画面の保存（--shot）では、その場で
-// 組み立てる（保存する画面を毎回同じにする）。ブラウザ版はスレッドを使わず、窓が無い時も含めて 1 フレームに 6 ms か、前の
+// すべてのコアで組み立てる（保存する画面を毎回同じにする。止まるのは 約 0.03〜0.04 秒。結果は 1 つのスレッドで組み立てた時と
+// 同じ）。離れて使わずにいた窓は残しておき、戻った所がその窓で足りれば組み立て直さずに使う。ブラウザ版はスレッドを使わず、窓が無い時も含めて 1 フレームに 6 ms か、前の
 // フレームにかかった時間の 1/4 の長いほうずつ組み立てる（極の標高と同じ。窓が無かった時は、できるまで全球の標高を使い、
 // 使い始める時に地表の近くの自機の高さを保つ）
 static std::future<DetailBuild> g_detailJobs[6];
@@ -1111,7 +1266,10 @@ static void UpdateDetail(App& app, int k, double lat, double lon) {
     x0 = ((x0 % D.W) + D.W) % D.W;
     int ddx = x0 - D.x0;
     ddx -= D.W * (int)std::floor((double)ddx / D.W + 0.5);
-    if (D.active && box == D.box && sx == D.sx && std::abs(ddx) <= N / 4 && std::abs(y0 - D.y0) <= N / 4) return;
+    if ((D.active || D.built) && box == D.box && sx == D.sx && std::abs(ddx) <= N / 4 && std::abs(y0 - D.y0) <= N / 4) {
+        D.active = true;   // 離れて使わずにいた窓も、戻った所がその窓で足りればそのまま使い直す（中身は離れる前と同じ）
+        return;
+    }
     DetailBuild b;
     b.x0 = x0, b.y0 = y0, b.box = box, b.sx = sx;
 #if defined(__EMSCRIPTEN__)
@@ -1120,6 +1278,7 @@ static void UpdateDetail(App& app, int k, double lat, double lon) {
         g_detailStepping[k] = true;
         return;
     }
+    BuildDetail(D, k, b);
 #else
     if (D.active && !app.shotMode) {
         job = std::async(std::launch::async, [&D, k, b]() mutable {
@@ -1128,8 +1287,8 @@ static void UpdateDetail(App& app, int k, double lat, double lon) {
         });
         return;
     }
+    BuildDetailParallel(D, k, b);   // 画面を止めて組み立てる時は、すべてのコアで（結果は BuildDetail と同じ）
 #endif
-    BuildDetail(D, k, b);
     ApplyDetail(app, k, b);
 }
 

@@ -12,6 +12,7 @@
 #include "rlgl.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cmath>
@@ -25,6 +26,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 #ifndef _WIN32
 #include <sys/stat.h>

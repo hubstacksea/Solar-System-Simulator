@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.81.0 (2026-12-10)
+
+- In the desktop version, the screen no longer freezes for about 0.15 seconds when approaching the Moon or Mars (at about 1,300 km and 4,000 km up). When the fine elevation window has to be built with the screen waiting, it is now built on all CPU cores (from about 0.16 to 0.03–0.04 seconds on a 12-core test machine, with results identical to the bit), and a window left unused after flying away is kept and reused on returning to the same area instead of being rebuilt every time
+
 ## 2.80.0 (2026-12-10)
 
 - ESA's Venus probe Venus Express joins the spacecraft voyages (with a simple model, in which the proportions of the solar panels and the faces the antennas sit on are approximate, and notes for the cruise): from launch on 9 November 2005, through its roughly 50-minute Venus orbit insertion burn on 11 April 2006, to its working orbit on 7 May, about 250 × 66,000 km high and 24 hours per lap. It keeps orbiting Venus until contact was lost on 28 November 2014 (ESA's orbit-determination trajectory in JPL Horizons). Where it jumps at the seams between solutions (17 places, including 10,600 km a day and a half before arrival), it is joined with gravity calculations. With points every 10 minutes, the trajectory does not show it dipping to about 130 km in the atmosphere in 2014 (a card says so). Its line around Venus covers one orbit before and after the present, like Akatsuki's. The event list gains its arrival

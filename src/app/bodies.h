@@ -108,6 +108,7 @@ struct DetailMap {
     std::vector<Box> boxes;                           // 地域だけのもの（空なら全球）
     int box = -1;                                     // 窓のある地域
     bool active = false;                              // 窓あり
+    bool built = false;                               // 窓を一度でも作った（離れて active でない間も win と GPU の窓は残る）
     int x0 = 0, y0 = 0;                               // 窓の左上（全球の画素）
     // 窓の 1 画素の経度方向の全球の画素数。1 か、極の近く（極の窓）では W / N（窓が経度 360° を覆い、経度方向に一周する）
     double sx = 1;
