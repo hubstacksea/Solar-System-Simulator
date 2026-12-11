@@ -580,6 +580,10 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "A problem with its electric propulsion delayed its arrival in Mercury orbit from December 2025 to November 2026"},
     {"BepiColombo", 1, "2026 年 11 月 21 日に水星を回る軌道に入った。不具合で噴射が早く止まり、予定の 58 時間ではなく\n75 時間で回る軌道になったが、2 機が 12 月 9〜10 日に分かれる予定は変わらない",
      "It entered Mercury orbit on 21 November 2026. A glitch cut the burn short, giving a 75-hour orbit instead of\nthe planned 58 hours, but the two orbiters still part on 9-10 December as planned"},
+    {"BepiColombo", 1, "水星を回る軌道に入った後は、噴射を重ねて軌道を小さくしていき、2027 年 2 月下旬には 1 周 約 3 時間になる\n"
+     "（この軌跡は 2026 年 12 月に JPL Horizons から取ったもので、その後の部分は予定）",
+     "After entering Mercury orbit it shrinks the orbit with burn after burn, down to about 3 hours per lap by late February 2027\n"
+     "(this trajectory was taken from JPL Horizons in December 2026; the part after that is the plan)"},
     {"BepiColombo", 1, "エアバス社を中心に 16 か国の 80 あまりの会社が作り、2018 年 10 月 20 日にアリアン 5 ロケットで\nフランス領ギアナのクールーから打ち上げた",
      "Built by more than 80 companies in 16 countries led by Airbus, it was launched on an Ariane 5 from Kourou,\nFrench Guiana, on 20 October 2018"},
     {"BepiColombo", 1, "打ち上げ時の重さは約 4.1 トン。電気推進のエンジンを持つ運搬用のモジュール（MTM）が 2 機を運び、\n水星に着く前の 2026 年 9 月 3 日に切り離した",

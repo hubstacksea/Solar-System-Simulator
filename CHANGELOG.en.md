@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.87.0 (2026-12-11)
+
+- Replaced BepiColombo's trajectory with newer JPL Horizons data. It still had the planned 58-hour Mercury orbit (the insertion burn actually ended early, leaving a 75-hour orbit). The new trajectory enters a 74-hour orbit and then shrinks it with burn after burn, to about 8 hours by mid-December and about 3 hours by late February 2027 (planned after December 2026). A voyage note now says so
+- Also replaced the trajectories of the spacecraft in operation (Juno, JWST, JUICE, Europa Clipper, Lucy and Psyche) with newer Horizons data. Before today, the largest difference from the old data is 340,000 km for Psyche (from October 2026); the others are within 1,500 km. JWST's data now runs until December 2031 and Psyche's until 26 February 2029, while Lucy's ends earlier, on 12 March 2033 (Horizons revised its solution). Parker Solar Probe keeps its previous data, because its Horizons data freezes from 16 November 2026 and sits at the Sun's center from the 23rd (a problem on the Horizons side). OSIRIS-REx's Horizons data had not changed
+
 ## 2.86.0 (2026-12-11)
 
 - Replaced the trajectories of Hera and Hayabusa2 with newer JPL Horizons data. Hera's ended on 4 November 2026, so it was not shown now (December) while it operates at Didymos; it now runs until 12 January 2027. Hayabusa2's now runs until 4 March 2027 instead of 31 December 2026 (other spacecraft trajectories are unchanged)
