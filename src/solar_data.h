@@ -71,6 +71,7 @@ struct BodyDef {
     int probeModel = 0;        // 探査機: 機体の形（src/ship_model.h の ProbeModel）
     bool probeEnd = false;     // 探査機: データの終わりが運用終了（天体への突入・着地）
     bool probeLanded = false;  // 探査機: データの終わりで小天体に降りて、その後も地表に残っている（ロゼッタ・NEAR シューメーカー）
+    bool probeOrbits = false;  // 探査機: データの終わりの後も、最後の天体を最後の軌道のまま回り続ける（ドーン。2 体の軌道で延ばした推定）
     const char* apolloTrack = nullptr;   // アポロ計画の宇宙船: assets/apollo.bin の "飛行/機体"（"Apollo 11/Columbia"）
     int apollo = -1;           // その軌跡の番号（起動時に名前で結び付ける）
     int lander = -1;           // 着陸機: 降りる天体に対する道（src/app/bodies.h の LANDERS、表は assets/landers.bin）をたどる
@@ -448,7 +449,8 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     //   ガリレオの大気圏突入機・LICIACube・ディープ・インパクトの衝突機・チャンドラヤーン 3 号の推進モジュールは、本体から
     //   切り離された後の軌跡
     //   （src/app/bodies.h の PROBE_RELEASES）
-    static const struct { const char* jp; const char* en; bool coast, end; int model; bool landed = false; } PROBES[] = {
+    //   orbits: データの終わりの後も最後の天体を回り続ける（ドーンは 2018 年 11 月 1 日に運用を終えた後も、今もケレスを回っている）
+    static const struct { const char* jp; const char* en; bool coast, end; int model; bool landed = false, orbits = false; } PROBES[] = {
         {"ボイジャー1号", "Voyager 1", true, false, 0}, {"ボイジャー2号", "Voyager 2", true, false, 0},
         {"パイオニア10号", "Pioneer 10", true, false, 1}, {"パイオニア11号", "Pioneer 11", true, false, 1},
         {"ガリレオ", "Galileo", false, true, 2}, {"カッシーニ", "Cassini", false, true, 4},
@@ -462,7 +464,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"エウロパ・クリッパー", "Europa Clipper", false, false, 18}, {"ルーシー", "Lucy", false, false, 19},
         {"サイキ", "Psyche", false, false, 20}, {"ヘラ", "Hera", false, false, 21},
         {"ガリレオの大気圏突入機", "Galileo Probe", false, true, 99}, {"LICIACube", "LICIACube", false, false, 100},
-        {"メッセンジャー", "MESSENGER", false, true, 102}, {"ドーン", "Dawn", false, false, 103},
+        {"メッセンジャー", "MESSENGER", false, true, 102}, {"ドーン", "Dawn", false, false, 103, false, true},
         {"NEAR シューメーカー", "NEAR Shoemaker", false, true, 104, true}, {"スターダスト", "Stardust", false, false, 105},
         {"ディープ・インパクト", "Deep Impact", false, false, 106},
         {"ディープ・インパクトの衝突機", "Deep Impact Impactor", false, true, 107},
@@ -482,6 +484,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         d.kind = KIND_PROBE; d.c1 = {0.85f, 0.82f, 0.70f}; d.c2 = d.c1;
         d.probe = i; d.probeCoast = PROBES[i].coast; d.probeModel = PROBES[i].model; d.probeEnd = PROBES[i].end;
         d.probeLanded = PROBES[i].landed;
+        d.probeOrbits = PROBES[i].orbits;
         v.push_back(d);
     }
     // ---- 地球を回る人工衛星（探査機の後ろ）。軌道要素は tools/fetch_tle.py で CelesTrak から取得した値。

@@ -288,6 +288,7 @@
     X(INFO_EST_ORBIT, "軌道の傾き・質量・半径・表面", "orbit tilt, mass, radius, surface") \
     X(INFO_EST_PHASE, "公転の位置・軌道の傾き・質量・半径・表面", "orbital position, orbit tilt, mass, radius, surface") \
     X(INFO_EST_SURFACE, "半径・自転・表面", "radius, rotation, surface") \
+    X(INFO_EST_AFTER, "データの後の位置（最後の軌道のまま回るとして）", "position after the data (assuming its last orbit continues)") \
     X(WARP_STAR, "恒星間ワープ", "Interstellar warp") \
     X(LY_PER_S, "光年/秒", "ly/s") \
     X(WARP_REMAIN, "残り", "Remaining") \

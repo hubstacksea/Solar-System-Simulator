@@ -1198,6 +1198,7 @@ static std::vector<InfoLine> InfoLines(const App& app) {
     } else if (d.probe >= 0 && d.probe < (int)g_probes.size() && !g_probes[d.probe].segs.empty()) {
         const auto& segs = g_probes[d.probe].segs;
         L.push_back({T(UI_INFO_DATA), FmtDay(segs.front().t.front()) + " - " + FmtDay(segs.back().t.back())});
+        if (d.probeOrbits && app.tDays > segs.back().t.back()) L.push_back({T(UI_INFO_ESTIMATED), T(UI_INFO_EST_AFTER)});
     }
     // 今の距離
     if (i != B_SUN) {

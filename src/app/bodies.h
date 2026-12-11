@@ -1391,7 +1391,8 @@ static V3 ProbeMoonGap(const ProbeSeg& e, const ProbeSeg& m, double t) {
 }
 
 // 探査機の位置。planetAt(番号) はその時刻のシミュレータの惑星の位置。データの範囲外では *active = false
-// （脱出する機体はデータの終わりの速度のまま進む）。segIn: この番号の区間で求める（軌跡を区間ごとに描く時。区間の境目の時刻では
+// （脱出する機体はデータの終わりの速度のまま進む。probeOrbits の機体は、最後の点の位置と速度からの 2 体の軌道で最後の天体を
+// 回り続ける。何年も先まで同じ形・向きの軌道のままの推定（実際は天体の形の重力や太陽の重力で少しずつ変わる））。segIn: この番号の区間で求める（軌跡を区間ごとに描く時。区間の境目の時刻では
 // 前の区間が選ばれ、惑星中心の区間なら「今の」惑星の位置に足すことになるので）
 template <class F>
 static V3 ProbePosAt(const BodyDef& d, double t, F planetAt, bool* active, int* segOut = nullptr, int segIn = -1) {
@@ -1401,6 +1402,15 @@ static V3 ProbePosAt(const BodyDef& d, double t, F planetAt, bool* active, int* 
     double t0 = S.front().t.front(), t1 = S.back().t.back(), coast = 0;
     *active = true;
     if (t < t0) { *active = false; t = t0; }
+    if (t > t1 && d.probeOrbits && S.back().body > 0 && S.back().mu > 0 && segIn < 0) {
+        const ProbeSeg& e = S.back();
+        V3 r = e.p.back(), v = e.v.back();
+        double en = Dot(v, v) / 2 - e.mu / Len(r);   // km²/日²
+        double dt = t - t1;
+        if (en < 0) dt = std::fmod(dt, 2 * PI * std::sqrt(std::pow(-e.mu / (2 * en), 3) / e.mu));   // 周期で割った余り（何千周も先を一度に解かない）
+        if (segOut) *segOut = (int)S.size() - 1;
+        return KeplerProp(r, v, dt, e.mu) + planetAt(e.body);
+    }
     if (t > t1) {
         if (d.probeCoast) coast = t - t1; else *active = false;
         t = t1;

@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.84.0 (2026-12-11)
+
+- Dawn no longer disappears after its mission ended on 1 November 2018 and keeps orbiting Ceres to this day (as it really does, and it will not crash for at least 20 years). This is an estimate that continues the two-body orbit from the last position and velocity in its trajectory data (27.3 hours per lap, 506–4,465 km from Ceres's centre), without the slow changes from Ceres's shape and the Sun's gravity (the info card and a voyage note say so). Its line covers half an orbit either side of the present, like the other orbiters
+
 ## 2.83.0 (2026-12-11)
 
 - The trajectories of spacecraft and the orbits of asteroids that are not the target are no longer drawn at the distances where their names and markers are hidden (more than 1 AU from the ship), where only bare lines were left. Within 1 AU, asteroid orbits are drawn a little fainter than those of planets and moons

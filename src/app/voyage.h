@@ -740,8 +740,8 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "The HED meteorites that fall to Earth were thought to come from Vesta, and Dawn confirmed it"},
     {"Dawn", 2, "ケレスでは、高さ 約 4 km の孤立した山「アフナ山」を見つけた。泥のような氷が噴き出してできた\n氷の火山と考えられている",
      "At Ceres it found Ahuna Mons, a lone mountain about 4 km high, thought to be an ice volcano\nbuilt by erupting muddy ice"},
-    {"Dawn", 2, "姿勢を変えるための燃料ヒドラジンが尽きて、2018 年 11 月 1 日に運用を終えた。今もケレスを回っていて、\n少なくとも 20 年は落ちない（このシミュレータの軌跡は運用の終わりまで）",
-     "It ran out of hydrazine for pointing and fell silent on 1 November 2018. It still orbits Ceres and will not crash\nfor at least 20 years (the trajectory in this simulator stops at the end of the mission)"},
+    {"Dawn", 2, "姿勢を変えるための燃料ヒドラジンが尽きて、2018 年 11 月 1 日に運用を終えた。今もケレスを回っていて、\n少なくとも 20 年は落ちない（運用の後の位置は、最後の軌道のまま回るとした推定）",
+     "It ran out of hydrazine for pointing and fell silent on 1 November 2018. It still orbits Ceres and will not crash\nfor at least 20 years (its position after the mission is an estimate assuming its last orbit continues)"},
 
     {"Ulysses", 1, "ESA が作り、1990 年 10 月 6 日にスペースシャトル・ディスカバリーから送り出した。重さ約 370 kg。\n2 段の上段ロケットで、当時の人工物で最も速く地球を離れた",
      "Built by ESA, it was deployed from the Space Shuttle Discovery on 6 October 1990. It weighed about 370 kg,\nand two upper stages sent it away from Earth faster than any spacecraft before it"},

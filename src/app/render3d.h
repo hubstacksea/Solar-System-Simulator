@@ -170,6 +170,8 @@ static void DrawOrbits(App& app) {
         for (const ProbeSeg& sg : segs) {
             double ta = sg.t.front(), tb = sg.t.back();
             int si = (int)(&sg - segs.data());
+            // データの終わりの後も回り続ける機体は、終わった後は最後の区間の代わりに下で回っている軌道を描く
+            if (b.d.probeOrbits && &sg == &segs.back() && app.tDays > tb) continue;
             if (sg.body == 0) {
                 ta = std::max(ta, app.tDays - helioW);
                 tb = std::min(tb, app.tDays + helioW);
@@ -233,6 +235,31 @@ static void DrawOrbits(App& app) {
                 rlVertex3f(p1.x, p1.y, p1.z);
             }
             rlEnd();
+        }
+        // データの終わりの後も最後の天体を回り続ける機体（ドーン）: 回っている軌道を前後 半周ずつ（2 体の軌道の推定）
+        const ProbeSeg& last = segs.back();
+        if (b.d.probeOrbits && last.body > 0 && last.mu > 0 && app.tDays > last.t.back()) {
+            V3 r = last.p.back(), v = last.v.back();
+            double en = Dot(v, v) / 2 - last.mu / Len(r);
+            if (en < 0) {
+                double P = 2 * PI * std::sqrt(std::pow(-last.mu / (2 * en), 3) / last.mu);   // 日
+                const int N = 360;
+                rlCheckRenderBatchLimit(N * 2 + 2);
+                rlBegin(RL_LINES);
+                bool act;
+                V3 prev = ProbePosAt(b.d, app.tDays - P / 2, planetAt, &act) - planetAt(last.body);
+                for (int k = 1; k <= N; k++) {
+                    double tt = app.tDays - P / 2 + P * k / N;
+                    V3 pnt = ProbePosAt(b.d, tt, planetAt, &act) - planetAt(last.body);   // 天体からの位置（今の天体の位置に置く）
+                    unsigned char a = (unsigned char)(tgt ? (tt <= app.tDays ? 150 : 60) : (tt <= app.tDays ? 45 : 18));
+                    rlColor4ub(255, 196, 120, a);
+                    Vector3 p0 = ToF(app.B[last.body].pos + prev - c.pos), p1 = ToF(app.B[last.body].pos + pnt - c.pos);
+                    rlVertex3f(p0.x, p0.y, p0.z);
+                    rlVertex3f(p1.x, p1.y, p1.z);
+                    prev = pnt;
+                }
+                rlEnd();
+            }
         }
     }
     rlDrawRenderBatchActive();
