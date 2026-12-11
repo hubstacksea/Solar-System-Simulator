@@ -140,16 +140,7 @@ static void DrawOrbits(App& app) {
         }
         rlEnd();
     }
-    // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く。ターゲット以外は控えめに）。太陽中心の区間は、ターゲットは
-    // 全体を、ほかは今の前後 半周ずつ（今の位置と速さから求めた太陽を回る周期で。最長 1000 日、太陽から抜け出す軌道なら前後 365 日。
-    // 全体を描くと、何十機もの何年分もの周回が木星の内側で束になって惑星の軌道も見えなくなる）。
-    // 惑星中心の区間は今の惑星の位置を中心に前後 60 日分を描く（周回中の何年分もの軌道が重ならないように）。
-    // 下の表の探査機がその天体を回っている間だけは、前後 1 周分（軌道の向きが天体の形や太陽の重力で少しずつ回るので、60 日分だと
-    // 向きの違う何十〜何百周分が束になる。マンガルヤーンは 1 周 3.2 日で 1 周に 0.25° ずつ回り、40 周分が重なる）
-    struct OneOrbit { const char* probe; const char* body; };
-    static const OneOrbit ONE_ORBIT[] = {{"Mars Orbiter Mission", "Mars"}, {"MESSENGER", "Mercury"}, {"Dawn", "Vesta"},
-                                         {"Dawn", "Ceres"}, {"SLIM", "Moon"}, {"OSIRIS-REx", "Bennu"},
-                                         {"Akatsuki", "Venus"}, {"Venus Express", "Venus"}};
+    // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く。ターゲット以外は控えめに）。描く範囲は ProbeSegWindow
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
         if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない
@@ -157,42 +148,13 @@ static void DrawOrbits(App& app) {
         bool tgt = (int)i == app.target;
         if (!tgt && Len(CamRel(c, b.pos)) > AU_KM) continue;   // 名前とマーカーを出さない遠さ（1 AU より遠い。DrawMarkers）では軌跡も描かない
         auto planetAt = [&](int k) { return app.B[k].pos; };
-        double helioW = 1e30;   // 太陽中心の区間を描く、今の前後の日数
-        if (!tgt) {
-            const double h = 1.0 / 1440;
-            bool act;
-            V3 p = ProbePosAt(b.d, app.tDays, planetAt, &act) - app.B[B_SUN].pos;
-            V3 v = (ProbePosAt(b.d, app.tDays + h, planetAt, &act) - ProbePosAt(b.d, app.tDays - h, planetAt, &act)) * (1.0 / (2 * h * 86400));
-            double mu = 6.674e-20 * app.B[B_SUN].d.mass, e = Dot(v, v) / 2 - mu / Len(p);   // km³/s²、km²/s²
-            helioW = e < 0 ? std::min(1000.0, PI * std::sqrt(std::pow(-mu / (2 * e), 3) / mu) / 86400) : 365;
-        }
+        double helioW = ProbeHelioWindow(app, b, tgt);
         const std::vector<ProbeSeg>& segs = g_probes[b.d.probe].segs;
         for (const ProbeSeg& sg : segs) {
-            double ta = sg.t.front(), tb = sg.t.back();
+            double ta, tb;
+            bool one;
             int si = (int)(&sg - segs.data());
-            // データの終わりの後も回り続ける機体は、終わった後は最後の区間の代わりに下で回っている軌道を描く
-            if (b.d.probeOrbits && &sg == &segs.back() && app.tDays > tb) continue;
-            if (sg.body == 0) {
-                ta = std::max(ta, app.tDays - helioW);
-                tb = std::min(tb, app.tDays + helioW);
-                if (ta >= tb) continue;
-            }
-            bool one = false;
-            if (sg.body > 0)
-                for (const OneOrbit& o : ONE_ORBIT)
-                    if (std::strcmp(b.d.en, o.probe) == 0 && std::strcmp(app.B[sg.body].d.en, o.body) == 0) one = true;
-            if (sg.body > 0) {
-                double w = 60;
-                if (one && app.tDays > ta && app.tDays < tb) {
-                    const double h = 1.0 / 1440;
-                    V3 p = SegPos(sg, app.tDays), v = (SegPos(sg, app.tDays + h) - SegPos(sg, app.tDays - h)) * (1.0 / (2 * h * 86400));
-                    double mu = 6.674e-20 * app.B[sg.body].d.mass, e = Dot(v, v) / 2 - mu / Len(p);   // km³/s²、km²/s²
-                    if (e < 0) w = std::min(w, 2 * PI * std::sqrt(std::pow(-mu / (2 * e), 3) / mu) / 86400);
-                }
-                ta = std::max(ta, app.tDays - w);
-                tb = std::min(tb, app.tDays + w);
-                if (ta >= tb) continue;
-            }
+            if (!ProbeSegWindow(app, b, sg, helioW, ta, tb, one)) continue;
             // 点の間を分ける数。表の探査機は、天体から見て 約 2° ごとに分ける（2 体の軌道で補う区間や、小さな軌道を数時間おきの点で
             // 持つ区間は点の間が長く、4 つでは角ばる）。ほかは 4 つ
             auto subsOf = [&](size_t j) {
@@ -236,30 +198,21 @@ static void DrawOrbits(App& app) {
             }
             rlEnd();
         }
-        // データの終わりの後も最後の天体を回り続ける機体（ドーン）: 回っている軌道を前後 半周ずつ（2 体の軌道の推定）
-        const ProbeSeg& last = segs.back();
-        if (b.d.probeOrbits && last.body > 0 && last.mu > 0 && app.tDays > last.t.back()) {
-            V3 r = last.p.back(), v = last.v.back();
-            double en = Dot(v, v) / 2 - last.mu / Len(r);
-            if (en < 0) {
-                double P = 2 * PI * std::sqrt(std::pow(-last.mu / (2 * en), 3) / last.mu);   // 日
-                const int N = 360;
-                rlCheckRenderBatchLimit(N * 2 + 2);
-                rlBegin(RL_LINES);
-                bool act;
-                V3 prev = ProbePosAt(b.d, app.tDays - P / 2, planetAt, &act) - planetAt(last.body);
-                for (int k = 1; k <= N; k++) {
-                    double tt = app.tDays - P / 2 + P * k / N;
-                    V3 pnt = ProbePosAt(b.d, tt, planetAt, &act) - planetAt(last.body);   // 天体からの位置（今の天体の位置に置く）
-                    unsigned char a = (unsigned char)(tgt ? (tt <= app.tDays ? 150 : 60) : (tt <= app.tDays ? 45 : 18));
-                    rlColor4ub(255, 196, 120, a);
-                    Vector3 p0 = ToF(app.B[last.body].pos + prev - c.pos), p1 = ToF(app.B[last.body].pos + pnt - c.pos);
-                    rlVertex3f(p0.x, p0.y, p0.z);
-                    rlVertex3f(p1.x, p1.y, p1.z);
-                    prev = pnt;
-                }
-                rlEnd();
+        // データの終わりの後も最後の天体を回り続ける機体: 回っている軌道を前後 半周ずつ（今の天体の位置に置く）
+        std::vector<V3> orb;
+        std::vector<double> ots;
+        if (ProbeOrbitNow(app, b, 360, orb, ots)) {
+            V3 o = app.B[segs.back().body].pos - c.pos;
+            rlCheckRenderBatchLimit((int)orb.size() * 2 + 2);
+            rlBegin(RL_LINES);
+            for (size_t k = 1; k < orb.size(); k++) {
+                unsigned char a = (unsigned char)(tgt ? (ots[k] <= app.tDays ? 150 : 60) : (ots[k] <= app.tDays ? 45 : 18));
+                rlColor4ub(255, 196, 120, a);
+                Vector3 p0 = ToF(o + orb[k - 1]), p1 = ToF(o + orb[k]);
+                rlVertex3f(p0.x, p0.y, p0.z);
+                rlVertex3f(p1.x, p1.y, p1.z);
             }
+            rlEnd();
         }
     }
     rlDrawRenderBatchActive();

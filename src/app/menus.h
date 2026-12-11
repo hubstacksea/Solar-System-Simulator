@@ -802,6 +802,82 @@ static void DrawStarMapGrid(const App& app, const MapView& v) {
     }
 }
 
+// 探査機の軌跡を描く範囲（3D 画面と全体図で同じ）。太陽中心の区間は、ターゲットは全体を、ほかは今の前後 半周ずつ（今の位置と
+// 速さから求めた太陽を回る周期で。最長 1000 日、太陽から抜け出す軌道なら前後 365 日。全体を描くと、何十機もの何年分もの周回が
+// 木星の内側で束になって惑星の軌道も見えなくなる）。
+// 惑星中心の区間は今の惑星の位置を中心に前後 60 日分を描く（周回中の何年分もの軌道が重ならないように）。
+// 下の表の探査機がその天体を回っている間だけは、前後 1 周分（軌道の向きが天体の形や太陽の重力で少しずつ回るので、60 日分だと
+// 向きの違う何十〜何百周分が束になる。マンガルヤーンは 1 周 3.2 日で 1 周に 0.25° ずつ回り、40 周分が重なる）
+static double ProbeHelioWindow(const App& app, const Body& b, bool tgt) {   // 太陽中心の区間を描く、今の前後の日数
+    if (tgt) return 1e30;
+    auto planetAt = [&](int k) { return app.B[k].pos; };
+    const double h = 1.0 / 1440;
+    bool act;
+    V3 p = ProbePosAt(b.d, app.tDays, planetAt, &act) - app.B[B_SUN].pos;
+    V3 v = (ProbePosAt(b.d, app.tDays + h, planetAt, &act) - ProbePosAt(b.d, app.tDays - h, planetAt, &act)) * (1.0 / (2 * h * 86400));
+    double mu = 6.674e-20 * app.B[B_SUN].d.mass, e = Dot(v, v) / 2 - mu / Len(p);   // km³/s²、km²/s²
+    return e < 0 ? std::min(1000.0, PI * std::sqrt(std::pow(-mu / (2 * e), 3) / mu) / 86400) : 365;
+}
+// 区間 sg を描く時刻の範囲 [ta, tb]。描かない区間なら false。one: 表の探査機が天体を回っている区間（1 周分を描く）
+static bool ProbeSegWindow(const App& app, const Body& b, const ProbeSeg& sg, double helioW, double& ta, double& tb, bool& one) {
+    struct OneOrbit { const char* probe; const char* body; };
+    static const OneOrbit ONE_ORBIT[] = {{"Mars Orbiter Mission", "Mars"}, {"MESSENGER", "Mercury"}, {"Dawn", "Vesta"},
+                                         {"Dawn", "Ceres"}, {"SLIM", "Moon"}, {"OSIRIS-REx", "Bennu"},
+                                         {"Akatsuki", "Venus"}, {"Venus Express", "Venus"}};
+    const std::vector<ProbeSeg>& segs = g_probes[b.d.probe].segs;
+    ta = sg.t.front();
+    tb = sg.t.back();
+    one = false;
+    // データの終わりの後も回り続ける機体は、終わった後は最後の区間の代わりに回っている軌道を描く（ProbeOrbitNow）
+    if (b.d.probeOrbits && &sg == &segs.back() && app.tDays > tb) return false;
+    if (sg.body == 0) {
+        ta = std::max(ta, app.tDays - helioW);
+        tb = std::min(tb, app.tDays + helioW);
+        return ta < tb;
+    }
+    for (const OneOrbit& o : ONE_ORBIT)
+        if (std::strcmp(b.d.en, o.probe) == 0 && std::strcmp(app.B[sg.body].d.en, o.body) == 0) one = true;
+    double w = 60;
+    if (one && app.tDays > ta && app.tDays < tb) {
+        const double h = 1.0 / 1440;
+        V3 p = SegPos(sg, app.tDays), v = (SegPos(sg, app.tDays + h) - SegPos(sg, app.tDays - h)) * (1.0 / (2 * h * 86400));
+        double mu = 6.674e-20 * app.B[sg.body].d.mass, e = Dot(v, v) / 2 - mu / Len(p);   // km³/s²、km²/s²
+        if (e < 0) w = std::min(w, 2 * PI * std::sqrt(std::pow(-mu / (2 * e), 3) / mu) / 86400);
+    }
+    ta = std::max(ta, app.tDays - w);
+    tb = std::min(tb, app.tDays + w);
+    return ta < tb;
+}
+// データの終わりの後も最後の天体を回り続ける機体（ドーン・マンガルヤーン・あかつき）の、今回っている軌道を 1 周（今の位置から
+// 前後 半周ずつ。2 体の軌道の推定）。天体からの位置を N+1 点 out に入れ、時刻を ts に。回っていなければ false。
+// 点は離心近点角で等分して取る（時間で等分すると、細長い軌道では天体に近い所の点がまばらで角ばる。あかつきは 1 周 約 10 日の
+// うち、金星に近い所を数時間で回る）
+static bool ProbeOrbitNow(const App& app, const Body& b, int N, std::vector<V3>& out, std::vector<double>& ts) {
+    const std::vector<ProbeSeg>& segs = g_probes[b.d.probe].segs;
+    const ProbeSeg& last = segs.back();
+    if (!b.d.probeOrbits || last.body <= 0 || last.mu <= 0 || app.tDays <= last.t.back()) return false;
+    V3 r = last.p.back(), v = last.v.back();
+    double en = Dot(v, v) / 2 - last.mu / Len(r);   // km²/日²
+    if (en >= 0) return false;
+    double a = -last.mu / (2 * en), n = std::sqrt(last.mu / (a * a * a));   // 長半径 km、平均運動 rad/日
+    auto planetAt = [&](int k) { return app.B[k].pos; };
+    auto rel = [&](double tt) { bool act; return ProbePosAt(b.d, tt, planetAt, &act) - planetAt(last.body); };
+    // 今の離心近点角 E と離心率 e（e cos E = 1 - r/a、e sin E = r·v / √(μa)）
+    const double h = 1.0 / 1440;
+    V3 rn = rel(app.tDays), vn = (rel(app.tDays + h) - rel(app.tDays - h)) * (1.0 / (2 * h));
+    double ec = 1 - Len(rn) / a, es = Dot(rn, vn) / std::sqrt(last.mu * a);
+    double e = std::sqrt(ec * ec + es * es), E0 = std::atan2(es, ec);
+    out.clear();
+    ts.clear();
+    for (int k = 0; k <= N; k++) {
+        double E = E0 - PI + 2 * PI * k / N;
+        double tt = app.tDays + ((E - e * std::sin(E)) - (E0 - e * std::sin(E0))) / n;
+        out.push_back(rel(tt));
+        ts.push_back(tt);
+    }
+    return true;
+}
+
 static void DrawMap(const App& app) {
     const Cam& c = app.cam;
     MapView v = GetMapView(app, c);
@@ -844,20 +920,20 @@ static void DrawMap(const App& app) {
             prev = p;
         }
     }
-    // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く）。太陽中心の図は太陽中心の区間を、
-    // 惑星中心の図はその惑星のまわりの区間の前後 60 日分を描く
+    // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く）。太陽中心の図は太陽中心の区間を、惑星中心の図はその惑星の
+    // まわりの区間を、3D 画面と同じ範囲で描く（ProbeSegWindow）
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
-        if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size()) continue;
+        if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || g_probes[b.d.probe].segs.empty()) continue;
         bool tgt = (int)i == app.target;
+        double helioW = -1;   // 太陽中心の区間がある時だけ求める
+        auto alphaOf = [&](double tt) { return (unsigned char)(tgt ? (tt <= app.tDays ? 190 : 80) : (tt <= app.tDays ? 80 : 30)); };
         for (const ProbeSeg& sg : g_probes[b.d.probe].segs) {
             if (sg.body != app.mapCenter || sg.t.size() < 2) continue;
-            double ta = sg.t.front(), tb = sg.t.back();
-            if (sg.body > 0) {
-                ta = std::max(ta, app.tDays - 60);
-                tb = std::min(tb, app.tDays + 60);
-            }
-            if (ta >= tb) continue;
+            if (helioW < 0) helioW = ProbeHelioWindow(app, b, tgt);
+            double ta, tb;
+            bool one;
+            if (!ProbeSegWindow(app, b, sg, helioW, ta, tb, one)) continue;
             const int N = sg.body > 0 ? 4000 : 800;   // 時間で等分して補間（惑星のまわりは細かく）
             bool have = false;
             Vector2 prev = {0, 0};
@@ -866,11 +942,22 @@ static void DrawMap(const App& app) {
                 bool in;
                 Vector2 q = v.Project(v.origin + SegPos(sg, tt), &in);
                 if (!in) { have = false; continue; }
-                if (have) {
-                    bool past = tt <= app.tDays;
-                    unsigned char a = (unsigned char)(tgt ? (past ? 190 : 80) : (past ? 80 : 30));
-                    DrawLineEx(prev, q, 1.0f, {255, 196, 120, a});
-                }
+                if (have) DrawLineEx(prev, q, 1.0f, {255, 196, 120, alphaOf(tt)});
+                prev = q;
+                have = true;
+            }
+        }
+        // データの終わりの後も回り続ける機体の、今回っている軌道（その天体が中心の図で）
+        std::vector<V3> orb;
+        std::vector<double> ots;
+        if (g_probes[b.d.probe].segs.back().body == app.mapCenter && ProbeOrbitNow(app, b, 360, orb, ots)) {
+            bool have = false;
+            Vector2 prev = {0, 0};
+            for (size_t k = 0; k < orb.size(); k++) {
+                bool in;
+                Vector2 q = v.Project(v.origin + orb[k], &in);
+                if (!in) { have = false; continue; }
+                if (have) DrawLineEx(prev, q, 1.0f, {255, 196, 120, alphaOf(ots[k])});
                 prev = q;
                 have = true;
             }

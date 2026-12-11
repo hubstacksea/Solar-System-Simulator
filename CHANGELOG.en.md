@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.85.0 (2026-12-11)
+
+- Like Dawn, the Mars Orbiter Mission and Akatsuki no longer disappear when their trajectory data ends (1 April 2022 and 25 April 2024) and keep orbiting Mars and Venus on their last orbits (both are thought to still be orbiting after contact was lost, but their positions after the data are estimates; Akatsuki swings out to about 370,000 km from Venus, where the Sun's pull actually changes its orbit over time, which is not included). Their voyage notes now say when contact was lost and the missions ended (the Mars Orbiter Mission in April 2022, with ISRO declaring the end that October; Akatsuki in April 2024, with JAXA ending operations on 18 September 2025) and that the positions after the data are estimates
+- The line of a spacecraft that keeps orbiting after its data ends is now drawn with points at equal steps along the orbit (they were equal steps in time, so on an elongated orbit the part close to the body was angular)
+- The system map (F3) now draws spacecraft trajectories over the same spans as the 3D view: half an orbit either side of the present for the parts around the Sun of spacecraft that are not the target (it drew them in full, bundling lines in the inner part of the Sun-centered map), one orbit either side while the listed spacecraft orbit a body, and the current orbit for spacecraft that keep orbiting after their data ends
+
 ## 2.84.0 (2026-12-11)
 
 - Dawn no longer disappears after its mission ended on 1 November 2018 and keeps orbiting Ceres to this day (as it really does, and it will not crash for at least 20 years). This is an estimate that continues the two-body orbit from the last position and velocity in its trajectory data (27.3 hours per lap, 506–4,465 km from Ceres's centre), without the slow changes from Ceres's shape and the Sun's gravity (the info card and a voyage note say so). Its line covers half an orbit either side of the present, like the other orbiters

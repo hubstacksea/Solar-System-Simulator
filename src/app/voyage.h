@@ -786,6 +786,10 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "Its trajectory around Mars is a repaired version of the JPL Horizons one, which is stitched from many solutions and\n"
      "jumps at about 270 seams, mostly by tens of km and at most by just over 1,000 km. Those were joined with gravity\n"
      "calculations (a few hours to a day around each seam is an estimate)"},
+    {"Mars Orbiter Mission", 1, "2022 年 4 月に通信が途絶え、10 月に ISRO が運用の終わりを発表した。今も火星を回っているとみられる\n"
+     "（データの後の位置は、最後の軌道のまま回るとした推定）",
+     "Contact was lost in April 2022, and ISRO declared the mission over that October. It is thought to still orbit Mars\n"
+     "(its position after the data is an estimate assuming its last orbit continues)"},
 
     {"Tianwen-1", 1, "中国の初めての火星探査機。周回機・着陸機・探査車をまとめて送り、1 回の旅で周回・着陸・走行の\nすべてを成し遂げた",
      "China's first Mars mission. It sent an orbiter, lander and rover together and achieved orbiting, landing\nand roving all on its first attempt"},
@@ -841,6 +845,10 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "The trajectory around Venus is a repaired version of the JPL Horizons one, which is stitched from many solutions and\n"
      "jumps by a few km to over a hundred km at the seams. Those were joined with gravity calculations (a few hours to a day\n"
      "around each seam is an estimate)"},
+    {"Akatsuki", 1, "2024 年 4 月に通信が途絶え、2025 年 9 月 18 日に JAXA が運用を終えた。今も金星を回っているとみられる\n"
+     "（データの後の位置は、最後の軌道のまま回るとした推定）",
+     "Contact was lost in April 2024, and JAXA ended its operations on 18 September 2025. It is thought to still orbit Venus\n"
+     "(its position after the data is an estimate assuming its last orbit continues)"},
     {"Venus Express", 1, "ESA の初めての金星探査機。2005 年 11 月 9 日、バイコヌールからソユーズ・フレガートで打ち上げた。重さ 1,270 kg\n"
      "（そのうち燃料 570 kg）",
      "ESA's first Venus mission, launched from Baikonur on a Soyuz-Fregat on 9 November 2005. It weighed 1,270 kg,\n"

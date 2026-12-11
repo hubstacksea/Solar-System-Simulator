@@ -71,7 +71,7 @@ struct BodyDef {
     int probeModel = 0;        // 探査機: 機体の形（src/ship_model.h の ProbeModel）
     bool probeEnd = false;     // 探査機: データの終わりが運用終了（天体への突入・着地）
     bool probeLanded = false;  // 探査機: データの終わりで小天体に降りて、その後も地表に残っている（ロゼッタ・NEAR シューメーカー）
-    bool probeOrbits = false;  // 探査機: データの終わりの後も、最後の天体を最後の軌道のまま回り続ける（ドーン。2 体の軌道で延ばした推定）
+    bool probeOrbits = false;  // 探査機: データの終わりの後も、最後の天体を最後の軌道のまま回り続ける（ドーン・マンガルヤーン・あかつき。2 体の軌道で延ばした推定）
     const char* apolloTrack = nullptr;   // アポロ計画の宇宙船: assets/apollo.bin の "飛行/機体"（"Apollo 11/Columbia"）
     int apollo = -1;           // その軌跡の番号（起動時に名前で結び付ける）
     int lander = -1;           // 着陸機: 降りる天体に対する道（src/app/bodies.h の LANDERS、表は assets/landers.bin）をたどる
@@ -449,7 +449,8 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     //   ガリレオの大気圏突入機・LICIACube・ディープ・インパクトの衝突機・チャンドラヤーン 3 号の推進モジュールは、本体から
     //   切り離された後の軌跡
     //   （src/app/bodies.h の PROBE_RELEASES）
-    //   orbits: データの終わりの後も最後の天体を回り続ける（ドーンは 2018 年 11 月 1 日に運用を終えた後も、今もケレスを回っている）
+    //   orbits: データの終わりの後も最後の天体を回り続ける（ドーンは 2018 年 11 月 1 日に運用を終えた後も、今もケレスを回っている。
+    //           マンガルヤーン・あかつきも、通信が途絶えた後も火星・金星を回っているとみられる）
     static const struct { const char* jp; const char* en; bool coast, end; int model; bool landed = false, orbits = false; } PROBES[] = {
         {"ボイジャー1号", "Voyager 1", true, false, 0}, {"ボイジャー2号", "Voyager 2", true, false, 0},
         {"パイオニア10号", "Pioneer 10", true, false, 1}, {"パイオニア11号", "Pioneer 11", true, false, 1},
@@ -469,11 +470,11 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"ディープ・インパクト", "Deep Impact", false, false, 106},
         {"ディープ・インパクトの衝突機", "Deep Impact Impactor", false, true, 107},
         {"ユリシーズ", "Ulysses", false, false, 109}, {"はやぶさ", "Hayabusa", false, true, 110},
-        {"マンガルヤーン", "Mars Orbiter Mission", false, false, 112}, {"天問1号", "Tianwen-1", false, false, 113},
+        {"マンガルヤーン", "Mars Orbiter Mission", false, false, 112, false, true}, {"天問1号", "Tianwen-1", false, false, 113},
         {"チャンドラヤーン3号", "Chandrayaan-3", false, false, 114, true},
         {"チャンドラヤーン3号の推進モジュール", "Chandrayaan-3 Propulsion Module", false, false, 115},
         {"SLIM", "SLIM", false, false, 117, true},
-        {"あかつき", "Akatsuki", false, false, 118},
+        {"あかつき", "Akatsuki", false, false, 118, false, true},
         {"ヴィーナス・エクスプレス", "Venus Express", false, false, 119},
     };
     for (int i = 0; i < (int)(sizeof PROBES / sizeof PROBES[0]); i++) {
