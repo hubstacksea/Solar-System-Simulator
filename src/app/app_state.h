@@ -136,6 +136,12 @@ struct App {
     V3 voyUp = Y_UP, voyUpPrevWant = Y_UP;   // アポロ: 画面の上にする向き（滑らかにしたもの）と、前のフレームでの上にしたい向き
     double voyCamK = 1, voyCamMid = 0;       // アポロ: カメラの離れ方の倍率と、見る点の機体の底からの高さ km（形が変わる時に滑らかに）
     double voyGroundW = 0;                   // アポロ: 地面の近くの見方への移り具合（0: 上空の見方, 1: 地面から）
+    double voyPullW = 0, voyPullDist = 0;    // 天体を短い周期で回る間に、天体から離れて軌道ごと見る見方への移り具合と、天体の中心からの距離 km
+    V3 voyPullDir = Y_UP;                    // その時の天体からカメラへの向き（どれも VoyageOrbitPull を滑らかにしたもの）
+    V3 voyPullN = Y_UP;                      // その時の軌道の面の法線（探査機のそばから見る向きと離れて見る向きの間を移す時に回す軸）
+    double voyPullPhi = 0;                   // 移す時に回す角度（前のフレームから続ける）
+    bool voyPullPhiOk = false;
+    int voyPullBody = -1;
     std::vector<V3> voyTrack;             // 旅の全行程の太陽中心の位置（右上の小さな全体図に描く）
     std::vector<double> voyTrackT;
     std::vector<V3> voyStepPos;           // 各場面の太陽中心の位置

@@ -805,6 +805,7 @@ int main(int argc, char** argv) {
                 printf("VOYTRACE %s card=%d turn=%.3f deg yaw=%+.3f roll=%.3f move=%.2f m fov=%.2f->%.2f rate=%.0f", FmtDate(app.tDays).c_str(),
                        app.voyCard, ang(pf, f), std::asin(std::max(-1.0, std::min(1.0, Dot(Cross(pf, f), app.cam.up)))) / DEG, ang(pu, u),
                        Len(l - pl) * 1000, pfov / DEG, app.cam.fovy / DEG, app.voyRate);
+                if (app.voyPullW > 0) printf(" pull=%.3f", app.voyPullW);   // 天体から離れて軌道ごと見る見方への移り具合
                 if (app.apolloMission >= 0) {   // アポロ: 打ち上げからの秒、追う機体、機体の形、先端と進む向き（基準天体に対して）の角度
                     int mission = -1, vehicle = -1;
                     int model = ApolloVehicleOf(app, app.voyProbe, &mission, &vehicle) ? ApolloModel(APOLLO_MISSIONS[mission], vehicle, app.tDays) : -1;

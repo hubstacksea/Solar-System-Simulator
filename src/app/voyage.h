@@ -1311,6 +1311,40 @@ static double ApolloGroundWant(const App& app) {
     return gb < 0 ? 0.0 : ApolloSmooth((0.6 - SurfaceDist(app.B[gb], b.pos)) / 0.5);
 }
 
+// 見ている天体を短い周期で回っている間（チャンドラヤーン 3 号・SLIM の月を回る軌道）: 時間を速めていると画面の 1 秒に何周も
+// して、探査機のそばのカメラからは天体が画面のあちこちへ飛んで見える。画面の 1 秒あたりの周回数が 0.5 から 0.7 になる間に、
+// 天体から離れて軌道ごと見る見方へ移す（地球を回りながら軌道を広げる間は速くても 1 秒に 0.45 周ほどで、そばから見たまま）。
+// 戻り値: 移る割合。*dir: 天体からカメラへの向き（軌道の面の日の当たる側の斜め上から）、*dist: 天体の中心からの距離 km、
+// *normal: 軌道の面の法線
+static double VoyageOrbitPull(const App& app, int aimBody, V3* dir, double* dist, V3* normal) {
+    if (app.apolloMission >= 0 || aimBody <= 0 || app.voyProbe < 0) return 0;
+    const BodyDef& d = app.B[app.voyProbe].d;
+    if (d.probe < 0 || d.probe >= (int)g_probes.size() || g_probes[d.probe].segs.empty()) return 0;
+    bool act;
+    int k = -1;
+    ProbePosAt(d, app.tDays, [&](int i) { return app.B[i].pos; }, &act, &k);
+    if (!act || k < 0) return 0;
+    const ProbeSeg& s = g_probes[d.probe].segs[k];
+    if (s.body != aimBody || s.mu <= 0 || s.t.empty()) return 0;
+    size_t i = std::min(s.t.size() - 1, (size_t)(std::lower_bound(s.t.begin(), s.t.end(), app.tDays) - s.t.begin()));
+    V3 r = s.p[i], v = s.v[i];   // その時の点の位置と速度（天体の中心から）から、2 体の軌道の周期と遠い点の距離
+    double en = Dot(v, v) / 2 - s.mu / Len(r);
+    if (en >= 0) return 0;
+    double a = -s.mu / (2 * en), period = 2 * PI * std::sqrt(a * a * a / s.mu);   // km, 日
+    double x = std::max(0.0, std::min(1.0, (app.voyRate / (period * 86400) - 0.5) / 0.2));
+    double w = x * x * (3 - 2 * x);
+    if (w <= 0) return 0;
+    V3 h = Cross(r, v);
+    double e = Len(Cross(v, h) * (1.0 / s.mu) - Norm(r));
+    const Body& o = app.B[aimBody];
+    V3 toSun = Norm(app.B[B_SUN].pos - o.pos), n = Norm(h);
+    *normal = n;
+    if (Dot(n, toSun) < 0) n = n * -1.0;
+    *dir = Norm(n * 0.8 + toSun * 0.6);
+    *dist = std::max(a * (1 + e), o.d.radius) * 2.6;   // 遠い点が画面の高さの 3 分の 2 ほどに入る
+    return w;
+}
+
 // 探査機のそばのカメラの向きと位置: 探査機を画面の右上に入れて（左上と下は表示で埋まる）、見たい方向 dir を正面にする
 static void PlaceVoyageCamera(App& app, V3 dir) {
     Ship& s = app.ship;
@@ -1327,6 +1361,38 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
     V3 upHint = app.apolloMission >= 0 ? app.voyUp : Y_UP;   // アポロ: 近くの天体から外向き（ApolloUpWant を滑らかにしたもの）
     s.q = QuatFromBasis(dir, upHint);
     s.local = ShipFwd(s) * -0.032 - ShipRight(s) * 0.009 - ShipUp(s) * 0.005;
+    if (app.voyPullW <= 0) app.voyPullPhiOk = false;
+    if (app.apolloMission < 0 && app.voyPullW > 0 && app.voyPullBody >= 0 && app.voyPullDist > 0.032) {
+        // 天体から離れて軌道ごと見る見方（VoyageOrbitPull）。移る割合の前半で、探査機のそばから見る向きのまま後ろへ
+        // 引いて（離れ方を 32 m から天体の中心からの距離へ比で）、後半で天体の中心を見ながら回り込んで、軌道を日の当たる側の
+        // 斜め上から見る向きにする
+        auto smooth = [](double x) { x = std::max(0.0, std::min(1.0, x)); return x * x * (3 - 2 * x); };
+        double w = app.voyPullW, wr = smooth(w / 0.5), wd = smooth((w - 0.5) / 0.5);
+        double r0 = 0.032, R = r0 * std::pow(app.voyPullDist / r0, wr);
+        V3 dn = ShipFwd(s), df = app.voyPullDir * -1.0;
+        V3 tn = s.local + dn * r0, tf = app.B[app.voyPullBody].pos - app.B[app.voyProbe].pos;
+        // 見る点: 引く間は見る向きの線の上（天体の中心にいちばん近い点）へ移し、見る向きは探査機のそばから見る向き（夜側を
+        // 通る時は昼側の縁の方）のままにする。回り込む間に天体の中心へ移す
+        V3 tr = dn * std::max(r0, Dot(tf, dn));
+        V3 look = tn + (tr - tn) * ((R - r0) / (app.voyPullDist - r0));
+        look = look + (tf - look) * wd;
+        // 回り込む向きは、軌道の面の法線のまわり（2 つの向きの間を最短で回すと、探査機が天体の向こう側にいて 2 つが逆向きに
+        // 近い時に、回る軸が定まらずに 1 フレームで何度も振れる。探査機のそばから見る向きは天体の方へ向くので、法線とは
+        // 同じ向きにならない）。回す角度は前のフレームから続くように（180° を超えても）とる
+        auto rot = [](V3 v, V3 ax, double t) { return v * std::cos(t) + Cross(ax, v) * std::sin(t) + ax * (Dot(ax, v) * (1 - std::cos(t))); };
+        V3 ax = app.voyPullN, p0 = dn - ax * Dot(dn, ax), p1 = df - ax * Dot(df, ax);
+        double phi = std::atan2(Dot(Cross(p0, p1), ax), Dot(p0, p1));
+        if (app.voyPullPhiOk && wd > 0 && wd < 0.999) phi += 2 * PI * std::round((app.voyPullPhi - phi) / (2 * PI));
+        app.voyPullPhi = phi;
+        app.voyPullPhiOk = true;
+        V3 d = rot(dn, ax, phi * wd) + (df - rot(dn, ax, phi)) * wd;   // 法線の向きの成分の違いは割合に応じて足す
+        d = Len(d) > 1e-9 ? Norm(d) : df;
+        // 画面の上も同じように回し、黄道の北へ移す（黄道の北だけを上にすると、見る向きが天体の極の上を通る時に、上が
+        // 定まらずに画面が大きく回る）
+        V3 up = rot(ShipUp(s), ax, phi * wd) * (1 - wd) + Y_UP * wd;
+        s.q = QuatFromBasis(d, Len(up) > 1e-9 ? Norm(up) : Y_UP);
+        s.local = look - d * R;
+    }
     if (app.apolloMission >= 0) {
         // アポロ: 機体の大きさに合わせて離れ、機体の中ほどを見る（ApolloCamFit を UpdateVoyage で滑らかにしたもの）。
         // 地面の近くではカメラを地面より上に保つ
@@ -1643,6 +1709,15 @@ static void VoyageJump(App& app, double t) {
     app.voyProbe = VoyageFocusAt(app, app.tDays);
     app.voyAim = VoyageAimDir(app, &app.voyAimBody);
     app.voyAimPrevWant = app.voyAim;
+    {   // 天体から離れて軌道ごと見る見方は、頭出しの時はすぐその見方に
+        V3 pd;
+        V3 pn;
+        double pdist = 0, pw = VoyageOrbitPull(app, app.voyAimBody, &pd, &pdist, &pn);
+        app.voyPullW = pw;
+        app.voyPullBody = pw > 0 ? app.voyAimBody : -1;
+        app.voyPullPhiOk = false;
+        if (pw > 0) app.voyPullDir = pd, app.voyPullDist = pdist, app.voyPullN = pn;
+    }
     if (app.apolloMission >= 0) {
         app.voyUp = app.voyUpPrevWant = ApolloUpWant(app, app.voyAim);
         ApolloCamFit(app, &app.voyCamK, &app.voyCamMid);
@@ -2014,6 +2089,26 @@ static void UpdateVoyage(App& app, double dt) {
         // 上空の機体に混ぜると、真下の月を見ていて水平の向きが定まらず、カメラがフレームごとに飛ぶ
         double gw = ApolloGroundWant(app);
         app.voyGroundW = app.voyProbe != prevProbe ? gw : app.voyGroundW + (gw - app.voyGroundW) * (1 - std::exp(-dt / 1.0));
+    }
+    {
+        // 天体から離れて軌道ごと見る見方（VoyageOrbitPull）: 移る割合は画面の 5 秒で 0 から 1 まで動く速さで追う（引いて回り込む
+        // 間に、見る向きが 1 フレームで何度も回らないように）。向きと距離（比で）は 1.5 秒ほどで追い、
+        // 軌道を下げる噴射で遠い点が変わった時や、日の当たる側が軌道の面の裏表で入れ替わった時に一度に動かないようにする
+        V3 pd, pn;
+        double pdist = 0, pw = VoyageOrbitPull(app, aimBody, &pd, &pdist, &pn), f = 1 - std::exp(-dt / 1.5);
+        if (pw > 0 && (app.voyPullBody != aimBody || app.voyPullW <= 0)) {
+            if (app.voyPullW > 0 && app.voyPullBody >= 0) pw = 0;   // 別の天体の見方から戻している途中は、戻り切ってから
+            else app.voyPullBody = aimBody, app.voyPullDir = pd, app.voyPullDist = pdist, app.voyPullN = pn;
+        }
+        if (pw > 0) {
+            double c = std::max(-1.0, std::min(1.0, Dot(app.voyPullDir, pd))), th = std::acos(c);
+            V3 perp = pd - app.voyPullDir * c;
+            if (th > 1e-9 && Len(perp) > 1e-12) app.voyPullDir = Norm(app.voyPullDir * std::cos(th * f) + Norm(perp) * std::sin(th * f));
+            app.voyPullDist *= std::pow(pdist / app.voyPullDist, f);
+            app.voyPullN = Dot(pn, app.voyPullN) < 0 ? pn * -1.0 : pn;   // 回す軸の向きは前のフレームと揃える
+        }
+        app.voyPullW += std::max(-dt / 5.0, std::min(dt / 5.0, pw - app.voyPullW));
+        if (pw <= 0 && app.voyPullW <= 0) app.voyPullW = 0, app.voyPullBody = -1;
     }
     app.target = app.voyCard >= 0 && app.voySteps[app.voyCard].body >= 0 ? app.voySteps[app.voyCard].body : app.voyProbe;
     PlaceVoyageCamera(app, app.voyAim);

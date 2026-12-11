@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.88.0 (2026-12-12)
+
+- In spacecraft voyages, while the spacecraft circles a body on a short orbit (faster than half an orbit per second on screen), the camera now moves away from behind the spacecraft and shows the body and the orbit together, from obliquely above the sunlit side. Until now the camera followed right behind the spacecraft, so the body jumped around the screen while the spacecraft went round several times a second. This view is used for Chandrayaan-3's and SLIM's lunar orbits, Venus Express's Venus orbit and MESSENGER's final Mercury orbits. The change takes about 5 seconds on screen: the camera first pulls straight back from the spacecraft and then swings round the body (in reverse order on the way back). It returns to the spacecraft before scenes where time slows down. Chandrayaan-3's Earth orbits (up to 0.45 orbits per second) look as before
+
 ## 2.87.0 (2026-12-11)
 
 - Replaced BepiColombo's trajectory with newer JPL Horizons data. It still had the planned 58-hour Mercury orbit (the insertion burn actually ended early, leaving a 75-hour orbit). The new trajectory enters a 74-hour orbit and then shrinks it with burn after burn, to about 8 hours by mid-December and about 3 hours by late February 2027 (planned after December 2026). A voyage note now says so
