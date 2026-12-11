@@ -71,7 +71,7 @@ struct BodyDef {
     int probeModel = 0;        // 探査機: 機体の形（src/ship_model.h の ProbeModel）
     bool probeEnd = false;     // 探査機: データの終わりが運用終了（天体への突入・着地）
     bool probeLanded = false;  // 探査機: データの終わりで小天体に降りて、その後も地表に残っている（ロゼッタ・NEAR シューメーカー）
-    bool probeOrbits = false;  // 探査機: データの終わりの後も、最後の天体を最後の軌道のまま回り続ける（ドーン・マンガルヤーン・あかつき。2 体の軌道で延ばした推定）
+    bool probeOrbits = false;  // 探査機: データの終わりの後も、最後の天体を最後の軌道のまま回り続ける（ドーン・マンガルヤーン・あかつき・ユリシーズなど。2 体の軌道で延ばした推定）
     const char* apolloTrack = nullptr;   // アポロ計画の宇宙船: assets/apollo.bin の "飛行/機体"（"Apollo 11/Columbia"）
     int apollo = -1;           // その軌跡の番号（起動時に名前で結び付ける）
     int lander = -1;           // 着陸機: 降りる天体に対する道（src/app/bodies.h の LANDERS、表は assets/landers.bin）をたどる
@@ -450,7 +450,8 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     //   切り離された後の軌跡
     //   （src/app/bodies.h の PROBE_RELEASES）
     //   orbits: データの終わりの後も最後の天体を回り続ける（ドーンは 2018 年 11 月 1 日に運用を終えた後も、今もケレスを回っている。
-    //           マンガルヤーン・あかつきも、通信が途絶えた後も火星・金星を回っているとみられる）
+    //           マンガルヤーン・あかつきも、通信が途絶えた後も火星・金星を回っているとみられる。ユリシーズ・スターダスト・
+    //           ディープ・インパクト・LICIACube は、運用の後も太陽を回っている）
     static const struct { const char* jp; const char* en; bool coast, end; int model; bool landed = false, orbits = false; } PROBES[] = {
         {"ボイジャー1号", "Voyager 1", true, false, 0}, {"ボイジャー2号", "Voyager 2", true, false, 0},
         {"パイオニア10号", "Pioneer 10", true, false, 1}, {"パイオニア11号", "Pioneer 11", true, false, 1},
@@ -464,12 +465,12 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"ベピコロンボ", "BepiColombo", false, false, 16}, {"JUICE", "JUICE", false, false, 17},
         {"エウロパ・クリッパー", "Europa Clipper", false, false, 18}, {"ルーシー", "Lucy", false, false, 19},
         {"サイキ", "Psyche", false, false, 20}, {"ヘラ", "Hera", false, false, 21},
-        {"ガリレオの大気圏突入機", "Galileo Probe", false, true, 99}, {"LICIACube", "LICIACube", false, false, 100},
+        {"ガリレオの大気圏突入機", "Galileo Probe", false, true, 99}, {"LICIACube", "LICIACube", false, false, 100, false, true},
         {"メッセンジャー", "MESSENGER", false, true, 102}, {"ドーン", "Dawn", false, false, 103, false, true},
-        {"NEAR シューメーカー", "NEAR Shoemaker", false, true, 104, true}, {"スターダスト", "Stardust", false, false, 105},
-        {"ディープ・インパクト", "Deep Impact", false, false, 106},
+        {"NEAR シューメーカー", "NEAR Shoemaker", false, true, 104, true}, {"スターダスト", "Stardust", false, false, 105, false, true},
+        {"ディープ・インパクト", "Deep Impact", false, false, 106, false, true},
         {"ディープ・インパクトの衝突機", "Deep Impact Impactor", false, true, 107},
-        {"ユリシーズ", "Ulysses", false, false, 109}, {"はやぶさ", "Hayabusa", false, true, 110},
+        {"ユリシーズ", "Ulysses", false, false, 109, false, true}, {"はやぶさ", "Hayabusa", false, true, 110},
         {"マンガルヤーン", "Mars Orbiter Mission", false, false, 112, false, true}, {"天問1号", "Tianwen-1", false, false, 113},
         {"チャンドラヤーン3号", "Chandrayaan-3", false, false, 114, true},
         {"チャンドラヤーン3号の推進モジュール", "Chandrayaan-3 Propulsion Module", false, false, 115},

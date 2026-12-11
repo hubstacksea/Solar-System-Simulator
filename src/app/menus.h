@@ -828,8 +828,9 @@ static bool ProbeSegWindow(const App& app, const Body& b, const ProbeSeg& sg, do
     ta = sg.t.front();
     tb = sg.t.back();
     one = false;
-    // データの終わりの後も回り続ける機体は、終わった後は最後の区間の代わりに回っている軌道を描く（ProbeOrbitNow）
-    if (b.d.probeOrbits && &sg == &segs.back() && app.tDays > tb) return false;
+    // データの終わりの後も天体を回り続ける機体は、終わった後は最後の区間の代わりに回っている軌道を描く（ProbeOrbitNow。前後 60 日分
+    // だと、天体を回る何十周分が束になる）。太陽を回る区間は、そのまま描いた上に回っている軌道を描く
+    if (b.d.probeOrbits && sg.body > 0 && &sg == &segs.back() && app.tDays > tb) return false;
     if (sg.body == 0) {
         ta = std::max(ta, app.tDays - helioW);
         tb = std::min(tb, app.tDays + helioW);
@@ -848,24 +849,26 @@ static bool ProbeSegWindow(const App& app, const Body& b, const ProbeSeg& sg, do
     tb = std::min(tb, app.tDays + w);
     return ta < tb;
 }
-// データの終わりの後も最後の天体を回り続ける機体（ドーン・マンガルヤーン・あかつき）の、今回っている軌道を 1 周（今の位置から
+// データの終わりの後も最後の天体を回り続ける機体（ドーン・マンガルヤーン・あかつき、太陽を回るユリシーズなど）の、今回っている軌道を 1 周（今の位置から
 // 前後 半周ずつ。2 体の軌道の推定）。天体からの位置を N+1 点 out に入れ、時刻を ts に。回っていなければ false。
 // 点は離心近点角で等分して取る（時間で等分すると、細長い軌道では天体に近い所の点がまばらで角ばる。あかつきは 1 周 約 10 日の
 // うち、金星に近い所を数時間で回る）
 static bool ProbeOrbitNow(const App& app, const Body& b, int N, std::vector<V3>& out, std::vector<double>& ts) {
     const std::vector<ProbeSeg>& segs = g_probes[b.d.probe].segs;
+    if (!b.d.probeOrbits || segs.empty()) return false;   // 人工衛星は軌跡の無い探査機として番号だけ持つ
     const ProbeSeg& last = segs.back();
-    if (!b.d.probeOrbits || last.body <= 0 || last.mu <= 0 || app.tDays <= last.t.back()) return false;
-    V3 r = last.p.back(), v = last.v.back();
-    double en = Dot(v, v) / 2 - last.mu / Len(r);   // km²/日²
+    double mu = ProbeOrbitMu(last);
+    if (mu <= 0 || app.tDays <= last.t.back()) return false;
+    V3 r = last.p.back() - (last.body == 0 ? app.B[B_SUN].pos : V3()), v = last.v.back();
+    double en = Dot(v, v) / 2 - mu / Len(r);   // km²/日²
     if (en >= 0) return false;
-    double a = -last.mu / (2 * en), n = std::sqrt(last.mu / (a * a * a));   // 長半径 km、平均運動 rad/日
+    double a = -mu / (2 * en), n = std::sqrt(mu / (a * a * a));   // 長半径 km、平均運動 rad/日
     auto planetAt = [&](int k) { return app.B[k].pos; };
     auto rel = [&](double tt) { bool act; return ProbePosAt(b.d, tt, planetAt, &act) - planetAt(last.body); };
     // 今の離心近点角 E と離心率 e（e cos E = 1 - r/a、e sin E = r·v / √(μa)）
     const double h = 1.0 / 1440;
     V3 rn = rel(app.tDays), vn = (rel(app.tDays + h) - rel(app.tDays - h)) * (1.0 / (2 * h));
-    double ec = 1 - Len(rn) / a, es = Dot(rn, vn) / std::sqrt(last.mu * a);
+    double ec = 1 - Len(rn) / a, es = Dot(rn, vn) / std::sqrt(mu * a);
     double e = std::sqrt(ec * ec + es * es), E0 = std::atan2(es, ec);
     out.clear();
     ts.clear();

@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.86.0 (2026-12-11)
+
+- Replaced the trajectories of Hera and Hayabusa2 with newer JPL Horizons data. Hera's ended on 4 November 2026, so it was not shown now (December) while it operates at Didymos; it now runs until 12 January 2027. Hayabusa2's now runs until 4 March 2027 instead of 31 December 2026 (other spacecraft trajectories are unchanged)
+- Ulysses (2009), Stardust (2011), Deep Impact (2013) and LICIACube (2023), which still orbit the Sun after their missions ended, no longer disappear when their data ends and keep orbiting the Sun on their last orbits (an estimate, like Dawn and the others; in reality the planets' gravity slowly changes their orbits, so positions years ahead are rough, especially for Ulysses, which swings out near Jupiter's orbit). As the target, their recorded trajectory is still drawn, with the current orbit on top. Their voyage notes now say they still orbit the Sun and that positions after the data are estimates
+- The last Venus Express note now says its bare carrier signal was still picked up until mid-January 2015, after contact was lost, before it fell into Venus's atmosphere
+
 ## 2.85.0 (2026-12-11)
 
 - Like Dawn, the Mars Orbiter Mission and Akatsuki no longer disappear when their trajectory data ends (1 April 2022 and 25 April 2024) and keep orbiting Mars and Venus on their last orbits (both are thought to still be orbiting after contact was lost, but their positions after the data are estimates; Akatsuki swings out to about 370,000 km from Venus, where the Sun's pull actually changes its orbit over time, which is not included). Their voyage notes now say when contact was lost and the missions ended (the Mars Orbiter Mission in April 2022, with ISRO declaring the end that October; Akatsuki in April 2024, with JAXA ending operations on 18 September 2025) and that the positions after the data are estimates

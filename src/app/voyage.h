@@ -260,8 +260,8 @@ static const VoyageScene VOYAGE_SCENES[] = {
      "2008 年 1 月、最後の北極の上の通過。3 周で太陽の両極を 3 回ずつ巡った",
      "January 2008 brought its last pass over the north pole, completing three visits to each pole"},
     {"Ulysses", 2, "20090630201500", "Sun", nullptr, 0, "運用の終わり", "End of mission",
-     "原子力電池の出力が年々落ち、燃料のヒドラジンが凍るおそれが出てきた。予定の 5 年を大きく超える\n18 年あまり働き、2009 年 6 月 30 日 20:15 UTC に送信機を切った。今も太陽の極を巡る軌道を回っている",
-     "As its RTG's output declined year by year, its hydrazine fuel was in danger of freezing. After more than 18 years,\nfar beyond its planned 5, its transmitter was switched off at 20:15 UTC on 30 June 2009. It still circles over the Sun's poles"},
+     "原子力電池の出力が年々落ち、燃料のヒドラジンが凍るおそれが出てきた。予定の 5 年を大きく超える\n18 年あまり働き、2009 年 6 月 30 日 20:15 UTC に送信機を切った。今も太陽の極を巡る軌道を回っている\n（運用の後の位置は、最後の軌道のまま回るとした推定）",
+     "As its RTG's output declined year by year, its hydrazine fuel was in danger of freezing. After more than 18 years,\nfar beyond its planned 5, its transmitter was switched off at 20:15 UTC on 30 June 2009. It still circles over the Sun's poles\n(its position after the mission is an estimate assuming its last orbit continues)"},
     {"Hayabusa", 1, "20100613105100", "Earth", nullptr, 0, "カプセルを切り離す", "Capsule released",
      "地球から 約 7 万 km、日本時間 19:51 に、イトカワの微粒子が入ったカプセルを切り離した。カプセルの軌跡の\nデータは無いので、ここでは本体だけを描いている（カプセルは本体とほぼ同じ道で大気に入った）",
      "About 70,000 km from Earth, at 19:51 JST, it released the capsule holding grains from Itokawa. There is no trajectory\ndata for the capsule, so only the spacecraft is shown (the capsule entered the atmosphere on almost the same path)"},
@@ -695,8 +695,8 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "The comet dust it brought back contained minerals formed at high temperatures close to the Sun,\nand the amino acid glycine"},
     {"Stardust", 2, "NExT は「テンペル第 1 彗星の新しい探査」（New Exploration of Tempel 1）の頭文字",
      "NExT stands for New Exploration of Tempel 1"},
-    {"Stardust", 2, "2011 年 3 月 24 日、残った燃料を噴き切って運用を終えた",
-     "On 24 March 2011 it burned the last of its propellant and was switched off"},
+    {"Stardust", 2, "2011 年 3 月 24 日、残った燃料を噴き切って運用を終えた。今も太陽を回っている\n（データの後の位置は、最後の軌道のまま回るとした推定）",
+     "On 24 March 2011 it burned the last of its propellant and was switched off. It still orbits the Sun\n(its position after the data is an estimate assuming its last orbit continues)"},
 
     {"Deep Impact", 1, "ボール・エアロスペース社が作り、2005 年 1 月 12 日にデルタ II ロケットでケープカナベラルから打ち上げた。\n衝突機を含めた重さは約 1 トン",
      "Built by Ball Aerospace, it was launched on a Delta II from Cape Canaveral on 12 January 2005.\nWith its impactor it weighed about 1 tonne"},
@@ -710,8 +710,8 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "EPOXI combines the names of its two parts: an exoplanet survey (EPOCh) and a comet flyby (DIXI)"},
     {"Deep Impact", 2, "ハートレー第 2 彗星は大きさの割に水を多く出す、とても活発な彗星。核から飛び出す氷のかけらが\n水を補っていると考えられる",
      "Hartley 2 gives off far more water than a nucleus its size should: chunks of ice blown off the nucleus\nare thought to supply the extra"},
-    {"Deep Impact", 2, "2013 年 8 月に連絡が途絶えた。機体の時計の数が上限に達して、コンピュータが再起動を繰り返したとみられる",
-     "Contact was lost in August 2013, apparently when its clock counter overflowed and the computers kept rebooting"},
+    {"Deep Impact", 2, "2013 年 8 月に連絡が途絶えた。機体の時計の数が上限に達して、コンピュータが再起動を繰り返したとみられる。\n今も太陽を回っている（データの後の位置は、最後の軌道のまま回るとした推定）",
+     "Contact was lost in August 2013, apparently when its clock counter overflowed and the computers kept rebooting.\nIt still orbits the Sun (its position after the data is an estimate assuming its last orbit continues)"},
 
     {"MESSENGER", 1, "名前は「水星の表面・宇宙環境・地球化学・測距」の英語の頭文字（MErcury Surface, Space ENvironment,\nGEochemistry, and Ranging）で、英語の「使者」にかけている",
      "Its name, MErcury Surface, Space ENvironment, GEochemistry, and Ranging, spells out \"messenger\""},
@@ -867,9 +867,10 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "about 130 km to probe the upper atmosphere (the trajectory here has points every 10 minutes, so it does not show it\n"
      "dipping that low)"},
     {"Venus Express", 1, "2014 年 11 月、最も近い所を上げる噴射の途中で燃料が尽きたとみられ、28 日に通信が途絶えた。\n"
-     "軌跡はこの日まで。その後、金星の大気に落ちた",
+     "軌跡はこの日まで。その後もデータを載せない電波（搬送波）が 2015 年 1 月中旬まで受かっていて、\nその後に金星の大気に落ちた",
      "In November 2014 it apparently ran out of propellant midway through burns to raise its closest approach, and contact\n"
-     "was lost on the 28th. The trajectory ends there; it later fell into Venus's atmosphere"},
+     "was lost on the 28th. The trajectory ends there; its bare carrier signal was still picked up until mid-January 2015,\n"
+     "after which it fell into Venus's atmosphere"},
 };
 
 // 探査機 d の区間 leg（1 が最初の旅、2 以降が延長ミッション）
