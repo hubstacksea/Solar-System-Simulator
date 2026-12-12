@@ -1334,6 +1334,23 @@ static double VoyageOrbitPull(const App& app, int aimBody, V3* dir, double* dist
     double x = std::max(0.0, std::min(1.0, (app.voyRate / (period * 86400) - 0.5) / 0.2));
     double w = x * x * (3 - 2 * x);
     if (w <= 0) return 0;
+    // 前後の場面の間で 1 秒に 0.5 周より速くなる時間が、画面で 12 秒（離れるのと戻るのに 5 秒ずつ）より短い時は引かない
+    // （メッセンジャーの最後の水星の軌道は 2.5 秒ほどで、離れ切る前に戻り、途中で水星も探査機も画面から外れる）。
+    // 時間の速さは、場面から Δ 秒の所で (Δ − VOY_HOLD_SEC) / VOY_RAMP_SEC 倍、上限は巡航の速さ（UpdateVoyageRate と同じ）。
+    // 周期は今のままとして数える
+    {
+        double tp = -1e18, tn = 1e18;
+        for (const VoyageStep& st : app.voySteps) {
+            if (st.t <= app.tDays) tp = std::max(tp, st.t);
+            else tn = std::min(tn, st.t);
+        }
+        if (tp > -1e17 && tn < 1e17) {
+            double R = 0.5 * period * 86400, C = app.voyCruise, G = (tn - tp) * 86400;
+            double dc = VOY_HOLD_SEC + VOY_RAMP_SEC * C, peak = std::min(C, (G / 2 - VOY_HOLD_SEC) / VOY_RAMP_SEC);
+            double screen = peak <= R ? 0 : 2 * VOY_RAMP_SEC * std::log(peak / R) + (G > 2 * dc ? (G - 2 * dc) / C : 0);
+            if (screen < 12) return 0;
+        }
+    }
     V3 h = Cross(r, v);
     double e = Len(Cross(v, h) * (1.0 / s.mu) - Norm(r));
     const Body& o = app.B[aimBody];

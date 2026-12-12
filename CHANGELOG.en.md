@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.89.0 (2026-12-12)
+
+- In spacecraft voyages, the view that moves away to show the body and the orbit together is now used only when that pace (faster than half an orbit per second on screen) lasts at least 12 seconds on screen between scenes. MESSENGER's final Mercury orbits last only about 2.5 seconds, so the camera came back before it had finished moving away, and for about a second neither Mercury nor the spacecraft was on screen. MESSENGER is shown from beside the spacecraft as before. Chandrayaan-3, SLIM and Venus Express are unchanged
+
 ## 2.88.0 (2026-12-12)
 
 - In spacecraft voyages, while the spacecraft circles a body on a short orbit (faster than half an orbit per second on screen), the camera now moves away from behind the spacecraft and shows the body and the orbit together, from obliquely above the sunlit side. Until now the camera followed right behind the spacecraft, so the body jumped around the screen while the spacecraft went round several times a second. This view is used for Chandrayaan-3's and SLIM's lunar orbits, Venus Express's Venus orbit and MESSENGER's final Mercury orbits. The change takes about 5 seconds on screen: the camera first pulls straight back from the spacecraft and then swings round the body (in reverse order on the way back). It returns to the spacecraft before scenes where time slows down. Chandrayaan-3's Earth orbits (up to 0.45 orbits per second) look as before
