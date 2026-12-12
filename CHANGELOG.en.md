@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.90.0 (2026-12-13)
+
+- Replaced Parker Solar Probe's trajectory with newer JPL Horizons data (the solution revised on 11 December 2026). In 2.87.0 it kept its previous data, because the Horizons data froze from 16 November 2026. Before today, the largest difference from the old data is 3,800 km. The data now runs until 30 December 2032 instead of 30 December 2029, with perihelia at 9.85–9.86 solar radii about every 88 days
+
 ## 2.89.0 (2026-12-12)
 
 - In spacecraft voyages, the view that moves away to show the body and the orbit together is now used only when that pace (faster than half an orbit per second on screen) lasts at least 12 seconds on screen between scenes. MESSENGER's final Mercury orbits last only about 2.5 seconds, so the camera came back before it had finished moving away, and for about a second neither Mercury nor the spacecraft was on screen. MESSENGER is shown from beside the spacecraft as before. Chandrayaan-3, SLIM and Venus Express are unchanged
