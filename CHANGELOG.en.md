@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.91.0 (2026-12-13)
+
+- In spacecraft voyages, while the camera moves to and back from the distant view of the body and its orbit, it now turns no faster than 1.5° per frame (1/60 second on screen). When Chandrayaan-3 came back to the spacecraft before the separation from its propulsion module, the close view and the distant view pointed almost opposite ways and the camera turned 3.2° per frame (the lag is made up in about 2 seconds). SLIM and Venus Express are unchanged
+- While a spacecraft circles a body on a short orbit without the distant view (when the pace of more than half an orbit per second on screen lasts only briefly), time now runs no faster than half an orbit per second (unless that would take more than 6 seconds on screen). MESSENGER's final Mercury orbits go from up to 0.58 to 0.5 orbits per second (about 0.5 seconds longer)
+
 ## 2.90.0 (2026-12-13)
 
 - Replaced Parker Solar Probe's trajectory with newer JPL Horizons data (the solution revised on 11 December 2026). In 2.87.0 it kept its previous data, because the Horizons data froze from 16 November 2026. Before today, the largest difference from the old data is 3,800 km. The data now runs until 30 December 2032 instead of 30 December 2029, with perihelia at 9.85–9.86 solar radii about every 88 days

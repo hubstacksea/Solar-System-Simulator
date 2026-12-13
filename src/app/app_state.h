@@ -139,6 +139,9 @@ struct App {
     double voyPullW = 0, voyPullDist = 0;    // 天体を短い周期で回る間に、天体から離れて軌道ごと見る見方への移り具合と、天体の中心からの距離 km
     V3 voyPullDir = Y_UP;                    // その時の天体からカメラへの向き（どれも VoyageOrbitPull を滑らかにしたもの）
     V3 voyPullN = Y_UP;                      // その時の軌道の面の法線（探査機のそばから見る向きと離れて見る向きの間を移す時に回す軸）
+    V3 voyPullDPrev = Y_UP;                  // 前のフレームのカメラの向き（移る間に向きが速く回らないように）
+    bool voyPullDPrevOk = false;
+    double voyPullStepDt = 0;                // そのフレームの画面の秒（UpdateVoyage で入れる。頭出しの時は 0）
     double voyPullPhi = 0;                   // 移す時に回す角度（前のフレームから続ける）
     bool voyPullPhiOk = false;
     int voyPullBody = -1;
