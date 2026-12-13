@@ -4,8 +4,11 @@
 """リリース前の確認をまとめて実行する（ビルド済みの実行ファイルを使う。外部のライブラリは不要）。
 
   1. データ: --check-assets ですべての埋め込みデータを読めるか
+  1b. 天体の動き: --check-motion で、全天体の位置が途中で飛ばず、数値として壊れていないか（紀元前 3000 年〜西暦 3000 年の
+     時刻と区切りの時刻、探査機の全期間を 10 分おき、アポロ・アルテミスを 1 分おき、着陸機の降下を 5 秒おき。2.85.0〜2.91.0 で
+     あかつき・マンガルヤーンの位置がまれに何千万 km 外れていた）
   2. 日食: 9 件の日食（紀元前 763 年〜2950 年）が NASA の日食表（Espenak & Meeus, Five Millennium Catalog of
-     Solar Eclipses）と、時刻 6 分・食の中心 6° 以内で合うか
+     Solar Eclipses）と、時刻 3 分・食の中心 2° 以内（緯度・経度は整数の度で出るので 1° は丸め）で合うか
   3. 歴史: イベント一覧の「歴史」のページの件数
   4. 探査機の旅: 全機体の行程が時刻の順に並び、出発から到達までそろっているか
   5. ブラウザ版のフォント: web/NotoSansJP-subset.ttf に、画面に出る文字（src の文字列と星の名前）がすべて入っているか
@@ -68,6 +71,14 @@ def check_assets(exe):
     return ok, out.strip().splitlines()[-1] if out.strip() else "no output"
 
 
+def check_motion(exe):
+    out = run(exe, ["--check-motion"], timeout=1800)
+    m = re.search(r"motion samples (\d+), bodies (\d+), bad (\d+)", out)
+    ok = bool(m) and m.group(3) == "0"
+    bad = [l for l in out.splitlines() if l.startswith("BAD ")]
+    return ok, ("%s samples, %s bodies" % (m.group(1), m.group(2)) if ok else "; ".join(bad[:5]) or (out.strip().splitlines() or ["no output"])[-1])
+
+
 def check_eclipses(exe):
     bad, notes = [], []
     for start, date, hm, lat, lon in ECLIPSES:
@@ -83,9 +94,9 @@ def check_eclipses(exe):
         lo = int(m.group(3)) * (1 if m.group(4) == "E" else -1)
         dlon = (lo - lon + 180) % 360 - 180
         notes.append("%s %+d min, %+d°/%+d°" % (date, dt, la - lat, dlon))
-        if abs(dt) > 6 or abs(la - lat) > 6 or abs(dlon) > 6:
+        if abs(dt) > 3 or abs(la - lat) > 2 or abs(dlon) > 2:
             bad.append(notes[-1])
-    return not bad, "; ".join(bad) if bad else "all within 6 min / 6° (" + ", ".join(notes) + ")"
+    return not bad, "; ".join(bad) if bad else "all within 3 min / 2° (" + ", ".join(notes) + ")"
 
 
 def check_history(exe):
@@ -314,7 +325,7 @@ def main():
     exe = next((a for a in args if not a.startswith("--") and not a.isdigit()), "build/solar_voyager")
     display = "--no-display" not in args
     jobs = int(args[args.index("--jobs") + 1]) if "--jobs" in args else 3
-    checks = [("assets", check_assets), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
+    checks = [("assets", check_assets), ("motion", check_motion), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
               ("webfont", check_webfont), ("shader", check_shader)]
     if display:
         checks += [("voyagelink", check_voyage_link), ("warps", lambda e: check_warps(e, jobs)), ("skim", lambda e: check_skim(e, jobs)), ("lowfly", check_lowfly)]

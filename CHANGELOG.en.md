@@ -4,6 +4,17 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.92.0 (2026-12-13)
+
+- Fixed the propagation of very elongated orbits between data points (Akatsuki's Venus orbit has an eccentricity of 0.93), which now and then missed the solution. Since 2.85.0, Akatsuki, Mangalyaan and others were sometimes shown tens of millions of km away for a moment, and their orbit lines flickered. The solution is now always kept bracketed
+- The simulator now uses a double-precision pi. It used raylib's single-precision value (relative error 2.8e-8), so spin angles, moon positions and periods drifted in proportion to the years (in 2026, about 0.1° in Earth's rotation and 410 km for Io; 12,500 km for Io in 2821). Periods of spacecraft that keep circling on their last orbit after their data ends were off too, and Stardust jumped 28.8 km where its data ends
+- Values that had been tuned to cancel that drift are fixed. The Moon's long-term correction is refitted to 576 positions from JPL Horizons (DE441) between 2950 BC and AD 2800 (the remaining difference goes from 85″ to 15″ RMS; the 9 solar eclipses from 763 BC to AD 2950 now agree with NASA's catalog within 1 minute instead of 4). The 0.0033° added to SLIM's landing longitude is removed (it lands at the published 25.2510° E)
+- Before its 1986 perihelion, Halley's Comet now follows the orbit of each return and moves smoothly to the next one around aphelion (the middle half between two perihelia). It used to switch orbits in 1948, where its position jumped
+- The rates of change of asteroid and comet orbital elements are no longer applied outside the years they were fitted to (for example 2004–2012 for Comet Tempel 1); the elements stay at the end values. Centuries away the elements used to keep drifting, and Comet Tempel 1's orbit broke down in AD 51 and garbled the screen
+- Fixed OSIRIS-REx's trajectory on 1 February 2019. Where two orbit solutions were joined, the two paths passed on opposite sides of Bennu, and the joined path swung around Bennu (3,700 times Bennu's gravity; 4 times after the fix)
+- Fixed NEAR Shoemaker's trajectory on 20 December 1998. The rendezvous burn toward Eros started at 22:00 UT and was aborted within seconds (a change of 9.3 m/s). The orbit solution changes at the same moment with a 12 km jump in position, and the burn used to be stretched over 12 hours along with it. The burn now stays at its time, and only the position jump is faded out over the next 12 hours
+- The checks (tools/run_checks.py) add a motion check of every body (--check-motion): about 44 million samples over the whole date range test for position jumps and NaN, for planets, moons, small bodies, spacecraft, Apollo and Artemis and lander descents. The eclipse check is tightened to 3 minutes and 2°. The spacecraft trajectory tool now stops if a joined path has a large non-gravitational acceleration (100 times gravity)
+
 ## 2.91.0 (2026-12-13)
 
 - In spacecraft voyages, while the camera moves to and back from the distant view of the body and its orbit, it now turns no faster than 1.5° per frame (1/60 second on screen). When Chandrayaan-3 came back to the spacecraft before the separation from its propulsion module, the close view and the distant view pointed almost opposite ways and the camera turned 3.2° per frame (the lag is made up in about 2 seconds). SLIM and Venus Express are unchanged

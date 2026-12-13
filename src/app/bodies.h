@@ -907,8 +907,8 @@ static V3 PrecessFromJ2000TT(V3 v, double T) {   // T: 地球時の J2000 から
 static V3 PrecessFromJ2000(V3 v, double tDays) { return PrecessFromJ2000TT(v, (tDays + DeltaTDays(tDays)) / 36525.0); }
 
 // ハレー彗星の回帰ごとの軌道（JPL Horizons の 1P/Halley の各回帰の解。紀元前 240 年〜1910 年の 30 回。J2000 黄道）。
-// 近日点通過 [J2000 からの日数（地球時）], 近日点距離 [AU], 離心率, 傾斜角・昇交点・近点引数 [deg]。1948 年（1910 年と
-// 1986 年の近日点の中間）より前は、時刻に一番近い回帰の軌道で動かす（それより後は今の軌道要素）
+// 近日点通過 [J2000 からの日数（地球時）], 近日点距離 [AU], 離心率, 傾斜角・昇交点・近点引数 [deg]。1986 年の近日点より
+// 前は回帰ごとの軌道で動かす（隣り合う回帰の間は遠日点の前後でなめらかに移る。PlanetPos）
 static const struct { double tp, q, e, i, node, peri; } HALLEY_APPS[] = {
     {-817637.3800, 0.585400, 0.967600, 163.4700, 30.8100, 88.1100},
     {-789706.9300, 0.584500, 0.967700, 163.7000, 32.0600, 89.1100},
@@ -940,34 +940,56 @@ static const struct { double tp, q, e, i, node, peri; } HALLEY_APPS[] = {
     {-59946.0604, 0.586563, 0.967394, 162.2588, 57.5185, 110.7043},
     {-32763.3215, 0.587208, 0.967302, 162.2186, 58.5629, 111.7371},
 };
-static const double HALLEY_SWITCH = -18919.0;   // 1948 年
+// 1986 年の近日点通過（地球時の J2000 からの日数。1986-02-09）。ここから後は今の軌道要素だけで動かす
+static const double HALLEY_FIT_TP = -5074.05;
+
+// ハレー彗星の回帰 k の軌道の上の位置（tt は地球時の J2000 からの日数）
+static V3 HalleyAppPos(const BodyDef& d0, int k, double tt) {
+    const auto& h = HALLEY_APPS[k];
+    BodyDef d = d0;
+    d.a_au = h.q / (1 - h.e); d.e = h.e; d.inc = h.i; d.node = h.node; d.varpi = h.node + h.peri;
+    double n = 0.9856076686 / std::pow(d.a_au, 1.5);   // 平均運動 deg/日
+    double M = std::remainder(n * (tt - h.tp), 360.0) * DEG;
+    double E = M + 0.85 * d.e * (M >= 0 ? 1 : -1);
+    for (int i = 0; i < 50; i++) {
+        double dE = (E - d.e * std::sin(E) - M) / (1 - d.e * std::cos(E));
+        E -= dE;
+        if (std::fabs(dE) < 1e-12) break;
+    }
+    return PlanetOrbitPoint(d, E);
+}
+static V3 ElementsPos(const BodyDef& d0, double tDays);
 
 static V3 PlanetPos(const BodyDef& d0, double tDays) {
-    if (d0.halley && tDays < HALLEY_SWITCH) {
+    if (d0.halley && tDays < HALLEY_FIT_TP + 1) {
+        // 1986 年の近日点より前は回帰ごとの軌道。隣り合う二つの近日点の間は、中ほどの半分（遠日点の前後。太陽から 約 35 AU を
+        // 秒速 1 km ほどで動く）で前の回帰の軌道から後の回帰の軌道へなめらかに移る（近日点の前後はその回帰の軌道のまま。
+        // 移らずに切り替えると、遠日点で 0.3〜0.7 AU 跳ぶ）。1910 年の回帰の後は今の軌道要素へ移る
         double tt = tDays + DeltaTDays(tDays);
-        int best = 0;
-        for (int k = 1; k < (int)(sizeof HALLEY_APPS / sizeof HALLEY_APPS[0]); k++)
-            if (std::fabs(HALLEY_APPS[k].tp - tt) < std::fabs(HALLEY_APPS[best].tp - tt)) best = k;
-        const auto& h = HALLEY_APPS[best];
-        BodyDef d = d0;
-        d.a_au = h.q / (1 - h.e); d.e = h.e; d.inc = h.i; d.node = h.node; d.varpi = h.node + h.peri;
-        double n = 0.9856076686 / std::pow(d.a_au, 1.5);   // 平均運動 deg/日
-        double M = std::remainder(n * (tt - h.tp), 360.0) * DEG;
-        double E = M + 0.85 * d.e * (M >= 0 ? 1 : -1);
-        for (int i = 0; i < 50; i++) {
-            double dE = (E - d.e * std::sin(E) - M) / (1 - d.e * std::cos(E));
-            E -= dE;
-            if (std::fabs(dE) < 1e-12) break;
-        }
-        return PlanetOrbitPoint(d, E);
+        const int n = (int)(sizeof HALLEY_APPS / sizeof HALLEY_APPS[0]);
+        if (tt <= HALLEY_APPS[0].tp) return HalleyAppPos(d0, 0, tt);
+        int k = 0;
+        while (k + 1 < n && HALLEY_APPS[k + 1].tp <= tt) k++;
+        double t0 = HALLEY_APPS[k].tp, t1 = k + 1 < n ? HALLEY_APPS[k + 1].tp : HALLEY_FIT_TP;
+        if (tt >= t1) return ElementsPos(d0, tDays);   // 1986 年の近日点より後の 1 日
+        double x = ((tt - t0) / (t1 - t0) - 0.25) / 0.5, w = x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+        V3 a = HalleyAppPos(d0, k, tt);
+        if (w <= 0) return a;
+        V3 b = k + 1 < n ? HalleyAppPos(d0, k + 1, tt) : ElementsPos(d0, tDays);
+        return a * (1 - w) + b * w;
     }
+    return ElementsPos(d0, tDays);
+}
+// 軌道要素（と変化率）の位置。水星〜海王星は VSOP87
+static V3 ElementsPos(const BodyDef& d0, double tDays) {
     if (d0.parent == 0) tDays += DeltaTDays(tDays);
     if (d0.vsop >= 0) return VsopPos(d0.vsop, tDays);
     // 要素を時刻 t の値へ（JPL の変化率。平均経度の変化率が公転の速さ）
     double T = tDays / 36525.0;
     BodyDef d = d0;
-    d.a_au += d0.da * T; d.e += d0.de * T; d.inc += d0.dinc * T;
-    d.varpi += d0.dvarpi * T; d.node += d0.dnode * T;
+    double Te = std::max(d0.elemT0, std::min(d0.elemT1, T));   // 要素を進める範囲（BodyDef::elemT0・elemT1）の外では端の要素のまま
+    d.a_au += d0.da * Te; d.e += d0.de * Te; d.inc += d0.dinc * Te;
+    d.varpi += d0.dvarpi * Te; d.node += d0.dnode * Te;
     double L = d0.L0 + (d0.dL != 0 ? d0.dL * T : 360.0 / (365.25 * std::pow(d0.a_au, 1.5)) * tDays);
     double M = std::remainder(L - d.varpi, 360.0) * DEG;  // -π〜π
     // ケプラー方程式（ハレー彗星の e = 0.97 でも収束する初期値）
@@ -1041,9 +1063,10 @@ static V3 MoonGeoPos(double tDays) {
     }
     for (const MoonTermB& t : MOON_B) sb += t.b * sd(D * t.D + M * t.M + Mp * t.Mp + F * t.F) * ek(t.M);
     double lam = Lp + sl * 1e-6, bet = sb * 1e-6, r = 385000.56 + sr * 1e-3;
-    // 何千年も離れると、この式の月は精密な天体暦（JPL Horizons の DE441）より遅れていく（紀元前 600 年で約 0.37°）。
-    // 紀元前 2950 年〜西暦 2800 年の 250 年ごとの Horizons の位置との差に合わせた 3 次式で補正する（残りの差は 2 乗平均 85″）
-    lam -= (45.335 * T - 0.33715 * T2 - 0.011130 * T3) / 3600.0;
+    // 何千年も離れた時の、精密な天体暦（JPL Horizons の DE441）との差を、紀元前 2950 年〜西暦 2800 年の 約 10 年ごと（576 点）の
+    // 位置との差に合わせた 3 次式で補正する（紀元前 2950 年で 約 0.14°。残りの差は 2 乗平均 15″、最大 78″）。
+    // 2.91.0 までは補正が 100 年に 約 45″ 大きかった。シミュレータの円周率が単精度で、月の角度がその分進んでいたのを打ち消していた
+    lam -= (-0.3582 * T - 0.000436 * T2 - 0.0039442 * T3) / 3600.0;
     // λ・β はその日時の黄道と分点から測った値。その日時の黄道傾斜角で赤道座標にして、歳差で J2000 へ戻す
     // （黄道面も 100 年に約 47″ 傾いていくので、何千年も離れると緯度を J2000 の黄道のまま扱うと 0.3° 以上ずれる）
     double eps = 23.43929111 - 0.0130042 * T - 1.64e-7 * T2 + 5.04e-7 * T3;
@@ -1266,14 +1289,21 @@ static V3 KeplerProp(V3 r0, V3 v0, double dt, double mu) {
             *s = 1.0 / 6 - z / 120 + z * z / 5040;
         }
     };
+    // ニュートン法を、根を挟む範囲 [lo, hi] から出る時は二分法に替える（f は chi について単調増加（傾きは距離 r > 0）。細長い軌道
+    // （あかつきは離心率 0.93）では、ニュートン法だけだと行き来して 50 回で収まらず、まれに何千万 km も外れた位置になっていた）
     double chi = sm * std::fabs(alpha) * dt, c, s;
-    for (int it = 0; it < 50; it++) {
+    double lo = dt >= 0 ? 0 : -INFINITY, hi = dt >= 0 ? INFINITY : 0;
+    for (int it = 0; it < 200; it++) {
         double z = alpha * chi * chi;
         stumpff(z, &c, &s);
         double f = rn * vr / sm * chi * chi * c + (1 - alpha * rn) * chi * chi * chi * s + rn * chi - sm * dt;
         double fp = rn * vr / sm * chi * (1 - z * s) + (1 - alpha * rn) * chi * chi * c + rn;
-        double d = f / fp;
-        chi -= d;
+        if (f < 0) lo = std::max(lo, chi); else hi = std::min(hi, chi);
+        double nx = chi - f / fp;
+        if (!(nx > lo && nx < hi))
+            nx = std::isfinite(lo) && std::isfinite(hi) ? 0.5 * (lo + hi) : std::isfinite(lo) ? std::max(chi, lo) * 2 + 1 : std::min(chi, hi) * 2 - 1;
+        double d = chi - nx;
+        chi = nx;
         if (std::fabs(d) < 1e-12 * (1 + std::fabs(chi))) break;
     }
     stumpff(alpha * chi * chi, &c, &s);
@@ -1415,7 +1445,9 @@ static V3 ProbePosAt(const BodyDef& d, double t, F planetAt, bool* active, int* 
         if (e.body == 0) r = r - planetAt(0);   // 太陽中心の区間は描画座標なので、太陽からの位置に
         double en = Dot(v, v) / 2 - mu / Len(r);   // km²/日²
         double dt = t - t1;
-        if (en < 0) dt = std::fmod(dt, 2 * PI * std::sqrt(std::pow(-mu / (2 * en), 3) / mu));   // 周期で割った余り（何千周も先を一度に解かない）
+        // 周期で割った余り（何千周も先を一度に解かない）。周期が KeplerProp の 1 周とずれると 1 周ごとに位置が跳ぶ（PI が単精度
+        // だった 2.91.0 まで、太陽を 1 周 572 日で回るスターダストで 28.8 km）
+        if (en < 0) dt = std::fmod(dt, 2 * PI * std::sqrt(std::pow(-mu / (2 * en), 3) / mu));
         if (segOut) *segOut = (int)S.size() - 1;
         return KeplerProp(r, v, dt, mu) + planetAt(e.body);
     }

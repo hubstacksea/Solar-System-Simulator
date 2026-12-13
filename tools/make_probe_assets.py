@@ -300,9 +300,9 @@ PROBES += [
                  # 着地した後の位置が、月の中心から 1,742.98 km（Horizons の説明の着陸地点の高さ -0.79 km = 1,736.61 km より
                  # 6.4 km 上）で、南緯 13.294°・東経 25.228°（着陸地点（Wikipedia。LRO の写真で求めた位置）から 約 1 km）。
                  # 降下を始めた 15:00 から止まった 15:19 までに、少しずつ着陸地点へ寄せる。高さはシミュレータの地形
-                 # （着陸地点で月の中心から 1,736.502 km）の 2 m 上。経度は、シミュレータで測ると下の moon_fixed より 0.0033° 西に
-                 # 出る（月面で 約 100 m）ので、その分を足す
-                 "landing": ("2024-01-19 15:00", "2024-01-19 15:19", -13.3160, 25.2510 + 0.0033, 1736.504),
+                 # （着陸地点で月の中心から 1,736.502 km）の 2 m 上（2.91.0 までは経度に 0.0033° 足していた。シミュレータの円周率が
+                 # 単精度で、月の向きの角度がその分ずれていたため）
+                 "landing": ("2024-01-19 15:00", "2024-01-19 15:19", -13.3160, 25.2510, 1736.504),
                  # データにある噴射（ここは手を入れない）: 地球を回る間の近地点の 3 回、月へ向かう道の修正、月を回る軌道への投入、
                  # 遠月点を下げて高さ 600 km の円軌道へ、近月点を 15 km へ下げる
                  "burns": [("2023-09-11 13:15", "2023-09-11 13:35"), ("2023-09-26 00:55", "2023-09-26 01:20"),
@@ -333,7 +333,8 @@ PROBES += [
 # 惑星などのそばの区間で、軌道決定の解の継ぎ目で位置が跳ぶ所（下の「壊れた軌跡を直す」で、重力は BODIES の天体）。
 # 探査機ごとに [(天体, 始め, 終わり, 点の間 分)]。噴射とフライバイの最接近（重力の形が細かくて合わない所）は、速度の変わり方で
 # 見分けて手を入れない。5 つ目の項目は、噴射のそばの継ぎ目の直し方（rebuild: その間を、両端からの重力の道を混ぜたものに
-# 置き換える。噴射の間なら噴射の形は推定になる、head: 始まりの数点が別の解で跳ぶ。その時刻の点から過去へ戻した道に置き換える）
+# 置き換える。噴射の間なら噴射の形は推定になる、head: 始まりの数点が別の解で跳ぶ。その時刻の点から過去へ戻した道に置き換える、
+# burn_seams: 実際の噴射と重なる継ぎ目。噴射はその時刻のままにして、位置の跳びだけを後の窓で消す）
 SEAM_REPAIRS = {
     "Voyager 1": [("Saturn", "1980-09-15", "1981-01-15", 10)],                     # 1981-01-01 に 6.4 万 km（土星から 6,500 万 km）
     "Voyager 2": [("Neptune", "1989-07-01", "1989-10-15", 10)],
@@ -359,7 +360,9 @@ SEAM_REPAIRS = {
     "Hera": [("Didymos", "2026-07-20", "2027-01-12 23:00", 10)],
     "MESSENGER": [("Venus", "2007-05-29", "2007-06-12", 2), ("Mercury", "2011-03-01", "2015-04-30 12:00", 5)],
     "Dawn": [("Vesta", "2011-05-01", "2012-10-01", 10), ("Ceres", "2014-12-01", "2018-11-01", 10)],
-    "NEAR Shoemaker": [("Eros", "1998-12-20", "1998-12-27", 2)],
+    # 1998-12-20 22:00 UT に始めたエロスへのランデブー噴射は数秒で中断され、そのまま 27 時間交信が途絶えた（NASA/JPL）。
+    # Horizons の軌跡では 22:06 TDB の点で、速度が重力のほかに 9.3 m/s 変わり、同時に解が切り替わって位置が 12 km 跳ぶ
+    "NEAR Shoemaker": [("Eros", "1998-12-20", "1998-12-27", 2, {"burn_seams": ["1998-12-20 22:06"]})],
     # 打ち上げ直後: データの 2 点目（21:50）と 3 点目の間で 365 km 跳ぶ。始まりの 2 点を、22:00 から過去へ戻した道に
     "Stardust": [("Earth", "1999-02-07 21:40", "1999-02-15", 10, {"head": "1999-02-07 22:00"}), ("Earth", "2006-01-08", "2006-01-22", 5),
                  ("Earth", "2009-01-07", "2009-01-21", 5)],
@@ -780,6 +783,11 @@ def scan(tr, i0, i1, burns, tol=1.0):
     return events
 
 
+# 継ぎ目を混ぜた道の、重力のほかの加速度の比（fix_jump）の上限。ふつうは 0〜10（イオンエンジンで噴射し続けるドーンで 10）。
+# 混ぜ方が壊れて中心の天体のまわりを回り込むと何千倍にもなる（2.91.0 までの OSIRIS-REx の 2019-02-01）ので、ここで止める
+BLEND_ACCEL_MAX = 100.0
+
+
 def fix_outlier(tr, i, j, vi):
     """i と j の間の点を、両側からの重力の道を混ぜたもので置き換える"""
     vj = tr.V[j]
@@ -842,27 +850,119 @@ def fix_jump(tr, i, k, vi, prev_end, log=print):
         t = T[j]
         B[j], VB[j] = p.copy(), v.copy()
     moon_c = np.linalg.norm(P[i] - tr.Lp[i]) < 66100
+    cen = lambda j: tr.Lp[j] if moon_c else np.zeros(3)
+    # 窓の始まりの A の軌道面の法線 hn のまわりで測った、A から B への向きの角度。隣り合う点で半周より大きく変わる所があれば、
+    # 二つの道が中心の天体のほぼ反対側を通り過ぎる（SLIM の 2024-01-17 0 時の継ぎ目。月を回る周期が違う二つの道の位相が
+    # 半周ずれる）。そこを大円で混ぜると、回る向きが逆になって位置が跳ぶ
+    hn = np.cross(A[a] - cen(a), VA[a])
+    hn = hn / np.linalg.norm(hn)
+    th = [math.atan2(float(np.cross(A[j] - cen(j), B[j] - cen(j)) @ hn), float((A[j] - cen(j)) @ (B[j] - cen(j)))) for j in range(a, k)]
+    wrapped = any(abs(y - x) > math.pi for x, y in zip(th, th[1:]))
+    unwrapped_v = {}
+    if not wrapped:
+        for j in range(a, k):   # 向きは二つの向きの間の大円に沿って混ぜる
+            c = cen(j)
+            s = smooth((T[j] - T[a]) / (tk - T[a]))
+            ra, rb = A[j] - c, B[j] - c
+            na, nb = np.linalg.norm(ra), np.linalg.norm(rb)
+            ua, ub = ra / na, rb / nb
+            om = math.acos(max(-1.0, min(1.0, float(ua @ ub))))
+            u = ua if om < 1e-9 else (math.sin((1 - s) * om) * ua + math.sin(s * om) * ub) / math.sin(om)
+            P[j] = c + u * ((1 - s) * na + s * nb)
+    else:
+        # hn の面の中の角度 λ の差を途切れずに追い（半周を越えてもそのまま）、面の中の角度と面からの角度 β・距離を別々に混ぜる。
+        # 速度は、この混ぜ方の時間微分（二つの道の速度と、混ぜる重みの変わる速さから）
+        e1 = (A[a] - cen(a)) - hn * ((A[a] - cen(a)) @ hn)
+        e1 = e1 / np.linalg.norm(e1)
+        e2 = np.cross(hn, e1)
+
+        def polar(r, w):   # 位置 r・速度 w（中心から）→ (λ, β, 距離) とその時間微分
+            x, y, z = float(r @ e1), float(r @ e2), float(r @ hn)
+            dx, dy, dz = float(w @ e1), float(w @ e2), float(w @ hn)
+            n = math.sqrt(x * x + y * y + z * z)
+            dn = (x * dx + y * dy + z * dz) / n
+            rho2 = x * x + y * y
+            return (math.atan2(y, x), math.asin(z / n), n), ((x * dy - y * dx) / rho2, (dz * n - z * dn) / (n * math.sqrt(rho2)), dn)
+        dl_prev = None
+        span = (tk - T[a]) * 86400.0
+        for j in range(a, k):
+            c = cen(j)
+            cv = tr.Lv[j] if moon_c else np.zeros(3)
+            xx = (T[j] - T[a]) / (tk - T[a])
+            s, ds = smooth(xx), dsmooth(xx) / span
+            (la, ba, na), (dla, dba, dna) = polar(A[j] - c, VA[j] - cv)
+            (lb, bb, nb), (dlb, dbb, dnb) = polar(B[j] - c, VB[j] - cv)
+            assert abs(ba) < math.radians(60) and abs(bb) < math.radians(60), (j, ba, bb)
+            dl = math.remainder(lb - la, 2 * math.pi)
+            if dl_prev is not None:
+                dl = dl_prev + math.remainder(dl - dl_prev, 2 * math.pi)
+            dl_prev = dl
+            lam, bet, rr = la + s * dl, (1 - s) * ba + s * bb, (1 - s) * na + s * nb
+            dlam = dla + s * (dlb - dla) + ds * dl
+            dbet = (1 - s) * dba + s * dbb + ds * (bb - ba)
+            drr = (1 - s) * dna + s * dnb + ds * (nb - na)
+            cl, sl, cb, sb = math.cos(lam), math.sin(lam), math.cos(bet), math.sin(bet)
+            u = cb * (cl * e1 + sl * e2) + sb * hn
+            du = cb * (-sl * e1 + cl * e2) * dlam + (-sb * (cl * e1 + sl * e2) + cb * hn) * dbet
+            P[j] = c + u * rr
+            unwrapped_v[j] = cv + du * rr + u * drr
+        log("    blend unwrapped (the two paths pass opposite sides of the center)")
     for j in range(a, k):
-        c = tr.Lp[j] if moon_c else np.zeros(3)
-        s = smooth((T[j] - T[a]) / (tk - T[a]))
-        ra, rb = A[j] - c, B[j] - c
-        na, nb = np.linalg.norm(ra), np.linalg.norm(rb)
-        ua, ub = ra / na, rb / nb
-        om = math.acos(max(-1.0, min(1.0, float(ua @ ub))))
-        u = ua if om < 1e-9 else (math.sin((1 - s) * om) * ua + math.sin(s * om) * ub) / math.sin(om)
-        P[j] = c + u * ((1 - s) * na + s * nb)
-    for j in range(a, k):
-        if tr.blend_vel:   # 二つの道の速度を混ぜる（点の間隔が長いと位置の差からの速度は近点で狂う）
+        if j in unwrapped_v:   # 上の向きを途切れずに追って混ぜた所
+            V[j] = unwrapped_v[j]
+        elif tr.blend_vel:   # 二つの道の速度を混ぜる（点の間隔が長いと位置の差からの速度は近点で狂う）
             x = (T[j] - T[a]) / (tk - T[a])
             s = smooth(x)
             V[j] = (1 - s) * VA[j] + s * VB[j] + (B[j] - A[j]) * dsmooth(x) / ((tk - T[a]) * 86400.0)
         else:
             V[j] = (P[j + 1] - P[j - 1]) / (2 * tr.dt)
-    log("  blend %s, offset %.1f km, window %.1f h" % (tr.names[0] if moon_c else tr.names[1], D, (tk - T[a]) * 24))
+    # 混ぜた道の、重力のほかの加速度。二つの道のずれ D を窓の長さ W で消すので、その分（なめらかな重み 3s²−2s³ の 2 階微分の
+    # 最大 6D/W²）は重力から外れる。それと中心の天体の重力の大きい方に対する比が大きければ、混ぜ方が壊れている（2.91.0 までの
+    # OSIRIS-REx の 2019-02-01 は、ベンヌのまわりを秒速 1.3 m で回り込み、この比が 1,000 を超えていた）
+    worst = 0.0
+    wsec = (tk - T[a]) * 86400.0
+    for j in range(a + 1, k - 1):
+        g = tr.accel(P[j], T[j])
+        acc = (P[j + 1] - 2 * P[j] + P[j - 1]) / (tr.dt * tr.dt)
+        worst = max(worst, float(np.linalg.norm(acc - g) / max(np.linalg.norm(g), 6 * D / wsec ** 2)))
+    log("  blend %s, offset %.1f km, window %.1f h, non-gravity accel up to %.2f" % (tr.names[0] if moon_c else tr.names[1], D, wsec / 3600, worst))
+    assert worst < BLEND_ACCEL_MAX, (worst, T[i])
     return a
 
 
-def clean(tr, i1, burns, log=print):
+def fix_burn_seam(tr, i, k, log=print):
+    """継ぎ目が実際の噴射と重なる所（噴射の直後に軌道決定の解が切り替わる）。噴射は i の時刻に一瞬で起きたものとして、i から
+    後の解の速度で重力だけで進めた道 A を作り、継ぎ目の後の窓で A から後の解（データ）へ移って位置の跳びだけを消す（継ぎ目として
+    前の窓で混ぜると、噴射の速度の変化が窓の長さに引き伸ばされる）"""
+    T, P, V = tr.T, tr.P, tr.V
+    _, vpost = tr.prop(T[k], P[k], V[k], T[i])   # 後の解の、i の時刻の速度
+    dv = float(np.linalg.norm(vpost - V[i]))
+    D = float(np.linalg.norm(P[k] - tr.prop(T[i], P[i], vpost, T[k])[0]))
+    W = min(1.0, max(tr.min_w, D / tr.blend_rate / 86400))
+    e = min(len(T) - 1, k + int(round(W * tr.npd)))
+    span = (T[e] - T[k]) * 86400.0
+    p, v, t = P[i].copy(), vpost.copy(), T[i]
+    for j in range(i + 1, e):
+        p, v = tr.prop(t, p, v, T[j])
+        t = T[j]
+        x = max(0.0, (T[j] - T[k]) / (T[e] - T[k]))
+        s, ds = smooth(x), (dsmooth(x) / span if j >= k else 0.0)
+        P0, V0 = P[j].copy(), V[j].copy()
+        P[j] = p * (1 - s) + P0 * s
+        V[j] = v * (1 - s) + V0 * s + (P0 - p) * ds
+    worst = 0.0
+    for j in range(k + 1, e - 1):
+        g = tr.accel(P[j], T[j])
+        acc = (P[j + 1] - 2 * P[j] + P[j - 1]) / (tr.dt * tr.dt)
+        worst = max(worst, float(np.linalg.norm(acc - g) / max(np.linalg.norm(g), 6 * D / span ** 2)))
+    log("  burn at seam: dv %.2f m/s at %d, offset %.1f km faded over %.1f h after, non-gravity accel up to %.2f"
+        % (dv * 1000, i, D, span / 3600, worst))
+    assert worst < BLEND_ACCEL_MAX, (worst, T[i])
+    return e
+
+
+def clean(tr, i1, burns, log=print, burn_seams=()):
+    """burn_seams: 実際の噴射と重なる継ぎ目の点の番号（fix_burn_seam で直す）"""
     if tr.Lp.any():
         frame_fix(tr, log)
     events = scan(tr, 1, i1, burns, tr.scan_tol)
@@ -878,6 +978,8 @@ def clean(tr, i1, burns, log=print):
         log("%s %d..%d %.1f km" % (kind, i, k, err))
         if kind == "outlier":
             fix_outlier(tr, i, k, vi)
+        elif any(i - 2 <= b <= k + 2 for b in burn_seams):
+            fix_burn_seam(tr, i, k, log)
         else:
             fix_jump(tr, i, k, vi, prev_end, log)
     return events
@@ -1181,7 +1283,8 @@ def repaired_center_source(work, cmd, spec, base=None):
         fix_outlier(tr, i, j, tr.V[i])
         print("  rebuild %s .. %s" % (a, b), flush=True)
         burns.append((i, j))
-    events = clean(tr, len(tr.T) - 1, burns, log=lambda s: print("  " + s, flush=True))
+    events = clean(tr, len(tr.T) - 1, burns, log=lambda s: print("  " + s, flush=True),
+                   burn_seams=[idx(x) for x in spec.get("burn_seams", [])])
     print("  repaired: %d outliers, %d seams" % (sum(e[0] == "outlier" for e in events), sum(e[0] == "jump" for e in events)), flush=True)
 
     def rel_at(t):   # 直した位置と速度（点の間は 3 次の補間）

@@ -7,6 +7,9 @@
 //  * 天体は「スケール空間」で描画する: 天体ごとに距離 100 単位へ縮小し、専用の near/far と
 //    深度クリアで描画する（遠い順）。これで 30m の自機から数十億 km まで破綻なく描ける
 //  * 惑星の位置は PC の時刻 (UTC) から J2000 軌道要素 + ケプラー方程式で計算する
+// 円周率は倍精度の値で（raylib.h・raymath.h・rlgl.h は PI が無い時だけ単精度の 3.1415927 を定める。それだと角度・周期が
+// 2.8e-8 だけ大きくなり、経過時間に比例してずれる。2026 年で地球の自転の角度が 約 0.1°、1 周 572 日の軌道の周期が 1.4 秒）
+#define PI 3.14159265358979323846
 #include "raylib.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -198,6 +201,138 @@ int main(int argc, char** argv) {
         printf("music %d/%d, bodies %zu, bodies with shapes %zu, lander tables %d/%d, missing %d\n", music, MUSIC_COUNT, B.size(), shapes,
                tables, want, missing);
         return missing ? 1 : 0;
+    }
+    if (opt.checkMotion) {
+        // 全天体の位置が途中で飛ばず、数値として壊れていないか。問題があれば 1 で終わる。3 点 t−h, t, t+h の位置の 2 階差分
+        // |p(t−h) − 2p(t) + p(t+h)| が、なめらかな動きの大きさ（加速度 × h²。h が短いので小さい）を大きく超えたら飛びとみなす
+        // （判定は 1 階差分の 5 % ＋ 余裕。軌道を回る動きの曲がりは h の間でずっと小さい）。
+        //  1. 全天体: 1950〜2045 年の 4 万の時刻と、紀元前 3000 年〜西暦 3000 年の 1 万の時刻（乱数は固定）、探査機の区間の境目、
+        //     小惑星・彗星の軌道要素を止める境目、ハレー彗星の回帰の軌道を移る所。h = 8.6 秒、余裕 10 km
+        //  2. 探査機: データの全期間（回り続ける機体と進み続ける機体は終わりから 10 年先まで）を 10 分おき。天体からの位置で、
+        //     同じ区間の中だけ。h = 8.6 秒、余裕は天体からの距離の 1 %（1 m〜10 km。小惑星のそばは数 km の所を回る）
+        //  3. アポロ・アルテミスの宇宙船と着陸機: 飛行の間を 1 分おき、地球からの位置で。h = 2 秒、余裕 50 m（軌跡の始まりの前の
+        //     2 分は、切り離しの瞬間に消えないよう始まりの位置に置いて描かないので除く）
+        //  4. 火星・タイタンの着陸機の降下: 見始めから着地の 1 時間後まで 5 秒おき、降りる天体からの位置で。h = 0.5 秒、余裕 50 m
+        // 2.85.0〜2.91.0 のあかつき・マンガルヤーン（2 体の軌道の計算が細長い軌道で収まらず何千万 km 外れた）と、
+        // SLIM の 2024-01-16（素材の継ぎ目を混ぜる所で約 4,000 km 跳んだ）、遠い年の小惑星・彗星の NaN をここで見つける
+        std::vector<Body> A = InitBodies(), Bm = A, C = A;
+        int bad = 0;
+        long long samples = 0;
+        struct Found { int n = 0; double r = 0, t = 0, km = 0; };
+        std::map<std::string, Found> found;   // 種類と名前 → 件数と、比が最大の所（時刻、2 階差分 km）
+        double lastKm = 0;
+        auto note = [&](const char* kind, const char* name, double r, double t) {
+            Found& f = found[std::string(kind) + " " + name];
+            f.n++;
+            if (r > f.r) f.r = r, f.t = t, f.km = lastKm;
+            bad++;
+        };
+        auto ratio = [&](V3 a, V3 b, V3 c, double slack) {
+            lastKm = Len(a + c - b * 2);
+            double r = lastKm / (0.05 * Len(c - a) + slack);
+            return std::isfinite(Len(a)) && std::isfinite(Len(b)) && std::isfinite(Len(c)) && std::isfinite(r) ? r : 1e300;
+        };
+        {
+            std::vector<double> ts;
+            unsigned long long seed = 0x9E3779B97F4A7C15ull;
+            auto rnd = [&]() { seed = seed * 6364136223846793005ull + 1442695040888963407ull; return (double)(seed >> 11) / 9007199254740992.0; };
+            double y1950 = -18262.5, y2045 = 16436.5;
+            double tmin = JdnFromDate(DATE_YEAR_MIN, 1, 1) - 2451545.5 + 1, tmax = JdnFromDate(DATE_YEAR_MAX + 1, 1, 1) - 2451545.5 - 1;
+            for (int i = 0; i < 40000; i++) ts.push_back(y1950 + (y2045 - y1950) * rnd());
+            for (int i = 0; i < 10000; i++) ts.push_back(tmin + (tmax - tmin) * rnd());
+            const double offs[] = {-1e-3, -2e-4, 0.0, 2e-4, 1e-3};
+            for (const auto& tr : g_probes)
+                for (const auto& sg : tr.segs)
+                    if (!sg.t.empty())
+                        for (double o : offs) ts.push_back(sg.t.front() + o), ts.push_back(sg.t.back() + o);
+            for (const Body& b : A)
+                if (b.d.elemT0 > -1e8)
+                    for (double o : offs) ts.push_back(b.d.elemT0 * 36525 + o), ts.push_back(b.d.elemT1 * 36525 + o);
+            {   // ハレー彗星の回帰の軌道を移る所（隣り合う近日点の間の 1/4・1/2・3/4）
+                const int n = (int)(sizeof HALLEY_APPS / sizeof HALLEY_APPS[0]);
+                for (int k = 0; k < n; k++) {
+                    double t0 = HALLEY_APPS[k].tp, t1 = k + 1 < n ? HALLEY_APPS[k + 1].tp : HALLEY_FIT_TP;
+                    for (double f : {0.25, 0.5, 0.75, 1.0})
+                        for (double o : offs) ts.push_back(t0 + (t1 - t0) * f - DeltaTDays(t0) + o);
+                }
+            }
+            const double h = 1e-4;
+            for (double t : ts) {
+                UpdateBodies(A, t - h); UpdateBodies(Bm, t); UpdateBodies(C, t + h);
+                samples++;
+                for (size_t i = 0; i < A.size(); i++) {
+                    if (!std::isfinite(Len(Bm[i].pos))) { note("nan", A[i].d.en, 1e300, t); continue; }
+                    if (!A[i].active || !Bm[i].active || !C[i].active || A[i].d.apollo >= 0) continue;   // アポロは 3. で
+                    double r = ratio(A[i].pos, Bm[i].pos, C[i].pos, 10);
+                    if (r > 1) note("jump", A[i].d.en, r, t);
+                }
+            }
+        }
+        for (size_t i = 0; i < A.size(); i++) {   // 2. 探査機
+            const BodyDef& d = A[i].d;
+            if (d.probe < 0 || d.probe >= (int)g_probes.size() || g_probes[d.probe].segs.empty()) continue;
+            const std::vector<ProbeSeg>& S = g_probes[d.probe].segs;
+            auto zero = [](int) { return V3(); };
+            double t0 = S.front().t.front(), t1 = S.back().t.back(), te = d.probeOrbits || d.probeCoast ? t1 + 3652.5 : t1;
+            const double h = 1e-4;
+            for (double t = t0 + h; t < te - h; t += 1.0 / 144) {
+                bool a1, a2, a3;
+                int s1 = -1, s2 = -1, s3 = -1;
+                V3 p1 = ProbePosAt(d, t - h, zero, &a1, &s1), p2 = ProbePosAt(d, t, zero, &a2, &s2), p3 = ProbePosAt(d, t + h, zero, &a3, &s3);
+                if (!a1 || !a2 || !a3 || s1 != s2 || s2 != s3) continue;
+                samples++;
+                double r = ratio(p1, p2, p3, std::max(1e-3, std::min(10.0, 0.01 * Len(p2))));   // 小惑星のそばは数 km の所を回る
+                if (r > 1) note("probe", d.en, r, t);
+            }
+        }
+        {   // 3. アポロ・アルテミス
+            for (size_t m = 0; m < g_apollo.size(); m++) {
+                const std::vector<ApolloSeg>& S = g_apollo[m].segs;
+                if (S.empty()) continue;
+                double a = S.front().t.front(), e = S.back().t.back();
+                for (const auto& tr : g_apollo)   // 同じ飛行の機体の軌跡の間（着陸機も含めるため、全機体の範囲を少し広げて）
+                    if (!tr.segs.empty() && tr.flight == g_apollo[m].flight) a = std::min(a, tr.segs.front().t.front()), e = std::max(e, tr.segs.back().t.back());
+                if ((int)m > 0 && g_apollo[m - 1].flight == g_apollo[m].flight) continue;   // 飛行ごとに一度
+                const double h = 2.0 / 86400;
+                for (double t = a - 0.05; t < e + 0.05; t += 1.0 / 1440) {
+                    UpdateBodies(A, t - h); UpdateBodies(Bm, t); UpdateBodies(C, t + h);
+                    samples++;
+                    for (size_t i = 0; i < A.size(); i++) {
+                        const BodyDef& d = A[i].d;
+                        if (d.apollo < 0 && d.lander < 0) continue;
+                        if (!std::isfinite(Len(Bm[i].pos))) { note("nan", d.en, 1e300, t); continue; }
+                        if (!A[i].active || !Bm[i].active || !C[i].active) continue;
+                        if (d.apollo >= 0 && t - h < g_apollo[d.apollo].segs.front().t.front()) continue;
+                        V3 e1 = A[B_EARTH].pos, e2 = Bm[B_EARTH].pos, e3 = C[B_EARTH].pos;   // 地球からの位置で（地球の公転の分を除く）
+                        double r = ratio(A[i].pos - e1, Bm[i].pos - e2, C[i].pos - e3, 0.05);
+                        if (r > 1) note("apollo", d.en, r, t);
+                    }
+                }
+            }
+        }
+        for (int k = 0; k < (int)(sizeof LANDERS / sizeof LANDERS[0]); k++) {   // 4. 着陸機の降下: 見始めから着地の 1 時間後まで 5 秒おき
+            const LanderDef& L = LANDERS[k];
+            int bi = -1;
+            for (size_t i = 0; i < A.size(); i++)
+                if (A[i].d.lander == k) bi = (int)i;
+            if (bi < 0) { note("lander-missing", L.table, 1e300, L.t0); continue; }
+            const double h = 0.5 / 86400;
+            for (double sec = L.eventS - 60; sec < L.land + 3600; sec += 5) {
+                double t = L.t0 + sec / 86400;
+                UpdateBodies(A, t - h); UpdateBodies(Bm, t); UpdateBodies(C, t + h);
+                samples++;
+                int w = LanderWorld(Bm, k);
+                if (!std::isfinite(Len(Bm[bi].pos))) { note("nan", A[bi].d.en, 1e300, t); continue; }
+                if (w < 0 || !A[bi].active || !Bm[bi].active || !C[bi].active) continue;
+                double r = ratio(A[bi].pos - A[w].pos, Bm[bi].pos - Bm[w].pos, C[bi].pos - C[w].pos, 0.05);   // 降りる天体からの位置で
+                if (r > 1) note("lander", A[bi].d.en, r, t);
+            }
+        }
+        for (auto& f : found)
+            printf("BAD %s n=%d worst %.3g at %.6f (%s, second difference %.3g km)\n", f.first.c_str(), f.second.n, f.second.r, f.second.t,
+                   FmtMinute(f.second.t).c_str(), f.second.km);
+        printf("motion samples %lld, bodies %zu, bad %d\n", samples, A.size(), bad);
+        return bad ? 1 : 0;
     }
     if (opt.listVoyages) {   // 探査機の旅の行程を出力して終了（確認用）
         App tmp;
