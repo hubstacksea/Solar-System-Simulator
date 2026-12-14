@@ -202,6 +202,51 @@ int main(int argc, char** argv) {
                tables, want, missing);
         return missing ? 1 : 0;
     }
+    if (!opt.dumpPositions.empty()) {   // 全天体の位置（J2000 赤道座標 km、描く座標の原点から）と、その時刻の地球時のユリウス日
+        std::vector<Body> B = InitBodies();
+        V3 ex = EquVecToRender(1, 0, 0), ey = EquVecToRender(0, 1, 0), ez = EquVecToRender(0, 0, 1);
+        std::vector<bool> shown(B.size(), opt.dumpOnly.empty());
+        for (size_t i = 0; i < B.size(); i++)
+            for (size_t a = 0, e; a <= opt.dumpOnly.size() && !opt.dumpOnly.empty(); a = e + 1) {
+                e = opt.dumpOnly.find(',', a);
+                if (e == std::string::npos) e = opt.dumpOnly.size();
+                if (opt.dumpOnly.compare(a, e - a, B[i].d.en) == 0) shown[i] = true;
+            }
+        for (const char* p = opt.dumpPositions.c_str(); *p;) {
+            char* e;
+            double t = std::strtod(p, &e);
+            if (e == p) break;
+            UpdateBodies(B, t);
+            for (const Body& b : B) {
+                if (!shown[&b - &B[0]]) continue;
+                printf("POS %.9f %.9f %d %.17g %.17g %.17g %s\n", t, 2451545.0 + t + DeltaTDays(t), b.active ? 1 : 0, Dot(b.pos, ex), Dot(b.pos, ey),
+                       Dot(b.pos, ez), b.d.en);
+                // 探査機の軌跡の区間: 基準の天体と、位置が軌跡のデータそのままか（0）、つなぎ（区間の境目でのずれの足し込み・
+                // 切り離し・データの終わりの後の延長）が入るか（1）
+                int pi = b.d.probe >= 0 ? b.d.probe : b.d.track;
+                if (pi < 0 || pi >= (int)g_probes.size() || g_probes[pi].segs.empty()) continue;
+                const ProbeTrack& tr = g_probes[pi];
+                const std::vector<ProbeSeg>& S = tr.segs;
+                if (t < S.front().t.front() || t > S.back().t.back()) {
+                    printf("PSEG %.9f -1 1 %s\n", t, b.d.en);
+                    continue;
+                }
+                size_t k = 0;
+                while (k + 1 < S.size() && S[k].t.back() < t) k++;
+                const ProbeSeg& sg = S[k];
+                bool blend = tr.release > 0 && t < S.front().t.front() + tr.release;
+                if (sg.body == B_EARTH)
+                    blend |= (k + 1 < S.size() && S[k + 1].body == B_MOON && S[k + 1].t.front() - t < PROBE_MOON_BLEND_DAYS) ||
+                             (k > 0 && S[k - 1].body == B_MOON && t - sg.t.front() < PROBE_MOON_BLEND_DAYS);
+                if (sg.body == 0)
+                    blend |= (k > 0 && S[k - 1].body > 0 && t - sg.t.front() < PROBE_BLEND_DAYS) ||
+                             (k + 1 < S.size() && S[k + 1].body > 0 && sg.t.back() - t < PROBE_BLEND_DAYS);
+                printf("PSEG %.9f %d %d %s\n", t, sg.body, blend ? 1 : 0, b.d.en);
+            }
+            p = *e == ',' ? e + 1 : e;
+        }
+        return 0;
+    }
     if (opt.checkMotion) {
         // 全天体の位置が途中で飛ばず、数値として壊れていないか。問題があれば 1 で終わる。3 点 t−h, t, t+h の位置の 2 階差分
         // |p(t−h) − 2p(t) + p(t+h)| が、なめらかな動きの大きさ（加速度 × h²。h が短いので小さい）を大きく超えたら飛びとみなす
@@ -941,6 +986,12 @@ int main(int argc, char** argv) {
                        app.voyCard, ang(pf, f), std::asin(std::max(-1.0, std::min(1.0, Dot(Cross(pf, f), app.cam.up)))) / DEG, ang(pu, u),
                        Len(l - pl) * 1000, pfov / DEG, app.cam.fovy / DEG, app.voyRate);
                 if (app.voyPullW > 0) printf(" pull=%.3f", app.voyPullW);   // 天体から離れて軌道ごと見る見方への移り具合
+                {   // 天体を回っている時の、画面の 1 秒あたりの周回数
+                    const ProbeSeg* sp;
+                    V3 r, v;
+                    double a, period, screen;
+                    if (VoyageOrbitAround(app, -1, &sp, &r, &v, &a, &period, &screen)) printf(" orbits=%.3f", app.voyRate / (period * 86400));
+                }
                 if (app.apolloMission >= 0) {   // アポロ: 打ち上げからの秒、追う機体、機体の形、先端と進む向き（基準天体に対して）の角度
                     int mission = -1, vehicle = -1;
                     int model = ApolloVehicleOf(app, app.voyProbe, &mission, &vehicle) ? ApolloModel(APOLLO_MISSIONS[mission], vehicle, app.tDays) : -1;

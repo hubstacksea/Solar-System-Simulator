@@ -1349,25 +1349,26 @@ static bool VoyageOrbitAround(const App& app, int body, const ProbeSeg** seg, V3
     }
     return true;
 }
-// 天体から離れて軌道ごと見る見方を使う、画面の 1 秒に 0.5 周より速い時間の下限（画面の秒。離れるのと戻るのに 5 秒ずつかかる）と、
-// 使わない時に時間を 1 秒に 0.5 周に抑える、抑えてかかる時間の上限（画面の秒。それより長くなる時は抑えない。旅の速さ「速い」の
-// SLIM の 600 km の円い軌道（5 日）は、抑えると 90 秒ほどかかる）
-static const double VOY_PULL_MIN_SEC = 12, VOY_CAP_MAX_SEC = 6;
+// 天体を短い周期で回る間を、時間を 1 秒に 0.5 周に抑えて見せる時にかかる時間の上限（画面の秒）。それより長くなる時は抑えずに、
+// 天体から離れて軌道ごと見る見方にする（旅の速さ「速い」の SLIM の 600 km の円い軌道（5 日）は、抑えると 90 秒ほどかかる）
+static const double VOY_CAP_MAX_SEC = 6;
 
 // 見ている天体を短い周期で回っている間（チャンドラヤーン 3 号・SLIM の月を回る軌道）: 時間を速めていると画面の 1 秒に何周も
 // して、探査機のそばのカメラからは天体が画面のあちこちへ飛んで見える。画面の 1 秒あたりの周回数が 0.5 から 0.7 になる間に、
 // 天体から離れて軌道ごと見る見方へ移す（地球を回りながら軌道を広げる間は速くても 1 秒に 0.45 周ほどで、そばから見たまま）。
-// その速さが続く時間が VOY_PULL_MIN_SEC より短い時は引かず（メッセンジャーの最後の水星の軌道は 2.5 秒ほどで、引くと離れ切る前に
-// 戻り、途中で水星も探査機も画面から外れる）、抑えても長くならない時は UpdateVoyageRate で時間を 1 秒に 0.5 周までに抑える。
+// 移る割合は、UpdateVoyageRate で移る間に時間を抑える前の速さ（App::voyRateFree）で決める。移る間と戻る間（画面の 5 秒ずつ）は、
+// UpdateVoyageRate で時間を 1 秒に 0.5 周までに抑える（2.92.0 までは抑えず、移る途中も天体が飛び回った。その速さが続く時間が
+// 12 秒より短い時は離れて見る見方を使わなかったので、旅の速さ「速い」のビーナス・エクスプレスでは 7 秒ほど 1 秒に 3 周していた）。
+// 抑えても VOY_CAP_MAX_SEC より長くならない時は引かず（メッセンジャーの最後の水星の軌道）、その間ずっと 1 秒に 0.5 周に抑える。
 // 戻り値: 移る割合。*dir: 天体からカメラへの向き（軌道の面の日の当たる側の斜め上から）、*dist: 天体の中心からの距離 km、
 // *normal: 軌道の面の法線
 static double VoyageOrbitPull(const App& app, int aimBody, V3* dir, double* dist, V3* normal) {
     const ProbeSeg* sp;
     V3 r, v;
-    double a, period, screen;
-    if (aimBody <= 0 || !VoyageOrbitAround(app, aimBody, &sp, &r, &v, &a, &period, &screen) || screen < VOY_PULL_MIN_SEC) return 0;
+    double a, period, screen, capped;
+    if (aimBody <= 0 || !VoyageOrbitAround(app, aimBody, &sp, &r, &v, &a, &period, &screen, &capped) || capped <= VOY_CAP_MAX_SEC) return 0;
     const ProbeSeg& s = *sp;
-    double x = std::max(0.0, std::min(1.0, (app.voyRate / (period * 86400) - 0.5) / 0.2));
+    double x = std::max(0.0, std::min(1.0, (app.voyRateFree / (period * 86400) - 0.5) / 0.2));
     double w = x * x * (3 - 2 * x);
     if (w <= 0) return 0;
     V3 h = Cross(r, v);
@@ -1395,6 +1396,24 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         dir = Norm((dir * std::cos(y) + right * std::sin(y)) * std::cos(p) + up * std::sin(p));
     }
     V3 upHint = app.apolloMission >= 0 ? app.voyUp : Y_UP;   // アポロ: 近くの天体から外向き（ApolloUpWant を滑らかにしたもの）
+    if (app.apolloMission < 0) {
+        // 画面の上は黄道の北。見る向きが黄道の極の近くを通ると、見る向きに垂直にした黄道の北が急に回る（SLIM の
+        // 2023-12-25 13:30 ごろは 1 フレームに 16°、チャンドラヤーン 3 号で 7°）ので、前のフレームの上から回る速さを
+        // 1 フレーム（画面の 1/60 秒）に 1.5° までにする（遅れた分は後で追いつく）。頭出しの時はすぐ黄道の北に
+        V3 want = Y_UP - dir * Dot(Y_UP, dir), prev = app.voyUpCam - dir * Dot(app.voyUpCam, dir);
+        if (Len(want) < 1e-9) want = Len(prev) > 1e-9 ? prev : Cross(dir, V3(1, 0, 0));
+        want = Norm(want);
+        if (app.voyPullStepDt > 0 && Len(prev) > 1e-6) {
+            prev = Norm(prev);
+            double lim = 1.5 * DEG * app.voyPullStepDt * 60, ang = std::atan2(Dot(Cross(prev, want), dir), Dot(prev, want));
+            if (std::fabs(ang) > lim) {
+                double a = ang > 0 ? lim : -lim;
+                want = prev * std::cos(a) + Cross(dir, prev) * std::sin(a);
+            }
+        }
+        upHint = want;
+        app.voyUpCam = want;
+    }
     s.q = QuatFromBasis(dir, upHint);
     s.local = ShipFwd(s) * -0.032 - ShipRight(s) * 0.009 - ShipUp(s) * 0.005;
     if (app.voyPullW <= 0) app.voyPullPhiOk = false, app.voyPullDPrevOk = false;
@@ -1691,13 +1710,17 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
         }
     }
     rate = std::min(rate, ArtemisRateCap(app));   // アルテミス II の手動操縦の試験の間
-    {   // 天体を短い周期で回る間で、離れて軌道ごと見る見方を使わない時（その速さが短い間しか続かない）は、画面の 1 秒に 0.5 周まで
-        // （探査機のそばから見たまま 1 秒に何周もすると、天体が画面のあちこちへ飛んで見える。VoyageOrbitPull）。抑えると長くなる時は抑えない
+    {   // 天体を短い周期で回る間は、離れて軌道ごと見る見方を使わない時（抑えても長くならない）と、その見方へ移る間と戻る間は、
+        // 画面の 1 秒に 0.5 周まで（探査機のそばから見たまま 1 秒に何周もすると、天体が画面のあちこちへ飛んで見える。VoyageOrbitPull）
+        app.voyRateFree = rate;
         const ProbeSeg* sp;
-        V3 r, v;
-        double a, period, screen, capped;
-        if (VoyageOrbitAround(app, -1, &sp, &r, &v, &a, &period, &screen, &capped) && screen < VOY_PULL_MIN_SEC && capped <= VOY_CAP_MAX_SEC)
-            rate = std::min(rate, std::max(1.0, 0.5 * period * 86400));
+        V3 r, v, pd, pn;
+        double a, period, screen, capped, pdist;
+        if (VoyageOrbitAround(app, -1, &sp, &r, &v, &a, &period, &screen, &capped)) {
+            double half = std::max(1.0, 0.5 * period * 86400);
+            if (capped <= VOY_CAP_MAX_SEC) rate = std::min(rate, half);
+            else if ((app.voyPullW > 0 || VoyageOrbitPull(app, app.voyAimBody, &pd, &pdist, &pn) > 0) && app.voyPullW < 1) rate = std::min(rate, half);
+        }
     }
     if (app.apolloMission >= 0 && app.voyProbe >= 0) {
         // 主エンジンの噴射（場面になっていない回避や軌道修正も）: 機体は噴射の前後 4 分かけて噴射の向きと回り合うので、

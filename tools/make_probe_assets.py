@@ -688,6 +688,10 @@ class Track:
         h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
         return h00 * self.Lp[k] + h10 * h * self.Lv[k] + h01 * self.Lp[k + 1] + h11 * h * self.Lv[k + 1]
 
+    def center_mu(self, moon_c):
+        """混ぜる中心の天体の重力定数 km³/s²"""
+        return MU_M if moon_c else MU_E
+
     def accel(self, p, t):
         m = self.moon(t)
         d = p - m
@@ -786,6 +790,15 @@ def scan(tr, i0, i1, burns, tol=1.0):
 # 継ぎ目を混ぜた道の、重力のほかの加速度の比（fix_jump）の上限。ふつうは 0〜10（イオンエンジンで噴射し続けるドーンで 10）。
 # 混ぜ方が壊れて中心の天体のまわりを回り込むと何千倍にもなる（2.91.0 までの OSIRIS-REx の 2019-02-01）ので、ここで止める
 BLEND_ACCEL_MAX = 100.0
+# 混ぜた窓の一覧（tools/probe_blends.json に書き、tools/run_checks.py が出来上がった assets/probes.bin で上の比を確かめ直す）
+BLENDS = []
+BLEND_PROBE = [None]   # いま作っている探査機の名前
+
+
+def note_blend(tr, moon_c, t0, t1, D, wsec, worst, burn=None):
+    BLENDS.append(({"burn": round(float(burn), 9)} if burn is not None else {}) | {"probe": BLEND_PROBE[0], "center": tr.names[0] if moon_c else tr.names[1], "mu": tr.center_mu(moon_c),
+                   "t0": round(float(t0), 9), "t1": round(float(t1), 9), "offset": round(float(D), 6), "window": round(float(wsec), 3),
+                   "dt": tr.dt, "accel": round(worst, 3)})
 
 
 def fix_outlier(tr, i, j, vi):
@@ -927,6 +940,7 @@ def fix_jump(tr, i, k, vi, prev_end, log=print):
         worst = max(worst, float(np.linalg.norm(acc - g) / max(np.linalg.norm(g), 6 * D / wsec ** 2)))
     log("  blend %s, offset %.1f km, window %.1f h, non-gravity accel up to %.2f" % (tr.names[0] if moon_c else tr.names[1], D, wsec / 3600, worst))
     assert worst < BLEND_ACCEL_MAX, (worst, T[i])
+    note_blend(tr, moon_c, T[a], tk, D, wsec, worst)
     return a
 
 
@@ -958,6 +972,7 @@ def fix_burn_seam(tr, i, k, log=print):
     log("  burn at seam: dv %.2f m/s at %d, offset %.1f km faded over %.1f h after, non-gravity accel up to %.2f"
         % (dv * 1000, i, D, span / 3600, worst))
     assert worst < BLEND_ACCEL_MAX, (worst, T[i])
+    note_blend(tr, np.linalg.norm(P[i] - tr.Lp[i]) < 66100, T[k], T[e], D, span, worst, burn=T[i])
     return e
 
 
@@ -1047,6 +1062,9 @@ class MarsTrack(Track):
     names = ("Mars", "Mars")
     h = 60.0
     MU, J2, RE = 42828.37, 1.96045e-3, 3396.19
+
+    def center_mu(self, moon_c):
+        return self.MU
 
     def __init__(self, T, P, V):
         z = np.zeros((len(T), 3))
@@ -1183,6 +1201,9 @@ class CenterTrack(Track):
             z = (p @ Z)[..., None]
             a = a + k / r**5 * (p * (5 * z * z / r**2 - 1) - 2 * z * Z)
         return a
+
+    def center_mu(self, moon_c):
+        return self.mu
 
     def accel(self, p, t):
         a = self.central(p)
@@ -1349,6 +1370,7 @@ def main():
     starts = {}   # 探査機ごとの、相対位置で持つ区間の始まり {(名前, 天体番号): 時刻}
     for name, cmd, s0, s1, encounters, *more in PROBES:
         print(name, flush=True)
+        BLEND_PROBE[0] = name
         popts = more[0] if more else {}
         jd0, jd1 = jd_of(s0), jd_of(s1)
         src = None
@@ -1497,6 +1519,9 @@ def main():
     with open(os.path.join(out, "probes.bin"), "wb") as f:
         f.write(blob)
     print("wrote", len(blob), "bytes")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe_blends.json"), "w") as f:
+        json.dump({"probes_sha256": hashlib.sha256(blob).hexdigest(), "accel_max": BLEND_ACCEL_MAX, "blends": BLENDS}, f, indent=0)
+    print("wrote probe_blends.json:", len(BLENDS), "blends")
 
 
 if __name__ == "__main__":

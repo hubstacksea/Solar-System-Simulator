@@ -7,6 +7,14 @@
   1b. 天体の動き: --check-motion で、全天体の位置が途中で飛ばず、数値として壊れていないか（紀元前 3000 年〜西暦 3000 年の
      時刻と区切りの時刻、探査機の全期間を 10 分おき、アポロ・アルテミスを 1 分おき、着陸機の降下を 5 秒おき。2.85.0〜2.91.0 で
      あかつき・マンガルヤーンの位置がまれに何千万 km 外れていた）
+  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（1,995 点。
+     tools/fetch_ephem_ref.py で作る）と比べ、README に書いた精度に収まるか。惑星は 1500〜2500 年で水星〜土星 1.5″・天王星と
+     海王星 8″、紀元前 2900 年〜西暦 2900 年で 4.4′、冥王星は 1950〜2100 年で 60″・全体で 0.2°、月は 80″、衛星と小惑星・彗星は
+     src/solar_data.h の行末に書いた最大の差の 1.1 倍 + 0.02°（ディモルフォスは DART の衝突の前 1°・後 8°）、探査機は軌跡を
+     間引いた時の許容の誤差の 1.1 倍（探査機が消えていないかも）、ISS・ハッブルは軌道要素の元期の前後 6 時間で 15 km
+  1d. 探査機の軌跡の継ぎ目: tools/make_probe_assets.py が Horizons の軌跡の解の継ぎ目を混ぜた窓（tools/probe_blends.json）で、
+     配布する assets/probes.bin（同じ時に書いたハッシュと一致するか）の軌跡の、中心の天体の重力のほかの加速度が、重力（か
+     ずれを窓で消すのに要る分）の 100 倍を超えないか。混ぜ方が壊れると何千倍にもなる（2.91.0 までの OSIRIS-REx の 2019-02-01）
   2. 日食: 9 件の日食（紀元前 763 年〜2950 年）が NASA の日食表（Espenak & Meeus, Five Millennium Catalog of
      Solar Eclipses）と、時刻 3 分・食の中心 2° 以内（緯度・経度は整数の度で出るので 1° は丸め）で合うか
   3. 歴史: イベント一覧の「歴史」のページの件数
@@ -27,6 +35,9 @@
 画面が要る確認は DISPLAY（Linux）が必要。画面のない環境では --no-display で飛ばす。
 """
 import concurrent.futures
+import hashlib
+import json
+import math
 import os
 import re
 import struct
@@ -77,6 +88,183 @@ def check_motion(exe):
     ok = bool(m) and m.group(3) == "0"
     bad = [l for l in out.splitlines() if l.startswith("BAD ")]
     return ok, ("%s samples, %s bodies" % (m.group(1), m.group(2)) if ok else "; ".join(bad[:5]) or (out.strip().splitlines() or ["no output"])[-1])
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INNER = {"Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn"}
+DIMORPHOS_IMPACT = 8304.4683354514   # 2022-09-26 23:14:24.183 UTC（J2000 からの日数）
+
+
+def ephem_limits(src):
+    """src/solar_data.h の行末の最大の差 deg: 衛星（ORBITS の「最大 X°」）と小惑星・彗星（SMALL の「±X°」）"""
+    sat = {m.group(1): float(m.group(2)) for m in re.finditer(r'\{"(\w+)", [^{}]*\},\s*// 最大 ([0-9.]+)°', src)}
+    small = {m.group(1): float(m.group(2)) for m in re.finditer(r'\{"([^"]+)", [^{}]*\},\s*// ±([0-9.]+)°', src)}
+    return sat, small
+
+
+def ephem_limit(s, sat, small):
+    """照合の点 s の許容: ("angle", 秒角) か ("km", km)"""
+    k, b, y = s["kind"], s["body"], 2000 + s["t"] / 365.25
+    if k == "planet":
+        if b == "Pluto":
+            return "angle", 60.0 if 1950 <= y <= 2100 else 720.0
+        if 1500 <= y <= 2500:
+            return "angle", 1.5 if b in INNER else 8.0
+        return "angle", 264.0
+    if k == "moon":
+        return "angle", 80.0
+    if k == "satellite":
+        if b == "Dimorphos":
+            return "angle", 3600.0 * (1.0 if s["t"] < DIMORPHOS_IMPACT else 8.0)
+        return "angle", (sat[b] * 1.1 + 0.02) * 3600
+    if k == "small":
+        return "angle", (small[b] * 1.1 + 0.02) * 3600
+    if k == "probe":
+        return "km", s["tol"] * 1.1 + 0.01
+    return "km", 15.0   # tle
+
+
+def check_ephem(exe):
+    ref = json.load(open(os.path.join(HERE, "ephem_ref.json")))
+    src = open(os.path.join(HERE, "..", "src", "solar_data.h"), encoding="utf-8").read()
+    sat, small = ephem_limits(src)
+    # ISS・ハッブルの軌道要素を新しくしたら、参照も取り直す
+    for name, ep in ref["tle_epochs"].items():   # 元期の読み方は tools/fetch_ephem_ref.py の tle_epoch と同じ
+        m = re.search(r'"%s", \d+, [-\d.]+,[^\n]*\n\s*([-\d.]+),' % re.escape(name), src)
+        if not m or abs(float(m.group(1)) - ep) > 1e-6:
+            return False, "%s: TLE epoch changed; rerun tools/fetch_ephem_ref.py" % name
+    ts = sorted({s["t"] for s in ref["samples"]})
+    app = {}
+    for k in range(0, len(ts), 400):
+        out = run(exe, ["--dump-positions", ",".join("%.9f" % t for t in ts[k:k + 400])], timeout=600)
+        for l in out.splitlines():
+            if l.startswith("POS "):
+                f = l.split(" ", 7)
+                app.setdefault(round(float(f[1]), 9), {})[f[7]] = (f[3] == "1", float(f[4]), float(f[5]), float(f[6]))
+    bad, worst = [], {}
+    for s in ref["samples"]:
+        A = app.get(round(s["t"], 9), {})
+        if s["body"] not in A or s["center"] not in A:
+            bad.append("%s %.2f: missing" % (s["body"], s["t"]))
+            continue
+        a, c = A[s["body"]], A[s["center"]]
+        if not a[0] and s["kind"] in ("probe", "tle"):
+            bad.append("%s %.2f: inactive" % (s["body"], s["t"]))
+            continue
+        v = [a[i + 1] - c[i + 1] for i in range(3)]
+        r = s["ref"]
+        kind, lim = ephem_limit(s, sat, small)
+        if kind == "km":
+            err = math.dist(v, r)
+        else:
+            nv, nr = math.hypot(*v), math.hypot(*r)
+            err = math.degrees(math.acos(max(-1.0, min(1.0, sum(x * y for x, y in zip(v, r)) / (nv * nr))))) * 3600 if nv > 0 else 1e9
+        w = worst.get(s["kind"])
+        if not w or err / lim > w[0]:
+            worst[s["kind"]] = (err / lim, s["body"], 2000 + s["t"] / 365.25)
+        if err > lim:
+            bad.append("%s %.1f: %.3g %s > %.3g" % (s["body"], 2000 + s["t"] / 365.25, err, "km" if kind == "km" else "arcsec", lim))
+    info = ", ".join("%s %.0f%% (%s %.0f)" % (k, w[0] * 100, w[1], w[2]) for k, w in sorted(worst.items()))
+    return not bad, ("; ".join(bad[:6]) + (" (+%d)" % (len(bad) - 6) if len(bad) > 6 else "")) if bad else \
+        "%d samples, worst share of the limit: %s" % (len(ref["samples"]), info)
+
+
+def probe_knots(path):
+    """assets/probes.bin の探査機ごとの点の時刻（地球時。J2000 からの日数）"""
+    with open(path, "rb") as f:
+        data = f.read()
+    off, out = 4, {}
+    for _ in range(struct.unpack_from("<I", data, 0)[0]):
+        name, nseg = struct.unpack_from("<32sI", data, off)
+        off += 36
+        ts = []
+        for _ in range(nseg):
+            body = struct.unpack_from("<i", data, off)[0]
+            off += 4 + 48 + (8 if body & 0x10000 else 0)
+            n = struct.unpack_from("<I", data, off)[0]
+            off += 4
+            ts += [struct.unpack_from("<d", data, off + 44 * j)[0] for j in range(n)]
+            off += 44 * n
+        out[name.split(b"\0")[0].decode()] = sorted(ts)
+    assert off == len(data), (off, len(data))
+    return out
+
+
+def check_blends(exe):
+    side = json.load(open(os.path.join(HERE, "probe_blends.json")))
+    with open(os.path.join(HERE, "..", "assets", "probes.bin"), "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != side["probes_sha256"]:
+            return False, "assets/probes.bin is not the one tools/probe_blends.json was written with; rerun tools/make_probe_assets.py"
+    blends = side["blends"]
+    knots = probe_knots(os.path.join(HERE, "..", "assets", "probes.bin"))
+    # 窓の時刻は地球時（TDB）。アプリの ΔT で世界時にする
+    mids = ["%.9f" % ((b["t0"] + b["t1"]) / 2) for b in blends]
+    dtt = {}
+    for k in range(0, len(mids), 2000):
+        for l in run(exe, ["--dump-positions", ",".join(mids[k:k + 2000]), "--dump-only", "Earth"]).splitlines():
+            f = l.split()
+            if f[0] == "POS":
+                dtt[f[1]] = float(f[2]) - 2451545.0 - float(f[1])
+    # 窓ごとに 80 点で、前後 dt 秒の 3 点の位置の 2 階差分から加速度を求める。重力は中心の天体と、ほかの天体（太陽、地球の
+    # そばは月、月のそばは地球）の潮汐の分（make_probe_assets.py と同じく、中心の天体から見た加速度）
+    third = {"Sun": 1.32712440018e11, "Earth": 398600.435, "Moon": 4902.800}
+    plan = {}
+    for b, m in zip(blends, mids):
+        h = b["dt"] / 86400.0
+        off = dtt[m]
+        skip = (0, 0)
+        if "burn" in b:   # 実際の噴射と重なる継ぎ目: 噴射は点の間に広がるので、噴射を挟む点の間は除く（元の確かめも噴射の後から）
+            ks = knots[b["probe"]]
+            j = max(0, min(len(ks) - 2, sum(1 for x in ks if x <= b["burn"]) - 1))
+            skip = (ks[j], ks[j + 1])
+        for n in range(80):
+            c = b["t0"] + h + (b["t1"] - b["t0"] - 2 * h) * (n + 0.5) / 80
+            if c + h > skip[0] and c - h < skip[1]:
+                continue
+            c -= off
+            plan.setdefault((b["probe"], b["center"]), []).append((b, ["%.9f" % (c - h), "%.9f" % c, "%.9f" % (c + h)]))
+    worst, bad = (0.0, None), []
+    for (probe, center), items in plan.items():
+        ts = sorted({t for _, tt in items for t in tt})
+        pos = {}
+        for k in range(0, len(ts), 6000):
+            others = [n for n in third if n != center and (n == "Sun" or center in ("Earth", "Moon"))]
+            out = run(exe, ["--dump-positions", ",".join(ts[k:k + 6000]), "--dump-only", ",".join([probe, center] + others)], timeout=600)
+            for l in out.splitlines():
+                f = l.split(" ", 7)
+                if f[0] == "POS":
+                    pos.setdefault(f[1], {})[f[7]] = (f[3] == "1", [float(x) for x in f[4:7]])
+        for b, tt in items:
+            try:
+                P = [pos[t][probe] for t in tt]
+                C = [pos[t][center] for t in tt]
+            except KeyError:
+                bad.append("%s/%s: no position" % (probe, center))
+                break
+            if not all(p[0] for p in P):
+                bad.append("%s %s: inactive" % (probe, tt[1]))
+                continue
+            r = [[p[1][i] - c[1][i] for i in range(3)] for p, c in zip(P, C)]
+            s = [float(t) * 86400.0 for t in tt]
+            hm, hp = s[1] - s[0], s[2] - s[1]
+            acc = [2 * ((r[2][i] - r[1][i]) / hp - (r[1][i] - r[0][i]) / hm) / (hm + hp) for i in range(3)]
+            n = math.hypot(*r[1])
+            g = [-b["mu"] * x / n ** 3 for x in r[1]]
+            for o, mu in third.items():
+                if o == center or (o != "Sun" and center not in ("Earth", "Moon")):
+                    continue
+                q = pos[tt[1]][o][1]
+                dp = [P[1][1][i] - q[i] for i in range(3)]
+                dc = [C[1][1][i] - q[i] for i in range(3)]
+                ep, ec = math.hypot(*dp) ** 3, math.hypot(*dc) ** 3
+                g = [g[i] - mu * (dp[i] / ep - dc[i] / ec) for i in range(3)]
+            ratio = math.dist(acc, g) / max(math.hypot(*g), 6 * b["offset"] / b["window"] ** 2)
+            if ratio > worst[0]:
+                worst = (ratio, "%s near %s %.2f" % (probe, center, b["t0"] / 365.25 + 2000))
+            if ratio >= side["accel_max"]:
+                bad.append("%s near %s at %s: %.0f" % (probe, center, tt[1], ratio))
+    return not bad, ("; ".join(bad[:5]) + (" (+%d)" % (len(bad) - 5) if len(bad) > 5 else "")) if bad else \
+        "%d blends, worst ratio %.2f (%s)" % (len(blends), worst[0], worst[1])
 
 
 def check_eclipses(exe):
@@ -325,7 +513,7 @@ def main():
     exe = next((a for a in args if not a.startswith("--") and not a.isdigit()), "build/solar_voyager")
     display = "--no-display" not in args
     jobs = int(args[args.index("--jobs") + 1]) if "--jobs" in args else 3
-    checks = [("assets", check_assets), ("motion", check_motion), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
+    checks = [("assets", check_assets), ("motion", check_motion), ("ephem", check_ephem), ("blends", check_blends), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
               ("webfont", check_webfont), ("shader", check_shader)]
     if display:
         checks += [("voyagelink", check_voyage_link), ("warps", lambda e: check_warps(e, jobs)), ("skim", lambda e: check_skim(e, jobs)), ("lowfly", check_lowfly)]

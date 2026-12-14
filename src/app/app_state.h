@@ -144,6 +144,8 @@ struct App {
     double voyPullStepDt = 0;                // そのフレームの画面の秒（UpdateVoyage で入れる。頭出しの時は 0）
     double voyPullPhi = 0;                   // 移す時に回す角度（前のフレームから続ける）
     bool voyPullPhiOk = false;
+    double voyRateFree = 0;                  // 下の離れて見る見方の移る間の抑え方を入れる前の時間の速さ（移り具合はこれで決める）
+    V3 voyUpCam = Y_UP;                      // 前のフレームの、探査機のそばのカメラの画面の上（黄道の極の近くで速く回らないように）
     int voyPullBody = -1;
     std::vector<V3> voyTrack;             // 旅の全行程の太陽中心の位置（右上の小さな全体図に描く）
     std::vector<double> voyTrackT;

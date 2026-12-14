@@ -30,7 +30,8 @@ struct Body {
     BodyDef d;
     V3 pos;               // 太陽中心・描画座標 km
     V3 pole, ex, ez;      // 赤道座標系 (ex, pole, ez) 右手系
-    V3 oN, oQ;            // 衛星軌道面の基底
+    V3 oN, oQ;            // 衛星軌道面の基底（JPL の軌道面の衛星は J2000 のもの。昇交点が歳差で回るので MoonBasis で求める）
+    V3 oRef, oE1, oE2;    // JPL の軌道面の衛星: 基準面の極と、基準面の上の昇交点経度の基準（ICRF 赤道との交点）と 90° 先
     double spin = 0;
     double soi = 1e300;   // 基準系切替に使う影響圏半径
     double outer = 0;     // 描画上の最大半径（環を含む）
@@ -806,9 +807,37 @@ static V3 PlanetOrbitPoint(const BodyDef& d, double E) {
     return EclToRender(x, y, z);
 }
 
+// 1962.25 年からの ΔT（地球時 − UT1）の観測値 [秒]（0.25 年ごと）。JPL Horizons の TDB − UTC から、IERS EOP 20 C04 の UT1 − UTC を
+// 引いた値（2026 年 11 月まで。線形の補間の誤差は 0.03 秒以下）
+static const double DELTA_T_Y0 = 1962.25;
+static const double DELTA_T_OBS[] = {
+    34.12, 34.24, 34.33, 34.47, 34.60, 34.74, 34.84, 35.03, 35.23, 35.40, 35.53, 35.74,
+    35.95, 36.15, 36.32, 36.54, 36.78, 37.00, 37.19, 37.43, 37.67, 37.89, 38.06, 38.30,
+    38.53, 38.76, 38.96, 39.20, 39.46, 39.71, 39.92, 40.18, 40.46, 40.71, 40.91, 41.17,
+    41.43, 41.69, 41.93, 42.23, 42.54, 42.83, 43.07, 43.37, 43.68, 43.96, 44.20, 44.48,
+    44.74, 45.00, 45.21, 45.48, 45.74, 45.99, 46.19, 46.46, 46.73, 47.00, 47.24, 47.52,
+    47.78, 48.04, 48.25, 48.53, 48.84, 49.10, 49.31, 49.59, 49.86, 50.11, 50.30, 50.54,
+    50.77, 50.98, 51.15, 51.38, 51.60, 51.81, 51.96, 52.17, 52.37, 52.58, 52.73, 52.96,
+    53.23, 53.44, 53.59, 53.79, 53.95, 54.09, 54.19, 54.34, 54.49, 54.64, 54.72, 54.87,
+    55.00, 55.11, 55.19, 55.32, 55.47, 55.58, 55.67, 55.82, 55.97, 56.09, 56.16, 56.30,
+    56.43, 56.57, 56.67, 56.86, 57.05, 57.22, 57.37, 57.57, 57.78, 57.96, 58.11, 58.31,
+    58.54, 58.74, 58.90, 59.12, 59.36, 59.59, 59.76, 59.98, 60.21, 60.40, 60.56, 60.79,
+    61.03, 61.25, 61.40, 61.63, 61.82, 62.00, 62.12, 62.29, 62.48, 62.66, 62.79, 62.97,
+    63.15, 63.29, 63.34, 63.47, 63.57, 63.66, 63.71, 63.83, 63.91, 63.98, 64.01, 64.09,
+    64.16, 64.21, 64.22, 64.30, 64.38, 64.41, 64.42, 64.47, 64.53, 64.55, 64.54, 64.57,
+    64.62, 64.65, 64.64, 64.69, 64.76, 64.80, 64.79, 64.85, 64.92, 64.99, 65.04, 65.15,
+    65.25, 65.34, 65.37, 65.46, 65.55, 65.63, 65.67, 65.78, 65.86, 65.95, 65.98, 66.07,
+    66.17, 66.24, 66.24, 66.32, 66.40, 66.47, 66.51, 66.60, 66.70, 66.77, 66.81, 66.91,
+    67.03, 67.13, 67.17, 67.28, 67.39, 67.49, 67.53, 67.64, 67.76, 67.86, 67.95, 68.10,
+    68.27, 68.40, 68.46, 68.59, 68.72, 68.83, 68.87, 68.97, 69.05, 69.11, 69.13, 69.22,
+    69.31, 69.36, 69.34, 69.36, 69.41, 69.42, 69.36, 69.36, 69.36, 69.35, 69.29, 69.29,
+    69.29, 69.25, 69.19, 69.20, 69.21, 69.22, 69.17, 69.18, 69.20, 69.19, 69.12, 69.14,
+    69.15, 69.14, 69.09, 69.11, 69.14, 69.17, 69.21};
 // ΔT（地球の自転の遅れ。地球時 − 世界時）日。惑星・地球・月の位置は地球時で、自転は世界時で求める。
-// 紀元前 500 年〜西暦 2150 年は Espenak & Meeus の多項式（NASA の日食表と同じ。紀元前 500 年で約 4.8 時間、2026 年で約 69 秒）、
-// その外は Morrison & Stephenson (2004) の放物線 −20 + 32u² 秒（u は 1820 年からの世紀。境目でつながる）
+// 紀元前 500 年〜西暦 1961 年は Espenak & Meeus の多項式（NASA の日食表と同じ。紀元前 500 年で約 4.8 時間）、1962.25 年から
+// 2026 年 11 月までは上の観測値（2026 年で約 69 秒）、その後は 2150 年へつなぐ予測、紀元前 500 年より前と 2150 年より後は
+// Morrison & Stephenson (2004) の放物線 −20 + 32u² 秒（u は 1820 年からの世紀。境目でつながる）。
+// 2.92.0 までは 2005 年からも多項式で、観測より 2015 年で 1.5 秒、2022 年で 4 秒、2026 年で 6 秒大きかった
 static double DeltaTSeconds(double y) {
     auto par = [](double y) { double u = (y - 1820) / 100; return -20 + 32 * u * u; };
     if (y < -500 || y >= 2150) return par(y);
@@ -834,13 +863,23 @@ static double DeltaTSeconds(double y) {
     if (y < 1920) { t = y - 1900; return -2.79 + 1.494119 * t - 0.0598939 * t * t + 0.0061966 * t * t * t - 0.000197 * std::pow(t, 4); }
     if (y < 1941) { t = y - 1920; return 21.20 + 0.84493 * t - 0.076100 * t * t + 0.0020936 * t * t * t; }
     if (y < 1961) { t = y - 1950; return 29.07 + 0.407 * t - t * t / 233 + t * t * t / 2547; }
-    if (y < 1986) { t = y - 1975; return 45.45 + 1.067 * t - t * t / 260 - t * t * t / 718; }
-    if (y < 2005) {
-        t = y - 2000;
-        return 63.86 + 0.3345 * t - 0.060374 * t * t + 0.0017275 * t * t * t + 0.000651814 * std::pow(t, 4) + 0.00002373599 * std::pow(t, 5);
+    const int N = sizeof(DELTA_T_OBS) / sizeof(DELTA_T_OBS[0]);
+    const double y1 = DELTA_T_Y0 + (N - 1) * 0.25;
+    if (y < DELTA_T_Y0) {   // 1961〜1962.25 年: 多項式から観測値へ少しずつ移る（境目の差は 0.13 秒）
+        t = y - 1975;
+        double em = 45.45 + 1.067 * t - t * t / 260 - t * t * t / 718, w = std::max(0.0, y - (DELTA_T_Y0 - 1));
+        return em * (1 - w) + DELTA_T_OBS[0] * w;
     }
-    if (y < 2050) { t = y - 2000; return 62.92 + 0.32217 * t + 0.005589 * t * t; }
-    return par(y) - 0.5628 * (2150 - y);
+    if (y <= y1) {
+        double f = (y - DELTA_T_Y0) * 4;
+        int k = std::min((int)f, N - 2);
+        return DELTA_T_OBS[k] + (DELTA_T_OBS[k + 1] - DELTA_T_OBS[k]) * (f - k);
+    }
+    // 観測の後〜2150 年: 最後の観測値と最近の変化（毎年 +0.05 秒）から、2150 年の放物線の値と傾きへ 3 次式でつなぐ（予測なので
+    // 不確か。2050 年で約 87 秒、2100 年で約 198 秒）
+    double h = 2150 - y1, s = (y - y1) / h, s2 = s * s, s3 = s2 * s;
+    double p1 = par(2150), d1 = 0.64 * (2150 - 1820) / 100 * h;   // 放物線の傾き 0.64u 秒/年 × h
+    return (2 * s3 - 3 * s2 + 1) * DELTA_T_OBS[N - 1] + (s3 - 2 * s2 + s) * 0.05 * h + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * d1;
 }
 static double DeltaTDays(double tDays) { return DeltaTSeconds(2000 + tDays / 365.25) / 86400.0; }
 
@@ -990,7 +1029,7 @@ static V3 ElementsPos(const BodyDef& d0, double tDays) {
     double Te = std::max(d0.elemT0, std::min(d0.elemT1, T));   // 要素を進める範囲（BodyDef::elemT0・elemT1）の外では端の要素のまま
     d.a_au += d0.da * Te; d.e += d0.de * Te; d.inc += d0.dinc * Te;
     d.varpi += d0.dvarpi * Te; d.node += d0.dnode * Te;
-    double L = d0.L0 + (d0.dL != 0 ? d0.dL * T : 360.0 / (365.25 * std::pow(d0.a_au, 1.5)) * tDays);
+    double L = d0.L0 + (d0.dL != 0 ? d0.dL * T : 360.0 / (365.25 * std::pow(d0.a_au, 1.5)) * tDays) + d0.dL2 * T * T + d0.dL3 * T * T * T;
     double M = std::remainder(L - d.varpi, 360.0) * DEG;  // -π〜π
     // ケプラー方程式（ハレー彗星の e = 0.97 でも収束する初期値）
     double E = M + 0.85 * d.e * (M >= 0 ? 1 : -1);
@@ -1652,8 +1691,9 @@ static V3 SatellitePos(const BodyDef& d, double t) {
     double x = (cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp;
     double y = (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp;
     double z = (sw * sI) * xp + (cw * sI) * yp;
-    const double eps = 23.4392911 * DEG;   // 赤道座標 → 黄道座標 → 描画座標
-    return EclToRender(x, y * std::cos(eps) + z * std::sin(eps), -y * std::sin(eps) + z * std::cos(eps));
+    // TLE の要素はその時刻の赤道と春分点（TEME）に対するもの。歳差で J2000 の赤道座標へ（2.92.0 までは J2000 のままで、
+    // 2026 年では 0.36° 回っていて 40 km ほどずれていた。章動の 20″ 以下（0.7 km 以下）は入れない）
+    return PrecessFromJ2000(EquVecToRender(x, y, z), t);
 }
 
 static void EquatorBasis(V3 pole, V3* e1, V3* e2) {
@@ -1765,6 +1805,16 @@ static const RingSet* RingOf(int body) {
     return nullptr;
 }
 
+// 衛星の軌道面の基底（N: 昇交点の向き、Q: 軌道面の中で 90° 先）。t は J2000 からの日数（地球時）。昇交点は歳差で回る
+static void MoonBasis(const Body& b, double t, V3* N, V3* Q) {
+    const BodyDef& d = b.d;
+    double node = (d.moonNode + d.moonDnode * t) * DEG;
+    *N = b.oE1 * std::cos(node) + b.oE2 * std::sin(node);
+    V3 M = Cross(b.oRef, *N);
+    *Q = M * std::cos(d.moonIncl * DEG) + b.oRef * std::sin(d.moonIncl * DEG);
+}
+
+static V3 MoonRelative(const Body& b, double t);
 static std::vector<Body> InitBodies() {
     std::vector<Body> B;
     for (const BodyDef& d : BuildSolarSystem()) {
@@ -1817,16 +1867,16 @@ static std::vector<Body> InitBodies() {
             V3 e1, e2;
             EquatorBasis(ref, &e1, &e2);
             e2 = Cross(ref, e1);
-            if (d.jpl) {
-                // JPL の基準面（Laplace 面か母天体の赤道面）。昇交点経度は基準面と ICRF 赤道の昇交点から測る
+            if (d.jpl || d.orbitPole) {
+                // JPL の基準面（Laplace 面か母天体の赤道面）か、与えた軌道面。昇交点経度は基準面と ICRF 赤道の昇交点から測る
                 if (!std::isnan(d.framePoleRA)) ref = EquToRender(d.framePoleRA, d.framePoleDec);
                 e1 = Norm(Cross(EquToRender(0, 90), ref));
                 e2 = Cross(ref, e1);
             }
-            V3 N = e1 * std::cos(d.moonNode * DEG) + e2 * std::sin(d.moonNode * DEG);
-            V3 M = Cross(ref, N);
-            b.oN = N;
-            b.oQ = M * std::cos(d.moonIncl * DEG) + ref * std::sin(d.moonIncl * DEG);
+            b.oRef = ref;
+            b.oE1 = e1;
+            b.oE2 = e2;
+            MoonBasis(b, 0, &b.oN, &b.oQ);
             for (int k = 0; k <= 180; k++) {
                 double th = 2 * PI * k / 180.0;
                 b.orbit.push_back((b.oN * std::cos(th) + b.oQ * std::sin(th)) * d.moonA);
@@ -1881,23 +1931,22 @@ static std::vector<Body> InitBodies() {
             b.d.probe = (int)g_probes.size();
             g_probes.emplace_back();
         }
-    // ディモルフォスの公転の位置: 衝突の瞬間に、DART の最後の点から衝突までまっすぐ進んだ所にいるように合わせる
+    // ディモルフォスの公転の位置を衝突の時刻の位置（BodyDef::moonAt）に合わせ、DART の軌跡の最後に、衝突の時刻にそこへ着く点を足す
+    // （軌跡のデータは衝突の 93 秒前で終わる。そこからまっすぐ進むと、Horizons のディモルフォスの 0.14 km 横を通る）
     for (Body& m : B) {
         if (m.d.moonPeriod2 <= 0) continue;
+        V3 at = EquVecToRender(m.d.moonAt[0], m.d.moonAt[1], m.d.moonAt[2]);
+        double th = std::atan2(Dot(at, m.oQ), Dot(at, m.oN));
+        m.d.moonPhase = (th - 2 * PI * m.d.moonChangeT / m.d.moonPeriod) / DEG;
         for (const Body& pr : B) {
             if (pr.d.probe < 0 || pr.d.probe >= (int)g_probes.size() || !pr.d.probeEnd || g_probes[pr.d.probe].segs.empty()) continue;
             ProbeSeg& sg = g_probes[pr.d.probe].segs.back();
-            if (sg.body != m.d.parent) continue;
-            V3 r = sg.p.back() + sg.v.back() * (m.d.moonChangeT - sg.t.back());
-            double th = std::atan2(Dot(r, m.oQ), Dot(r, m.oN));
-            m.d.moonPhase = (th - 2 * PI * m.d.moonChangeT / m.d.moonPeriod) / DEG;
-            // 軌跡のデータは衝突の少し前で終わるので、衝突までまっすぐ飛ぶ点を足す
-            if (sg.t.back() < m.d.moonChangeT) {
-                V3 v = sg.v.back();
-                sg.t.push_back(m.d.moonChangeT);
-                sg.p.push_back(r);
-                sg.v.push_back(v);
-            }
+            if (sg.body != m.d.parent || sg.t.back() >= m.d.moonChangeT) continue;
+            V3 r = MoonRelative(m, m.d.moonChangeT);
+            V3 v = (r - sg.p.back()) * (1.0 / (m.d.moonChangeT - sg.t.back()));
+            sg.t.push_back(m.d.moonChangeT);
+            sg.p.push_back(r);
+            sg.v.push_back(v);
         }
     }
     for (ProbeTrack& tr : g_probes)
@@ -1927,6 +1976,33 @@ static void OsculatingOrbit(Body& b, double t) {
 // 天体の中心から向き dir（ワールド座標）の地表までの距離 km（形のモデルか、楕円体 + 地形の高さ）。spin: 自転角（NaN なら今の値）
 static double SurfaceRadius(const Body& b, V3 dir, double spin = NAN);
 static bool LandedProbePos(const std::vector<Body>& B, const BodyDef& d, double t, V3* pos, bool active);
+// 衛星（月以外）の母天体からの位置。t は J2000 からの日数（世界時）
+// JPL の軌道面の衛星は tools/fit_moon_orbits.py と同じ式: 昇交点は歳差で回り、平均の緯度引数 L に離心率による中心差を足す
+// （近点引数も歳差で回る）。地球時で進める（2.92.0 までは世界時のままで、ΔT（2026 年で 69 秒）の分だけ遅れていた。フォボスで
+// 0.9°、イオで 0.16°）。ディモルフォスは円軌道で、DART の衝突（世界時）に合わせる
+static V3 MoonRelative(const Body& b, double t) {
+    const BodyDef& d = b.d;
+    if (!d.jpl) {
+        double th = d.moonPhase * DEG + 2 * PI * t / d.moonPeriod;
+        bool after = d.moonPeriod2 > 0 && t > d.moonChangeT;
+        if (after)   // ディモルフォス: DART の衝突で公転周期が縮んだ
+            th = (d.moonPhase + d.moonPhaseJump) * DEG + 2 * PI * (d.moonChangeT / d.moonPeriod + (t - d.moonChangeT) / d.moonPeriod2);
+        return (b.oN * std::cos(th) + b.oQ * std::sin(th)) * (after && d.moonA2 > 0 ? d.moonA2 : d.moonA);
+    }
+    t += DeltaTDays(t);
+    double L = d.moonPhase + 360.0 * t / d.moonPeriod + d.moonAcc * t * t;   // deg
+    if (d.libA != 0 || d.libB != 0) {   // ミマス・テティスの秤動（周期 70.56 年）
+        double w = 2 * PI * t / (70.56 * 365.25);
+        L += d.libA * std::sin(w) + d.libB * std::cos(w);
+    }
+    double e = d.moonE, M = (L - d.moonW0 - d.moonDw * t) * DEG;
+    double u = L * DEG + 2 * e * std::sin(M) + 1.25 * e * e * std::sin(2 * M);
+    double nu = u - (d.moonW0 + d.moonDw * t) * DEG;
+    V3 N, Q;
+    MoonBasis(b, t, &N, &Q);
+    return (N * std::cos(u) + Q * std::sin(u)) * (d.moonA * (1 - e * e) / (1 + e * std::cos(nu)));
+}
+
 static void UpdateBodies(std::vector<Body>& B, double t) {
     for (Body& b : B) {
         const BodyDef& d = b.d;
@@ -1970,14 +2046,18 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
                     b.orbit[k] = MoonGeoPos(t + d.moonPeriod * k / (b.orbit.size() - 1));
             }
         } else {
-            double th = d.moonPhase * DEG + 2 * PI * t / d.moonPeriod;
-            if (d.moonPeriod2 > 0 && t > d.moonChangeT)   // ディモルフォス: DART の衝突で公転周期が縮んだ
-                th = d.moonPhase * DEG + 2 * PI * (d.moonChangeT / d.moonPeriod + (t - d.moonChangeT) / d.moonPeriod2);
-            if (d.libA != 0 || d.libB != 0) {   // ミマス・テティスの秤動（周期 70.56 年）
-                double w = 2 * PI * t / (70.56 * 365.25);
-                th += (d.libA * std::sin(w) + d.libB * std::cos(w)) * DEG;
+            b.pos = B[d.parent].pos + MoonRelative(b, t);
+            // 軌道面と近点が歳差で回る衛星は、軌道線を 1 日ごとにその時の楕円で引き直す（今の位置を通る）
+            if (d.jpl && (d.moonE > 0 || d.moonDnode != 0) && std::fabs(t - b.orbitT) > 1.0) {
+                b.orbitT = t;
+                double tt = t + DeltaTDays(t), e = d.moonE, w = (d.moonW0 + d.moonDw * tt) * DEG;
+                V3 N, Q;
+                MoonBasis(b, tt, &N, &Q);
+                for (size_t k = 0; k < b.orbit.size(); k++) {
+                    double u = 2 * PI * k / (b.orbit.size() - 1);
+                    b.orbit[k] = (N * std::cos(u) + Q * std::sin(u)) * (d.moonA * (1 - e * e) / (1 + e * std::cos(u - w)));
+                }
             }
-            b.pos = B[d.parent].pos + (b.oN * std::cos(th) + b.oQ * std::sin(th)) * d.moonA;
         }
         double rp = d.rotPeriod == 0 ? d.moonPeriod : d.rotPeriod;
         b.spin = std::fmod(d.spin0 * DEG + 2 * PI * t / rp, 2 * PI);
@@ -2049,14 +2129,7 @@ static V3 PosAt(const std::vector<Body>& B, int i, double t) {
     if (d.parent == 0)
         return i == B_EARTH ? EarthPos(d, t) : TrackBlend(d, t, PlanetPos(d, t), [&](int k) { return PosAt(B, k, t); });
     if (i == B_MOON) return PosAt(B, B_EARTH, t) + MoonGeoPos(t);
-    double th = d.moonPhase * DEG + 2 * PI * t / d.moonPeriod;
-    if (d.moonPeriod2 > 0 && t > d.moonChangeT)
-        th = d.moonPhase * DEG + 2 * PI * (d.moonChangeT / d.moonPeriod + (t - d.moonChangeT) / d.moonPeriod2);
-    if (d.libA != 0 || d.libB != 0) {
-        double w = 2 * PI * t / (70.56 * 365.25);
-        th += (d.libA * std::sin(w) + d.libB * std::cos(w)) * DEG;
-    }
-    return PosAt(B, d.parent, t) + (B[i].oN * std::cos(th) + B[i].oQ * std::sin(th)) * d.moonA;
+    return PosAt(B, d.parent, t) + MoonRelative(B[i], t);
 }
 static double SpinAt(const std::vector<Body>& B, int i, double t) {
     const Body& b = B[i];

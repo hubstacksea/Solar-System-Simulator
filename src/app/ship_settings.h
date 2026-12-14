@@ -209,6 +209,8 @@ struct Options {
     double zoomFov = NAN;                // 視野 deg に絞って見る（確認用）
     bool noMsaa = false;         // アンチエイリアス (MSAA) なしで始める（MSAA を使えない環境の確認用）
     bool checkAssets = false;    // データが読めるかを確かめて終了（ウィンドウを作れない CI の確認用）
+    std::string dumpPositions;   // 時刻（J2000 からの日数 UT、コンマ区切り）ごとに全天体の位置を出して終了（tools/run_checks.py の位置の照合）
+    std::string dumpOnly;        // --dump-positions で出す天体（英語名、コンマ区切り。空はすべて）
     bool checkMotion = false;    // 全天体の位置が飛ばず、数値として壊れていないかを確かめて終了（ウィンドウ不要。tools/run_checks.py）
     bool info = false;           // 天体の情報を開いて始める（確認用）
     bool frameLock = false;      // 基準系を自機に固定して始める（確認用）
@@ -277,6 +279,8 @@ static Options ParseArgs(int argc, char** argv) {
         else if (a == "--no-msaa") o.noMsaa = true;
         else if (a == "--check-assets") o.checkAssets = true;
         else if (a == "--check-motion") o.checkMotion = true;
+        else if (a == "--dump-positions") o.dumpPositions = next();
+        else if (a == "--dump-only") o.dumpOnly = next();
         else if (a == "--info") o.info = true;
         else if (a == "--frame-lock") o.frameLock = true;
         else if (a == "--resume") o.resume = true;
