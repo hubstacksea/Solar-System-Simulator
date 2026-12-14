@@ -167,6 +167,56 @@ static bool ProbeGlWindow(bool msaa) {
 }
 #endif
 
+// 全天体の位置（J2000 赤道座標 km、描く座標の原点から）と、その時刻の地球時のユリウス日を出す（POS の行。探査機と軌跡を持つ天体は
+// 区間も PSEG の行で）。times: 時刻（J2000 からの日数 UT、コンマ区切り）、only: 出す天体の英語名（コンマ区切り。空はすべて）。
+// --dump-positions（tools/run_checks.py の位置の照合）と、ブラウザ版の URL の dump= / only=（tools/web_positions.py。ブラウザの
+// コンソールに出て、最後に POS-END の行）
+static std::string g_dumpTimes, g_dumpOnly;   // URL の dump= / only=
+static void DumpPositions(const std::string& times, const std::string& only) {
+    std::vector<Body> B = InitBodies();
+    V3 ex = EquVecToRender(1, 0, 0), ey = EquVecToRender(0, 1, 0), ez = EquVecToRender(0, 0, 1);
+    std::vector<bool> shown(B.size(), only.empty());
+    for (size_t i = 0; i < B.size(); i++)
+        for (size_t a = 0, e; a <= only.size() && !only.empty(); a = e + 1) {
+            e = only.find(',', a);
+            if (e == std::string::npos) e = only.size();
+            if (only.compare(a, e - a, B[i].d.en) == 0) shown[i] = true;
+        }
+    for (const char* p = times.c_str(); *p;) {
+        char* e;
+        double t = std::strtod(p, &e);
+        if (e == p) break;
+        UpdateBodies(B, t);
+        for (const Body& b : B) {
+            if (!shown[&b - &B[0]]) continue;
+            printf("POS %.9f %.9f %d %.17g %.17g %.17g %s\n", t, 2451545.0 + t + DeltaTDays(t), b.active ? 1 : 0, Dot(b.pos, ex), Dot(b.pos, ey),
+                   Dot(b.pos, ez), b.d.en);
+            // 探査機の軌跡の区間: 基準の天体と、位置が軌跡のデータそのままか（0）、つなぎ（区間の境目でのずれの足し込み・
+            // 切り離し・データの終わりの後の延長）が入るか（1）
+            int pi = b.d.probe >= 0 ? b.d.probe : b.d.track;
+            if (pi < 0 || pi >= (int)g_probes.size() || g_probes[pi].segs.empty()) continue;
+            const ProbeTrack& tr = g_probes[pi];
+            const std::vector<ProbeSeg>& S = tr.segs;
+            if (t < S.front().t.front() || t > S.back().t.back()) {
+                printf("PSEG %.9f -1 1 %s\n", t, b.d.en);
+                continue;
+            }
+            size_t k = 0;
+            while (k + 1 < S.size() && S[k].t.back() < t) k++;
+            const ProbeSeg& sg = S[k];
+            bool blend = tr.release > 0 && t < S.front().t.front() + tr.release;
+            if (sg.body == B_EARTH)
+                blend |= (k + 1 < S.size() && S[k + 1].body == B_MOON && S[k + 1].t.front() - t < PROBE_MOON_BLEND_DAYS) ||
+                         (k > 0 && S[k - 1].body == B_MOON && t - sg.t.front() < PROBE_MOON_BLEND_DAYS);
+            if (sg.body == 0)
+                blend |= (k > 0 && S[k - 1].body > 0 && t - sg.t.front() < PROBE_BLEND_DAYS) ||
+                         (k + 1 < S.size() && S[k + 1].body > 0 && sg.t.back() - t < PROBE_BLEND_DAYS);
+            printf("PSEG %.9f %d %d %s\n", t, sg.body, blend ? 1 : 0, b.d.en);
+        }
+        p = *e == ',' ? e + 1 : e;
+    }
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IOLBF, 0);   // ログを 1 行ごとに書き出す（ファイルへ出している時に異常終了しても残るように）
     Options opt = ParseArgs(argc, argv);
@@ -202,49 +252,8 @@ int main(int argc, char** argv) {
                tables, want, missing);
         return missing ? 1 : 0;
     }
-    if (!opt.dumpPositions.empty()) {   // 全天体の位置（J2000 赤道座標 km、描く座標の原点から）と、その時刻の地球時のユリウス日
-        std::vector<Body> B = InitBodies();
-        V3 ex = EquVecToRender(1, 0, 0), ey = EquVecToRender(0, 1, 0), ez = EquVecToRender(0, 0, 1);
-        std::vector<bool> shown(B.size(), opt.dumpOnly.empty());
-        for (size_t i = 0; i < B.size(); i++)
-            for (size_t a = 0, e; a <= opt.dumpOnly.size() && !opt.dumpOnly.empty(); a = e + 1) {
-                e = opt.dumpOnly.find(',', a);
-                if (e == std::string::npos) e = opt.dumpOnly.size();
-                if (opt.dumpOnly.compare(a, e - a, B[i].d.en) == 0) shown[i] = true;
-            }
-        for (const char* p = opt.dumpPositions.c_str(); *p;) {
-            char* e;
-            double t = std::strtod(p, &e);
-            if (e == p) break;
-            UpdateBodies(B, t);
-            for (const Body& b : B) {
-                if (!shown[&b - &B[0]]) continue;
-                printf("POS %.9f %.9f %d %.17g %.17g %.17g %s\n", t, 2451545.0 + t + DeltaTDays(t), b.active ? 1 : 0, Dot(b.pos, ex), Dot(b.pos, ey),
-                       Dot(b.pos, ez), b.d.en);
-                // 探査機の軌跡の区間: 基準の天体と、位置が軌跡のデータそのままか（0）、つなぎ（区間の境目でのずれの足し込み・
-                // 切り離し・データの終わりの後の延長）が入るか（1）
-                int pi = b.d.probe >= 0 ? b.d.probe : b.d.track;
-                if (pi < 0 || pi >= (int)g_probes.size() || g_probes[pi].segs.empty()) continue;
-                const ProbeTrack& tr = g_probes[pi];
-                const std::vector<ProbeSeg>& S = tr.segs;
-                if (t < S.front().t.front() || t > S.back().t.back()) {
-                    printf("PSEG %.9f -1 1 %s\n", t, b.d.en);
-                    continue;
-                }
-                size_t k = 0;
-                while (k + 1 < S.size() && S[k].t.back() < t) k++;
-                const ProbeSeg& sg = S[k];
-                bool blend = tr.release > 0 && t < S.front().t.front() + tr.release;
-                if (sg.body == B_EARTH)
-                    blend |= (k + 1 < S.size() && S[k + 1].body == B_MOON && S[k + 1].t.front() - t < PROBE_MOON_BLEND_DAYS) ||
-                             (k > 0 && S[k - 1].body == B_MOON && t - sg.t.front() < PROBE_MOON_BLEND_DAYS);
-                if (sg.body == 0)
-                    blend |= (k > 0 && S[k - 1].body > 0 && t - sg.t.front() < PROBE_BLEND_DAYS) ||
-                             (k + 1 < S.size() && S[k + 1].body > 0 && sg.t.back() - t < PROBE_BLEND_DAYS);
-                printf("PSEG %.9f %d %d %s\n", t, sg.body, blend ? 1 : 0, b.d.en);
-            }
-            p = *e == ',' ? e + 1 : e;
-        }
+    if (!opt.dumpPositions.empty()) {
+        DumpPositions(opt.dumpPositions, opt.dumpOnly);
         return 0;
     }
     if (opt.checkMotion) {
@@ -799,7 +808,19 @@ int main(int argc, char** argv) {
         free(q);
 #endif
         // 言語: 起動オプション > URL の lang=ja / en > 保存された設定 > OS・ブラウザの言語。URL の指定は保存しない
-        std::string urlLang = ParseQuery(share)["lang"];
+        std::map<std::string, std::string> sq = ParseQuery(share);
+        // 天体の位置をコンソールへ（tools/web_positions.py が、デスクトップ版の --dump-positions と比べる）。ブラウザ版は後から読む
+        // データ（天体の形。着地した探査機の位置が変わる）が全部届いてから（下）
+        g_dumpTimes = sq["dump"];
+        g_dumpOnly = sq["only"];
+#if !defined(__EMSCRIPTEN__)
+        if (!g_dumpTimes.empty()) {
+            DumpPositions(g_dumpTimes, g_dumpOnly);
+            printf("POS-END\n");
+            fflush(stdout);
+        }
+#endif
+        std::string urlLang = sq["lang"];
         if (!opt.lang && (urlLang == "ja" || urlLang == "en")) SetLanguage(urlLang == "ja");
         // lang だけのリンクなど、場面の項目が無い時は前回の続きから
         bool shared = !share.empty() && ApplyShareQuery(app, share);
@@ -1045,6 +1066,12 @@ int main(int argc, char** argv) {
         if (static int lastPending = -1; frame >= 1 && DeferredAssetsPending() != lastPending) {
             lastPending = DeferredAssetsPending();
             RefreshDeferredAssets(app);
+            if (lastPending == 0 && !g_dumpTimes.empty()) {
+                DumpPositions(g_dumpTimes, g_dumpOnly);
+                printf("POS-END\n");
+                fflush(stdout);
+                g_dumpTimes.clear();
+            }
         }
         {   // ページの大きさが変わったら描画の大きさも合わせる
             int w = WebViewW(), h = WebViewH();

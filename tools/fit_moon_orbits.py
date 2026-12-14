@@ -11,8 +11,14 @@
 M = L − ω で 2e sin M + 5/4 e² sin 2M）を足したもの、距離は a (1 − e²) / (1 + e cos(M + 中心差))。
   - u0: J2000 での角度, P: 平均の公転周期（日）
   - c: フォボスの公転の加速（潮汐で火星に近づいていく）
-  - A, B: ミマスとテティスの共鳴による秤動（周期 T = 70.56 年。ミマスで振幅 約 44°）
-最後に、位置の向きの差（軌道面からのずれも含む）の最大を出す。
+  - A, B: 平均の緯度引数の周期 T の揺れ（LIBRATION。ミマスとテティスの共鳴による秤動は T = 70.56 年で、ミマスで振幅 約 44°。
+    振れが大きいので 3 倍の周期の 23.52 年の項も。ミランダの 12.54 年は、ほかを合わせた後の残りの差の周期を走査して見つけたもの）
+軌道面（傾斜角・昇交点と、昇交点の歳差の速さ）は、Horizons の位置の基準面からの緯度に i sin(λ − Ω0 − Ω' t) を、表の周期の
+±30% の速さを細かく走査して合わせたものと表の値のうち、最後の差の小さい方を使う（90 年で軌道面が何十周も回るので、表の
+3 けたの周期では軌道面の向きが大きくずれる。ミマスで軌道面から 2.6°、フォボスで 2.2°）。近点引数の歳差の速さも、
+公転の方向の残りの差を表の周期の ±50% で細かく走査して、離心率の項の振幅が最大になる速さを候補に加える（候補の間を詰めるだけ
+では、半年で回るミマスの近点の狭い谷を見落とし、離心率が 0.02 でなく 0.0007 になっていた）。
+最後に、位置の向きの差（軌道面からのずれも含む）の最大を出す。numpy が要る。
 
 使い方: python3 tools/fit_moon_orbits.py [Horizons の応答を保存するディレクトリ]
 """
@@ -24,6 +30,8 @@ import re
 import sys
 import urllib.parse
 import urllib.request
+
+import numpy as np
 
 D = math.radians
 UA = "SolarSystemVoyager-orbit-fit/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
@@ -76,8 +84,7 @@ def m_a(name):
 
 # 母天体の自転軸（solar_data.h と同じ IAU の値）
 PLANET_POLE = {899: (299.36, 43.46), 999: (132.99, -6.16)}
-LIBRATION = {"Mimas", "Tethys"}
-T_LIB = 70.56 * 365.25
+LIBRATION = {"Mimas": [70.56, 70.56 / 3], "Tethys": [70.56], "Miranda": [12.543]}   # 周期 [年]
 
 J2000 = 2451545.0
 # 1980〜2070 年の 1,200 点。間が一定だと、速く回る項（近点の歳差など）が点の上だけで合ってしまうので、54.79 日ごとの 2 組を
@@ -170,11 +177,11 @@ def center_eq(e, M):
 
 
 def mean_lat(m, c, t):
-    """平均の緯度引数 L [deg]。c = (u0, 1 日の角度, 加速, 秤動 A, B)"""
+    """平均の緯度引数 L [deg]。c = (u0, 1 日の角度, 加速, 揺れの A, B, 次の揺れの A, B, ...)"""
     L = c[0] + c[1] * t + c[2] * t * t
-    if m[0] in LIBRATION:
-        x = 2 * math.pi * t / T_LIB
-        L += c[3] * math.sin(x) + c[4] * math.cos(x)
+    for k, T in enumerate(LIBRATION.get(m[0], [])):
+        x = 2 * math.pi * t / (T * 365.25)
+        L += c[3 + 2 * k] * math.sin(x) + c[4 + 2 * k] * math.cos(x)
     return L
 
 
@@ -202,7 +209,7 @@ def worst_of(m, f, jds, pos):
 def fit_one(m, pos, dnode, dw):
     """昇交点の動き dnode と近点引数の動き dw（None: 円軌道）[deg/日] を決めた時の、最小二乗の値"""
     name, _, _, _, _, _, p0 = m
-    lib, acc = name in LIBRATION, name in ACCEL
+    libs, acc = LIBRATION.get(name, []), name in ACCEL
     us = []
     for jd, r in zip(SAMPLES, pos):
         t = jd - J2000
@@ -215,8 +222,10 @@ def fit_one(m, pos, dnode, dw):
             t = jd - J2000
             pred = (360.0 / p0 - dnode) * t   # 昇交点から測るので、昇交点が逆に回る分だけ速く進む
             ys.append(pred + (u - pred + 180) % 360 - 180)   # 目安の周期で展開した連続な角度
-            x = 2 * math.pi * t / T_LIB
-            row = [1.0, t] + ([t * t] if acc else []) + ([math.sin(x), math.cos(x)] if lib else [])
+            row = [1.0, t] + ([t * t] if acc else [])
+            for T in libs:
+                x = 2 * math.pi * t / (T * 365.25)
+                row += [math.sin(x), math.cos(x)]
             if c is not None:
                 Lp = D(mean_lat(m, c, t) - dw * t)
                 row += [math.sin(Lp), math.cos(Lp)]
@@ -225,13 +234,69 @@ def fit_one(m, pos, dnode, dw):
         k = 2
         c = [sol[0], sol[1], sol[k] if acc else 0.0]
         k += 1 if acc else 0
-        c += [sol[k], sol[k + 1]] if lib else [0.0, 0.0]
-        k += 2 if lib else 0
+        c += sol[k:k + 2 * len(libs)] if libs else [0.0, 0.0]
+        k += 2 * len(libs)
         X, Y = (sol[k], sol[k + 1]) if len(sol) > k else (0.0, 0.0)
     e = math.hypot(X, Y) * D(1) / 2   # 係数 [deg] = 2e [rad]
     f = {"c": c, "e": e, "w0": math.degrees(math.atan2(-Y, X)) % 360, "dw": dw or 0.0, "dnode": dnode}
     f["worst"], f["wr"] = worst_of(m, f, SAMPLES, pos)
     return f
+
+
+def fit_plane(m, pos):
+    """基準面からの緯度に i sin(λ − Ω0 − Ω' t) を合わせた (傾斜角, J2000 の昇交点, 昇交点の動き [deg/日])"""
+    _, _, parent, _, _, pole, _ = m
+    t = np.array([jd - J2000 for jd in SAMPLES])
+    ref = np.array(equ(*(pole if pole else PLANET_POLE[parent])))
+    e1 = np.array(norm(cross((0, 0, 1), tuple(ref))))
+    e2 = np.cross(ref, e1)
+    rh = np.array(pos) / np.linalg.norm(pos, axis=1)[:, None]
+    beta, lam = np.degrees(np.arcsin(rh @ ref)), np.arctan2(rh @ e2, rh @ e1)
+    nu0 = node_rate(m, ELEM[m[0]][3])
+    best = None
+    for k in range(0, 60001, 2000):   # 表の速さの ±30% を 1e-5 ずつ
+        nus = nu0 * np.exp(np.linspace(-0.3, 0.3, 60001)[k:k + 2000])
+        ph = lam[None, :] - np.radians(nus)[:, None] * t[None, :]
+        s_, c_ = np.sin(ph), -np.cos(ph)
+        ss, cc, sc = (s_ * s_).sum(1), (c_ * c_).sum(1), (s_ * c_).sum(1)
+        sb, cb = (s_ * beta).sum(1), (c_ * beta).sum(1)
+        det = ss * cc - sc * sc
+        A, B = (cc * sb - sc * cb) / det, (ss * cb - sc * sb) / det
+        res = ((beta[None, :] - A[:, None] * s_ - B[:, None] * c_) ** 2).sum(1)
+        i = res.argmin()
+        if best is None or res[i] < best[0]:
+            best = (res[i], nus[i], A[i], B[i])
+    _, nu, A, B = best
+    return math.hypot(A, B), math.degrees(math.atan2(B, A)) % 360, float(nu)
+
+
+def apse_scan(m, pos, dnode):
+    """円軌道で合わせた残りの公転方向の差から、離心率の項の振幅が最大になる近点引数の動き [deg/日]（両方の向き）"""
+    pa = ELEM[m[0]][2]
+    if not pa:
+        return []
+    f0 = fit_one(m, pos, dnode, None)
+    t = np.array([jd - J2000 for jd in SAMPLES])
+    us = []
+    for jd, r in zip(SAMPLES, pos):
+        n, q = basis(m, jd - J2000, dnode)
+        us.append(math.degrees(math.atan2(dot(r, q), dot(r, n))))
+    L = np.array([mean_lat(m, f0["c"], x) for x in t])
+    res = (np.array(us) - L + 180) % 360 - 180
+    out = []
+    w0 = 360.0 / (pa * 365.25)
+    for sg in (1, -1):
+        best = (0.0, None)
+        grid = sg * w0 * np.exp(np.linspace(-0.5, 0.5, 200001))
+        for k in range(0, len(grid), 2000):
+            d = grid[k:k + 2000][:, None]
+            ph = np.radians(L[None, :] - d * t[None, :])
+            amp = np.hypot((np.sin(ph) * res).mean(1), (np.cos(ph) * res).mean(1))
+            i = amp.argmax()
+            if amp[i] > best[0]:
+                best = (amp[i], float(d[i, 0]))
+        out.append(best[1])
+    return out
 
 
 # 近点引数の歳差の周期の候補 [年]（0.25〜6,300 年。順・逆の両方の向き）
@@ -240,18 +305,22 @@ APSE_PERIODS = [10 ** (k / 20.0) for k in range(-12, 77)]
 
 def main():
     work = sys.argv[1] if len(sys.argv) > 1 else None
-    print("// tools/fit_moon_orbits.py の出力: 名前, u0 [deg], P [日], 加速 [deg/日²], 秤動 A, B [deg], 離心率, 近点引数 ω0 [deg],")
+    print("// tools/fit_moon_orbits.py の出力: 名前, 傾斜角 [deg], J2000 の昇交点 [deg], u0 [deg], P [日], 加速 [deg/日²], 揺れ 2 つの周期 [年]・A・B [deg], 離心率, 近点引数 ω0 [deg],")
     print("// 近点引数の歳差の周期 [年]（負: 逆向き、0: なし）, 昇交点の歳差の周期 [年]（同じ）。行末は 1980〜2070 年の合わせた 1,200 点と別の 300 点での最大の差")
     for m in MOONS:
         name = m[0]
         pos = horizons(m[1], m[2], SAMPLES, work)
         _, _, pa, pn = ELEM[name]
         best_by = {}
-        for pnode in sorted({0.0, pa, pn}):   # JPL の表の 2 つの周期（トリトンは近点の欄の周期が昇交点の動きと合う）と、回さない
+        planes = [(pnode, m, node_rate(m, pnode)) for pnode in sorted({0.0, pa, pn})]   # JPL の表の 2 つの周期（トリトンは
+        # 近点の欄の周期が昇交点の動きと合う）と、回さない
+        if pn and m[3] > 0:   # 走査して合わせた軌道面
+            inc, node, nu = fit_plane(m, pos)
+            planes.append(("fit", (m[0], m[1], m[2], round(inc, 4), round(node, 3), m[5], m[6]), nu))
+        for pnode, mm, dnode in planes:
             best = None
-            dnode = node_rate(m, pnode)
-            cands = [None] + [s * 360.0 / (P * 365.25) for P in APSE_PERIODS for s in (1, -1)]
-            fits = [fit_one(m, pos, dnode, dw) for dw in cands]
+            cands = [None] + [s * 360.0 / (P * 365.25) for P in APSE_PERIODS for s in (1, -1)] + apse_scan(mm, pos, dnode)
+            fits = [fit_one(mm, pos, dnode, dw) for dw in cands]
             # 候補の間（周期で 12% ずつ）では、速く回る近点（ミマスは半年）が 90 年で何周もずれるので、良い 3 つのまわりを
             # 黄金分割で詰める
             for f0 in sorted([f for f in fits if f["dw"]], key=lambda f: f["worst"])[:3]:
@@ -259,33 +328,38 @@ def main():
                 sg = math.copysign(1.0, f0["dw"])
                 g = (math.sqrt(5) - 1) / 2
                 a_, b_ = hi - g * (hi - lo), lo + g * (hi - lo)
-                fa, fb = fit_one(m, pos, dnode, sg * math.exp(a_)), fit_one(m, pos, dnode, sg * math.exp(b_))
+                fa, fb = fit_one(mm, pos, dnode, sg * math.exp(a_)), fit_one(mm, pos, dnode, sg * math.exp(b_))
                 for _ in range(30):
                     if fa["worst"] < fb["worst"]:
                         hi, b_, fb = b_, a_, fa
                         a_ = hi - g * (hi - lo)
-                        fa = fit_one(m, pos, dnode, sg * math.exp(a_))
+                        fa = fit_one(mm, pos, dnode, sg * math.exp(a_))
                     else:
                         lo, a_, fa = a_, b_, fb
                         b_ = lo + g * (hi - lo)
-                        fb = fit_one(m, pos, dnode, sg * math.exp(b_))
+                        fb = fit_one(mm, pos, dnode, sg * math.exp(b_))
                 fits += [fa, fb]
             for f in fits:
-                f["pnode"] = pnode
+                f["pnode"], f["m"] = pnode, mm
                 if best is None or f["worst"] < best["worst"] - 1e-9:
                     best = f
             best_by[pnode] = best
         # 表の昇交点の周期を使う。ほかの候補は、最大の差を 2 割より多く減らす時だけ（点の上だけでわずかに合う、物理的に
-        # 不自然な周期を選ばないように）
+        # 不自然な周期を選ばないように）。走査して合わせた軌道面（表の周期の ±30%）は、少しでも減らせば使う
         f = best_by[pn]
         for pnode, g in best_by.items():
-            if g["worst"] < 0.8 * f["worst"]:
+            if pnode != "fit" and g["worst"] < 0.8 * f["worst"]:
                 f = g
-        vw, vr = worst_of(m, f, VALID, horizons(m[1], m[2], VALID, work))
+        if "fit" in best_by and best_by["fit"]["worst"] < f["worst"]:
+            f = best_by["fit"]
+        vw, vr = worst_of(f["m"], f, VALID, horizons(m[1], m[2], VALID, work))
         pw = 360.0 / (f["dw"] * 365.25) if f["dw"] else 0.0
         pnode_signed = 360.0 / (f["dnode"] * 365.25) if f["dnode"] else 0.0
-        print('    {"%s", %.6f, %.10f, %.6e, %.4f, %.4f, %.6f, %.4f, %.10g, %.10g},  // 最大 %.2f°、距離 %.0f km（別の点で %.2f°、%.0f km）'
-              % (name, f["c"][0] % 360, 360.0 / f["c"][1], f["c"][2], f["c"][3], f["c"][4], f["e"], f["w0"], pw, pnode_signed,
+        libs = LIBRATION.get(name, [])
+        lib = [(libs[k] if k < len(libs) else 0.0, f["c"][3 + 2 * k] if k < len(libs) else 0.0, f["c"][4 + 2 * k] if k < len(libs) else 0.0)
+               for k in range(2)]
+        print('    {"%s", %.4f, %.3f, %.6f, %.10f, %.6e, %.4f, %.4f, %.4f, %.4f, %.4f, %.4f, %.6f, %.4f, %.10g, %.10g},  // 最大 %.2f°、距離 %.0f km（別の点で %.2f°、%.0f km）'
+              % (name, f["m"][3], f["m"][4], f["c"][0] % 360, 360.0 / f["c"][1], f["c"][2], *lib[0], *lib[1], f["e"], f["w0"], pw, pnode_signed,
                  f["worst"], f["wr"], vw, vr), flush=True)
 
 

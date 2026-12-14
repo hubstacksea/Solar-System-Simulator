@@ -271,7 +271,8 @@ static void DrawCometTails(const App& app) {
         if (act <= 0) continue;
         double len = CometTailLength(b);
         V3 anti = Norm(b.pos);                                 // 太陽と反対の向き
-        V3 vel = Norm(PlanetPos(b.d, app.tDays + 0.01) - PlanetPos(b.d, app.tDays));
+        int bi = (int)(&b - &app.B[0]);   // 軌跡を持つ彗星は軌跡の速度
+        V3 vel = Norm(SimPlanetPos(app.B, bi, app.tDays + 0.01) - SimPlanetPos(app.B, bi, app.tDays));
         V3 lag = Norm(vel * -1.0 - anti * Dot(vel * -1.0, anti));  // 公転の後ろ側（反太陽方向に垂直な成分）
         V3 rel0 = b.pos - c.pos;
 

@@ -808,7 +808,10 @@ static V3 PlanetOrbitPoint(const BodyDef& d, double E) {
 }
 
 // 1962.25 年からの ΔT（地球時 − UT1）の観測値 [秒]（0.25 年ごと）。JPL Horizons の TDB − UTC から、IERS EOP 20 C04 の UT1 − UTC を
-// 引いた値（2026 年 11 月まで。線形の補間の誤差は 0.03 秒以下）
+// 引いた値（DELTA_T_LAST まで。線形の補間の誤差は 0.03 秒以下）。DELTA_T_SLOPE は最後の 1.6 年の変化 秒/年。
+// この 4 つは tools/update_time_data.py が書き換える（tools/run_checks.py は、観測値の終わりが 1 年より古いと FAIL）
+static const char* const DELTA_T_LAST = "2026-11-13";
+static const double DELTA_T_SLOPE = 0.047;
 static const double DELTA_T_Y0 = 1962.25;
 static const double DELTA_T_OBS[] = {
     34.12, 34.24, 34.33, 34.47, 34.60, 34.74, 34.84, 35.03, 35.23, 35.40, 35.53, 35.74,
@@ -818,7 +821,7 @@ static const double DELTA_T_OBS[] = {
     44.74, 45.00, 45.21, 45.48, 45.74, 45.99, 46.19, 46.46, 46.73, 47.00, 47.24, 47.52,
     47.78, 48.04, 48.25, 48.53, 48.84, 49.10, 49.31, 49.59, 49.86, 50.11, 50.30, 50.54,
     50.77, 50.98, 51.15, 51.38, 51.60, 51.81, 51.96, 52.17, 52.37, 52.58, 52.73, 52.96,
-    53.23, 53.44, 53.59, 53.79, 53.95, 54.09, 54.19, 54.34, 54.49, 54.64, 54.72, 54.87,
+    53.23, 53.44, 53.58, 53.79, 53.95, 54.09, 54.19, 54.34, 54.49, 54.64, 54.72, 54.87,
     55.00, 55.11, 55.19, 55.32, 55.47, 55.58, 55.67, 55.82, 55.97, 56.09, 56.16, 56.30,
     56.43, 56.57, 56.67, 56.86, 57.05, 57.22, 57.37, 57.57, 57.78, 57.96, 58.11, 58.31,
     58.54, 58.74, 58.90, 59.12, 59.36, 59.59, 59.76, 59.98, 60.21, 60.40, 60.56, 60.79,
@@ -835,7 +838,7 @@ static const double DELTA_T_OBS[] = {
     69.15, 69.14, 69.09, 69.11, 69.14, 69.17, 69.21};
 // ΔT（地球の自転の遅れ。地球時 − 世界時）日。惑星・地球・月の位置は地球時で、自転は世界時で求める。
 // 紀元前 500 年〜西暦 1961 年は Espenak & Meeus の多項式（NASA の日食表と同じ。紀元前 500 年で約 4.8 時間）、1962.25 年から
-// 2026 年 11 月までは上の観測値（2026 年で約 69 秒）、その後は 2150 年へつなぐ予測、紀元前 500 年より前と 2150 年より後は
+// DELTA_T_LAST までは上の観測値（2026 年で約 69 秒）、その後は 2150 年へつなぐ予測、紀元前 500 年より前と 2150 年より後は
 // Morrison & Stephenson (2004) の放物線 −20 + 32u² 秒（u は 1820 年からの世紀。境目でつながる）。
 // 2.92.0 までは 2005 年からも多項式で、観測より 2015 年で 1.5 秒、2022 年で 4 秒、2026 年で 6 秒大きかった
 static double DeltaTSeconds(double y) {
@@ -875,11 +878,11 @@ static double DeltaTSeconds(double y) {
         int k = std::min((int)f, N - 2);
         return DELTA_T_OBS[k] + (DELTA_T_OBS[k + 1] - DELTA_T_OBS[k]) * (f - k);
     }
-    // 観測の後〜2150 年: 最後の観測値と最近の変化（毎年 +0.05 秒）から、2150 年の放物線の値と傾きへ 3 次式でつなぐ（予測なので
+    // 観測の後〜2150 年: 最後の観測値と最近の変化（DELTA_T_SLOPE）から、2150 年の放物線の値と傾きへ 3 次式でつなぐ（予測なので
     // 不確か。2050 年で約 87 秒、2100 年で約 198 秒）
     double h = 2150 - y1, s = (y - y1) / h, s2 = s * s, s3 = s2 * s;
     double p1 = par(2150), d1 = 0.64 * (2150 - 1820) / 100 * h;   // 放物線の傾き 0.64u 秒/年 × h
-    return (2 * s3 - 3 * s2 + 1) * DELTA_T_OBS[N - 1] + (s3 - 2 * s2 + s) * 0.05 * h + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * d1;
+    return (2 * s3 - 3 * s2 + 1) * DELTA_T_OBS[N - 1] + (s3 - 2 * s2 + s) * DELTA_T_SLOPE * h + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * d1;
 }
 static double DeltaTDays(double tDays) { return DeltaTSeconds(2000 + tDays / 365.25) / 86400.0; }
 
@@ -1745,17 +1748,27 @@ static void MoonFixedAxesAt(double t, V3* X, V3* Z, V3* P) {
 }
 
 // 惑星のシミュレータ上の位置（任意の時刻）
-// 軌跡を持つ天体（アポフィス）: 軌跡のある期間はそちらの位置に（端の 30 日で軌道要素の位置 elem から滑らかに移る）
+// 軌跡を持つ小惑星・彗星（1980〜2070 年。tools/make_probe_assets.py）: 軌跡の期間はその位置。前と後は、軌跡の端の位置と速度
+// からの太陽のまわりの 2 体の軌道（推定。惑星に引かれて少しずつずれる）。軌道要素 elem は、探査機が訪れた頃だけで合わせてあり、
+// 軌跡の端では何十度もずれる（チュリュモフ・ゲラシメンコ彗星の 1980 年で 129°）ので、つながらない
 template <class F>
 static V3 TrackBlend(const BodyDef& d, double t, V3 elem, F planetAt) {
     if (d.track < 0) return elem;
+    const std::vector<ProbeSeg>& S = g_probes[d.track].segs;
+    double t0 = S.front().t.front(), t1 = S.back().t.back();
+    if (t < t0 || t > t1) {
+        const ProbeSeg& e = t < t0 ? S.front() : S.back();
+        if (e.body != 0) return elem;
+        const double MU = 1.32712440018e11 * 86400.0 * 86400.0;   // km³/日²
+        V3 r = (t < t0 ? e.p.front() : e.p.back()) - planetAt(0), v = t < t0 ? e.v.front() : e.v.back();
+        double en = Dot(v, v) / 2 - MU / Len(r), dt = t - (t < t0 ? t0 : t1);
+        if (en < 0) dt = std::fmod(dt, 2 * PI * std::sqrt(std::pow(-MU / (2 * en), 3) / MU));   // 何千周も先を一度に解かない
+        return KeplerProp(r, v, dt, MU) + planetAt(0);
+    }
     BodyDef td;
     td.probe = d.track;
     bool act;
-    V3 p = ProbePosAt(td, t, planetAt, &act);
-    const std::vector<ProbeSeg>& S = g_probes[d.track].segs;
-    double edge = std::min(t - S.front().t.front(), S.back().t.back() - t) / 30.0;
-    return act && edge > 0 ? elem + (p - elem) * (1 - BlendIn(edge)) : elem;
+    return ProbePosAt(td, t, planetAt, &act);
 }
 static V3 SimPlanetPos(const std::vector<Body>& B, int i, double t) {
     if (i == B_EARTH) return EarthPos(B[i].d, t);
@@ -1958,10 +1971,12 @@ static std::vector<Body> InitBodies() {
     return B;
 }
 
-// 水星〜海王星の軌道線: 時刻 t の位置と速度から求めた接触楕円（惑星をちょうど通る。ほかの惑星に引かれて少しずつ変わる）
-static void OsculatingOrbit(Body& b, double t) {
+// 水星〜海王星と軌跡を持つ小惑星・彗星の軌道線: 時刻 t の位置と速度から求めた接触楕円（天体をちょうど通る。ほかの惑星に
+// 引かれて少しずつ変わる）。posAt(時刻) は太陽からの位置
+template <class F>
+static void OsculatingOrbit(Body& b, double t, F posAt) {
     const double MU = 1.32712440018e11 * 86400.0 * 86400.0;   // 太陽の重力定数 km³/日²
-    V3 r = PlanetPos(b.d, t), v = PlanetPos(b.d, t + 0.5) - PlanetPos(b.d, t - 0.5);
+    V3 r = posAt(t), v = posAt(t + 0.5) - posAt(t - 0.5);
     V3 h = Cross(r, v);
     double R = Len(r), a = 1 / (2 / R - Dot(v, v) / MU);
     V3 ev = Cross(v, h) * (1 / MU) - r * (1 / R);   // 近日点を向く離心率ベクトル
@@ -1991,10 +2006,11 @@ static V3 MoonRelative(const Body& b, double t) {
     }
     t += DeltaTDays(t);
     double L = d.moonPhase + 360.0 * t / d.moonPeriod + d.moonAcc * t * t;   // deg
-    if (d.libA != 0 || d.libB != 0) {   // ミマス・テティスの秤動（周期 70.56 年）
-        double w = 2 * PI * t / (70.56 * 365.25);
-        L += d.libA * std::sin(w) + d.libB * std::cos(w);
-    }
+    for (int k = 0; k < 2; k++)   // 周期的な揺れ（ミマス・テティスの秤動、ミランダ）
+        if (d.libP[k] > 0) {
+            double w = 2 * PI * t / d.libP[k];
+            L += d.libA[k] * std::sin(w) + d.libB[k] * std::cos(w);
+        }
     double e = d.moonE, M = (L - d.moonW0 - d.moonDw * t) * DEG;
     double u = L * DEG + 2 * e * std::sin(M) + 1.25 * e * e * std::sin(2 * M);
     double nu = u - (d.moonW0 + d.moonDw * t) * DEG;
@@ -2028,9 +2044,12 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
         } else if (d.parent == 0) {
             b.pos = &b == &B[B_EARTH] ? EarthPos(d, t) : PlanetPos(d, t);
             b.pos = TrackBlend(d, t, b.pos, [&](int i) { return B[i].pos; });
-            if (d.vsop >= 0 && std::fabs(t - b.orbitT) > 1.0) {
+            // 軌跡を持つ天体の線も（2.93.0 までは J2000 の軌道要素の楕円のままで、軌跡の天体が線から外れていた。アポフィスは
+            // 2029 年の地球接近の後）
+            if ((d.vsop >= 0 || d.track >= 0) && std::fabs(t - b.orbitT) > 1.0) {
                 b.orbitT = t;
-                OsculatingOrbit(b, t);
+                int bi = (int)(&b - &B[0]);   // 太陽は原点
+                OsculatingOrbit(b, t, [&](double x) { return d.track >= 0 ? SimPlanetPos(B, bi, x) : PlanetPos(d, x); });
             }
             if (&b == &B[B_EARTH]) {   // 地球の自転軸と赤道は歳差で回る（自転角 spin はこの赤道の上で測る）
                 b.pole = PrecessFromJ2000(b.pole0, t);

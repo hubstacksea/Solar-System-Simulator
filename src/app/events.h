@@ -180,8 +180,8 @@ static std::vector<AstroEvent> FindCometEvents(const App& app) {
     for (size_t i = 0; i < app.B.size(); i++) {
         const BodyDef& d = app.B[i].d;
         if (!d.comet) continue;
-        auto r = [&](double t) { return Len(PlanetPos(d, t)); };
-        auto de = [&](double t) { return Len(PlanetPos(d, t) - SimPlanetPos(app.B, B_EARTH, t)); };
+        auto r = [&](double t) { return Len(SimPlanetPos(app.B, (int)i, t)); };   // 軌跡を持つ彗星は軌跡の位置
+        auto de = [&](double t) { return Len(SimPlanetPos(app.B, (int)i, t) - SimPlanetPos(app.B, B_EARTH, t)); };
         for (double tp : FindMinima(r, t0, t1, 1.0, 1e300)) {
             AstroEvent ev;
             ev.kind = EV_PERIHELION;
@@ -780,7 +780,7 @@ static void ApplyEvent(App& app, const AstroEvent& ev) {
     } else if (ev.kind == EV_PERIHELION) {
         // 軌道面の上方から尾を横に見る（ダストの尾が曲がるのが分かる）。尾は画面の横向きに、核は中央の少し左に
         const Body& cm = app.B[ev.body];
-        V3 anti = Norm(cm.pos), vel = PlanetPos(cm.d, app.tDays + 0.01) - PlanetPos(cm.d, app.tDays);
+        V3 anti = Norm(cm.pos), vel = SimPlanetPos(app.B, ev.body, app.tDays + 0.01) - SimPlanetPos(app.B, ev.body, app.tDays);
         V3 n = Norm(Cross(cm.pos, vel));
         double len = std::max(CometTailLength(cm), 2e6);
         V3 aim = cm.pos + anti * (len * 0.3);

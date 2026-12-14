@@ -7,7 +7,7 @@
   1b. 天体の動き: --check-motion で、全天体の位置が途中で飛ばず、数値として壊れていないか（紀元前 3000 年〜西暦 3000 年の
      時刻と区切りの時刻、探査機の全期間を 10 分おき、アポロ・アルテミスを 1 分おき、着陸機の降下を 5 秒おき。2.85.0〜2.91.0 で
      あかつき・マンガルヤーンの位置がまれに何千万 km 外れていた）
-  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（1,995 点。
+  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（2,247 点。
      tools/fetch_ephem_ref.py で作る）と比べ、README に書いた精度に収まるか。惑星は 1500〜2500 年で水星〜土星 1.5″・天王星と
      海王星 8″、紀元前 2900 年〜西暦 2900 年で 4.4′、冥王星は 1950〜2100 年で 60″・全体で 0.2°、月は 80″、衛星と小惑星・彗星は
      src/solar_data.h の行末に書いた最大の差の 1.1 倍 + 0.02°（ディモルフォスは DART の衝突の前 1°・後 8°）、探査機は軌跡を
@@ -15,6 +15,8 @@
   1d. 探査機の軌跡の継ぎ目: tools/make_probe_assets.py が Horizons の軌跡の解の継ぎ目を混ぜた窓（tools/probe_blends.json）で、
      配布する assets/probes.bin（同じ時に書いたハッシュと一致するか）の軌跡の、中心の天体の重力のほかの加速度が、重力（か
      ずれを窓で消すのに要る分）の 100 倍を超えないか。混ぜ方が壊れると何千倍にもなる（2.91.0 までの OSIRIS-REx の 2019-02-01）
+  1e. 古くなるデータ: ISS・ハッブルの軌道要素（TLE）の元期が 45 日より古くないか（数日で数百 km ずれる）と、ΔT の観測値の
+     終わり（src/app/bodies.h の DELTA_T_LAST）が 1 年より古くないか。古ければ tools/update_time_data.py で新しくする
   2. 日食: 9 件の日食（紀元前 763 年〜2950 年）が NASA の日食表（Espenak & Meeus, Five Millennium Catalog of
      Solar Eclipses）と、時刻 3 分・食の中心 2° 以内（緯度・経度は整数の度で出るので 1° は丸め）で合うか
   3. 歴史: イベント一覧の「歴史」のページの件数
@@ -267,6 +269,27 @@ def check_blends(exe):
         "%d blends, worst ratio %.2f (%s)" % (len(blends), worst[0], worst[1])
 
 
+def check_dated(exe):
+    import datetime
+    today = datetime.date.today()
+    src = open(os.path.join(HERE, "..", "src", "solar_data.h"), encoding="utf-8").read()
+    body = open(os.path.join(HERE, "..", "src", "app", "bodies.h"), encoding="utf-8").read()
+    info, bad = [], []
+    for name in ("ISS", "Hubble"):
+        m = re.search(r'"%s", \d+, [-\d.]+,[^\n]*\n\s*([-\d.]+),' % re.escape(name), src)
+        ep = datetime.date(2000, 1, 1) + datetime.timedelta(days=float(m.group(1)) + 0.5)
+        age = (today - ep).days
+        info.append("%s TLE %s (%d days)" % (name, ep, age))
+        if age > 45:
+            bad.append(name)
+    last = datetime.date.fromisoformat(re.search(r'DELTA_T_LAST = "([0-9-]+)"', body).group(1))
+    info.append("ΔT observed to %s" % last)
+    if (today - last).days > 366:
+        bad.append("ΔT")
+    msg = ", ".join(info)
+    return (False, msg + "; run tools/update_time_data.py") if bad else (True, msg)
+
+
 def check_eclipses(exe):
     bad, notes = [], []
     for start, date, hm, lat, lon in ECLIPSES:
@@ -513,7 +536,7 @@ def main():
     exe = next((a for a in args if not a.startswith("--") and not a.isdigit()), "build/solar_voyager")
     display = "--no-display" not in args
     jobs = int(args[args.index("--jobs") + 1]) if "--jobs" in args else 3
-    checks = [("assets", check_assets), ("motion", check_motion), ("ephem", check_ephem), ("blends", check_blends), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
+    checks = [("assets", check_assets), ("motion", check_motion), ("ephem", check_ephem), ("blends", check_blends), ("dated", check_dated), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
               ("webfont", check_webfont), ("shader", check_shader)]
     if display:
         checks += [("voyagelink", check_voyage_link), ("warps", lambda e: check_warps(e, jobs)), ("skim", lambda e: check_skim(e, jobs)), ("lowfly", check_lowfly)]

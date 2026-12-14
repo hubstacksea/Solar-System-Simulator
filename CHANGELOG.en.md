@@ -4,6 +4,15 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.94.0 (2026-12-14)
+
+- The fitting of moon orbits is fixed. The search for the rate at which the periapsis turns was too coarse: it missed Mimas's periapsis, which turns every half year, giving an eccentricity of 0.0007 instead of 0.02, and Phobos got 0.003 instead of 0.015. The precession rates of the orbital planes were JPL's three-digit table values, so over 90 years of dozens of turns the planes drifted (2.6° for Mimas, 2.2° for Phobos). Both are now fitted by fine scans, and Mimas gets the term at a third of its libration period and Miranda a 12.5-year swing. Differences from JPL Horizons: Mimas 4.0° to 0.44°, Phobos 2.7° to 0.09°, Miranda 1.7° to 0.24°, Iapetus 1.6° to 0.17°, Europa 1.2° to 0.14°; every moon is now within 0.5°
+- The asteroids and comets visited by spacecraft (22 bodies, including Ryugu, Bennu, Itokawa, Didymos, Churyumov-Gerasimenko and Apophis) follow their JPL Horizons trajectories for 1980–2070. Their orbital elements were fitted only around the visits and were far off in other years (Bennu by 107° in the 1980s, Churyumov-Gerasimenko by 176° in the 2060s, the Jupiter Trojans by 20–26°). Before and after, they follow two-body orbits from the ends of the trajectories (estimated). The shipped data (assets/probes.bin) grows by 2.2 MB
+- The orbit lines of bodies with trajectories are redrawn from their current position and velocity. They were ellipses from the J2000 elements, so after its orbit changed at the 2029 Earth approach Apophis was up to 0.14 AU (21 million km) off its line. Comet perihelion and Earth-approach events and tail directions also use the trajectories
+- The ISS and Hubble orbital elements are from 13 December 2026 (they were from 28 October, and drift by hundreds of km within days)
+- A new tool, tools/update_time_data.py, refreshes the observed ΔT and the ISS and Hubble orbital elements (from JPL Horizons, IERS and CelesTrak, rewriting the source and the README). The checks (tools/run_checks.py) fail when the elements are more than 45 days old or the observed ΔT ends more than a year ago
+- A new tool, tools/web_positions.py, checks that the browser version puts every body at the same position as the desktop version (8 times; the URL parameter dump= prints the positions to the console once the background data has arrived)
+
 ## 2.93.0 (2026-12-14)
 
 - The slowing of Earth's rotation (ΔT) now uses observed values (JPL Horizons and IERS) from 1962 to November 2026. It came from a predicting expression from 2005 on, larger than observed by 1.5 seconds in 2015, 4 seconds in 2022 and 6 seconds in 2026. Spacecraft trajectory times (converted from dynamical time to universal time) were off by that much, and DART reached Dimorphos 4 seconds early. For 2027–2150 a prediction joins the last observed value smoothly to the long-term expression (about 87 seconds in 2050)
