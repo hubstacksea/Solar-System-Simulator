@@ -930,6 +930,18 @@ static V3 VsopPos(int k, double tt) {
            P[3] * ((u + 1) * u * (u - 1) / 6);
 }
 
+// 水星〜火星（地球は地球と月の重心）の、上の級数と Horizons（DE441）の差（assets/probes.bin の "VSOP " + 英語名の軌跡。
+// tools/make_probe_assets.py の VSOP_FIX。間引きの誤差 50 km まで）。級数だけでは 紀元前 2900 年で 4〜8″、1500〜2500 年でも 1.5″ ほど
+// ずれていた（2.95.0 まで）。時刻は力学時、位置・速度は描画座標 km・km/日。範囲（紀元前 3001 年〜西暦 3001 年）の外は端の差のまま
+struct VsopFixTrack { std::vector<double> t; std::vector<V3> p, v; };
+static VsopFixTrack g_vsopFix[4];
+static V3 HermiteAt(const std::vector<double>& T, const std::vector<V3>& P, const std::vector<V3>& Vel, double t);
+static V3 VsopFix(int k, double tt) {
+    if (k < 0 || k >= 4 || g_vsopFix[k].t.size() < 2) return V3();
+    const VsopFixTrack& f = g_vsopFix[k];
+    return HermiteAt(f.t, f.p, f.v, std::min(std::max(tt, f.t.front()), f.t.back()));
+}
+
 // 歳差（IAU 1976、Lieske et al. 1977）: J2000 の平均赤道から時刻 t の平均赤道への回転の逆 Pᵀ を、描画座標のベクトル v に
 // 掛ける。地球の向き（自転軸と赤道）を J2000 の向きから回すのに使う。何千年も離れると自転軸の向きが十数度変わる
 static V3 PrecessFromJ2000TT(V3 v, double T) {   // T: 地球時の J2000 からの世紀
@@ -1022,10 +1034,10 @@ static V3 PlanetPos(const BodyDef& d0, double tDays) {
     }
     return ElementsPos(d0, tDays);
 }
-// 軌道要素（と変化率）の位置。水星〜海王星は VSOP87
+// 軌道要素（と変化率）の位置。水星〜海王星は VSOP87（水星〜火星は Horizons との差を足す）
 static V3 ElementsPos(const BodyDef& d0, double tDays) {
     if (d0.parent == 0) tDays += DeltaTDays(tDays);
-    if (d0.vsop >= 0) return VsopPos(d0.vsop, tDays);
+    if (d0.vsop >= 0) return VsopPos(d0.vsop, tDays) + VsopFix(d0.vsop, tDays);
     // 要素を時刻 t の値へ（JPL の変化率。平均経度の変化率が公転の速さ）
     double T = tDays / 36525.0;
     BodyDef d = d0;
@@ -1361,10 +1373,112 @@ static V3 SegPos(const ProbeSeg& s, double t) {
     return KeplerProp(s.p[i - 1], s.v[i - 1], t - t0, s.mu) * (1 - w) + KeplerProp(s.p[i], s.v[i], t - t1, s.mu) * w;
 }
 
+// assets/probes.bin を元のバイト列に戻す（形式は tools/probes_codec.py。点を列ごとに、前の点との差のビット列のバイトごとに並べて
+// DEFLATE で縮めてある）。CRC-32 が合わなければ空（軌跡を読まない。--check-assets で見つかる）
+static std::vector<unsigned char> ProbesRaw(EmbeddedFile f) {
+    std::vector<unsigned char> raw;
+    uint32_t size, crc;
+    if (!f.data || f.size < 12 || std::memcmp(f.data, "PRB2", 4) != 0) return raw;
+    std::memcpy(&size, f.data + 4, 4);
+    std::memcpy(&crc, f.data + 8, 4);
+    int bn = 0;
+    unsigned char* body = DecompressData(f.data + 12, (int)(f.size - 12), &bn);
+    if (!body) return raw;
+    const size_t bsz = (size_t)bn;
+    uint32_t hl = 0;
+    if (bsz >= 4) std::memcpy(&hl, body, 4);
+    if (bsz < 4 + (size_t)hl || (bsz - 4 - hl) % 44 != 0) { MemFree(body); return raw; }
+    const unsigned char* head = body + 4;
+    const unsigned char* cols = head + hl;
+    const size_t n = (bsz - 4 - hl) / 44;
+    // 1. 名前・区間の頭を写し、点の置き場所（元のバイト列の中の位置）を覚える
+    raw.resize(size);
+    std::vector<size_t> at;
+    at.reserve(n);
+    size_t h = 0, w = 0;   // 残りの読む位置, 元のバイト列の書く位置
+    bool ok = true;
+    auto take = [&](size_t k) {
+        if (h + k > hl || w + k > size) { ok = false; return; }
+        std::memcpy(raw.data() + w, head + h, k);
+        h += k;
+        w += k;
+    };
+    auto u32 = [&](size_t a) { uint32_t v; std::memcpy(&v, head + a, 4); return v; };
+    take(4);
+    uint32_t np = ok ? u32(0) : 0;
+    for (uint32_t pi = 0; ok && pi < np; pi++) {
+        take(36);
+        uint32_t ns = ok ? u32(h - 4) : 0;
+        for (uint32_t k = 0; ok && k < ns; k++) {
+            if (h + 4 > hl) { ok = false; break; }
+            int32_t bd = (int32_t)u32(h);
+            take(4 + 48 + ((bd & 0x10000) ? 8 : 0) + 4);
+            uint32_t cnt = ok ? u32(h - 4) : 0;
+            if (!ok || at.size() + cnt > n || w + 44 * (size_t)cnt > size) { ok = false; break; }
+            for (uint32_t j = 0; j < cnt; j++, w += 44) at.push_back(w);
+        }
+    }
+    // 2. 点を 4,096 個ずつ、各列のバイトの並びを手元に写してから、差のビット列を組み立てて足し上げ、元の位置に書く
+    if (ok && at.size() == n && h == hl && w == size) {
+        static const int W[7] = {8, 8, 8, 8, 4, 4, 4};
+        const size_t B = 4096;
+        std::vector<uint64_t> val(7 * B);
+        uint64_t prev[7] = {};
+        for (size_t i0 = 0; i0 < n; i0 += B) {
+            size_t m = std::min(B, n - i0), r = 0;
+            for (int c = 0; c < 7; c++) {
+                uint64_t* v = val.data() + c * B;
+                std::fill(v, v + m, 0);
+                for (int b = 0; b < W[c]; b++, r++) {
+                    const unsigned char* pl = cols + r * n + i0;
+                    for (size_t i = 0; i < m; i++) v[i] |= (uint64_t)pl[i] << (8 * b);
+                }
+                uint64_t a = prev[c];
+                for (size_t i = 0; i < m; i++) v[i] = a += v[i];   // 4 バイトの列は下の 4 バイトだけ使う（桁あふれは折り返し）
+                prev[c] = a;
+            }
+            for (size_t i = 0; i < m; i++) {
+                unsigned char* dst = raw.data() + at[i0 + i];
+                for (int c = 0; c < 7; c++) {
+                    std::memcpy(dst, &val[c * B + i], W[c]);   // リトルエンディアン
+                    dst += W[c];
+                }
+            }
+        }
+    } else {
+        ok = false;
+    }
+    MemFree(body);
+    // CRC-32（zlib と同じ）。8 バイトずつ表で引く（slicing-by-8）
+    static uint32_t tab[8][256];
+    if (!tab[0][1]) {
+        for (uint32_t k = 0; k < 256; k++) {
+            uint32_t x = k;
+            for (int b = 0; b < 8; b++) x = (x >> 1) ^ (0xEDB88320u & (0u - (x & 1)));
+            tab[0][k] = x;
+        }
+        for (uint32_t k = 0; k < 256; k++)
+            for (int j = 1; j < 8; j++) tab[j][k] = (tab[j - 1][k] >> 8) ^ tab[0][tab[j - 1][k] & 0xFF];
+    }
+    uint32_t c = 0xFFFFFFFFu;
+    if (ok) {
+        const unsigned char* p = raw.data();
+        size_t k = 0, len = raw.size();
+        for (; k + 8 <= len; k += 8) {
+            uint32_t a = c ^ ((uint32_t)p[k] | (uint32_t)p[k + 1] << 8 | (uint32_t)p[k + 2] << 16 | (uint32_t)p[k + 3] << 24);
+            c = tab[7][a & 0xFF] ^ tab[6][(a >> 8) & 0xFF] ^ tab[5][(a >> 16) & 0xFF] ^ tab[4][a >> 24] ^ tab[3][p[k + 4]] ^
+                tab[2][p[k + 5]] ^ tab[1][p[k + 6]] ^ tab[0][p[k + 7]];
+        }
+        for (; k < len; k++) c = tab[0][(c ^ p[k]) & 0xFF] ^ (c >> 8);
+    }
+    if (!ok || (c ^ 0xFFFFFFFFu) != crc) raw.clear();
+    return raw;
+}
+
 static void LoadProbeTracks() {
-    EmbeddedFile f = ProbesBin();
-    const unsigned char* q = f.data;
-    const unsigned char* end = f.data + f.size;
+    std::vector<unsigned char> buf = ProbesRaw(ProbesBin());
+    const unsigned char* q = buf.data();
+    const unsigned char* end = q + buf.size();
     auto rd = [&](void* dst, size_t n) {
         if (q + n > end) return false;
         std::memcpy(dst, q, n);
@@ -1380,6 +1494,11 @@ static void LoadProbeTracks() {
         if (!rd(name, 32) || !rd(&ns, 4)) return;
         ProbeTrack tr;
         tr.name = std::string(name, strnlen(name, 32));
+        // 水星〜火星の級数の差（VsopFix）。時刻は力学時のまま
+        static const char* FIX_NAMES[4] = {"VSOP Mercury", "VSOP Venus", "VSOP Earth", "VSOP Mars"};
+        int fix = -1;
+        for (int f = 0; f < 4; f++)
+            if (tr.name == FIX_NAMES[f]) fix = f;
         for (uint32_t k = 0; k < ns; k++) {
             ProbeSeg sg;
             int32_t body;
@@ -1400,11 +1519,15 @@ static void LoadProbeTracks() {
                 double tp[4];
                 float v[3];
                 if (!rd(tp, sizeof tp) || !rd(v, sizeof v)) return;
-                sg.t.push_back(tp[0] - DeltaTDays(tp[0]));   // Horizons の時刻は力学時なので、シミュレータの世界時に直す
+                sg.t.push_back(fix >= 0 ? tp[0] : tp[0] - DeltaTDays(tp[0]));   // Horizons の時刻は力学時なので、シミュレータの世界時に直す
                 sg.p.push_back(ecl(tp + 1));
                 sg.v.push_back(EclToRender(v[0] * 86400.0, v[1] * 86400.0, v[2] * 86400.0));
             }
             if (sg.t.size() >= 2) tr.segs.push_back(sg);
+        }
+        if (fix >= 0) {
+            if (tr.segs.size() == 1) g_vsopFix[fix] = {tr.segs[0].t, tr.segs[0].p, tr.segs[0].v};
+            continue;
         }
         g_probes.push_back(tr);
     }

@@ -8,8 +8,7 @@
      時刻と区切りの時刻、探査機の全期間を 10 分おき、アポロ・アルテミスを 1 分おき、着陸機の降下を 5 秒おき。2.85.0〜2.91.0 で
      あかつき・マンガルヤーンの位置がまれに何千万 km 外れていた）
   1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（2,276 点。
-     tools/fetch_ephem_ref.py で作る）と比べ、README に書いた精度に収まるか。惑星は水星〜火星が 1500〜2500 年で 1.5″・紀元前
-     2900 年〜西暦 2900 年で 10″、木星〜冥王星は系の重心で 60 km・重心から
+     tools/fetch_ephem_ref.py で作る）と比べ、README に書いた精度に収まるか。惑星は 60 km（火星〜冥王星は系の重心）、重心から
      惑星の中心へのずれ（衛星の位置と質量から）で 10 km、月は 80″、衛星と小惑星・彗星は
      src/solar_data.h の行末に書いた最大の差の 1.1 倍 + 0.02°（ディモルフォスは DART の衝突の前 1°・後 8°）、探査機は軌跡を
      間引いた時の許容の誤差の 1.1 倍（探査機が消えていないかも）、ISS・ハッブルは軌道要素の元期の前後 6 時間で 15 km
@@ -27,6 +26,8 @@
      Chrome（WebGL を Direct3D に変換する）でシェーダの変換が終わらず起動しなくなる。2.51.0 で起きた）
   6b. ブラウザ版の位置: 手元でビルドしたブラウザ版（build-web。src・assets より新しいこと）を headless Chrome で開き、40 の時刻の
      全天体の位置がデスクトップ版と同じか（tools/web_positions.py）。公開する前に、ブラウザ版のビルドだけで計算が壊れていないか
+  6c. ブラウザ版の起動時のデータの大きさ: build-web の index.data と、前の版（最新のタグ）の同じファイルの合計を、そのままと
+     gzip で縮めた大きさで出す（表示だけで、合否は付けない。データを足して起動が遅くなるのに気づくため）
   7. ワープ（画面が要る）: すべての天体へワープ演出を通してワープし、着いた後にターゲットが正面（2.5° 以内）にあり、
      1 秒間で機首が動かず、位置が数値として壊れていないか
   8. 地表すれすれの光速飛行（画面が要る）: 扁平な惑星の北緯 45° の高度 20 km から光速エンジンで飛び出し、
@@ -120,11 +121,9 @@ def ephem_limits(src):
 
 def ephem_limit(s, sat, small):
     """照合の点 s の許容: ("angle", 秒角) か ("km", km)"""
-    k, b, y = s["kind"], s["body"], 2000 + s["t"] / 365.25
-    if k == "planet":
-        if b in ("Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"):   # 軌跡（間引きの許容 50 km）。Horizons に惑星の中心がある
-            return "km", 60.0                                            # 年はその中心と、ほかは系の重心と
-        return "angle", 1.5 if 1500 <= y <= 2500 else 10.0   # 水星〜火星（VSOP87）
+    k, b = s["kind"], s["body"]
+    if k == "planet":   # 軌跡（間引きの許容 50 km。水星〜火星は VSOP87 との差の軌跡）。木星〜冥王星は系の重心と
+        return "km", 60.0
     if k == "offset":   # 衛星の質量（質量比の違いで冥王星は 4 km ほど）と衛星の位置の誤差
         return "km", 10.0
     if k == "moon":
@@ -194,8 +193,9 @@ def check_ephem(exe):
 
 def probe_knots(path):
     """assets/probes.bin の探査機ごとの点の時刻（地球時。J2000 からの日数）"""
-    with open(path, "rb") as f:
-        data = f.read()
+    sys.path.insert(0, HERE)
+    import probes_codec
+    data = probes_codec.read(path)
     off, out = 4, {}
     for _ in range(struct.unpack_from("<I", data, 0)[0]):
         name, nseg = struct.unpack_from("<32sI", data, off)
@@ -590,6 +590,32 @@ def check_webpos(exe, web):
     return ok, msg
 
 
+def web_preload(read, cmake):
+    """ブラウザ版の起動時のデータ（index.data）に入るファイルの中身を、その順に（CMakeLists.txt の WEB_PRELOAD とフォント）"""
+    names = re.search(r"set\(WEB_PRELOAD ([^)]*)\)", cmake).group(1).split()
+    return [read("web/NotoSansJP-subset.ttf")] + [read("assets/" + n) for n in names]
+
+
+def check_websize(web):
+    # ブラウザ版の起動時のデータの大きさを、前の版（最新のタグ）と比べて出すだけ（合否は付けない）。index.data はファイルを
+    # つないだだけのもの。GitHub Pages は gzip で送るので、その大きさ（zlib の既定の強さで縮めた値。実際の送る量とは少し違う）も
+    path = os.path.join(web, "index.data")
+    if not os.path.exists(path):
+        return True, "%s has no browser build" % web
+    data = open(path, "rb").read()
+    now = "index.data %.1f MB (gzip %.1f MB)" % (len(data) / 1e6, len(zlib.compress(data, 6)) / 1e6)
+    git = lambda *a: subprocess.run(["git"] + list(a), capture_output=True, cwd=os.path.join(HERE, ".."))
+    tag = git("describe", "--tags", "--abbrev=0").stdout.decode().strip()
+    if not tag:
+        return True, now + "; no earlier release tag"
+    try:
+        files = web_preload(lambda f: git("show", "%s:%s" % (tag, f)).stdout, git("show", tag + ":CMakeLists.txt").stdout.decode())
+    except AttributeError:
+        return True, now + "; %s has no WEB_PRELOAD" % tag
+    old = b"".join(files)
+    return True, now + ", %s %.1f MB (gzip %.1f MB)" % (tag, len(old) / 1e6, len(zlib.compress(old, 6)) / 1e6)
+
+
 def main():
     args = sys.argv[1:]
     web = args[args.index("--web") + 1] if "--web" in args else "build-web"
@@ -600,7 +626,7 @@ def main():
     checks = [("assets", check_assets), ("motion", check_motion), ("ephem", check_ephem), ("blends", check_blends), ("dated", check_dated), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
               ("webfont", check_webfont), ("shader", check_shader)]
     if "--no-web" not in args:
-        checks += [("webpos", lambda e: check_webpos(e, web))]
+        checks += [("webpos", lambda e: check_webpos(e, web)), ("websize", lambda e: check_websize(web))]
     if display:
         checks += [("voyagelink", check_voyage_link), ("warps", lambda e: check_warps(e, jobs)), ("skim", lambda e: check_skim(e, jobs)), ("lowfly", check_lowfly)]
     failed = 0

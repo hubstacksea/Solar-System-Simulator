@@ -8,9 +8,10 @@
   (https://github.com/gmiller123456/vsop87-multilang, パブリックドメイン) の Languages/JSON/vsop87a.json から取る。
   地球は地球と月の重心 (emb) を使う（シミュレータが自分の月の位置で地球と月に分ける）
 
-項は振幅 A × 3^べき（3 千年先での大きさ）が惑星ごとの閾値 EPS 未満のものを落とす。全部の項と比べた誤差は
-紀元前 3000 年〜西暦 3000 年で 4″ 以内、1000〜3000 年で 1.5″ 以内（VSOP87 そのものの誤差は別。木星・土星は
-西暦 0〜4000 年、ほかは紀元前 2000 年〜6000 年の外で大きくなる）
+項は振幅 A × 3^べき（3 千年先での大きさ）が惑星ごとの閾値 EPS 未満のものを落とす。
+2.96.0 から、水星〜火星の位置はこの級数に、Horizons（DE441）との差の軌跡（tools/make_probe_assets.py の VSOP_FIX）を足したもの。
+差が小さくなめらかなほど軌跡の点が少なくて済むので、水星〜火星は項を多めに残す（水星は公転が速く、落とした項の差が短い周期で
+揺れて点が増える）。木星〜海王星は Horizons の軌跡で動き、この級数は使わない（軌跡を読めなかった時の代わり）
 
 使い方: python3 tools/make_vsop87.py <作業ディレクトリ> [出力=src/vsop87_data.h]
 """
@@ -22,7 +23,7 @@ import urllib.request
 UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
 URL = "https://raw.githubusercontent.com/gmiller123456/vsop87-multilang/master/Languages/JSON/vsop87a.json"
 # LONG_ELEMENTS（src/app/bodies.h）と同じ順
-BODIES = [("mercury", 3e-7), ("venus", 3e-7), ("emb", 3e-7), ("mars", 3e-7),
+BODIES = [("mercury", 1e-8), ("venus", 3e-8), ("emb", 3e-8), ("mars", 1e-7),
           ("jupiter", 1e-6), ("saturn", 1e-6), ("uranus", 2e-6), ("neptune", 4e-6)]
 
 

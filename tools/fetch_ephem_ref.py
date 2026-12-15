@@ -39,7 +39,7 @@ J2000 = 2451545.0
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "ephem_ref.json")
 
-# 火星より外は衛星を含めた重心（VSOP87 の火星と、Horizons の木星〜冥王星の軌跡は重心のもの。Horizons の惑星の中心は限られた
+# 火星より外は衛星を含めた重心（火星の VSOP87 と Horizons との差の軌跡、木星〜冥王星の Horizons の軌跡は重心のもの。Horizons の惑星の中心は限られた
 # 期間しかない。下の BODY_CENTER_YEARS）
 PLANETS = [("Mercury", 199), ("Venus", 299), ("Earth", 399), ("Mars", 4), ("Jupiter", 5), ("Saturn", 6),
            ("Uranus", 7), ("Neptune", 8), ("Pluto", 9)]

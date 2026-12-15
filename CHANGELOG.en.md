@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.96.0 (2026-12-15)
+
+- Mercury, Venus, Earth and Mars are now within 50 km of JPL Horizons (DE441) over the whole date range (2999 BC to AD 2999). A trajectory of the difference from Horizons (about 130,000 points) is added to the VSOP87 series. Until now they used the series alone, which was off by 1.5″ in 1500–2500, and in 2900 BC by about 10,000 km for Mars and 3,400–5,200 km for Mercury to Earth (the largest at 240 random times). To keep the difference trajectory small, the series for Mercury to Mars now keeps 3,341 terms instead of 1,420
+- The trajectory data of the spacecraft and other bodies (assets/probes.bin) is now compressed without losing anything (tools/probes_codec.py: the points are split into columns, stored as differences from the previous point and compressed with DEFLATE; on loading, CRC-32 checks that they are restored exactly). Even with the difference trajectories above, it shrinks from 16.5 MB to 13.5 MB, and the data the browser version loads at startup from 34.5 MB to 31.6 MB (31.8 MB to 30.9 MB as sent with gzip). Restoring the data makes startup about 0.1 seconds longer
+- In the checks (tools/run_checks.py), the position check now holds Mercury to Mars to 60 km too. A new item (websize, display only) shows the size of the browser version's startup data next to that of the previous release. --check-assets also checks that the trajectory data could be restored
+
 ## 2.95.0 (2026-12-15)
 
 - Jupiter, Saturn, Uranus, Neptune and Pluto now follow the JPL Horizons trajectories of their systems' barycenters (DE441) over the whole date range (2999 BC to AD 2999). Until now Jupiter to Neptune used VSOP87 and Pluto orbital elements, which were off in 2900 BC by 86″ for Jupiter, 100″ for Saturn, 88″ for Neptune and 0.19° for Pluto (about 20 million km), and even by 6.7″ for Neptune in 1500 (about 150,000 km) and 30″ for Pluto in 2026 (about 900,000 km). They are now within 60 km of Horizons. The shipped data (assets/probes.bin) grows by about 6 MB

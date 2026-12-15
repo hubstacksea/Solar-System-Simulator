@@ -92,7 +92,7 @@ struct BodyDef {
     double tleE = 0, tleI = 0, tleNode = 0, tleArgp = 0, tleM = 0;   // 離心率, deg
     double launch = -1e9;      // 打ち上げ（J2000 からの日数）。これより前は表示しない
     int star = -1;             // 太陽系の外の恒星: NEARBY_STARS の番号（位置は固有運動と連星の軌道から求める）
-    int vsop = -1;             // 惑星: VSOP87 の級数の番号（src/vsop87_data.h。位置は軌道要素ではなく級数で求める）
+    int vsop = -1;             // 惑星: VSOP87 の級数の番号（src/vsop87_data.h。位置は軌道要素ではなく級数で求める。水星〜火星は Horizons との差を足す）
     int exo = -1;              // 太陽系の外の惑星: NEARBY_PLANETS の番号（parent はその恒星。moonA・moonPeriod も入れる）
     int style = S_GENERIC;
 };
@@ -600,7 +600,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     // 合わせた値。紀元前 2900 年〜西暦 2900 年で最大 0.19°、1950〜2100 年で 56″。2.92.0 までは JPL "Approximate Positions of the
     // Planets" の 1800〜2050 年向けの値で、離れると海王星との共鳴の動きが入らず、西暦 0 年で 7°、紀元前 2900 年で 26° ずれていた）。
     // 2.95.0 からは冥王星の位置は Horizons の軌跡（assets/probes.bin。紀元前 2999 年〜西暦 2999 年）で、この要素は軌道の大きさや
-    // 影響圏などに使う。水星〜海王星の位置も軌道要素ではなく VSOP87 で求める
+    // 影響圏などに使う。水星〜火星の位置も軌道要素ではなく VSOP87 に Horizons との差の軌跡を足したもの、木星〜海王星は Horizons の軌跡
     static const struct { const char* en; double da, de, dinc, dL, dvarpi, dnode, dL2, dL3; } RATES[] = {
         {"Pluto", 0.00431771168, 5.659186777e-05, 9.940489342e-06, 145.185749, -0.01116619686, -0.007915217495, -0.01200507215, 1.108910294e-05},
     };

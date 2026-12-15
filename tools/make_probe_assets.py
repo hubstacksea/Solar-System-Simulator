@@ -15,6 +15,8 @@
               float64[3] 区間の始まりでの基準天体の実際の位置, float64[3] 終わりでの位置（太陽中心）,
               （基準天体に 0x10000 を足した区間は、点の間を 2 体の軌道で補う。続けて float64 重力定数 [km^3/s^2]）
               uint32 点の数, 点ごとに float64 時刻 [J2000 からの日数], float64[3] 位置 [km], float32[3] 速度 [km/s]
+  最後に、水星〜火星の VSOP87 の級数と Horizons の差（VSOP_FIX）を同じ形で（名前は "VSOP " + 惑星の英語名）
+これを tools/probes_codec.py で情報を落とさずに縮めて書く
 
 使い方: python3 tools/make_probe_assets.py <作業ディレクトリ> [出力先=assets]
 （Horizons の結果を作業ディレクトリにキャッシュする。初回は数百 MB を取得し数十分かかる。2 体の軌道で補う区間に NumPy を使う）
@@ -29,6 +31,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import probes_codec  # noqa: E402（probes.bin を縮める）
 import fit_small_bodies as FS  # noqa: E402（小惑星・彗星の軌跡の Horizons の ID と、軌道要素を合わせた期間）
 
 UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
@@ -394,6 +397,14 @@ PROBES += [(b[0], b[1], "1900-01-03", "2099-12-30", []) for b in FS.BODIES if le
 # 向きにずらす（src/app/bodies.h の BarycenterOffset）
 PROBES += [(n, c, "JD625000.5", "JD2817500.5", [], {"helio_tol": 50.0})
            for n, c in (("Jupiter", "5"), ("Saturn", "6"), ("Uranus", "7"), ("Neptune", "8"), ("Pluto", "9"))]
+# 水星〜火星（地球は地球と月の重心）: シミュレータの VSOP87 の級数（src/vsop87_data.h）と Horizons（DE441）の差の軌跡。シミュレータは
+# 級数の位置にこれを足す（src/app/bodies.h の VsopFix）。差は 紀元前 3000 年で数千 km（火星 1 万 km）、西暦 2000 年の前後で数十〜
+# 数百 km の小さくなめらかな揺れなので、位置そのものを持つより点がずっと少なくて済む（水星は位置そのものだと 1.3 日ごと、150 万点）。
+# 時刻は力学時のまま持つ（級数も力学時）。名前は "VSOP " + 惑星の英語名、区間は一つで、点の位置・速度は差。src/vsop87_data.h を
+# 作り直したら、これも作り直す
+VSOP_FIX = [("Mercury", "1", 0), ("Venus", "2", 1), ("Earth", "3", 2), ("Mars", "4", 3)]
+VSOP_FIX_RANGE = ("JD625000.5", "JD2817500.5")
+VSOP_FIX_TOL = 50.0   # km
 COARSE = "1d"
 # 太陽に極端に近づく機体は太陽中心の区間も細かく取る（パーカーは近日点で 1 日に 140° 近く回り込む）。木星〜冥王星は 6,000 年分を
 # 10 日・20 日ごと（太陽中心の位置は、木星に引かれた太陽の 12 年周期の揺れ 約 74 万 km を含む）
@@ -634,7 +645,7 @@ def decimate(samples, tol, mu=None):
 #   4. 速度がデータと位置の差で合わない点は、位置の差から求め直す
 #   降下（2024-01-19 14:50 TDB から）は、強い噴射を跳びと取り違えないよう 2.〜4. をしない
 #   5. 着地した後の位置が月面より 6.4 km 上、着陸地点から 約 1 km 離れているので、降下の間に少しずつ寄せる（"landing"）
-import numpy as np   # noqa: E402（直す処理だけで使う）
+import numpy as np   # noqa: E402（直す処理と VSOP_FIX で使う）
 
 MU_E, MU_M = 398600.435, 4902.800
 DT = 60.0
@@ -1381,11 +1392,52 @@ def home_position(work, idx, ja, jb, step, dist):
     return [tuple(r) for r in rel], hel
 
 
+def vsop_series(k, tt):
+    """src/vsop87_data.h の級数 k の位置 [km] と速度 [km/s]（黄道座標。tt は力学時の J2000 からの日数の配列）"""
+    import re
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "vsop87_data.h"), encoding="utf-8").read()
+    idx = np.array([int(x) for x in re.findall(r"-?\d+", src.split("VSOP_INDEX[8][3][7] = {")[1].split("};")[0])]).reshape(8, 3, 7)
+    terms = np.array([[float(v) for v in m] for m in re.findall(r"\{([-\d.e+]+), ([-\d.e+]+), ([-\d.e+]+)\}",
+                                                               src.split("VSOP_TERMS[] = {")[1])])
+    au = 149597870.7
+    t = np.asarray(tt, float) / 365250.0
+    P, V = np.zeros((3, len(t))), np.zeros((3, len(t)))
+    for c in range(3):
+        for p in range(6):
+            tr = terms[idx[k, c, p]:idx[k, c, p + 1]]
+            for i0 in range(0, len(tr), 100):
+                a, b, cc = tr[i0:i0 + 100].T
+                arg = b[:, None] + cc[:, None] * t[None, :]
+                s = (a[:, None] * np.cos(arg)).sum(0)
+                ds = (-a[:, None] * cc[:, None] * np.sin(arg)).sum(0)
+                P[c] += s * t ** p
+                V[c] += ds * t ** p + (p * s * t ** (p - 1) if p else 0)
+    return P.T * au, V.T * au / (365250.0 * 86400.0)
+
+
+def vsop_fix_track(work, name, cmd, k):
+    """VSOP_FIX の一つ: 区間の数と区間（probes.bin の形式）"""
+    print(name, "(VSOP87 correction)", flush=True)
+    hz = horizons(work, cmd, "10", jd_of(VSOP_FIX_RANGE[0]), jd_of(VSOP_FIX_RANGE[1]), "1d")
+    res = []
+    for i0 in range(0, len(hz), 20000):
+        part = hz[i0:i0 + 20000]
+        P, V = vsop_series(k, [x[0] for x in part])
+        res += [(x[0], tuple(np.array(x[1]) - P[j]), tuple(np.array(x[2]) - V[j])) for j, x in enumerate(part)]
+    d = decimate(res, lambda p, t: VSOP_FIX_TOL)
+    amp = max(math.sqrt(sum(c * c for c in x[1])) for x in res)
+    print("   %d -> %d points, largest difference %.0f km" % (len(res), len(d), amp), flush=True)
+    blob = struct.pack("<32sI", ("VSOP " + name).encode(), 1) + struct.pack("<i6dI", 0, *([0.0] * 6), len(d))
+    for t, p, v in d:
+        blob += struct.pack("<4d3f", t, *p, *v)
+    return blob
+
+
 def main():
     work = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else "assets"
     os.makedirs(work, exist_ok=True)
-    blob = struct.pack("<I", len(PROBES))
+    blob = struct.pack("<I", len(PROBES) + len(VSOP_FIX))
     starts = {}   # 探査機ごとの、相対位置で持つ区間の始まり {(名前, 天体番号): 時刻}
     for name, cmd, s0, s1, encounters, *more in PROBES:
         print(name, flush=True)
@@ -1535,9 +1587,13 @@ def main():
             print("   %-8s %s .. %s  %6d -> %5d" % ("Sun" if body == 0 else "body %d" % body,
                                                    round(pts[0][0], 2), round(pts[-1][0], 2), len(pts), len(d)))
         print("  points", total, flush=True)
+    for name, cmd, k in VSOP_FIX:
+        blob += vsop_fix_track(work, name, cmd, k)
+    raw = len(blob)
+    blob = probes_codec.encode(bytes(blob))   # 情報を落とさずに縮める（戻すと 1 ビットも違わない。tools/probes_codec.py）
     with open(os.path.join(out, "probes.bin"), "wb") as f:
         f.write(blob)
-    print("wrote", len(blob), "bytes")
+    print("wrote", len(blob), "bytes (%d before compression)" % raw)
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe_blends.json"), "w") as f:
         json.dump({"probes_sha256": hashlib.sha256(blob).hexdigest(), "accel_max": BLEND_ACCEL_MAX, "blends": BLENDS}, f, indent=0)
     print("wrote probe_blends.json:", len(BLENDS), "blends")
