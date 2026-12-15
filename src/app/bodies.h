@@ -1748,9 +1748,10 @@ static void MoonFixedAxesAt(double t, V3* X, V3* Z, V3* P) {
 }
 
 // 惑星のシミュレータ上の位置（任意の時刻）
-// 軌跡を持つ小惑星・彗星（1980〜2070 年。tools/make_probe_assets.py）: 軌跡の期間はその位置。前と後は、軌跡の端の位置と速度
-// からの太陽のまわりの 2 体の軌道（推定。惑星に引かれて少しずつずれる）。軌道要素 elem は、探査機が訪れた頃だけで合わせてあり、
-// 軌跡の端では何十度もずれる（チュリュモフ・ゲラシメンコ彗星の 1980 年で 129°）ので、つながらない
+// 軌跡を持つ天体（tools/make_probe_assets.py。小惑星・彗星は 1900〜2100 年、冥王星は紀元前 2999 年〜西暦 2999 年の系の重心）:
+// 軌跡の期間はその位置。前と後は、軌跡の端の位置と速度からの太陽のまわりの 2 体の軌道（推定。惑星に引かれて少しずつずれる）。
+// 小惑星・彗星の軌道要素 elem は、探査機が訪れた頃だけで合わせてあり、軌跡の端では何十度もずれる（チュリュモフ・
+// ゲラシメンコ彗星の 1980 年で 129°）ので、つながらない
 template <class F>
 static V3 TrackBlend(const BodyDef& d, double t, V3 elem, F planetAt) {
     if (d.track < 0) return elem;
@@ -1770,10 +1771,36 @@ static V3 TrackBlend(const BodyDef& d, double t, V3 elem, F planetAt) {
     bool act;
     return ProbePosAt(td, t, planetAt, &act);
 }
-static V3 SimPlanetPos(const std::vector<Body>& B, int i, double t) {
+static V3 MoonRelative(const Body& b, double t);
+// 惑星の中心の、系の重心（軌跡の位置）からのずれ: −Σ 衛星の惑星からの位置 × 衛星の質量 / 系の質量。Horizons の軌跡（木星〜
+// 冥王星）は衛星を含めた系の重心のもの。冥王星はカロンが冥王星の 12% の質量があり約 2,100 km、木星はガリレオ衛星で最大 約 230 km、
+// 土星はタイタンで約 290 km、海王星はトリトンで約 75 km（2.94.0 までは惑星の中心を重心に置いていた）。ずれが 0.5 km に届かない
+// 衛星（火星の衛星など）は数えない。地球は月の分を EarthPos でずらす
+static V3 BarycenterOffset(const std::vector<Body>& B, int i, double t) {
+    struct Share { int k; double q; };
+    static std::vector<std::vector<Share>> tab;
+    if (tab.empty()) {
+        tab.resize(B_PLUTO + 1);
+        for (int p = B_MARS; p <= B_PLUTO; p++) {
+            double m = B[p].d.mass;
+            for (const Body& o : B)
+                if (o.d.parent == p && o.d.moonA > 0) m += o.d.mass;
+            for (size_t k = 0; k < B.size(); k++)
+                if (B[k].d.parent == p && B[k].d.moonA > 0 && B[k].d.mass / m * B[k].d.moonA > 0.5)
+                    tab[p].push_back({(int)k, B[k].d.mass / m});
+        }
+    }
+    if (i < B_MARS || i > B_PLUTO) return V3();
+    V3 o;
+    for (const Share& sh : tab[i]) o = o - MoonRelative(B[sh.k], t) * sh.q;
+    return o;
+}
+// 系の重心の位置（軌道の線はこれから描く。惑星の中心では衛星との揺れが入る。冥王星はカロンとの 6.4 日周期で 2,100 km）
+static V3 SimBarycenterPos(const std::vector<Body>& B, int i, double t) {
     if (i == B_EARTH) return EarthPos(B[i].d, t);
     return TrackBlend(B[i].d, t, PlanetPos(B[i].d, t), [&](int k) { return k == B_EARTH ? EarthPos(B[k].d, t) : PlanetPos(B[k].d, t); });
 }
+static V3 SimPlanetPos(const std::vector<Body>& B, int i, double t) { return SimBarycenterPos(B, i, t) + BarycenterOffset(B, i, t); }
 
 // ---------------------------------------------------------------- 惑星の環
 // 土星は Voyager 2 の観測（assets/saturn_rings.png）。天王星・海王星・木星は NASA NSSDCA の Ring Fact Sheet の
@@ -1827,7 +1854,6 @@ static void MoonBasis(const Body& b, double t, V3* N, V3* Q) {
     *Q = M * std::cos(d.moonIncl * DEG) + b.oRef * std::sin(d.moonIncl * DEG);
 }
 
-static V3 MoonRelative(const Body& b, double t);
 static std::vector<Body> InitBodies() {
     std::vector<Body> B;
     for (const BodyDef& d : BuildSolarSystem()) {
@@ -2044,13 +2070,14 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
         } else if (d.parent == 0) {
             b.pos = &b == &B[B_EARTH] ? EarthPos(d, t) : PlanetPos(d, t);
             b.pos = TrackBlend(d, t, b.pos, [&](int i) { return B[i].pos; });
+            int bi = (int)(&b - &B[0]);   // 太陽は原点
             // 軌跡を持つ天体の線も（2.93.0 までは J2000 の軌道要素の楕円のままで、軌跡の天体が線から外れていた。アポフィスは
             // 2029 年の地球接近の後）
             if ((d.vsop >= 0 || d.track >= 0) && std::fabs(t - b.orbitT) > 1.0) {
                 b.orbitT = t;
-                int bi = (int)(&b - &B[0]);   // 太陽は原点
-                OsculatingOrbit(b, t, [&](double x) { return d.track >= 0 ? SimPlanetPos(B, bi, x) : PlanetPos(d, x); });
+                OsculatingOrbit(b, t, [&](double x) { return d.track >= 0 ? SimBarycenterPos(B, bi, x) : PlanetPos(d, x); });
             }
+            b.pos = b.pos + BarycenterOffset(B, bi, t);
             if (&b == &B[B_EARTH]) {   // 地球の自転軸と赤道は歳差で回る（自転角 spin はこの赤道の上で測る）
                 b.pole = PrecessFromJ2000(b.pole0, t);
                 b.ex = PrecessFromJ2000(b.ex0, t);
@@ -2146,7 +2173,8 @@ static V3 PosAt(const std::vector<Body>& B, int i, double t) {
     }
     if (d.exo >= 0) return PosAt(B, d.parent, t) + ExoRelative(d, B[d.parent].d, t);
     if (d.parent == 0)
-        return i == B_EARTH ? EarthPos(d, t) : TrackBlend(d, t, PlanetPos(d, t), [&](int k) { return PosAt(B, k, t); });
+        return i == B_EARTH ? EarthPos(d, t)
+                            : TrackBlend(d, t, PlanetPos(d, t), [&](int k) { return PosAt(B, k, t); }) + BarycenterOffset(B, i, t);
     if (i == B_MOON) return PosAt(B, B_EARTH, t) + MoonGeoPos(t);
     return PosAt(B, d.parent, t) + MoonRelative(B[i], t);
 }

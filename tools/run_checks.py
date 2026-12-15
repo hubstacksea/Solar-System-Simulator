@@ -7,9 +7,10 @@
   1b. 天体の動き: --check-motion で、全天体の位置が途中で飛ばず、数値として壊れていないか（紀元前 3000 年〜西暦 3000 年の
      時刻と区切りの時刻、探査機の全期間を 10 分おき、アポロ・アルテミスを 1 分おき、着陸機の降下を 5 秒おき。2.85.0〜2.91.0 で
      あかつき・マンガルヤーンの位置がまれに何千万 km 外れていた）
-  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（2,247 点。
-     tools/fetch_ephem_ref.py で作る）と比べ、README に書いた精度に収まるか。惑星は 1500〜2500 年で水星〜土星 1.5″・天王星と
-     海王星 8″、紀元前 2900 年〜西暦 2900 年で 4.4′、冥王星は 1950〜2100 年で 60″・全体で 0.2°、月は 80″、衛星と小惑星・彗星は
+  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（2,276 点。
+     tools/fetch_ephem_ref.py で作る）と比べ、README に書いた精度に収まるか。惑星は水星〜火星が 1500〜2500 年で 1.5″・紀元前
+     2900 年〜西暦 2900 年で 10″、木星〜冥王星は系の重心で 60 km・重心から
+     惑星の中心へのずれ（衛星の位置と質量から）で 10 km、月は 80″、衛星と小惑星・彗星は
      src/solar_data.h の行末に書いた最大の差の 1.1 倍 + 0.02°（ディモルフォスは DART の衝突の前 1°・後 8°）、探査機は軌跡を
      間引いた時の許容の誤差の 1.1 倍（探査機が消えていないかも）、ISS・ハッブルは軌道要素の元期の前後 6 時間で 15 km
   1d. 探査機の軌跡の継ぎ目: tools/make_probe_assets.py が Horizons の軌跡の解の継ぎ目を混ぜた窓（tools/probe_blends.json）で、
@@ -24,6 +25,8 @@
   5. ブラウザ版のフォント: web/NotoSansJP-subset.ttf に、画面に出る文字（src の文字列と星の名前）がすべて入っているか
   6. ブラウザ版のシェーダ: 頂点シェーダで手続きの起伏（bumpAt）を呼ぶ所が 1 つだけか（何か所にも書くと、Windows の
      Chrome（WebGL を Direct3D に変換する）でシェーダの変換が終わらず起動しなくなる。2.51.0 で起きた）
+  6b. ブラウザ版の位置: 手元でビルドしたブラウザ版（build-web。src・assets より新しいこと）を headless Chrome で開き、40 の時刻の
+     全天体の位置がデスクトップ版と同じか（tools/web_positions.py）。公開する前に、ブラウザ版のビルドだけで計算が壊れていないか
   7. ワープ（画面が要る）: すべての天体へワープ演出を通してワープし、着いた後にターゲットが正面（2.5° 以内）にあり、
      1 秒間で機首が動かず、位置が数値として壊れていないか
   8. 地表すれすれの光速飛行（画面が要る）: 扁平な惑星の北緯 45° の高度 20 km から光速エンジンで飛び出し、
@@ -33,8 +36,8 @@
      見える空）が 3 割を超えるフレームがないか。描いた地形と CPU の地表の高さがずれると、地面が手前で切り取られる
      （2.70.10 で直した、シェーダの緯度を GPU の asin で求めていたずれ）。日時は固定（クレーターの影の付き方を一定にする）
 
-使い方: python3 tools/run_checks.py [実行ファイル=build/solar_voyager] [--no-display] [--jobs N]
-画面が要る確認は DISPLAY（Linux）が必要。画面のない環境では --no-display で飛ばす。
+使い方: python3 tools/run_checks.py [実行ファイル=build/solar_voyager] [--no-display] [--jobs N] [--web ディレクトリ=build-web] [--no-web]
+画面が要る確認は DISPLAY（Linux）が必要。画面のない環境では --no-display で飛ばす。6b は Chrome が要る（ない環境では --no-web）。
 """
 import concurrent.futures
 import hashlib
@@ -42,6 +45,7 @@ import json
 import math
 import os
 import re
+import socket
 import struct
 import subprocess
 import sys
@@ -93,8 +97,18 @@ def check_motion(exe):
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INNER = {"Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn"}
 DIMORPHOS_IMPACT = 8304.4683354514   # 2022-09-26 23:14:24.183 UTC（J2000 からの日数）
+
+
+def moon_shares(src):
+    """{惑星: [(衛星, 衛星の質量 / 系の質量)]}（src/solar_data.h の MakePlanet・MakeMoon の質量）"""
+    mass = {m.group(1): float(m.group(2)) for m in re.finditer(r'MakePlanet\("[^"]*", "(\w+)", [-\d.e]+, [-\d.e]+, ([-\d.e]+)', src)}
+    idx = {"B_" + k.upper(): k for k in mass}
+    moons = {}
+    for m in re.finditer(r'MakeMoon\("[^"]*", "(\w+)", (B_\w+), [-\d.e]+, ([-\d.e]+)', src):
+        if m.group(2) in idx:
+            moons.setdefault(idx[m.group(2)], []).append((m.group(1), float(m.group(3))))
+    return {p: [(n, w / (mass[p] + sum(x for _, x in ms))) for n, w in ms] for p, ms in moons.items()}
 
 
 def ephem_limits(src):
@@ -108,11 +122,11 @@ def ephem_limit(s, sat, small):
     """照合の点 s の許容: ("angle", 秒角) か ("km", km)"""
     k, b, y = s["kind"], s["body"], 2000 + s["t"] / 365.25
     if k == "planet":
-        if b == "Pluto":
-            return "angle", 60.0 if 1950 <= y <= 2100 else 720.0
-        if 1500 <= y <= 2500:
-            return "angle", 1.5 if b in INNER else 8.0
-        return "angle", 264.0
+        if b in ("Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"):   # 軌跡（間引きの許容 50 km）。Horizons に惑星の中心がある
+            return "km", 60.0                                            # 年はその中心と、ほかは系の重心と
+        return "angle", 1.5 if 1500 <= y <= 2500 else 10.0   # 水星〜火星（VSOP87）
+    if k == "offset":   # 衛星の質量（質量比の違いで冥王星は 4 km ほど）と衛星の位置の誤差
+        return "km", 10.0
     if k == "moon":
         return "angle", 80.0
     if k == "satellite":
@@ -130,6 +144,7 @@ def check_ephem(exe):
     ref = json.load(open(os.path.join(HERE, "ephem_ref.json")))
     src = open(os.path.join(HERE, "..", "src", "solar_data.h"), encoding="utf-8").read()
     sat, small = ephem_limits(src)
+    shares = moon_shares(src)
     # ISS・ハッブルの軌道要素を新しくしたら、参照も取り直す
     for name, ep in ref["tle_epochs"].items():   # 元期の読み方は tools/fetch_ephem_ref.py の tle_epoch と同じ
         m = re.search(r'"%s", \d+, [-\d.]+,[^\n]*\n\s*([-\d.]+),' % re.escape(name), src)
@@ -150,6 +165,12 @@ def check_ephem(exe):
             bad.append("%s %.2f: missing" % (s["body"], s["t"]))
             continue
         a, c = A[s["body"]], A[s["center"]]
+        # 系の重心: 惑星の中心 + Σ (衛星 − 惑星) × 衛星の質量 / 系の質量（src/solar_data.h の質量）
+        bary = lambda p: (p[0],) + tuple(p[i] + sum((A[mn][i] - p[i]) * q for mn, q in shares[s["body"]]) for i in (1, 2, 3))
+        if "barycenter" in s:
+            a = bary(a)
+        if s["kind"] == "offset":   # 系の重心から見た惑星の中心
+            c = bary(a)
         if not a[0] and s["kind"] in ("probe", "tle"):
             bad.append("%s %.2f: inactive" % (s["body"], s["t"]))
             continue
@@ -531,13 +552,55 @@ def check_lowfly(exe):
     return len(dark) > 5 and not bad, info + (", ground lost at frames %s" % bad if bad else "")
 
 
+def newest_mtime(*dirs):
+    return max(os.path.getmtime(os.path.join(r, f)) for d in dirs for r, _, fs in os.walk(d) for f in fs)
+
+
+def check_webpos(exe, web):
+    # 手元でビルドしたブラウザ版（web）を開き、40 の時刻の全天体の位置がデスクトップ版と同じか（tools/web_positions.py）
+    need = [os.path.join(web, f) for f in ("index.html", "index.js", "index.wasm", "index.data")]
+    if not all(os.path.exists(f) for f in need):
+        return False, "%s has no browser build (see README, or pass --no-web)" % web
+    # プログラムは src・web より、起動時に読むデータ（index.data）は assets より新しいこと
+    if min(os.path.getmtime(f) for f in need[:3]) < newest_mtime("src", "web") or os.path.getmtime(need[3]) < newest_mtime("assets"):
+        return False, "%s is older than src / assets / web; rebuild it (cmake --build %s)" % (web, web)
+    for f in os.listdir(os.path.join(web, "assets")):   # 後から読むデータ（ビルドの時に写したもの）
+        a, b = os.path.join(web, "assets", f), os.path.join("assets", f)
+        if os.path.isfile(a) and (not os.path.exists(b) or open(a, "rb").read() != open(b, "rb").read()):
+            return False, "%s differs from assets/%s; rebuild %s" % (a, f, web)
+    sys.path.insert(0, HERE)
+    import web_positions
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        port = so.getsockname()[1]
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", "--bind", "127.0.0.1", "-d", web, str(port)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        with tempfile.TemporaryDirectory() as out:
+            ok, msg, _ = web_positions.compare(exe, "http://127.0.0.1:%d/" % port, out)
+    finally:
+        srv.terminate()
+        srv.wait(timeout=30)
+    return ok, msg
+
+
 def main():
     args = sys.argv[1:]
-    exe = next((a for a in args if not a.startswith("--") and not a.isdigit()), "build/solar_voyager")
+    web = args[args.index("--web") + 1] if "--web" in args else "build-web"
+    exe = next((a for k, a in enumerate(args) if not a.startswith("--") and not a.isdigit() and (k == 0 or args[k - 1] != "--web")),
+               "build/solar_voyager")
     display = "--no-display" not in args
     jobs = int(args[args.index("--jobs") + 1]) if "--jobs" in args else 3
     checks = [("assets", check_assets), ("motion", check_motion), ("ephem", check_ephem), ("blends", check_blends), ("dated", check_dated), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
               ("webfont", check_webfont), ("shader", check_shader)]
+    if "--no-web" not in args:
+        checks += [("webpos", lambda e: check_webpos(e, web))]
     if display:
         checks += [("voyagelink", check_voyage_link), ("warps", lambda e: check_warps(e, jobs)), ("skim", lambda e: check_skim(e, jobs)), ("lowfly", check_lowfly)]
     failed = 0

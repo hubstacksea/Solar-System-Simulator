@@ -8,7 +8,8 @@
 
 天体ごとに、シミュレータが合わせた年の範囲などから時刻を選び、その時刻の地球時（シミュレータの ΔT で世界時から換算）で
 Horizons の、比べる相手の天体（下の「中心」）からの位置（ICRF、幾何学的な位置）を取って保存する。
-- 惑星・冥王星: 紀元前 2900 年〜西暦 2900 年（太陽から）
+- 惑星・冥王星: 紀元前 2900 年〜西暦 2900 年（太陽から。火星〜冥王星は系の重心）。木星〜冥王星は、Horizons に惑星の中心がある年に、
+  系の重心から見た惑星の中心の位置も（シミュレータが衛星の位置と質量で惑星をずらす量）
 - 月: 紀元前 2900 年〜西暦 2800 年の 約 100 年ごと（地球から）
 - 衛星: 1980〜2070 年（母天体から。ディモルフォスはディディモスから）
 - 小惑星・彗星: 軌道要素を合わせた年の範囲（tools/fit_small_bodies.py）
@@ -38,10 +39,15 @@ J2000 = 2451545.0
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "ephem_ref.json")
 
-# 火星より外は衛星を含めた重心（VSOP87 の惑星の位置は重心のもの。Horizons の惑星の中心は 1600〜2600 年しかない）
+# 火星より外は衛星を含めた重心（VSOP87 の火星と、Horizons の木星〜冥王星の軌跡は重心のもの。Horizons の惑星の中心は限られた
+# 期間しかない。下の BODY_CENTER_YEARS）
 PLANETS = [("Mercury", 199), ("Venus", 299), ("Earth", 399), ("Mars", 4), ("Jupiter", 5), ("Saturn", 6),
            ("Uranus", 7), ("Neptune", 8), ("Pluto", 9)]
 PLANET_CENTERS = {"Mars": 499, "Jupiter": 599, "Saturn": 699, "Uranus": 799, "Neptune": 899, "Pluto": 999}
+# 重心からのずれを比べる年: Horizons に惑星の中心がある期間の中の、PLANET_YEARS の年（木星 1600 年〜、土星 1750〜2250 年、天王星 1600〜2399 年、
+# 海王星 1800〜2199 年、冥王星 1800〜2199 年）
+BODY_CENTER_YEARS = {"Jupiter": (1625, 2500), "Saturn": (1875, 2125), "Uranus": (1625, 2375), "Neptune": (1875, 2125),
+                     "Pluto": (1875, 2125)}
 PLANET_YEARS = [-2900, -2000, -1000, 0, 1000, 1500, 1625, 1750, 1875, 2000, 2026, 2125, 2250, 2375, 2500, 3000 - 100]
 SATS = [("ISS", -125544), ("Hubble", -48)]
 # Horizons のデータが壊れている所（make_probe_assets.py と同じ直しを参照の位置にもする）: SLIM の
@@ -130,7 +136,13 @@ def main():
     plan = []   # (名前, 種類, Horizons の ID, 時刻 UT 日, 中心の名前, 中心の Horizons の ID または None（太陽）)
     for name, code in PLANETS:
         for y in PLANET_YEARS:
-            plan.append((name, "planet", code, days(y) + 0.37, "Sun", None))
+            # 木星〜冥王星は系の重心と（run_checks.py がシミュレータの惑星と衛星の位置から重心を求める）。重心から惑星の中心への
+            # ずれ（衛星と反対の向き）は、Horizons に惑星の中心がある年（BODY_CENTER_YEARS）に、重心から見た中心の位置と比べる
+            # （太陽から見た中心の位置は、衛星の暦の作られた時の惑星の暦の重心からのもので、DE441 の重心と天王星で 1,100 km 違う）
+            c = code
+            if name in BODY_CENTER_YEARS and BODY_CENTER_YEARS[name][0] <= y <= BODY_CENTER_YEARS[name][1]:
+                plan.append((name, "offset", PLANET_CENTERS[name], days(y) + 0.37, name, code))
+            plan.append((name, "planet", c, days(y) + 0.37, "Sun", None))
     for y in range(-2900, 2801, 100):
         plan.append(("Moon", "moon", 301, days(y) + 11.3, "Earth", 399))
     for m in FM.MOONS:
@@ -147,6 +159,8 @@ def main():
             plan.append((name, "small", cmd, days(y0) + (days(y1) - days(y0)) * (k + 0.5) / n, "Sun", None))
     probe_cands = {}
     for p in MP.PROBES:   # 探査機は候補の 40 点から、軌跡のデータそのままの所（区間のつなぎの外）を 12 点選ぶ（下）
+        if p[0] in BODY_CENTER_YEARS:   # 木星〜冥王星の軌跡は上の惑星の点で比べる
+            continue
         name, code, a, b = p[0], p[1], MP.jd_of(p[2]) - J2000, MP.jd_of(p[3]) - J2000
         b = min(b, days(2040))
         margin = min(1.0, (b - a) / 20)
@@ -211,6 +225,8 @@ def main():
             p = tuple(p[i] - m[i] for i in range(3))
         ref = [round(x, 6) for x in p]
         samples.append({"body": name, "kind": kind, "t": t, "jd": j, "center": cn, "ref": ref})
+        if kind == "planet" and name in BODY_CENTER_YEARS:   # 系の重心と比べる
+            samples[-1]["barycenter"] = 1
         if kind == "probe":
             samples[-1]["tol"] = round(probe_tol(rows[name], seg[(t, name)][0], t, sum(x * x for x in ref) ** 0.5), 4)
     sat_epochs = {name: tle_epoch(sat_src, name) for name, _ in SATS}

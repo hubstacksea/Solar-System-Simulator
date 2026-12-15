@@ -436,10 +436,10 @@ int main(int argc, char** argv) {
         };
         pr("MOON", B[B_MOON].pos - B[B_EARTH].pos);
         pr("SUN", B[B_SUN].pos - B[B_EARTH].pos);
-        for (int i = B_MERCURY; i <= B_NEPTUNE; i++) {   // 惑星の太陽中心の位置（地球は地球と月の重心）
+        for (int i = B_MERCURY; i <= B_NEPTUNE; i++) {   // 惑星の太陽中心の位置（系の重心。地球は地球と月の重心）
             char name[16];
             snprintf(name, sizeof name, "HELIO%d", i);
-            pr(name, PlanetPos(B[i].d, t));
+            pr(name, i == B_EARTH ? PlanetPos(B[i].d, t) : SimBarycenterPos(B, i, t));
         }
         {   // 月から見た地球の向き（月面の経度・緯度 deg。秤動）
             const Body& m = B[B_MOON];

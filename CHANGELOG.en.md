@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.95.0 (2026-12-15)
+
+- Jupiter, Saturn, Uranus, Neptune and Pluto now follow the JPL Horizons trajectories of their systems' barycenters (DE441) over the whole date range (2999 BC to AD 2999). Until now Jupiter to Neptune used VSOP87 and Pluto orbital elements, which were off in 2900 BC by 86″ for Jupiter, 100″ for Saturn, 88″ for Neptune and 0.19° for Pluto (about 20 million km), and even by 6.7″ for Neptune in 1500 (about 150,000 km) and 30″ for Pluto in 2026 (about 900,000 km). They are now within 60 km of Horizons. The shipped data (assets/probes.bin) grows by about 6 MB
+- Each planet is now placed off its system's barycenter, opposite its large moons (Pluto about 2,130 km, as Charon has 12% of its mass; Saturn about 290 km, Jupiter up to about 230 km, Neptune about 75 km). Until now the planets sat at the barycenters. This agrees within 3 km with the planet centers seen from the barycenters in Horizons. Charon's mass is now the Horizons value (GM 106.10 km³/s², Brozović & Jacobson 2024)
+- The Horizons trajectories of the asteroids and comets visited by spacecraft now cover 1900–2100 instead of 1980–2070 (about 2.7 MB more data). With these two changes, the data the browser version loads at startup grows from 25.6 MB to 34.5 MB
+- The checks (tools/run_checks.py) now open the local browser build (build-web) and check that it puts every body at the same position as the desktop version at 40 times (failing if there is no browser build or it is older than src or assets). tools/web_positions.py also uses 40 times instead of 8
+- The position check (tools/ephem_ref.json) now has 2,276 points: Jupiter to Pluto within 60 km at the barycenter and 10 km for the offset of the planet center from it, and Mercury to Mars within 10″ over 2900 BC to AD 2900
+
 ## 2.94.0 (2026-12-14)
 
 - The fitting of moon orbits is fixed. The search for the rate at which the periapsis turns was too coarse: it missed Mimas's periapsis, which turns every half year, giving an eccentricity of 0.0007 instead of 0.02, and Phobos got 0.003 instead of 0.015. The precession rates of the orbital planes were JPL's three-digit table values, so over 90 years of dozens of turns the planes drifted (2.6° for Mimas, 2.2° for Phobos). Both are now fitted by fine scans, and Mimas gets the term at a third of its libration period and Miranda a 12.5-year swing. Differences from JPL Horizons: Mimas 4.0° to 0.44°, Phobos 2.7° to 0.09°, Miranda 1.7° to 0.24°, Iapetus 1.6° to 0.17°, Europa 1.2° to 0.14°; every moon is now within 0.5°
