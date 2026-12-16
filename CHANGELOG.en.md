@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.97.0 (2026-12-16)
+
+- The Moon is now within 5 km of JPL Horizons (DE441) over the whole date range (2999 BC to AD 2999) too. A trajectory of the difference from Horizons (about 330,000 points) is added to Meeus's series (and its long-term correction). Until now the Moon seen from Earth was off by a median of 10.5 km and up to 200 km (in 2891 BC) at 240 random times (now a median of 2.3 km and at most 4.9 km). As a result assets/probes.bin grows from 13.5 MB to 22.7 MB, the data the browser version loads at startup from 31.6 MB to 40.7 MB (30.9 MB to 40.0 MB as sent with gzip), and restoring the data at desktop startup takes about 0.07 seconds longer
+- When warping to a spacecraft on the ground, at some rotation angles of the body the ship ended up too close to the ground and was pushed up, leaving the spacecraft up to 2.7° off the center of the screen (with NEAR Shoemaker on Eros, beyond the 2.5° limit of the checks at some dates and times). The view now looks down more steeply until neither the ship nor the camera touches the ground
+- In the checks (tools/run_checks.py), the position check now holds the Moon to 6 km and has 5 more points near both ends of the date range, 2,281 in all (tools/fetch_ephem_ref.py). Added tools/moon_series.py, a Python port of the Moon series (used to make the difference trajectory)
+
 ## 2.96.0 (2026-12-15)
 
 - Mercury, Venus, Earth and Mars are now within 50 km of JPL Horizons (DE441) over the whole date range (2999 BC to AD 2999). A trajectory of the difference from Horizons (about 130,000 points) is added to the VSOP87 series. Until now they used the series alone, which was off by 1.5″ in 1500–2500, and in 2900 BC by about 10,000 km for Mars and 3,400–5,200 km for Mercury to Earth (the largest at 240 random times). To keep the difference trajectory small, the series for Mercury to Mars now keeps 3,341 terms instead of 1,420

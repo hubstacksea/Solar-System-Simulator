@@ -935,10 +935,19 @@ static V3 VsopPos(int k, double tt) {
 // ずれていた（2.95.0 まで）。時刻は力学時、位置・速度は描画座標 km・km/日。範囲（紀元前 3001 年〜西暦 3001 年）の外は端の差のまま
 struct VsopFixTrack { std::vector<double> t; std::vector<V3> p, v; };
 static VsopFixTrack g_vsopFix[4];
+// 月の式（MoonGeoPos）と Horizons（DE441）の地球から見た月の差（assets/probes.bin の "Moon series"。tools/make_probe_assets.py の
+// MOON_FIX。間引きの誤差 5 km まで）。式だけでは 2000 年の前後で最大 30 km ほど、紀元前 3000 年で 270 km（地球から 140″）ずれていた
+// （2.96.0 まで）。時刻は力学時。範囲の外は端の差のまま
+static VsopFixTrack g_moonFix;
 static V3 HermiteAt(const std::vector<double>& T, const std::vector<V3>& P, const std::vector<V3>& Vel, double t);
 static V3 VsopFix(int k, double tt) {
     if (k < 0 || k >= 4 || g_vsopFix[k].t.size() < 2) return V3();
     const VsopFixTrack& f = g_vsopFix[k];
+    return HermiteAt(f.t, f.p, f.v, std::min(std::max(tt, f.t.front()), f.t.back()));
+}
+static V3 MoonFix(double tt) {
+    const VsopFixTrack& f = g_moonFix;
+    if (f.t.size() < 2) return V3();
     return HermiteAt(f.t, f.p, f.v, std::min(std::max(tt, f.t.front()), f.t.back()));
 }
 
@@ -1057,7 +1066,9 @@ static V3 ElementsPos(const BodyDef& d0, double tDays) {
 }
 
 // 月の地心位置 km（J2000 黄道系→描画座標）。Meeus『Astronomical Algorithms』第 2 版 47 章（ELP-2000/82 を縮めたもの。
-// 経度・距離 60 項、緯度 60 項。精度は経度 約 10″、緯度 約 4″）。係数は soniakeys/meeus（MIT）の表から書き写した
+// 経度・距離 60 項、緯度 60 項。精度は経度 約 10″、緯度 約 4″）。係数は soniakeys/meeus（MIT）の表から書き写した。
+// 2.97.0 から、これに Horizons との差の軌跡（MoonFix）を足す（tools/moon_series.py がこの式を同じに計算して差を作るので、式を
+// 変えたら両方を変える）
 struct MoonTermLR { signed char D, M, Mp, F; double l, r; };   // 経度 1e-6 deg、距離 1e-3 km
 struct MoonTermB { signed char D, M, Mp, F; double b; };        // 緯度 1e-6 deg
 static const MoonTermLR MOON_LR[] = {
@@ -1125,7 +1136,7 @@ static V3 MoonGeoPos(double tDays) {
     // （黄道面も 100 年に約 47″ 傾いていくので、何千年も離れると緯度を J2000 の黄道のまま扱うと 0.3° 以上ずれる）
     double eps = 23.43929111 - 0.0130042 * T - 1.64e-7 * T2 + 5.04e-7 * T3;
     double x = r * cd(bet) * cd(lam), y = r * cd(bet) * sd(lam), z = r * sd(bet);
-    return PrecessFromJ2000TT(EquVecToRender(x, y * cd(eps) - z * sd(eps), y * sd(eps) + z * cd(eps)), T);
+    return PrecessFromJ2000TT(EquVecToRender(x, y * cd(eps) - z * sd(eps), y * sd(eps) + z * cd(eps)), T) + MoonFix(tDays);
 }
 
 // 地球の中心。軌道要素は地球と月の重心のものなので、月の位置の分だけずらす（月の質量比 0.0121505）
@@ -1499,6 +1510,7 @@ static void LoadProbeTracks() {
         int fix = -1;
         for (int f = 0; f < 4; f++)
             if (tr.name == FIX_NAMES[f]) fix = f;
+        if (tr.name == "Moon series") fix = 4;   // 月の式の差（MoonFix）
         for (uint32_t k = 0; k < ns; k++) {
             ProbeSeg sg;
             int32_t body;
@@ -1526,7 +1538,12 @@ static void LoadProbeTracks() {
             if (sg.t.size() >= 2) tr.segs.push_back(sg);
         }
         if (fix >= 0) {
-            if (tr.segs.size() == 1) g_vsopFix[fix] = {tr.segs[0].t, tr.segs[0].p, tr.segs[0].v};
+            if (tr.segs.size() == 1) {
+                VsopFixTrack& dst = fix < 4 ? g_vsopFix[fix] : g_moonFix;
+                dst.t = tr.segs[0].t;
+                dst.p = tr.segs[0].p;
+                dst.v = tr.segs[0].v;
+            }
             continue;
         }
         g_probes.push_back(tr);

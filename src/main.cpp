@@ -250,8 +250,9 @@ int main(int argc, char** argv) {
         missing += want - tables;
         int fixes = 0;   // 水星〜火星の級数の差（VsopFix）
         for (const VsopFixTrack& f : g_vsopFix) fixes += f.t.empty() ? 0 : 1;
-        missing += (g_probes.empty() ? 1 : 0) + (4 - fixes);   // probes.bin を戻せなかった（壊れている）か、差の軌跡が無い
-        printf("music %d/%d, bodies %zu, bodies with shapes %zu, lander tables %d/%d, probe tracks %zu, planet corrections %d/4, missing %d\n",
+        fixes += g_moonFix.t.empty() ? 0 : 1;   // 月の式の差（MoonFix）
+        missing += (g_probes.empty() ? 1 : 0) + (5 - fixes);   // probes.bin を戻せなかった（壊れている）か、差の軌跡が無い
+        printf("music %d/%d, bodies %zu, bodies with shapes %zu, lander tables %d/%d, probe tracks %zu, planet and moon corrections %d/5, missing %d\n",
                music, MUSIC_COUNT, B.size(), shapes, tables, want, g_probes.size(), fixes, missing);
         return missing ? 1 : 0;
     }

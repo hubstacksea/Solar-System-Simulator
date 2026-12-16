@@ -15,7 +15,8 @@
               float64[3] 区間の始まりでの基準天体の実際の位置, float64[3] 終わりでの位置（太陽中心）,
               （基準天体に 0x10000 を足した区間は、点の間を 2 体の軌道で補う。続けて float64 重力定数 [km^3/s^2]）
               uint32 点の数, 点ごとに float64 時刻 [J2000 からの日数], float64[3] 位置 [km], float32[3] 速度 [km/s]
-  最後に、水星〜火星の VSOP87 の級数と Horizons の差（VSOP_FIX）を同じ形で（名前は "VSOP " + 惑星の英語名）
+  最後に、水星〜火星の VSOP87 の級数と Horizons の差（VSOP_FIX）を同じ形で（名前は "VSOP " + 惑星の英語名）、月の式と Horizons
+  の差（MOON_FIX。名前は "Moon series"、地球から）も
 これを tools/probes_codec.py で情報を落とさずに縮めて書く
 
 使い方: python3 tools/make_probe_assets.py <作業ディレクトリ> [出力先=assets]
@@ -405,6 +406,11 @@ PROBES += [(n, c, "JD625000.5", "JD2817500.5", [], {"helio_tol": 50.0})
 VSOP_FIX = [("Mercury", "1", 0), ("Venus", "2", 1), ("Earth", "3", 2), ("Mars", "4", 3)]
 VSOP_FIX_RANGE = ("JD625000.5", "JD2817500.5")
 VSOP_FIX_TOL = 50.0   # km
+# 月: シミュレータの月の式（src/app/bodies.h の MoonGeoPos。tools/moon_series.py が同じに計算する）と Horizons の地球から見た月の
+# 差の軌跡。シミュレータは式の位置にこれを足す（MoonFix）。差は 2000 年の前後で最大 30 km ほど、紀元前 3000 年で 270 km ほど。
+# 式で省いた周期項の分が数日の周期で揺れるので、3〜7 日ごとの点が要る（約 34 万点）。12 時間ごとの位置から間引く
+MOON_FIX_NAME = "Moon series"
+MOON_FIX_TOL = 5.0   # km
 COARSE = "1d"
 # 太陽に極端に近づく機体は太陽中心の区間も細かく取る（パーカーは近日点で 1 日に 140° 近く回り込む）。木星〜冥王星は 6,000 年分を
 # 10 日・20 日ごと（太陽中心の位置は、木星に引かれた太陽の 12 年周期の揺れ 約 74 万 km を含む）
@@ -1433,11 +1439,33 @@ def vsop_fix_track(work, name, cmd, k):
     return blob
 
 
+def moon_fix_track(work):
+    """MOON_FIX: 区間の数と区間（probes.bin の形式）"""
+    import moon_series as MS
+    print("Moon (series correction)", flush=True)
+    hz = horizons(work, "301", "399", jd_of(VSOP_FIX_RANGE[0]), jd_of(VSOP_FIX_RANGE[1]), "12h")
+    res = []
+    h = 1e-3   # 式の速度は ±1.4 分の位置の差から
+    for i0 in range(0, len(hz), 100000):
+        part = hz[i0:i0 + 100000]
+        tt = np.array([x[0] for x in part])
+        P = MS.equ_to_ecl(MS.moon_equ_j2000(tt))
+        V = (MS.equ_to_ecl(MS.moon_equ_j2000(tt + h)) - MS.equ_to_ecl(MS.moon_equ_j2000(tt - h))) / (2 * h * 86400.0)
+        res += [(x[0], tuple(np.array(x[1]) - P[j]), tuple(np.array(x[2]) - V[j])) for j, x in enumerate(part)]
+    d = decimate(res, lambda p, t: MOON_FIX_TOL)
+    amp = max(math.sqrt(sum(c * c for c in x[1])) for x in res)
+    print("   %d -> %d points, largest difference %.0f km" % (len(res), len(d), amp), flush=True)
+    blob = struct.pack("<32sI", MOON_FIX_NAME.encode(), 1) + struct.pack("<i6dI", 0, *([0.0] * 6), len(d))
+    for t, p, v in d:
+        blob += struct.pack("<4d3f", t, *p, *v)
+    return blob
+
+
 def main():
     work = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else "assets"
     os.makedirs(work, exist_ok=True)
-    blob = struct.pack("<I", len(PROBES) + len(VSOP_FIX))
+    blob = struct.pack("<I", len(PROBES) + len(VSOP_FIX) + 1)
     starts = {}   # 探査機ごとの、相対位置で持つ区間の始まり {(名前, 天体番号): 時刻}
     for name, cmd, s0, s1, encounters, *more in PROBES:
         print(name, flush=True)
@@ -1589,6 +1617,7 @@ def main():
         print("  points", total, flush=True)
     for name, cmd, k in VSOP_FIX:
         blob += vsop_fix_track(work, name, cmd, k)
+    blob += moon_fix_track(work)
     raw = len(blob)
     blob = probes_codec.encode(bytes(blob))   # 情報を落とさずに縮める（戻すと 1 ビットも違わない。tools/probes_codec.py）
     with open(os.path.join(out, "probes.bin"), "wb") as f:

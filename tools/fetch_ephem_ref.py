@@ -10,7 +10,7 @@
 Horizons の、比べる相手の天体（下の「中心」）からの位置（ICRF、幾何学的な位置）を取って保存する。
 - 惑星・冥王星: 紀元前 2900 年〜西暦 2900 年（太陽から。火星〜冥王星は系の重心）。木星〜冥王星は、Horizons に惑星の中心がある年に、
   系の重心から見た惑星の中心の位置も（シミュレータが衛星の位置と質量で惑星をずらす量）
-- 月: 紀元前 2900 年〜西暦 2800 年の 約 100 年ごと（地球から）
+- 月: 紀元前 2900 年〜西暦 2800 年の 約 100 年ごとと、日付の範囲の両端の近く（紀元前 2995・2950 年、西暦 2850・2950・2995 年）（地球から）
 - 衛星: 1980〜2070 年（母天体から。ディモルフォスはディディモスから）
 - 小惑星・彗星: 軌道要素を合わせた年の範囲（tools/fit_small_bodies.py）
 - 探査機と、軌跡を持つ小惑星・彗星: データの範囲（tools/make_probe_assets.py）。シミュレータの軌跡の区間の基準の天体から（天体の区間は
@@ -143,7 +143,7 @@ def main():
             if name in BODY_CENTER_YEARS and BODY_CENTER_YEARS[name][0] <= y <= BODY_CENTER_YEARS[name][1]:
                 plan.append((name, "offset", PLANET_CENTERS[name], days(y) + 0.37, name, code))
             plan.append((name, "planet", c, days(y) + 0.37, "Sun", None))
-    for y in range(-2900, 2801, 100):
+    for y in list(range(-2900, 2801, 100)) + [-2995, -2950, 2850, 2950, 2995]:
         plan.append(("Moon", "moon", 301, days(y) + 11.3, "Earth", 399))
     for m in FM.MOONS:
         name, code, center = m[0], m[1], m[2]

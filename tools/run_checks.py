@@ -7,9 +7,9 @@
   1b. 天体の動き: --check-motion で、全天体の位置が途中で飛ばず、数値として壊れていないか（紀元前 3000 年〜西暦 3000 年の
      時刻と区切りの時刻、探査機の全期間を 10 分おき、アポロ・アルテミスを 1 分おき、着陸機の降下を 5 秒おき。2.85.0〜2.91.0 で
      あかつき・マンガルヤーンの位置がまれに何千万 km 外れていた）
-  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（2,276 点。
+  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（2,281 点。
      tools/fetch_ephem_ref.py で作る）と比べ、README に書いた精度に収まるか。惑星は 60 km（火星〜冥王星は系の重心）、重心から
-     惑星の中心へのずれ（衛星の位置と質量から）で 10 km、月は 80″、衛星と小惑星・彗星は
+     惑星の中心へのずれ（衛星の位置と質量から）で 10 km、月は 6 km（式と Horizons の差の軌跡の間引きの許容 5 km）、衛星と小惑星・彗星は
      src/solar_data.h の行末に書いた最大の差の 1.1 倍 + 0.02°（ディモルフォスは DART の衝突の前 1°・後 8°）、探査機は軌跡を
      間引いた時の許容の誤差の 1.1 倍（探査機が消えていないかも）、ISS・ハッブルは軌道要素の元期の前後 6 時間で 15 km
   1d. 探査機の軌跡の継ぎ目: tools/make_probe_assets.py が Horizons の軌跡の解の継ぎ目を混ぜた窓（tools/probe_blends.json）で、
@@ -126,8 +126,8 @@ def ephem_limit(s, sat, small):
         return "km", 60.0
     if k == "offset":   # 衛星の質量（質量比の違いで冥王星は 4 km ほど）と衛星の位置の誤差
         return "km", 10.0
-    if k == "moon":
-        return "angle", 80.0
+    if k == "moon":   # 式と Horizons の差の軌跡（間引きの許容 5 km）
+        return "km", 6.0
     if k == "satellite":
         if b == "Dimorphos":
             return "angle", 3600.0 * (1.0 if s["t"] < DIMORPHOS_IMPACT else 8.0)

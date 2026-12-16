@@ -293,20 +293,47 @@ static void WarpTo(App& app, int ti, bool land) {
     app.ship.ref = ti;
     app.ship.speed = 0;
     app.autopilot = false;
-    if (!land && b.d.kind == KIND_PROBE)   // 地表にある機体（着地したホイヘンス）: 地面にもぐらないよう、斜め上から見下ろす
+    // 地表にある機体（着地したホイヘンス・NEAR シューメーカーなど）: 地面にもぐらないよう、斜め上から見下ろす
+    const Body* ground = nullptr;
+    V3 gUp, gSide;
+    if (!land && b.d.kind == KIND_PROBE)
         for (const Body& g : app.B)
             if (&g != &b && g.d.kind == KIND_ROCKY && SurfaceDist(g, b.pos) < 1) {
                 V3 up = Norm(b.pos - g.pos), h = dir - up * Dot(dir, up);
-                dir = Norm((Len(h) > 1e-9 ? Norm(h) : Cross(up, Y_UP)) * 0.6 + up * 0.8);
+                ground = &g;
+                gUp = up;
+                gSide = Len(h) > 1e-9 ? Norm(h) : Norm(Cross(up, Y_UP));
+                dir = Norm(gSide * 0.6 + up * 0.8);
             }
     if (!land && b.d.kind == KIND_PROBE) {
         // 探査機・人工衛星: 小さいので、ズームした視野（8°）で機体が視野の 6 割ほどに映る距離から見る（右クリック・加速で
         // 元の視野へ）。カメラは自機の少し上・後ろ（後ろから見る視点は上 13 m・後ろ 55 m、操縦席は上 2.5 m）にあるので、
         // その分だけ自機を下げて近づけ、探査機が画面の中央に来るようにする
         double camDist = std::max(b.outer / std::tan(2.4 * DEG), 0.09);   // 数 m の小さな探査機も、カメラから 90 m 以上
-        app.ship.q = QuatFromBasis(-dir, Y_UP);
-        app.ship.local = dir * std::max(b.outer * 1.5, camDist - (app.cockpit ? 0.0 : 0.055)) -
-                         ShipUp(app.ship) * (app.cockpit ? 0.0025 : 0.013);
+        auto place = [&](V3 d) {
+            app.ship.q = QuatFromBasis(-d, Y_UP);
+            app.ship.local = d * std::max(b.outer * 1.5, camDist - (app.cockpit ? 0.0 : 0.055)) -
+                             ShipUp(app.ship) * (app.cockpit ? 0.0025 : 0.013);
+        };
+        place(dir);
+        // 地表の機体: 自機かカメラが地面の最低高度より下だと、毎フレームの地面との当たりで押し上げられ、機体が画面の中央から
+        // ずれる（でこぼこのエロスでは自転の向き次第で 2.5° を超えた）。当たらない向きまで見下ろす角度を 2° ずつ上げる
+        if (ground) {
+            auto clear = [&](V3 p, double minAlt) {
+                V3 rel = p - ground->pos;
+                double d = Len(rel);
+                return d > 0 && d >= SurfaceRadius(*ground, rel * (1.0 / d)) + minAlt;
+            };
+            double margin = 0.002, el0 = std::asin(0.8);
+            for (int k = 1; k <= 19; k++) {
+                if (clear(b.pos + app.ship.local, MinAltitude(*ground) + margin) &&
+                    clear(b.pos + dir * camDist, MinAltitude(*ground) * 0.5 + margin))
+                    break;
+                double el = std::min(90 * DEG, el0 + 2 * DEG * k);
+                dir = Norm(gSide * std::cos(el) + gUp * std::sin(el));
+                place(dir);
+            }
+        }
         app.eventZoom = true;
     } else if (!land) {
         double d = std::max(b.d.radius * 4.0, b.outer * 2.4);
