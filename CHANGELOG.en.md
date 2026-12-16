@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.98.0 (2026-12-16)
+
+- When warping to a small body, the body sat below the center of the screen (2.1° for Dimorphos, 1.0° for Apophis, 0.9° for Itokawa). The camera is 13 m above the ship; warps to spacecraft lowered the ship by that much, but warps to bodies did not. Warps to bodies now lower it too (within 0.02° for every body)
+
 ## 2.97.0 (2026-12-16)
 
 - The Moon is now within 5 km of JPL Horizons (DE441) over the whole date range (2999 BC to AD 2999) too. A trajectory of the difference from Horizons (about 330,000 points) is added to Meeus's series (and its long-term correction). Until now the Moon seen from Earth was off by a median of 10.5 km and up to 200 km (in 2891 BC) at 240 random times (now a median of 2.3 km and at most 4.9 km). As a result assets/probes.bin grows from 13.5 MB to 22.7 MB, the data the browser version loads at startup from 31.6 MB to 40.7 MB (30.9 MB to 40.0 MB as sent with gzip), and restoring the data at desktop startup takes about 0.07 seconds longer

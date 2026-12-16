@@ -336,9 +336,11 @@ static void WarpTo(App& app, int ti, bool land) {
         }
         app.eventZoom = true;
     } else if (!land) {
+        // 探査機と同じく、カメラが自機の上にある分だけ自機を下げて、天体が画面の中央に来るようにする（下げないと、小さな
+        // 天体ほど中央から下にずれた。ディモルフォスで 2.1°、アポフィスで 1.0°）
         double d = std::max(b.d.radius * 4.0, b.outer * 2.4);
-        app.ship.local = dir * d;
         app.ship.q = QuatFromBasis(-dir, Y_UP);
+        app.ship.local = dir * d - ShipUp(app.ship) * (app.cockpit ? 0.0025 : 0.013);
     } else {
         dir = Norm(toSun * 0.85 + side * 0.5);
         double r = SurfaceRadius(b, dir) + MinAltitude(b) + 0.15;
