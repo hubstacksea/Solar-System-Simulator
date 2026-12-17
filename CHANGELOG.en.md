@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 2.99.0 (2026-12-18)
+
+- While a Mars rover (Curiosity and others) was the target, drawing its driven path recomputed the ground height at every point of the path (3,874 points for Curiosity) every frame, about 50 ms per frame. The points are now kept and recomputed only when the elevation data changes (about 2 ms, same positions). Finding the path segment for the current time now uses a binary search (same segment)
+
 ## 2.98.0 (2026-12-16)
 
 - When warping to a small body, the body sat below the center of the screen (2.1° for Dimorphos, 1.0° for Apophis, 0.9° for Itokawa). The camera is 13 m above the ship; warps to spacecraft lowered the ship by that much, but warps to bodies did not. Warps to bodies now lower it too (within 0.02° for every body)

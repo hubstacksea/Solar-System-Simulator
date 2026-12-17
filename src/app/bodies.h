@@ -90,6 +90,9 @@ struct Terrain {
     }
 };
 static std::vector<Terrain> g_terrain;
+// 地表の高さ（TerrainKm）を決めるデータが変わるたびに増やす（標高のデータ・細かい起伏の設定を読んだ時、細かい標高の窓と
+// 極の標高を組み替えた時）。地表の高さを覚えておく所（走った道の点）が作り直すかを決めるのに使う
+static unsigned g_terrainGen = 0;
 
 // 細かい標高（地球 assets/earth_detail.bin 1 分角・月 moon_detail.bin 16 ピクセル/度・火星 mars_detail.bin + mars_detail2.bin 32 ピクセル/度）。
 // 区画に分けて持ち、カメラの真下を中心にした N 画素四方の窓だけを展開して GPU に載せ（texture4）、窓の中では全球の標高の
@@ -617,18 +620,34 @@ static int LanderWorld(const std::vector<Body>& B, int li) {
     }
     return k[li];
 }
+// 本体の座標系の向き o（単位ベクトル）の、描いた地表までの距離 km
+static double LanderSurfR(const Body& w, V3 o) {
+    double a = w.d.radius, c = a * (1 - w.d.flattening);
+    double r = 1.0 / std::sqrt((1 - o.y * o.y) / (a * a) + o.y * o.y / (c * c));
+    return w.terrain >= 0 ? r + TerrainKm(w, o) : r;
+}
+// 走行の記録の点 i の、本体の座標系での位置（描いた地表の上）。LanderOnTrack に点 i の時刻を渡した値を自転で回す前のもの
+static V3 LanderDriveLocal(const Body& w, const LanderDef& L, int i) {
+    double lon = L.drive[i][1] * DEG, lat = L.drive[i][2] * DEG;
+    V3 o(std::cos(lat) * std::cos(lon), std::sin(lat), -std::cos(lat) * std::sin(lon));
+    return o * LanderSurfR(w, o);
+}
 // 表の時刻 s（基準からの秒）の、降りる天体の中心からの位置（自転角 spin の時）
 static V3 LanderOnTrack(const Body& w, const LanderDef& L, double s, double spin) {
     double cw = std::cos(spin), sw = std::sin(spin);
     V3 X = w.ex * cw - w.ez * sw, Z = w.ex * sw + w.ez * cw;
-    auto surfR = [&](V3 o) {
-        double a = w.d.radius, c = a * (1 - w.d.flattening);
-        double r = 1.0 / std::sqrt((1 - o.y * o.y) / (a * a) + o.y * o.y / (c * c));
-        return w.terrain >= 0 ? r + TerrainKm(w, o) : r;
-    };
+    auto surfR = [&](V3 o) { return LanderSurfR(w, o); };
     if (L.drive && s >= L.drive[0][0]) {   // 着地した後の走行: 描いた地表の上
-        int i = 0;
-        while (i < L.nDrive - 2 && L.drive[i + 1][0] < s) i++;
+        // 時刻 s を含む区間を二分探索で探す（走った道を描く時などに全部の点で呼ぶので、先頭から順に探すと点の数の 2 乗に
+        // 比例して重い。キュリオシティの 3,874 点で 1 フレームに 約 50 ms かかっていた）。見つける区間は順に探すのと同じ:
+        // drive[i + 1][0] >= s となる最初の i（最大 nDrive − 2）
+        int lo = 0, hi = L.nDrive - 2;
+        while (lo < hi) {
+            int mid = (lo + hi) / 2;
+            if (L.drive[mid + 1][0] < s) lo = mid + 1;
+            else hi = mid;
+        }
+        int i = lo;
         double f = std::max(0.0, std::min(1.0, (s - L.drive[i][0]) / (L.drive[i + 1][0] - L.drive[i][0])));
         double lon = (L.drive[i][1] + (L.drive[i + 1][1] - L.drive[i][1]) * f) * DEG, lat = (L.drive[i][2] + (L.drive[i + 1][2] - L.drive[i][2]) * f) * DEG;
         V3 o(std::cos(lat) * std::cos(lon), std::sin(lat), -std::cos(lat) * std::sin(lon));

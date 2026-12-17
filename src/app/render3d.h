@@ -231,6 +231,20 @@ static void DrawRoverPath(App& app) {
     const Body& w = app.B[k];
     const Cam& c = app.cam;
     double now = (app.tDays - L.t0) * 86400;
+    // 点の位置（本体の座標系）は、地表の高さを決めるデータ（g_terrainGen と細かい標高の窓を使っているか）が変わった時だけ
+    // 求め直す。点ごとの地表の高さ（細かい起伏の計算を含む）は重く、毎フレーム全部の点で求めると、キュリオシティ（3,874 点）
+    // で 1 フレームに 約 50 ms かかっていた
+    static std::vector<V3> pts;
+    static std::vector<long long> key;
+    int di = w.terrain >= 0 ? DetailIndex(g_terrain[w.terrain].body) : -1;
+    std::vector<long long> k2 = {b.d.lander, w.terrain, (long long)g_terrainGen, di >= 0 && g_detail[di].active, di >= 0 && g_detail[di + 3].active};
+    if (k2 != key || (int)pts.size() != L.nDrive) {
+        key = k2;
+        pts.resize(L.nDrive);
+        for (int i = 0; i < L.nDrive; i++) pts[i] = LanderDriveLocal(w, L, i);
+    }
+    double cw = std::cos(w.spin), sw = std::sin(w.spin);
+    V3 X = w.ex * cw - w.ez * sw, Z = w.ex * sw + w.ez * cw;
     SetPassProjection(c, 1e-4, 1e5);
     rlDisableDepthTest();
     rlCheckRenderBatchLimit(L.nDrive * 2 + 2);
@@ -238,7 +252,7 @@ static void DrawRoverPath(App& app) {
     V3 prev;
     bool prevVis = false;
     for (int i = 0; i < L.nDrive; i++) {
-        V3 f = LanderOnTrack(w, L, L.drive[i][0], w.spin);
+        V3 f = X * pts[i].x + w.pole * pts[i].y + Z * pts[i].z;
         V3 pnt = w.pos + f + Norm(f) * 0.003;
         bool vis = Dot(f, c.pos - pnt) > 0;   // 天体の手前の側
         if (i > 0 && vis && prevVis) {
@@ -444,6 +458,7 @@ static Texture2D LoadEmbeddedTexture(EmbeddedFile f, const char* ext, int terrai
         T.hi = T.Km((int)(mm.second - T.v.begin()));
         Body& b = app->B[terrainBody];
         b.terrain = (int)g_terrain.size();
+        g_terrainGen++;
         b.outer = std::max(b.outer, b.d.radius + T.hi);
         g_terrain.push_back(std::move(T));
     }
@@ -542,6 +557,7 @@ static void LoadDetail(App& app, int k, EmbeddedFile f, EmbeddedFile f2 = {nullp
     SetTextureWrap(app.detailTex[k], TEXTURE_WRAP_CLAMP);
     Terrain& T = g_terrain[app.B[body].terrain];   // 細かいデータの山頂は全球の標高より高い（細かい起伏の分も見込む）
     T.hi = k == 0 ? std::max(T.hi, 9.4) : T.hi + 1.0;
+    g_terrainGen++;
     app.B[body].outer = std::max(app.B[body].outer, app.B[body].d.radius + T.hi);
     TraceLog(LOG_INFO, "DETAIL: finer elevation around the camera (%d px per degree) for %s", D.W / 360, app.B[body].d.en);
 }
@@ -758,6 +774,7 @@ static void ApplyPolar(App& app, int i, PolarBuild& b) {
     Q.pole = b.pole;
     Q.scale = b.scaleM / (b.radiusKm * 1000.0);
     Q.v.swap(b.v);
+    g_terrainGen++;
     TraceLog(LOG_INFO, "DETAIL: %s %dx%d (%.0f m per pixel, built in %.2f s over %d steps)", POLAR_FILES[i].label, b.n, b.n, b.scaleM,
              b.work, b.steps);
 }
@@ -1188,6 +1205,7 @@ static void ApplyDetail(App& app, int k, DetailBuild& b) {
     DetailMap& D = g_detail[k];
     const int N = DetailMap::N;
     D.win.swap(b.win);
+    g_terrainGen++;
     D.x0 = b.x0;
     D.y0 = b.y0;
     D.sx = b.sx;
@@ -1584,6 +1602,7 @@ static void LoadBodyMaps(App& app) {
         if (m.height && tb >= 0 && app.B[tb].terrain >= 0) {   // 地形の格子の手続きの起伏を CPU 側でも同じに求めるため
             Terrain& T = g_terrain[app.B[tb].terrain];
             T.bumps = 2;
+            g_terrainGen++;
             T.style = app.B[tb].d.style;
             T.pattern = kind == 2;
             T.liquid = m.liquid;
@@ -1612,6 +1631,7 @@ static void LoadMoonTextures(App& app) {
     if (app.B[B_MOON].terrain >= 0) {
         Terrain& T = g_terrain[app.B[B_MOON].terrain];
         T.bumps = 1;
+        g_terrainGen++;
         SetAux(T, MoonColorJpg(), ".jpg", 3);
     }
     LoadDetail(app, 1, MoonDetailBin());
