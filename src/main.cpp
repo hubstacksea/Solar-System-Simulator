@@ -132,6 +132,7 @@ static void LoadStep(double) {}
 #include "app/artemis.h"
 #include "app/places.h"
 #include "app/events.h"
+#include "app/launch.h"
 #include "app/voyage.h"
 #include "app/menus.h"
 #include "app/flight.h"
@@ -174,6 +175,10 @@ static bool ProbeGlWindow(bool msaa) {
 static std::string g_dumpTimes, g_dumpOnly;   // URL の dump= / only=
 static void DumpPositions(const std::string& times, const std::string& only) {
     std::vector<Body> B = InitBodies();
+    // 打ち上げの地球固定の区間は、ここで作った天体（地形なし）で直す（ブラウザ版は地形を読んだ後に呼ばれるので、デスクトップ版の
+    // --dump-positions とそろえる）。終わったら元の地形で直し戻す
+    const int keepTerrain = g_probeFixedTerrain;
+    BakeProbeFixed(B[B_EARTH]);
     V3 ex = EquVecToRender(1, 0, 0), ey = EquVecToRender(0, 1, 0), ez = EquVecToRender(0, 0, 1);
     std::vector<bool> shown(B.size(), only.empty());
     for (size_t i = 0; i < B.size(); i++)
@@ -214,6 +219,11 @@ static void DumpPositions(const std::string& times, const std::string& only) {
             printf("PSEG %.9f %d %d %s\n", t, sg.body, blend ? 1 : 0, b.d.en);
         }
         p = *e == ',' ? e + 1 : e;
+    }
+    if (keepTerrain >= 0) {
+        Body E = B[B_EARTH];
+        E.terrain = keepTerrain;
+        BakeProbeFixed(E);
     }
 }
 

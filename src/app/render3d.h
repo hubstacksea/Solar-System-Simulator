@@ -461,6 +461,7 @@ static Texture2D LoadEmbeddedTexture(EmbeddedFile f, const char* ext, int terrai
         g_terrainGen++;
         b.outer = std::max(b.outer, b.d.radius + T.hi);
         g_terrain.push_back(std::move(T));
+        if (terrainBody == B_EARTH) BakeProbeFixed(b);   // 打ち上げの道を地表の高さで持ち上げ直す
     }
     Texture2D t = LoadTextureFromImage(img);
     UnloadImage(img);
@@ -2626,29 +2627,12 @@ static double ApolloPlumeLen(int kind, double altKm) {
     return kind == 0 ? 45 + 150 * thin : kind == 1 ? 30 : kind == 2 ? 14 : 2.5;
 }
 
-// アポロの機体の噴射を描く（機体のモデル行列の中で）。噴射していなければ何もしない
-static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 rel) {
-    const Body& b = app.B[i];
-    const ApolloBurn* bn = ApolloBurnAt(b.d, app.tDays);
-    if (!bn) return;
-    ApolloNozzle nz[8];
-    int kind;
-    float axis;
-    int n = ApolloNozzles(model, bn->engine, nz, &kind, &axis);
-    if (n == 0) return;
-    const int kind0 = kind;
-    // 点火と停止: 0.4 秒で立ち上がり、消える
-    double e = std::min(1.0, std::min(app.tDays - bn->t0, bn->t1 - app.tDays) * 86400 / 0.4);
-    e = std::max(0.25, e);
-    double alt = SurfaceDist(app.B[B_EARTH], b.pos);
+// 噴射口ごとの噴流を描く（機体の位置 rel・向き q のモデル行列の中で）。kind0: 噴射口に種類が無い時の種類、jet: 噴流の向き
+// （モデル座標）、e: 点火と停止の立ち上がりの割合、alt: 高度 km
+static void DrawPlumeNozzles(V3 rel, Quaternion q, const ApolloNozzle* nz, int n, int kind0, V3 jet, double e, double alt) {
     double thin = 1 - std::exp(-std::max(0.0, alt) / 7.2);
-    double len0 = ApolloPlumeLen(kind, alt);
+    double len0 = ApolloPlumeLen(kind0, alt);
     float tm = (float)GetTime();
-    V3 jet = V3(0, 0, axis);
-    if (kind == 3 && !bn->dir.empty()) {   // 小さな噴射口: 推力の反対へ（モデル座標で）
-        Vector3 d = Vector3RotateByQuaternion(ToF(ApolloThrustDir(*bn, app.tDays)), QuaternionInvert(q));
-        jet = V3(-d.x, -d.y, -d.z);
-    }
     rlPushMatrix();
     rlTranslatef((float)rel.x, (float)rel.y, (float)rel.z);
     rlMultMatrixf(MatrixToFloat(QuaternionToMatrix(q)));
@@ -2682,6 +2666,57 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
     rlEnableDepthMask();
     EndBlendMode();
     rlPopMatrix();
+}
+
+// アポロの機体の噴射を描く（機体のモデル行列の中で）。噴射していなければ何もしない
+static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 rel) {
+    const Body& b = app.B[i];
+    const ApolloBurn* bn = ApolloBurnAt(b.d, app.tDays);
+    if (!bn) return;
+    ApolloNozzle nz[8];
+    int kind;
+    float axis;
+    int n = ApolloNozzles(model, bn->engine, nz, &kind, &axis);
+    if (n == 0) return;
+    // 点火と停止: 0.4 秒で立ち上がり、消える
+    double e = std::min(1.0, std::min(app.tDays - bn->t0, bn->t1 - app.tDays) * 86400 / 0.4);
+    e = std::max(0.25, e);
+    double alt = SurfaceDist(app.B[B_EARTH], b.pos);
+    V3 jet = V3(0, 0, axis);
+    if (kind == 3 && !bn->dir.empty()) {   // 小さな噴射口: 推力の反対へ（モデル座標で）
+        Vector3 d = Vector3RotateByQuaternion(ToF(ApolloThrustDir(*bn, app.tDays)), QuaternionInvert(q));
+        jet = V3(-d.x, -d.y, -d.z);
+    }
+    DrawPlumeNozzles(rel, q, nz, n, kind, jet, e, alt);
+}
+
+// 噴射（ApolloNozzle の形で。返り値は噴射口の数）: SRB-3（固体。明るい炎）、LE-9・LE-5B-3（液体水素と液体酸素。ほとんど透明）
+static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
+    int n = 0;
+    if (s >= 0 && s < l.srbOut) {
+        for (int k = 0; k < 4; k++)
+            if (s < (k % 2 == 0 ? l.srb1 : l.srb2))
+                out[n++] = {cosf(PI / 4 + PI / 2 * k) * H3_SRB_R, sinf(PI / 4 + PI / 2 * k) * H3_SRB_R, H3Z(0.0f), 0.95f, 0};
+    }
+    if (s >= 0 && s < l.meco)
+        for (int k = 0; k < 2; k++) out[n++] = {k ? 1.3f : -1.3f, 0, H3Z(0.0f), 0.95f, 1};
+    if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2)) out[n++] = {0, 0, H3Z(33.0f), 0.85f, 1};
+    return n;
+}
+// 点火と停止から 0.4 秒で立ち上がり、消える割合（ApolloPlume と同じ）
+static double LaunchPlumeFade(const LaunchDef& l, double s) {
+    const double edges[] = {0, l.srbOut, l.meco, l.seli1, l.seco1, l.seli2, l.seco2};
+    double d = 1e9;
+    for (double e : edges) d = std::min(d, std::fabs(s - e));
+    return std::max(0.25, std::min(1.0, d / 0.4));
+}
+// 打ち上げのロケットの噴射を描く（機体のモデル行列の中で）
+static void DrawLaunchPlume(const App& app, int i, const LaunchDef& l, Quaternion q, V3 rel) {
+    double s = (app.tDays - LaunchT0(l)) * 86400;
+    ApolloNozzle nz[8];
+    int n = LaunchNozzles(l, s, nz);
+    if (n == 0) return;
+    DrawPlumeNozzles(rel, q, nz, n, 1, V3(0, 0, 1), LaunchPlumeFade(l, s), SurfaceDist(app.B[B_EARTH], app.B[i].pos));
 }
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない
@@ -2775,6 +2810,18 @@ static void DrawProbes(App& app) {
         int csm = ApolloBody(app, m, 0);
         for (const ApolloPiece& p : ps.parts) (Len(p.pos - app.B[csm].pos) < 0.06 ? tdeNear[m] : tdeFar).push_back(p);
     }
+    // 打ち上げのロケットから切り離した部品（機体のそば 300 m 以内の物は機体と同じ描画の中で）
+    std::vector<ApolloPiece> lnNear[LAUNCH_COUNT];
+    int lnBody[LAUNCH_COUNT];
+    for (int k = 0; k < LAUNCH_COUNT; k++) {
+        lnBody[k] = -1;
+        for (size_t i = 0; i < app.B.size(); i++)
+            if (LaunchOf(app, (int)i) == k) lnBody[k] = (int)i;
+        if (lnBody[k] < 0 || !app.B[lnBody[k]].active) continue;
+        std::vector<ApolloPiece> ps;
+        LaunchPiecesAt(app, lnBody[k], app.tDays, &ps);
+        for (const ApolloPiece& p : ps) (Len(p.pos - app.B[lnBody[k]].pos) < 0.3 ? lnNear[k] : tdeFar).push_back(p);
+    }
     auto meshAt = [&](int pm, V3 pos, Quaternion q, Vector3 sc, float rot) {
         V3 rel = ViewRel(app, pos);
         Matrix s = MatrixMultiply(MatrixMultiply(MatrixRotateZ(-rot), MatrixScale(0.001f * sc.x, 0.001f * sc.y, 0.001f * sc.z)), MatrixRotateZ(rot));
@@ -2820,6 +2867,15 @@ static void DrawProbes(App& app) {
         const std::vector<ApolloPiece>* near = nullptr;   // 同じ描画で描く部品
         for (int m = 0; m < APOLLO_COUNT && apModel >= 0; m++)
             if (!tdeNear[m].empty() && ApolloBody(app, m, 0) == (int)i) near = &tdeNear[m];
+        // 打ち上げ: ロケットの形（探査機が離れるまで）
+        int lnK = LaunchOf(app, (int)i), lnModel = -1;
+        double lnS = 0;
+        if (lnK >= 0) {
+            lnS = (app.tDays - LaunchT0(LAUNCHES[lnK])) * 86400;
+            lnModel = LaunchModel(LAUNCHES[lnK], lnS);
+            if (lnModel >= 0) size = std::max(size, (double)app.probeOuter[lnModel] * 1.1 + 0.2);   // 噴流の分（SRB-3 は 200 m まで）
+            if (!lnNear[lnK].empty()) near = &lnNear[lnK];
+        }
         if (near)
             for (const ApolloPiece& p : *near) size = std::max(size, Len(p.pos - b.pos) + (double)app.probeOuter[p.pm] * 1.1);
         V3 rel = ViewRel(app, b.pos);
@@ -2911,6 +2967,16 @@ static void DrawProbes(App& app) {
             pm = apModel;
             q = ApolloPose(app, (int)i, pm);
         }
+        if (lnModel >= 0) {
+            pm = lnModel;
+            q = LaunchPose(app, (int)i, LAUNCHES[lnK], app.tDays);
+        } else if (lnK >= 0 && pm == PM_MMX && lnS < LAUNCHES[lnK].sep + LAUNCH_TURN) {
+            // ロケットから離れた後、2 分かけて普段の向きへ回り、その後に太陽電池パドルを開く（回り方と開く時刻は推定）
+            const LaunchDef& l = LAUNCHES[lnK];
+            Quaternion q0 = QuaternionMultiply(LaunchPose(app, (int)i, l, LaunchT0(l) + l.sep / 86400), LaunchPayloadRot());
+            q = QuaternionSlerp(q0, q, (float)ApolloSmooth((lnS - l.sep) / LAUNCH_TURN));
+            pm = PM_MMX_STOWED;
+        }
         Matrix model = MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)),
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         rlDisableBackfaceCulling();
@@ -2928,9 +2994,12 @@ static void DrawProbes(App& app) {
                          MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f * (float)dsUp), QuaternionToMatrix(q)), MatrixTranslate((float)top.x, (float)top.y, (float)top.z)));
         }
         rlEnableBackfaceCulling();
+        if (lnModel == PM_H3_CORE_OPEN || lnModel == PM_H3_STAGE2)   // フェアリングを捨てた後は中の MMX が見える
+            meshAt(PM_MMX_STOWED, b.pos, QuaternionMultiply(q, LaunchPayloadRot()), {1, 1, 1}, 0);
         if (near)
             for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
         if (apModel >= 0) DrawApolloPlume(app, (int)i, pm, q, rel);
+        if (lnModel >= 0) DrawLaunchPlume(app, (int)i, LAUNCHES[lnK], q, rel);
     }
     rlDrawRenderBatchActive();
 }

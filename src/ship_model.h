@@ -287,10 +287,16 @@ enum ProbeModel {
     // マンガルヤーン・天問 1 号・チャンドラヤーン 3 号の着陸機ヴィクラム（-Z が上）・その推進モジュール（112〜115 は天体の定義で
     // 使う番号）と、着陸機を載せたままの推進モジュール（2023 年 8 月 17 日に分かれるまで）
     PM_MOM, PM_TIANWEN1, PM_VIKRAM, PM_CH3_PM, PM_CH3_STACK, PM_SLIM,
-    // あかつき（118 は天体の定義で使う番号）
-    PM_AKATSUKI, PM_VENUS_EXPRESS, PM_COUNT
+    // あかつき・ヴィーナス・エクスプレス・MMX（118〜120 は天体の定義で使う番号）
+    PM_AKATSUKI, PM_VENUS_EXPRESS, PM_MMX,
+    // MMX を打ち上げた H3 ロケット 10 号機（H3-24L。原点は MMX の中心、-Z が前）: 発射台の機体、SRB-3 の 1 組目を切り離した後、
+    // 2 組目も切り離した後、フェアリングを捨てた後、第 1 段を切り離した後の第 2 段。切り離した部品（切り離す前と同じ座標）:
+    // SRB-3 1 本（45° の向き）、フェアリングの半分（+X の側）、第 1 段。太陽電池パドルをたたんだ MMX（MMX と同じ座標）
+    PM_H3, PM_H3_2SRB, PM_H3_CORE, PM_H3_CORE_OPEN, PM_H3_STAGE2, PM_H3_SRB, PM_H3_FAIRING, PM_H3_STAGE1, PM_MMX_STOWED,
+    PM_COUNT
 };
-static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117 && PM_AKATSUKI == 118 && PM_VENUS_EXPRESS == 119, "番号は src/solar_data.h の探査機の定義で使う");
+static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117 && PM_AKATSUKI == 118 && PM_VENUS_EXPRESS == 119 && PM_MMX == 120,
+              "番号は src/solar_data.h の探査機の定義で使う");
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
 // SIM_LEN（機械船の長さの向きの位置は推定）
@@ -650,6 +656,54 @@ inline void Airbags(ShipMeshBuilder& mb, float c) {
     at(1.2f, 0, c); at(-1.2f, 0, c); at(0, 1.2f, c); at(0, -1.2f, c); at(0, 0, c - 1.2f); at(0, 0, c + 1.2f);
 }
 
+// H3 ロケット 10 号機（H3-24L）: JAXA の打上げ計画書の主要諸元（全長 約 63 m、第 1 段 約 37 m・外径 約 5.2 m、SRB-3 約 15 m・
+// 外径 約 2.5 m、第 2 段 約 12 m・外径 約 5.2 m、ロングフェアリング 約 16.4 m・外径 約 5.2 m、LE-9 2 基）。段の重なり方（第 2 段の
+// 下の端は第 1 段の上の段間部の中）、MMX の中心の高さ（機体の底から 50.3 m）、SRB-3 の付く向き（45° ずつずらした 4 か所）、
+// エンジンの噴射口の大きさ、色は推定。座標: 原点は MMX の中心、+Z が機体の底の向き。H3Z(高さ) は機体の底から測った高さの z
+const float H3_Z0 = 50.3f;
+inline float H3Z(float h) { return H3_Z0 - h; }
+const float H3_SRB_R = 3.95f;   // SRB-3 の中心の、機体の中心からの距離
+inline void H3Stage1(ShipMeshBuilder& mb) {
+    const Color white = {234, 234, 230, 255}, band = {64, 66, 70, 255}, dark = {40, 40, 44, 255};
+    mb.Tube({0, 0, H3Z(37.0f)}, {0, 0, H3Z(3.6f)}, 2.6f, 40, white, SM_PAINT);
+    mb.Tube({0, 0, H3Z(37.0f)}, {0, 0, H3Z(33.0f)}, 2.615f, 40, band, SM_PAINT);   // 段間部
+    mb.Revolve(0, 0, {{H3Z(3.6f), 2.6f}, {H3Z(3.0f), 2.2f}, {H3Z(2.95f), 0.0f}}, 40, dark, SM_METAL);
+    for (int k = 0; k < 2; k++)   // LE-9 2 基
+        mb.Revolve(k ? 1.3f : -1.3f, 0, {{H3Z(3.0f), 0.45f}, {H3Z(1.6f), 0.7f}, {H3Z(0.0f), 0.95f}}, 20, dark, SM_NOZZLE);
+}
+inline void H3Stage2(ShipMeshBuilder& mb) {
+    const Color white = {234, 234, 230, 255}, grey = {150, 152, 158, 255}, dark = {40, 40, 44, 255};
+    mb.Tube({0, 0, H3Z(46.6f)}, {0, 0, H3Z(36.0f)}, 2.6f, 40, white, SM_PAINT);
+    mb.Revolve(0, 0, {{H3Z(36.0f), 2.6f}, {H3Z(35.3f), 1.6f}, {H3Z(35.1f), 0.0f}}, 32, grey, SM_METAL);
+    mb.Revolve(0, 0, {{H3Z(35.3f), 0.3f}, {H3Z(34.2f), 0.55f}, {H3Z(33.0f), 0.85f}}, 20, dark, SM_NOZZLE);   // LE-5B-3
+    mb.Revolve(0, 0, {{H3Z(46.6f), 2.5f}, {H3Z(47.65f), 0.9f}}, 32, grey, SM_METAL);                          // 衛星の取り付け部
+}
+// フェアリング（外径 5.2 m の円筒の上に先の細くなる部分）。half: +X の側の半分だけ
+inline void H3Fairing(ShipMeshBuilder& mb, bool half) {
+    const Color white = {238, 238, 234, 255};
+    const float prof[][2] = {{46.6f, 2.6f}, {55.0f, 2.6f}, {57.5f, 2.42f}, {59.6f, 1.95f}, {61.4f, 1.2f}, {62.5f, 0.5f}, {63.0f, 0.0f}};
+    std::vector<std::vector<Vector3>> P;
+    std::vector<std::vector<Color>> C;
+    for (const auto& q : prof) {
+        std::vector<Vector3> row;
+        int n = half ? 18 : 36;
+        for (int s = 0; s <= n; s++) {
+            float a = half ? -PI / 2 + PI * s / n : 2 * PI * s / n;
+            row.push_back({cosf(a) * q[1], sinf(a) * q[1], H3Z(q[0])});
+        }
+        P.push_back(row);
+        C.push_back(std::vector<Color>(row.size(), white));
+    }
+    mb.Grid(P, false, C, SM_PAINT);
+}
+// SRB-3 1 本（向き a。0 が +X）
+inline void H3Srb(ShipMeshBuilder& mb, float a) {
+    const Color white = {236, 236, 232, 255}, dark = {40, 40, 44, 255};
+    float x = cosf(a) * H3_SRB_R, y = sinf(a) * H3_SRB_R;
+    mb.Revolve(x, y, {{H3Z(15.5f), 0.0f}, {H3Z(14.6f), 0.62f}, {H3Z(13.0f), 1.25f}}, 24, white, SM_PAINT);
+    mb.Tube({x, y, H3Z(13.0f)}, {x, y, H3Z(1.6f)}, 1.25f, 24, white, SM_PAINT);
+    mb.Revolve(x, y, {{H3Z(1.6f), 0.5f}, {H3Z(0.8f), 0.75f}, {H3Z(0.0f), 0.95f}}, 20, dark, SM_NOZZLE);
+}
 inline Mesh GenProbeMesh(int model) {
     ShipMeshBuilder mb;
     const Color white = {226, 224, 216, 255}, gold = {176, 140, 62, 255}, metal = {120, 122, 128, 255};
@@ -1128,6 +1182,66 @@ inline Mesh GenProbeMesh(int model) {
                 mb.Box({sx * (1.79f + j * 1.49f), 0, 0}, {0.73f, 0.48f, 0.015f}, panel, SM_GLASS);
         }
         mb.Revolve(0, 0, {{0.7f, 0.07f}, {0.82f, 0.1f}, {0.95f, 0.16f}}, 14, metal, SM_METAL);   // 主エンジン
+        break;
+    }
+    case PM_H3:
+    case PM_H3_2SRB:
+    case PM_H3_CORE:
+    case PM_H3_CORE_OPEN:
+    case PM_H3_STAGE2:
+        H3Stage2(mb);
+        if (model == PM_H3_STAGE2) break;
+        H3Stage1(mb);
+        if (model != PM_H3_CORE_OPEN) H3Fairing(mb, false);
+        // SRB-3: 1 組目は 45° と 225°、2 組目は 135° と 315°（どちらが先に離れたかは描き分けの目安）
+        if (model == PM_H3)
+            for (int k : {0, 2}) H3Srb(mb, PI / 4 + PI / 2 * k);
+        if (model == PM_H3 || model == PM_H3_2SRB)
+            for (int k : {1, 3}) H3Srb(mb, PI / 4 + PI / 2 * k);
+        break;
+    case PM_H3_SRB:
+        H3Srb(mb, PI / 4);
+        break;
+    case PM_H3_FAIRING:
+        H3Fairing(mb, true);
+        break;
+    case PM_H3_STAGE1:
+        H3Stage1(mb);
+        break;
+    case PM_MMX:
+    case PM_MMX_STOWED: {
+        // MMX: 高さ 5.3 m・長さ 9.0 m・幅 4.5 m（JAXA の値）。往路モジュール（推進）・復路モジュール・探査モジュールの 3 つを重ねた
+        // 本体、両側の太陽電池パドル、高利得アンテナ、探査モジュールの着陸脚とサンプラー、試料のカプセル、ローバー IDEFIX（収納時
+        // 高さ 0.35 × 幅 0.52 × 奥行 0.44 m）。モジュールの重なる順・大きさ、パドルの枚数・形、アンテナの直径と付く面、脚の数、
+        // カプセルとローバーの位置、色は公開の資料に無いので目安（長さ 9.0 m をパドルの端から端まで、高さを脚の先からとした）
+        mb.Box({0, 1.55f, 0}, {1.0f, 0.8f, 1.0f}, gold, SM_METAL);     // 往路モジュール（火星を回る軌道に入った後に切り離す）
+        mb.Tube({0, 2.35f, 0}, {0, 2.65f, 0}, 0.28f, 14, metal, SM_METAL);   // 500 N 級の主エンジン
+        mb.Disc({0, 2.651f, 0}, {0, 1, 0}, 0.28f, 14, black, SM_METAL);
+        mb.Box({0, -0.05f, 0}, {1.0f, 0.8f, 1.0f}, gold, SM_METAL);    // 復路モジュール
+        mb.Box({0, -1.25f, 0}, {0.9f, 0.4f, 0.9f}, white, SM_PAINT);   // 探査モジュール
+        mb.Tube({0, -0.05f, -1.0f}, {0, -0.05f, -1.25f}, 0.06f, 8, metal, SM_METAL);
+        mb.Dish({0, -0.05f, -1.25f}, {0, 0, -1}, 0.6f, 0.15f, white, SM_PAINT);   // 高利得アンテナ（地球の側 -Z）
+        mb.Tube({0.4f, -0.05f, 1.0f}, {0.4f, -0.05f, 1.2f}, 0.4f, 16, white, SM_PAINT);   // 試料のカプセル
+        mb.Disc({0.4f, -0.05f, 1.201f}, {0, 0, 1}, 0.4f, 16, {200, 196, 186, 255}, SM_PAINT);
+        mb.Box({-1.12f, -1.25f, 0}, {0.22f, 0.175f, 0.26f}, metal, SM_METAL);   // ローバー IDEFIX
+        for (int k = 0; k < 2; k++) {
+            float sx = k ? 1.0f : -1.0f;
+            if (model == PM_MMX_STOWED) {   // 打ち上げの間は、3 枚を重ねて本体の横にたたむ（たたみ方は目安）
+                for (int j = 0; j < 3; j++) mb.Box({sx * (1.04f + j * 0.04f), -0.05f, 0}, {0.015f, 0.8f, 0.52f}, panel, SM_GLASS);
+                continue;
+            }
+            mb.Tube({sx * 1.0f, -0.05f, 0}, {sx * 1.3f, -0.05f, 0}, 0.04f, 6, metal, SM_METAL);   // パドルの腕
+            for (int j = 0; j < 3; j++)
+                mb.Box({sx * (1.83f + j * 1.07f), -0.05f, 0}, {0.52f, 0.8f, 0.015f}, panel, SM_GLASS);
+        }
+        for (int k = 0; k < 4; k++) {   // 着陸脚と足の皿
+            float sx = k & 1 ? 1.0f : -1.0f, sz = k & 2 ? 1.0f : -1.0f;
+            Vector3 foot = {sx * 1.6f, -2.6f, sz * 1.6f};
+            mb.Tube({sx * 0.8f, -1.0f, sz * 0.8f}, foot, 0.06f, 8, metal, SM_METAL);
+            mb.Tube({sx * 0.85f, -1.6f, sz * 0.85f}, foot, 0.04f, 6, metal, SM_METAL);
+            mb.Tube({foot.x, -2.65f, foot.z}, {foot.x, -2.6f, foot.z}, 0.25f, 12, metal, SM_METAL);
+        }
+        mb.Tube({0.5f, -1.65f, 0.5f}, {0.7f, -2.4f, 0.9f}, 0.05f, 8, dark, SM_METAL);   // サンプラーの腕
         break;
     }
     case PM_DI_IMPACTOR: {

@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.0.0 (2026-12-18)
+
+- Added JAXA's Martian Moons eXploration (MMX), launched on 20 October 2026 and due at Mars in August 2027. The trajectory is JAXA's orbit determination in JPL Horizons (JAXA's prediction after 6 December 2026) up to 16 January 2027; it will differ from reality if plans change. It is also added to the spacecraft voyages
+- The launch of MMX on H3 flight 10 (H3-24L) is now shown, with 7 new voyage scenes from Tanegashima's Yoshinobu Launch Complex pad 2: liftoff, SRB-3 separation, fairing separation, first-stage separation, parking orbit, the burn toward Mars and MMX's separation. Up to the second stage's first cutoff the path is built to pass through the flight plan in JAXA's launch plan document (time, altitude and inertial speed at each event; within 1 km and 0.1 km/s of the table), the 20 s between first-stage cutoff and second-stage ignition is a gravity-only path, and after that it follows the pre-launch planned path in Horizons (the 12.6 km step to the actual orbit determination is blended smoothly). The pad position is from The Space Devs' Launch Library. The dropped SRB-3s, fairing halves, first stage and second stage drift away under gravity alone for a short while. The rocket's finer shape, the path between events, how the dropped parts move apart and spin, and how MMX turns after separation are estimates (also stated on screen)
+- In the browser-versus-desktop position comparison (tools/web_positions.py), the browser's position dump, made after the terrain had loaded, could use the launch path raised by the terrain height. Both dumps now use the same terrain-free setting (nothing changes on screen)
+
 ## 2.99.0 (2026-12-18)
 
 - While a Mars rover (Curiosity and others) was the target, drawing its driven path recomputed the ground height at every point of the path (3,874 points for Curiosity) every frame, about 50 ms per frame. The points are now kept and recomputed only when the elevation data changes (about 2 ms, same positions). Finding the path segment for the current time now uses a binary search (same segment)

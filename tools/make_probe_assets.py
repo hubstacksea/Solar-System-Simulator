@@ -14,6 +14,7 @@
     区間ごと: int32 基準天体（0: 太陽, それ以外: シミュレータの惑星番号）,
               float64[3] 区間の始まりでの基準天体の実際の位置, float64[3] 終わりでの位置（太陽中心）,
               （基準天体に 0x10000 を足した区間は、点の間を 2 体の軌道で補う。続けて float64 重力定数 [km^3/s^2]）
+              （0x20000 を足した区間は地球固定座標（x: 経度 0°, y: 東経 90°, z: 北極）の点。打ち上げ。tools/probe_launch.py）
               uint32 点の数, 点ごとに float64 時刻 [J2000 からの日数], float64[3] 位置 [km], float32[3] 速度 [km/s]
   最後に、水星〜火星の VSOP87 の級数と Horizons の差（VSOP_FIX）を同じ形で（名前は "VSOP " + 惑星の英語名）、月の式と Horizons
   の差（MOON_FIX。名前は "Moon series"、地球から）も
@@ -34,6 +35,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import probes_codec  # noqa: E402（probes.bin を縮める）
 import fit_small_bodies as FS  # noqa: E402（小惑星・彗星の軌跡の Horizons の ID と、軌道要素を合わせた期間）
+import probe_launch  # noqa: E402（打ち上げの道）
 
 UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
 AU = 149597870.7
@@ -337,6 +339,15 @@ PROBES += [
     ("Venus Express", -248, "2005-11-09 05:10", "2014-11-27 23:50", [
         (3, "2005-11-09 05:10", "2005-11-16", "10m"),
         (2, "2006-04-05", "2014-11-27 23:50", "10m", {"kepler": 324858.592, "tol": 2.0})]),
+    # MMX（JAXA の火星衛星探査機。2026 年 10 月 20 日 4:41:03（日本時間。19 日 19:41:03 UTC）に H3 ロケット 10 号機で打ち上げ、
+    # 約 1 時間 11 分後に分離。2027 年 8 月に火星に着き、フォボスの試料を 2031 年に持ち帰る予定）。軌跡は JAXA の軌道決定の解で、
+    # 2026 年 12 月 6 日までは追跡による決定、その後は予測。データは 2027 年 1 月 16 日まで（2026 年 12 月 8 日に改められたもの。
+    # 火星に着くまでの軌跡はまだ公開されていない）。Horizons の軌跡は打ち上げから始まり、20:46〜20:53 TDB の噴射で火星へ向かう
+    # 道に入る。この打ち上げからの軌跡は打ち上げの前に公開された計画の道で、20:54:09 TDB と 20:54:10 TDB の間で軌道決定の解に
+    # 替わり、位置が 12.6 km 跳ぶ。軌道決定の解はその後から使い、その前は打ち上げの道（tools/probe_launch.py。発射台から
+    # 第 2 段の第 1 回の燃焼停止までは JAXA の飛行計画、その後は Horizons の計画の道を継ぎ目へ寄せたもの）
+    ("MMX", -239, "2026-10-19 20:54:10", "2027-01-15 23:50", [
+        (3, "2026-10-19 20:54:10", "2026-10-27", "10m")], {"launch": True}),
 ]
 # 惑星などのそばの区間で、軌道決定の解の継ぎ目で位置が跳ぶ所（下の「壊れた軌跡を直す」で、重力は BODIES の天体）。
 # 探査機ごとに [(天体, 始め, 終わり, 点の間 分)]。噴射とフライバイの最接近（重力の形が細かくて合わない所）は、速度の変わり方で
@@ -365,6 +376,7 @@ SEAM_REPAIRS = {
     "Europa Clipper": [("Earth", "2024-10-14 16:20", "2024-10-21", 10)],
     # 2006 年 4 月 9 日（金星に着く 1 日半前）に巡航の解から金星を回る間の解へ替わる所で 10,600 km 跳ぶ
     "Venus Express": [("Earth", "2005-11-09 05:10", "2005-11-16", 10), ("Venus", "2006-04-05", "2014-11-27 23:50", 10)],
+    "MMX": [("Earth", "2026-10-19 20:54:10", "2026-10-27", 10)],
     "Hera": [("Didymos", "2026-07-20", "2027-01-12 23:00", 10)],
     "MESSENGER": [("Venus", "2007-05-29", "2007-06-12", 2), ("Mercury", "2011-03-01", "2015-04-30 12:00", 5)],
     "Dawn": [("Vesta", "2011-05-01", "2012-10-01", 10), ("Ceres", "2014-12-01", "2018-11-01", 10)],
@@ -494,12 +506,14 @@ def step_days(step):
 def horizons(work, cmd, center, jd0, jd1, step):
     """[(t, (x, y, z), (vx, vy, vz))] t: J2000 からの日数。結果は work にキャッシュする"""
     out = []
-    n = step_days(step)
+    count = isinstance(step, int)   # 整数は、始めから終わりまでを等しく分ける数（秒ごとの点に。時刻は 0.1 ミリ秒まで書く）
+    n = jd1 - jd0 if count else step_days(step)
+    fmt = "'JD%.9f'" if count else "'JD%.6f'"
     a = jd0
     while a < jd1 - 1e-9:
-        b = min(jd1, a + n * MAX_ROWS)
+        b = jd1 if count else min(jd1, a + n * MAX_ROWS)
         q = {"format": "json", "COMMAND": "'%s'" % cmd, "CENTER": "'500@%s'" % center, "EPHEM_TYPE": "VECTORS",
-             "START_TIME": "'JD%.6f'" % a, "STOP_TIME": "'JD%.6f'" % b, "STEP_SIZE": "'%s'" % step,
+             "START_TIME": fmt % a, "STOP_TIME": fmt % b, "STEP_SIZE": "'%s'" % step,
              "REF_PLANE": "ECLIPTIC", "REF_SYSTEM": "ICRF", "OUT_UNITS": "KM-S", "VEC_TABLE": "2",
              "CSV_FORMAT": "YES", "OBJ_DATA": "NO"}
         url = "https://ssd.jpl.nasa.gov/api/horizons.api?" + urllib.parse.urlencode(q)
@@ -1575,6 +1589,17 @@ def main():
                 fine_helio += [hel[k], hel[e]]
                 k = e + 1
         windows.sort(key=lambda w: w[1][0][0])
+        launch_fixed, launch_end = None, None
+        if popts.get("launch"):
+            # 打ち上げ: 地球固定の区間と、その後の地球中心の点（最初の窓（地球）の前に足す。窓の始まりの実際の地球の位置も替える）
+            launch_fixed, pre = probe_launch.build(name, lambda a, b, n: horizons(work, cmd, "399", a, b, n), log=print)
+            planet, pts, ends, kt = windows[0]
+            assert planet == 3 and abs(pts[0][0] - pre[-1][0] - 1 / 86400) < 1e-7, (planet, pts[0][0], pre[-1][0])
+            ja = pre[0][0] + J2000
+            hel0 = horizons(work, cmd, "10", ja, ja + 1 / 1440, "1m")[0]
+            ends = [tuple(hel0[1][j] - pre[0][1][j] for j in range(3)), ends[1]]
+            windows[0] = (planet, pre + pts, ends, kt)
+            launch_end = pts[0][0]
         spans = [(w[1][0][0], w[1][-1][0]) for w in windows]
 
         def outside(t):
@@ -1595,24 +1620,32 @@ def main():
         if len(rest) >= 2:
             segs.append((0, rest, None, (None, None)))
 
+        if launch_fixed:
+            segs.insert(0, ("fixed", launch_fixed, None, (None, None)))
         blob += struct.pack("<32sI", name.encode()[:31], len(segs))
         total = 0
         for body, pts, ends, (mu, tol) in segs:
-            if body == 0:   # 細かく持つ範囲は 50 m まで
+            if body == "fixed":   # 打ち上げの地球固定の区間は 5 m まで
+                d = decimate(pts, lambda p, t: 0.005)
+            elif body == 0:   # 細かく持つ範囲は 50 m まで
                 d = decimate(pts, lambda p, t: 0.05 if any(a <= t <= b for a, b in fine_spans)
                              else popts.get("helio_tol") or max(50.0, 2e-7 * math.sqrt(sum(x * x for x in p))))
             else:   # 小惑星・彗星のそばは数 km まで近づくので細かく（50 m）
                 floor = tol or (0.05 if body in SMALL or body >= 54 else 0.5)
-                d = decimate(pts, lambda p, t: max(floor, 1e-5 * math.sqrt(sum(x * x for x in p))), mu)
+                # 打ち上げの道（地球のそばで噴射する）は 10 m まで
+                d = decimate(pts, lambda p, t: 0.01 if launch_end and t < launch_end else
+                             max(floor, 1e-5 * math.sqrt(sum(x * x for x in p))), mu)
             e0, e1 = ends if ends else ((0, 0, 0), (0, 0, 0))
-            if mu:   # 2 体の軌道で補う区間: 天体の番号に 0x10000 を足し、重力定数を続ける
+            if body == "fixed":   # 地球固定の区間: 天体の番号に 0x20000 を足す（点は地球固定座標）
+                blob += struct.pack("<i6dI", 3 | 0x20000, *e0, *e1, len(d))
+            elif mu:   # 2 体の軌道で補う区間: 天体の番号に 0x10000 を足し、重力定数を続ける
                 blob += struct.pack("<i6dd", body | 0x10000, *e0, *e1, mu) + struct.pack("<I", len(d))
             else:
                 blob += struct.pack("<i6dI", body, *e0, *e1, len(d))
             for t, p, v in d:
                 blob += struct.pack("<4d3f", t, *p, *v)
             total += len(d)
-            print("   %-8s %s .. %s  %6d -> %5d" % ("Sun" if body == 0 else "body %d" % body,
+            print("   %-8s %s .. %s  %6d -> %5d" % ("Sun" if body == 0 else "fixed" if body == "fixed" else "body %d" % body,
                                                    round(pts[0][0], 2), round(pts[-1][0], 2), len(pts), len(d)))
         print("  points", total, flush=True)
     for name, cmd, k in VSOP_FIX:

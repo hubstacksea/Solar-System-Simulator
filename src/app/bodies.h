@@ -1322,6 +1322,8 @@ struct ProbeSeg {
     std::vector<double> t;    // J2000 からの日数
     std::vector<V3> p, v;     // 描画座標 km, km/日
     double mu = 0;            // 0 より大きければ、点の間を 2 体の軌道で補う（基準天体の重力定数 km³/日²）
+    bool fixed = false;       // 地球固定座標の点（打ち上げ）。fp, fv が元の点（x: 経度 0°, y: 東経 90°, z: 北極。km, km/日）で、
+    std::vector<V3> fp, fv;   // p, v はそれを地球の自転の式で回した地球中心の描画座標（BakeProbeFixed）
 };
 struct ProbeTrack {
     std::string name;   // 英語名（探査機ではない天体の軌跡を名前で結び付ける）
@@ -1331,6 +1333,7 @@ struct ProbeTrack {
 };
 static std::vector<ProbeTrack> g_probes;
 static const double PROBE_BLEND_DAYS = 20;
+static const double PROBE_FRAME_BLEND_DAYS = 120.0 / 86400;   // 地球固定の区間と次の区間の継ぎ目のずれを寄せる時間
 // 本体から切り離された機体: 本体と切り離した機体の軌跡は別々に求めた解で、切り離した時にも離れている（ガリレオと
 // 大気圏突入機は 15 km、DART と LICIACube は 1 km、ディープ・インパクトと衝突機は 0.4 km。離れていく速さは秒速 0.3 m・
 // 1.4 m・0.3 m）。始まりで本体の位置に
@@ -1536,6 +1539,10 @@ static void LoadProbeTracks() {
             double e[6];
             uint32_t n;
             if (!rd(&body, 4) || !rd(e, sizeof e)) return;
+            if (body & 0x20000) {   // 地球固定座標の区間（打ち上げ）
+                sg.fixed = true;
+                body &= 0xffff;
+            }
             if (body & 0x10000) {   // 2 体の軌道で補う区間（重力定数 km³/s² が続く）
                 double mu;
                 if (!rd(&mu, 8)) return;
@@ -1553,6 +1560,33 @@ static void LoadProbeTracks() {
                 sg.t.push_back(fix >= 0 ? tp[0] : tp[0] - DeltaTDays(tp[0]));   // Horizons の時刻は力学時なので、シミュレータの世界時に直す
                 sg.p.push_back(ecl(tp + 1));
                 sg.v.push_back(EclToRender(v[0] * 86400.0, v[1] * 86400.0, v[2] * 86400.0));
+                if (sg.fixed) {
+                    sg.fp.push_back(V3(tp[1], tp[2], tp[3]));
+                    sg.fv.push_back(V3(v[0] * 86400.0, v[1] * 86400.0, v[2] * 86400.0));
+                }
+            }
+            if (sg.fixed && sg.t.size() >= 2) {
+                // 終わりの 2 分は 5 秒ごとの点にする（次の区間との継ぎ目のずれをなめらかに寄せる。BakeProbeFixed）
+                std::vector<double> t;
+                std::vector<V3> p, v;
+                double te = sg.t.back(), dt = 5.0 / 86400;
+                for (size_t j = 0; j < sg.t.size(); j++) {
+                    if (j > 0)
+                        for (double x = std::max(sg.t[j - 1], te - PROBE_FRAME_BLEND_DAYS) + dt; x < sg.t[j] - dt * 0.5; x += dt) {
+                            const double h = 0.01 / 86400;
+                            t.push_back(x);
+                            p.push_back(HermiteAt(sg.t, sg.fp, sg.fv, x));
+                            v.push_back((HermiteAt(sg.t, sg.fp, sg.fv, x + h) - HermiteAt(sg.t, sg.fp, sg.fv, x - h)) * (0.5 / h));
+                        }
+                    t.push_back(sg.t[j]);
+                    p.push_back(sg.fp[j]);
+                    v.push_back(sg.fv[j]);
+                }
+                sg.t = t;
+                sg.fp = p;
+                sg.fv = v;
+                sg.p = p;
+                sg.v = v;
             }
             if (sg.t.size() >= 2) tr.segs.push_back(sg);
         }
@@ -1792,6 +1826,45 @@ static V3 FixedToRender(const Body& b, double spin, V3 f) {
     double cs = std::cos(spin), sn = std::sin(spin);
     V3 X = b.ex * cs - b.ez * sn, Z = b.ex * sn + b.ez * cs;
     return X * f.x - Z * f.y + b.pole * f.z;
+}
+
+// 探査機の打ち上げの地球固定の区間（ProbeSeg::fixed）を、時刻ごとの地球の向き（UpdateBodies と同じ歳差と自転の式）で
+// 地球中心の描画座標に直す。発射台はアプリの地球の地図の上の発射台に乗る（地球の自転の式は章動を含まないので、実際の
+// 地球の向きとは少し違う）。地形を読んだ後は地表の高さで持ち上げ直す（TerrainLift。読む前は楕円体の上）。
+// 次の区間（Horizons の慣性の軌跡）との継ぎ目のずれ（自転の式の違いで 1 km 以下）は、区間の終わりの 2 分で寄せる
+static int g_probeFixedTerrain = -2;   // 直した時の地球の地形の番号（-1: 地形なし、-2: まだ直していない）
+static void BakeProbeFixed(const Body& E) {
+    g_probeFixedTerrain = E.terrain;
+    const BodyDef& d = E.d;
+    auto at = [&](V3 f, double t) {
+        Body o;
+        o.pole = PrecessFromJ2000(E.pole0, t);
+        o.ex = PrecessFromJ2000(E.ex0, t);
+        o.ez = PrecessFromJ2000(E.ez0, t);
+        double spin = std::fmod(d.spin0 * DEG + 2 * PI * t / d.rotPeriod, 2 * PI);
+        if (!std::isnan(d.w0)) spin = std::fmod(E.primeOffset + d.w0 * DEG + 2 * PI * t / d.rotPeriod, 2 * PI);
+        return FixedToRender(o, spin, TerrainLift(E, f));
+    };
+    for (ProbeTrack& tr : g_probes)
+        for (size_t k = 0; k < tr.segs.size(); k++) {
+            ProbeSeg& s = tr.segs[k];
+            if (!s.fixed) continue;
+            const double h = 0.5 / 86400;
+            for (size_t i = 0; i < s.t.size(); i++) {
+                s.p[i] = at(s.fp[i], s.t[i]);
+                s.v[i] = (at(s.fp[i] + s.fv[i] * h, s.t[i] + h) - at(s.fp[i] - s.fv[i] * h, s.t[i] - h)) * (0.5 / h);
+            }
+            if (k + 1 >= tr.segs.size() || tr.segs[k + 1].fixed || tr.segs[k + 1].body != s.body) continue;
+            V3 gap = tr.segs[k + 1].p.front() - s.p.back();
+            double W = PROBE_FRAME_BLEND_DAYS, te = s.t.back();
+            for (size_t i = 0; i < s.t.size(); i++) {
+                double x = (s.t[i] - (te - W)) / W;
+                if (x <= 0) continue;
+                x = std::min(1.0, x);
+                s.p[i] = s.p[i] + gap * (x * x * (3 - 2 * x));
+                s.v[i] = s.v[i] + gap * (6 * x * (1 - x) / W);
+            }
+        }
 }
 
 // アポロの宇宙船の位置。bodyAt(番号) はその時刻の地球・月の位置、spinAt(番号) は自転角。データの範囲外では *active = false。
@@ -2109,6 +2182,7 @@ static std::vector<Body> InitBodies() {
     }
     // 探査機: 惑星中心の区間の境目での、シミュレータの惑星と実際の惑星の差
     if (g_probes.empty()) LoadProbeTracks();
+    if (g_probeFixedTerrain < 0) BakeProbeFixed(B[B_EARTH]);   // 打ち上げの地球固定の区間（地形を読んで直した後は、そのまま）
     // 探査機ではない天体の軌跡（アポフィス）
     for (Body& b : B)
         for (size_t k = 0; k < g_probes.size(); k++)
@@ -2149,7 +2223,7 @@ static std::vector<Body> InitBodies() {
     }
     for (ProbeTrack& tr : g_probes)
         for (ProbeSeg& sg : tr.segs) {
-            if (sg.body <= 0 || sg.body >= (int)B.size()) continue;
+            if (sg.body <= 0 || sg.body >= (int)B.size() || sg.fixed) continue;
             sg.deltaStart = SimPlanetPos(B, sg.body, sg.t.front()) - sg.trueStart;
             sg.deltaEnd = SimPlanetPos(B, sg.body, sg.t.back()) - sg.trueEnd;
         }

@@ -468,7 +468,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
     //             99 木星の大気圏突入機, 100 LICIACube, 102 メッセンジャー, 103 ドーン, 104 NEAR シューメーカー,
     //             105 スターダスト, 106 ディープ・インパクト, 107 その衝突機, 109 ユリシーズ, 110 はやぶさ,
     //             112 マンガルヤーン, 113 天問 1 号, 114 チャンドラヤーン 3 号の着陸機, 115 その推進モジュール, 117 SLIM,
-    //             118 あかつき、119 ヴィーナス・エクスプレス（ProbeModel）
+    //             118 あかつき、119 ヴィーナス・エクスプレス、120 MMX（ProbeModel）
     //   landed: データの終わりで降りた天体の地表に、その後も残る
     //   ガリレオの大気圏突入機・LICIACube・ディープ・インパクトの衝突機・チャンドラヤーン 3 号の推進モジュールは、本体から
     //   切り離された後の軌跡
@@ -502,6 +502,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"SLIM", "SLIM", false, false, 117, true},
         {"あかつき", "Akatsuki", false, false, 118, false, true},
         {"ヴィーナス・エクスプレス", "Venus Express", false, false, 119},
+        {"MMX", "MMX", false, false, 120},
     };
     for (int i = 0; i < (int)(sizeof PROBES / sizeof PROBES[0]); i++) {
         BodyDef d{};

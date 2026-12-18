@@ -46,6 +46,9 @@ static const VoyageGoal VOYAGE_GOALS[] = {
     {"Psyche", nullptr, nullptr, true, "小惑星プシケ", "asteroid Psyche", "小惑星プシケへ向かう途中",
      "On the way to asteroid Psyche", "金属に富む小惑星プシケには 2029 年に着く予定。軌跡のデータはその手前までなので、ここで旅を終える",
      "It is due to reach the metal-rich asteroid Psyche in 2029. The trajectory data ends before that, so the voyage ends here"},
+    {"MMX", nullptr, nullptr, true, "火星", "Mars", "火星へ向かう途中", "On the way to Mars",
+     "2027 年 8 月に火星に着く予定。公開されている軌跡は 2027 年 1 月 16 日までなので、ここで旅を終える\n（2026 年 12 月 6 日より後は JAXA の予測）",
+     "It is due to reach Mars in August 2027. The published trajectory ends on 16 January 2027, so the voyage ends here\n(after 6 December 2026 it is JAXA's prediction)"},
     {"JUICE", nullptr, "Jupiter", true, "木星", "Jupiter", "木星に到着する直前", "Just before reaching Jupiter",
      "2031 年 7 月に木星を回る軌道に入る予定。軌跡のデータはその手前までなので、ここで旅を終える",
      "It is due to enter orbit around Jupiter in July 2031. The trajectory data ends just before that, so the voyage ends here"},
@@ -106,7 +109,7 @@ static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"Psyche", "20231013141943"}, {"Hera", "202410071452"},
     {"Mars Orbiter Mission", "201311050908"}, {"Tianwen-1", "202007230441"}, {"Chandrayaan-3", "202307140905"},
     {"SLIM", "20230906234211"}, {"Akatsuki", "20100520215822"},
-    {"Venus Express", "20051109033334"},
+    {"Venus Express", "20051109033334"}, {"MMX", "20261019194103"},
     {"Europa Clipper", "202410141606"},
 };
 static double ProbeLaunchT(const BodyDef& d) {
@@ -314,6 +317,45 @@ static const VoyageScene VOYAGE_SCENES[] = {
     {"Chandrayaan-3", 1, "20230823121400", "Moon", nullptr, 0, "着陸に向けて降り始める", "Starting the powered descent",
      "高さ 約 30 km から、4 基のエンジンで減速を始めた。約 19 分かけて降り、高さ 150 m ほどで一度止まって\n着陸する場所を確かめてから降りた",
      "From about 30 km up it began braking with its four engines. The descent took about 19 minutes; at around 150 m\nit hovered to check the landing spot before setting down"},
+    // MMX の打ち上げ: 時刻は JAXA の打上げ計画書の表 2（計画。JAXA は飛行が計画どおりだったと発表）、MMX の分離は発表の実際の時刻。
+    // 切り離しの場面は、切り離す瞬間が見えるよう 3 秒前から。高度と慣性速度は表 2、パーキング軌道の高さは Horizons の計画の道
+    {"MMX", 1, "20261019194103", "Earth", nullptr, 0, "種子島から打ち上げ", "Liftoff from Tanegashima",
+     "2026 年 10 月 20 日 4:41:03（日本時間）、H3 ロケット 10 号機が種子島宇宙センターの大型ロケット第 2 射点から上がった。\n"
+     "第 1 段の LE-9 エンジン 2 基と固体ロケットブースタ SRB-3 4 本の初めての「H3-24L」形態で、全長 約 63 m、MMX を除いた重さ 約 575 トン。\n"
+     "すぐに真東（方位角 90°）へ向きを変えて太平洋の上を飛ぶ（ここから第 2 段の第 1 回の燃焼停止までの道は計画の値から作った）",
+     "At 04:41:03 Japan time on 20 October 2026, H3 flight 10 lifted off from Yoshinobu Launch Pad 2 at the Tanegashima Space Center.\n"
+     "It was the first H3-24L: two LE-9 first-stage engines, four SRB-3 solid boosters, about 63 m tall and about 575 tonnes without MMX.\n"
+     "It soon turned due east (azimuth 90°) out over the Pacific (the path up to the second stage's first cutoff is built from the flight plan)"},
+    {"MMX", 1, "20261019194256", "Earth", nullptr, 0, "SRB-3 を切り離す", "SRB-3 separation",
+     "燃え尽きた SRB-3 を 2 本ずつ、打ち上げの 1 分 56 秒後と 1 分 58 秒後に切り離した（高さ 約 60 km、秒速 2.1 km）。\n"
+     "4 本で最大 約 9,200 kN の推力を約 110 秒出した（離れていく動きは推定）",
+     "The spent SRB-3s were dropped in pairs, 1 min 56 s and 1 min 58 s after liftoff (about 60 km up, at 2.1 km/s).\n"
+     "Together the four had given up to about 9,200 kN for about 110 seconds (the way they drift away is an estimate)"},
+    {"MMX", 1, "20261019194417", "Earth", nullptr, 0, "フェアリングを開く", "Fairing separation",
+     "3 分 17 秒後、高さ 約 131 km で、MMX を包んでいた長さ 約 16 m のロングフェアリング（この号機が初めて）を 2 つに割って\n"
+     "捨てた。空気がほとんど無くなり、もう MMX を守らなくてよい（割れて離れていく動きは推定）",
+     "At 3 min 17 s, about 131 km up, the 16 m long fairing (first flown on this mission) split in two and fell away.\n"
+     "The air was thin enough that MMX no longer needed shielding (the way the halves drift away is an estimate)"},
+    {"MMX", 1, "20261019194559", "Earth", nullptr, 0, "第 1 段を切り離す", "First stage separation",
+     "4 分 52 秒後に LE-9 を止め、4 分 59 秒後に第 1 段を切り離した（高さ 約 214 km、秒速 6.2 km）。\n"
+     "5 分 12 秒後から第 2 段の LE-5B-3 エンジンで加速する",
+     "The LE-9s shut down at 4 min 52 s and the first stage separated at 4 min 59 s (about 214 km up, at 6.2 km/s).\n"
+     "From 5 min 12 s the second stage's LE-5B-3 engine took over"},
+    {"MMX", 1, "20261019195143", "Earth", nullptr, 0, "地球を回る軌道に", "Into parking orbit",
+     "10 分 40 秒後に第 2 段のエンジンを止め、高さ 約 330 km で地球を回る軌道に入った（秒速 7.7 km）。\n"
+     "火星へ向かう噴射の位置まで、地球のまわりを 約 210° 回る（53 分）",
+     "At 10 min 40 s the second stage shut down, coasting in a parking orbit about 330 km up (at 7.7 km/s).\n"
+     "It coasted about 210° around Earth (53 minutes) to the point for the burn toward Mars"},
+    {"MMX", 1, "20261019204500", "Earth", nullptr, 0, "火星へ向かう噴射", "Burn for Mars",
+     "1 時間 3 分 57 秒後、大西洋の上空で第 2 段のエンジンをもう一度点け、6 分 24 秒噴いて秒速 11.2 km まで加速した。\n"
+     "地球の重力を振り切り、火星へ向かう道に乗る",
+     "At 1 h 3 min 57 s, over the Atlantic, the second stage fired again for 6 min 24 s, reaching 11.2 km/s:\n"
+     "fast enough to break free of Earth on the way to Mars"},
+    {"MMX", 1, "20261019205213", "Earth", nullptr, 0, "MMX を分離", "MMX separates",
+     "1 時間 11 分 13 秒後（日本時間 5:52:16）、高さ 約 590 km で MMX が第 2 段から離れた。打ち上げは成功した。\n"
+     "ここからは JAXA の軌道決定の軌跡（離れた後の向きの変え方と、太陽電池パドルを開く時刻は推定）",
+     "At 1 h 11 min 13 s (05:52:16 Japan time), about 590 km up, MMX separated from the second stage: a successful launch.\n"
+     "From here the trajectory is JAXA's orbit determination (how it turns afterwards and when it opens its solar paddles are estimates)"},
     // SLIM の場面の時刻は、直した軌跡（tools/make_probe_assets.py の REPAIR）で、月に最も近づいた時、地球から最も遠い時、
     // 加速度から 2 体の重力の分を引いた残りが表れた時（噴射）。月を回る軌道に入る噴射の終わりは JAXA の発表（16:51 日本時間）と合う
     {"SLIM", 1, "20231004064800", "Moon", nullptr, 0, "月でスイングバイ", "Lunar swingby",
@@ -875,6 +917,35 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "In November 2014 it apparently ran out of propellant midway through burns to raise its closest approach, and contact\n"
      "was lost on the 28th. The trajectory ends there; its bare carrier signal was still picked up until mid-January 2015,\n"
      "after which it fell into Venus's atmosphere"},
+    {"MMX", 1, "2026 年 10 月 20 日 4:41:03（日本時間）、H3 ロケット 10 号機で種子島から打ち上げた。約 1 時間 11 分後に分離し、\n"
+     "火星へ向かう道に入った。打ち上げの時の重さ 約 4.5 トン",
+     "It was launched from Tanegashima at 04:41:03 Japan time on 20 October 2026 on H3 flight 10. It separated about 1 hour\n"
+     "11 minutes later, on its way to Mars. It weighed about 4.5 tonnes at launch"},
+    {"MMX", 1, "JAXA の火星衛星探査計画（Martian Moons eXploration）。火星の衛星フォボスの砂を 10 g 以上持ち帰り、フォボスと\n"
+     "ダイモスが、捕まった小惑星なのか、火星に大きな天体がぶつかって飛び散ったかけらからできたのかを確かめる",
+     "JAXA's Martian Moons eXploration. It is to bring back at least 10 g of material from Phobos, to find out whether Phobos\n"
+     "and Deimos are captured asteroids or formed from debris thrown out when a large body struck Mars"},
+    {"MMX", 1, "往路・探査・復路の 3 つのモジュールを重ねた機体。火星を回る軌道に入った後に往路モジュールを切り離し、\n"
+     "地球へは復路モジュールだけで帰る（この機体の形は、大きさのほかは目安）",
+     "The spacecraft stacks three modules: propulsion, exploration and return. The propulsion module is dropped after it\n"
+     "enters orbit around Mars, and only the return module flies home (apart from its size, the shape here is approximate)"},
+    {"MMX", 1, "フランス（CNES）とドイツ（DLR）が作ったローバー IDEFIX（約 25 kg）を積む。本体より先にフォボスに降り、\n"
+     "100 日ほど表面を走って調べる",
+     "It carries IDEFIX, a rover of about 25 kg built by France (CNES) and Germany (DLR). It lands on Phobos before the\n"
+     "spacecraft and explores the surface for about 100 days"},
+    {"MMX", 1, "予定: 2027 年 8 月に火星に着き、フォボスの近くを回る擬似周回軌道から調べてから、フォボスに降りて試料を\n"
+     "採る。ダイモスも観測し、2030 年に火星を離れ、2031 年に地球へ帰ってカプセルをオーストラリアで回収する",
+     "The plan: reach Mars in August 2027, study Phobos from a quasi-satellite orbit around it, then land to take samples.\n"
+     "It will also observe Deimos, leave Mars in 2030, and return in 2031 with the capsule recovered in Australia"},
+    {"MMX", 1, "分離の後の軌跡は JAXA の軌道決定（JPL Horizons）。2026 年 12 月 6 日までは追跡で決めたもの、その後は予測。\n"
+     "火星までの軌跡はまだ公開されていないので、2027 年 1 月 16 日までを描く",
+     "After separation the trajectory is JAXA's orbit determination (via JPL Horizons): tracked up to 6 December 2026 and\n"
+     "predicted after that. The path the rest of the way to Mars has not been published yet, so it is drawn up to 16 January 2027"},
+    {"MMX", 1, "打ち上げの道: 第 2 段の第 1 回の燃焼停止までは JAXA の飛行計画（各事象の時刻・高度・速度、方位角）を通るように作り、\n"
+     "事象の間は推定。その後は Horizons にある打ち上げ前の計画の道を、分離の後の実際の軌跡へ 12.6 km 寄せてつないだ",
+     "The launch path: up to the second stage's first cutoff it is built to pass through JAXA's flight plan (time, altitude and\n"
+     "speed at each event, and the azimuth), estimated in between; after that it is the pre-launch planned path in Horizons,\n"
+     "shifted by 12.6 km to join the actual trajectory after separation"},
 };
 
 // 探査機 d の区間 leg（1 が最初の旅、2 以降が延長ミッション）
@@ -1459,6 +1530,36 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         s.q = QuatFromBasis(d, Len(up) > 1e-9 ? Norm(up) : Y_UP);
         s.local = look - d * R;
     }
+    int lk = app.apolloMission < 0 ? LaunchOf(app, app.voyProbe) : -1;
+    if (lk >= 0) {
+        // 打ち上げのロケット: 機体の大きさに合わせて離れ、機体の真ん中を見る。探査機がロケットから離れて向きを変え終えるまでは、
+        // 機体の横から少し見下ろし（画面の上は空。地平線が見える）、その後 30 秒で普段の見方へ移す。カメラは地面から 30 m より
+        // 下へ行かない
+        const LaunchDef& l = LAUNCHES[lk];
+        const Body& E = app.B[B_EARTH];
+        Quaternion qr = LaunchPose(app, app.voyProbe, l, app.tDays);
+        V3 mid = FromF(Vector3RotateByQuaternion({0, 0, (float)app.voyLaunchMid}, qr));
+        s.local = s.local * app.voyLaunchK + mid;
+        double sx = (app.tDays - LaunchT0(l)) * 86400, w = 1 - ApolloSmooth((sx - l.sep - LAUNCH_TURN) / 30);
+        if (w > 0) {
+            V3 u = Norm(app.B[app.voyProbe].pos - E.pos), f = FromF(Vector3RotateByQuaternion({0, 0, -1}, qr));
+            V3 hd = f - u * Dot(f, u);
+            hd = Norm(Len(hd) > 0.05 ? hd : Cross(E.pole, u));   // 真上へ上がる間は東
+            V3 L = Norm(Cross(hd, u));                           // 進む向きの右から見る
+            L = Norm(L * std::cos(8 * DEG) - u * std::sin(8 * DEG));
+            if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {   // 見回している分
+                V3 right = Norm(Cross(L, u)), upv = Cross(right, L);
+                double y = app.voyLookYaw, p = app.voyLookPitch;
+                L = Norm((L * std::cos(y) + right * std::sin(y)) * std::cos(p) + upv * std::sin(p));
+            }
+            Quaternion ql = QuatFromBasis(L, u);
+            s.q = QuaternionSlerp(s.q, ql, (float)w);
+            s.local = s.local * (1 - w) + (mid - L * (0.0336 * app.voyLaunchK)) * w;
+        }
+        V3 cam = app.B[app.voyProbe].pos + s.local;
+        double alt = SurfaceDist(E, cam);
+        if (alt < 0.03) s.local = s.local + Norm(cam - E.pos) * (0.03 - alt);
+    }
     if (app.apolloMission >= 0) {
         // アポロ: 機体の大きさに合わせて離れ、機体の中ほどを見る（ApolloCamFit を UpdateVoyage で滑らかにしたもの）。
         // 地面の近くではカメラを地面より上に保つ
@@ -1796,6 +1897,7 @@ static void VoyageJump(App& app, double t) {
         app.voyPullPhiOk = false, app.voyPullDPrevOk = false, app.voyPullStepDt = 0;
         if (pw > 0) app.voyPullDir = pd, app.voyPullDist = pdist, app.voyPullN = pn;
     }
+    app.voyLaunchK = LaunchCamK(app, app.voyProbe, &app.voyLaunchMid);
     if (app.apolloMission >= 0) {
         app.voyUp = app.voyUpPrevWant = ApolloUpWant(app, app.voyAim);
         ApolloCamFit(app, &app.voyCamK, &app.voyCamMid);
@@ -2167,6 +2269,11 @@ static void UpdateVoyage(App& app, double dt) {
         // 上空の機体に混ぜると、真下の月を見ていて水平の向きが定まらず、カメラがフレームごとに飛ぶ
         double gw = ApolloGroundWant(app);
         app.voyGroundW = app.voyProbe != prevProbe ? gw : app.voyGroundW + (gw - app.voyGroundW) * (1 - std::exp(-dt / 1.0));
+    }
+    {   // 打ち上げのロケット: 段を切り離して形が変わった時、離れ方を 1 秒ほどかけて移す
+        double mid, k = LaunchCamK(app, app.voyProbe, &mid), f = 1 - std::exp(-dt / 0.6);
+        app.voyLaunchK += (k - app.voyLaunchK) * f;
+        app.voyLaunchMid += (mid - app.voyLaunchMid) * f;
     }
     {
         // 天体から離れて軌道ごと見る見方（VoyageOrbitPull）: 移る割合は画面の 5 秒で 0 から 1 まで動く速さで追う（引いて回り込む

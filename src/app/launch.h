@@ -1,0 +1,134 @@
+// Solar System Voyager — Copyright (c) 2026 hubstacksea
+// MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
+#pragma once
+// 探査機を打ち上げたロケット: MMX（H3 ロケット 10 号機、H3-24L）。軌跡は探査機の軌跡の始まりの打ち上げの区間
+// （tools/probe_launch.py。発射台から第 2 段の第 1 回の燃焼停止までは JAXA の飛行計画）。ここでは時刻に応じたロケットの形、
+// 向き、噴射、切り離した部品の動きを決める。
+// 時刻は打ち上げからの秒（JAXA「H3 ロケット 10 号機による火星衛星探査機（MMX）の打上げについて」の表 2 の計画の値。
+// JAXA は、実際の飛行は計画どおりで、MMX の分離は打ち上げの約 1 時間 11 分 13 秒後（計画は 12 秒後）と発表した。
+// 分離はその値にする）。SRB-3 の燃焼の終わり（燃焼時間 約 110 秒）、切り離した部品の離れ方と回り方、MMX の分離の後の
+// 向きの変え方は推定
+struct LaunchDef {
+    const char* probe;    // 探査機の英語名
+    const char* liftoff;  // 打ち上げ "YYYYMMDDhhmmss"（UTC）
+    double srbOut, srb1, srb2, fairing, meco, stage1, seli1, seco1, seli2, seco2, sep;
+};
+static const LaunchDef LAUNCHES[] = {
+    {"MMX", "20261019194103", 110, 116, 118, 197, 292, 299, 312, 640, 3837, 4221, 4273},
+};
+static const int LAUNCH_COUNT = (int)(sizeof LAUNCHES / sizeof LAUNCHES[0]);
+static double LaunchT0(const LaunchDef& l) {
+    return ParseDateDigits(std::string(l.liftoff, 12)) + std::atoi(l.liftoff + 12) / 86400.0;
+}
+// 機体 i の打ち上げ（無ければ -1）
+static int LaunchOf(const App& app, int i) {
+    if (i < 0 || i >= (int)app.B.size()) return -1;
+    for (int k = 0; k < LAUNCH_COUNT; k++)
+        if (std::strcmp(app.B[i].d.en, LAUNCHES[k].probe) == 0) return k;
+    return -1;
+}
+// 打ち上げからの秒 s の機体の形（探査機が離れた後は -1）
+static int LaunchModel(const LaunchDef& l, double s) {
+    if (s >= l.sep) return -1;
+    if (s < l.srb1) return PM_H3;
+    if (s < l.srb2) return PM_H3_2SRB;
+    if (s < l.fairing) return PM_H3_CORE;
+    if (s < l.stage1) return PM_H3_CORE_OPEN;
+    return PM_H3_STAGE2;
+}
+// 探査機の形の中の MMX の向き: 主エンジンの側（MMX の +Y）をロケットの底（+Z）へ
+static Quaternion LaunchPayloadRot() { return QuaternionFromAxisAngle({1, 0, 0}, PI / 2); }
+static const double LAUNCH_TURN = 120;   // 探査機がロケットから離れた後、普段の向きへ回る秒（推定）
+
+// 機体の地球中心の位置と速度（km, km/s）
+static void LaunchState(const App& app, int i, double t, V3* r, V3* v) {
+    const double h = 0.5 / 86400;
+    *r = PosAt(app.B, i, t) - PosAt(app.B, B_EARTH, t);
+    *v = (PosAt(app.B, i, t + h) - PosAt(app.B, B_EARTH, t + h) - PosAt(app.B, i, t - h) + PosAt(app.B, B_EARTH, t - h)) * (1.0 / (2 * h * 86400));
+}
+// ロケットの向き（-Z が前）: 地面に対して進む向き（発射台では真上）。第 2 段の第 1 回の燃焼の間に、慣性の速度の向きへ移す
+// （大気の外では向きは地面と関係ないので。噴射の間の実際の姿勢の決まりは公開されていないので目安）。上は地球の北へ
+static Quaternion LaunchPose(const App& app, int i, const LaunchDef& l, double t) {
+    V3 r, v;
+    LaunchState(app, i, t, &r, &v);
+    const Body& E = app.B[B_EARTH];
+    V3 up = Norm(r), w = E.pole * (2 * PI / (E.d.rotPeriod * 86400));
+    V3 vg = v - Cross(w, r);
+    double s = (t - LaunchT0(l)) * 86400;
+    double f = ApolloSmooth((s - l.seli1) / (l.seco1 - l.seli1));
+    V3 dir = Len(vg) < 1e-3 ? up : Norm(vg) * (1 - f) + Norm(v) * f;
+    return QuatFromBasis(Len(dir) > 1e-9 ? dir : up, E.pole);
+}
+
+// 旅のカメラ: 形 model の真ん中（原点から機体の底の向きへ m）と半分の長さ m（推定の形の寸法から）
+static void LaunchFrame(int model, double* mid, double* half) {
+    switch (model) {
+    case PM_H3: case PM_H3_2SRB: case PM_H3_CORE: *mid = 18.8; *half = 31.5; return;   // フェアリングの先 -12.7 m から機体の底 +50.3 m
+    case PM_H3_CORE_OPEN: *mid = 23.8; *half = 26.5; return;                           // MMX の上の端 -2.65 m から
+    case PM_H3_STAGE2: *mid = 7.3; *half = 10.0; return;                               // LE-5B-3 の噴射口 +17.3 m まで
+    default: *mid = 0; *half = 0; return;
+    }
+}
+// 旅のカメラの離れ方の倍率（普段の 32 m 離れた見方に掛ける。機体の長さの 1.5 倍離れる）と、見る点（原点から機体の底の
+// 向きへ km）
+static double LaunchCamK(const App& app, int i, double* mid) {
+    *mid = 0;
+    int k = LaunchOf(app, i);
+    if (k < 0) return 1;
+    const LaunchDef& l = LAUNCHES[k];
+    int model = LaunchModel(l, (app.tDays - LaunchT0(l)) * 86400);
+    if (model < 0) return 1;
+    double m, h;
+    LaunchFrame(model, &m, &h);
+    *mid = m * 0.001;
+    return std::max(1.0, 3 * h * 0.001 / 0.0336);
+}
+
+// 切り離した部品: 切り離した時の機体の位置と速度から、地球の重力だけで（ArtemisFree）。部品の形は機体と同じ座標なので、
+// 機体の向き q0 に、部品の重心 cm のまわりの回転を重ねて置く（ArtemisPlace）
+struct LaunchPart {
+    int pm;
+    double s, show;       // 切り離す秒、描く長さ（秒）
+    float rotZ;           // 形を機体の軸のまわりに回す角度（SRB-3 の 4 本、フェアリングの 2 枚）
+    V3 cm;                // 部品の回る中心（重心。フェアリングは下の端。機体の座標 m、rotZ で回す前）
+    V3 dv;                // 離れる速さ m/s（機体の座標。rotZ で回す前）
+    V3 spinAxis;          // 回る軸（機体の座標。rotZ で回す前）
+    double spin;          // 回る速さ °/s
+};
+// SRB-3: 推力の無くなった 2 本ずつが外へ秒速 5 m で離れ、先端を外へ 1 秒に 3° 倒れる。フェアリング: 2 枚が外へ秒速 4 m で
+// 離れ、下の端のまわりに 1 秒に 20° 開く。第 1 段: 後ろへ秒速 1 m。第 2 段: MMX を前へ押し出した分、後ろへ秒速 0.5 m
+// （どれも推定。アルテミスの部品と同じ考え方）
+static std::vector<LaunchPart> LaunchParts(const LaunchDef& l) {
+    std::vector<LaunchPart> v;
+    const float srbH = H3Z(7.5f);
+    for (int k = 0; k < 4; k++) {
+        double s = k % 2 == 0 ? l.srb1 : l.srb2;
+        v.push_back({PM_H3_SRB, s, 40, (float)(PI / 2 * k), V3(H3_SRB_R * 0.7071, H3_SRB_R * 0.7071, srbH), V3(3.54, 3.54, 0),
+                     V3(-0.7071, 0.7071, 0), -3});
+    }
+    for (int k = 0; k < 2; k++)
+        v.push_back({PM_H3_FAIRING, l.fairing, 40, (float)(PI * k), V3(2.6, 0, H3Z(46.6f)), V3(4, 0, 0), V3(0, 1, 0), -20});
+    v.push_back({PM_H3_STAGE1, l.stage1, 60, 0, V3(0, 0, H3Z(18.0f)), V3(0, 0, 1), V3(1, 0, 0), 0.5});
+    v.push_back({PM_H3_STAGE2, l.sep, 300, 0, V3(0, 0, H3Z(40.0f)), V3(0, 0, 0.5), V3(1, 0, 0), 0.2});
+    return v;
+}
+// 時刻 t に見える部品（機体 i の打ち上げ）
+static void LaunchPiecesAt(const App& app, int i, double t, std::vector<ApolloPiece>* out) {
+    int k = LaunchOf(app, i);
+    if (k < 0) return;
+    const LaunchDef& l = LAUNCHES[k];
+    double t0 = LaunchT0(l), s = (t - t0) * 86400;
+    if (s < 0 || s > l.sep + 400) return;
+    for (const LaunchPart& p : LaunchParts(l)) {
+        double ds = s - p.s;
+        if (ds < 0 || ds > p.show) continue;
+        double tp = t0 + p.s / 86400;
+        // 切り離す時の機体の向き（探査機の分離は、その時のロケットの向き）
+        Quaternion q0 = QuaternionMultiply(LaunchPose(app, i, l, tp), QuaternionFromAxisAngle({0, 0, 1}, p.rotZ));
+        V3 dv = FromF(Vector3RotateByQuaternion(ToF(p.dv), q0)) * 0.001;
+        V3 pos = ArtemisFree(app, i, tp, t, dv);
+        Quaternion qr = QuaternionFromAxisAngle(ToF(p.spinAxis), (float)(p.spin * DEG * ds));
+        out->push_back(ArtemisPlace(p.pm, pos, q0, p.cm, qr));
+    }
+}
+

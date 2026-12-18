@@ -1,5 +1,5 @@
 {
-"probes_sha256": "9378ae6164440d7eea362d56deb8badaa81782f642cb29c19a4737f478c0080b",
+"probes_sha256": "8057c15f7703ef7ebaa1538a794d73af20b037835beee553ba311f7c60f707e9",
 "accel_max": 100.0,
 "blends": [
 {
@@ -6778,6 +6778,17 @@
 "window": 43800.0,
 "dt": 600.0,
 "accel": 0.108
+},
+{
+"probe": "MMX",
+"center": "Earth",
+"mu": 398600.435,
+"t0": 9788.482060111,
+"t1": 9788.982060111,
+"offset": 13.134197,
+"window": 43200.0,
+"dt": 600.0,
+"accel": 0.005
 }
 ]
 }

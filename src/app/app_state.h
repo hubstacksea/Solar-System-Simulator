@@ -134,6 +134,7 @@ struct App {
     int voyAimBody = -1;                  // カメラが追っている天体と、前のフレームでの見たい向き（滑らかに追うため）
     V3 voyAimPrevWant = V3(0, 0, -1);
     V3 voyUp = Y_UP, voyUpPrevWant = Y_UP;   // アポロ: 画面の上にする向き（滑らかにしたもの）と、前のフレームでの上にしたい向き
+    double voyLaunchK = 1, voyLaunchMid = 0; // 打ち上げのロケット: カメラの離れ方の倍率と見る点 km（形が変わる時に滑らかに。LaunchCamK）
     double voyCamK = 1, voyCamMid = 0;       // アポロ: カメラの離れ方の倍率と、見る点の機体の底からの高さ km（形が変わる時に滑らかに）
     double voyGroundW = 0;                   // アポロ: 地面の近くの見方への移り具合（0: 上空の見方, 1: 地面から）
     double voyPullW = 0, voyPullDist = 0;    // 天体を短い周期で回る間に、天体から離れて軌道ごと見る見方への移り具合と、天体の中心からの距離 km
