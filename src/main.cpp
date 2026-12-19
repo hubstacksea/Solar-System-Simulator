@@ -1142,6 +1142,7 @@ int main(int argc, char** argv) {
         if (app.showOrbits) DrawOrbits(app);
         DrawCometTails(app);
         DrawBodies(app);
+        DrawOrbitsFront(app);   // 軌道の線の、天体の手前で天体に重なる所（DrawOrbits で覚えた分）
         if (app.showOrbits) DrawRoverPath(app);
         DrawProbes(app);
         if (app.photoMode < 2) DrawShipPass(app, dt);

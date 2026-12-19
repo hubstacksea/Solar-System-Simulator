@@ -30,7 +30,89 @@ static void DrawPlanetMesh(App& app, const Mesh& mesh, Matrix m) {
 }
 
 // ---------------------------------------------------------------- 描画: 3D
+// 天体の手前を通る軌道の線。軌道の線は天体より先に描き、天体の円に重なる所は天体で塗られる（天体は 1 つずつ深度を消して描くので、
+// 深度では前後を比べられない）。天体より手前にある所は、天体を描いた後に描き直す（DrawOrbitsFront）。3.0.0 までは描き直して
+// おらず、ISS・ハッブルの軌道は地球の手前の半分が消えて両脇だけが見え、衛星が軌道の上にいないように見えた（火星のそばを回る
+// フォボスの軌道や、月を回る探査機の軌跡の、天体の手前の部分も同じ）
+struct OrbitFrontSeg {
+    Vector3 a, b;
+    Color col;
+};
+static std::vector<OrbitFrontSeg> g_orbitFront;
+struct OrbitFront {
+    struct Disc {
+        V3 c;
+        double r;
+    };
+    std::vector<Disc> discs;   // 画面で 0.5 ピクセルより大きく見える天体（カメラからの位置と半径）
+    explicit OrbitFront(const App& app) {
+        const Cam& c = app.cam;
+        for (const Body& b : app.B) {
+            // 半径は極の半径（扁平な天体の円の外の、赤道の側の大気の上で二重に描かないよう。極の側の差は 地球で 21 km）
+            double r = b.d.radius * (1 - b.d.flattening);
+            V3 rel = CamRel(c, b.pos);
+            double L = Len(rel);
+            if (!b.active || b.d.kind == KIND_PROBE || r <= 0 || L <= r || r / L * c.focal < 0.5 || Dot(rel, c.fwd) < -r) continue;
+            discs.push_back({rel, r});
+        }
+    }
+    // カメラからの位置 p が、ある天体の円に重なり、その天体の表面より手前にあるか
+    bool Over(V3 p) const {
+        double L = Len(p);
+        if (L <= 0) return false;
+        V3 d = p * (1.0 / L);
+        for (const Disc& s : discs) {
+            double t = Dot(s.c, d);
+            if (t <= 0) continue;
+            V3 e = s.c - d * t;
+            double q = s.r * s.r - Dot(e, e);
+            if (q > 0 && L < t - std::sqrt(q)) return true;
+        }
+        return false;
+    }
+    // 線を描き、天体の手前で天体に重なる所を描き直す分として覚える（端の片方だけが重なる線は 16 に分けて、重なる所だけ）
+    void Line(Vector3 a, Vector3 b, Color col) const {
+        rlColor4ub(col.r, col.g, col.b, col.a);
+        rlVertex3f(a.x, a.y, a.z);
+        rlVertex3f(b.x, b.y, b.z);
+        if (discs.empty()) return;
+        V3 A = FromF(a), B = FromF(b);
+        bool oa = Over(A), ob = Over(B);
+        if (oa && ob) {
+            g_orbitFront.push_back({a, b, col});
+            return;
+        }
+        if (!oa && !ob && !Over((A + B) * 0.5)) return;
+        const int n = 16;
+        for (int k = 0; k < n; k++) {
+            V3 p = A + (B - A) * (k / (double)n), q = A + (B - A) * ((k + 1) / (double)n);
+            if (Over((p + q) * 0.5)) g_orbitFront.push_back({ToF(p), ToF(q), col});
+        }
+    }
+};
+static void DrawOrbitsFront(App& app) {
+    if (g_orbitFront.empty()) return;
+    SetPassProjection(app.cam, 1.0, 1e11);
+    rlDisableDepthTest();
+    for (size_t k0 = 0; k0 < g_orbitFront.size(); k0 += 4000) {
+        size_t k1 = std::min(g_orbitFront.size(), k0 + 4000);
+        rlCheckRenderBatchLimit((int)(k1 - k0) * 2);
+        rlBegin(RL_LINES);
+        for (size_t k = k0; k < k1; k++) {
+            const OrbitFrontSeg& g = g_orbitFront[k];
+            rlColor4ub(g.col.r, g.col.g, g.col.b, g.col.a);
+            rlVertex3f(g.a.x, g.a.y, g.a.z);
+            rlVertex3f(g.b.x, g.b.y, g.b.z);
+        }
+        rlEnd();
+    }
+    rlDrawRenderBatchActive();
+    rlEnableDepthTest();
+    g_orbitFront.clear();
+}
+
 static void DrawOrbits(App& app) {
+    g_orbitFront.clear();
     if (app.relU > 0.02) return;   // 光速に近い時は天体が光行差でずれて見え、軌道の線と合わなくなるので描かない
     const Cam& c = app.cam;
     // 地表近くでは軌道線が視界を横切って邪魔なので描かない
@@ -38,6 +120,7 @@ static void DrawOrbits(App& app) {
         if (Len(c.pos - b.pos) < b.d.radius * 1.3) return;
     SetPassProjection(c, 1.0, 1e11);
     rlDisableDepthTest();
+    const OrbitFront front(app);
     for (size_t i = 1; i < app.B.size(); i++) {
         const Body& b = app.B[i];
         const BodyDef& d = b.d;
@@ -51,12 +134,8 @@ static void DrawOrbits(App& app) {
             col.a = (int)i == app.target ? 150 : 70;
             rlCheckRenderBatchLimit((int)b.orbit.size() * 2);
             rlBegin(RL_LINES);
-            rlColor4ub(col.r, col.g, col.b, col.a);
-            for (size_t k = 0; k + 1 < b.orbit.size(); k++) {
-                Vector3 p0 = ToF(CamRel(c, center) + b.orbit[k]), p1 = ToF(CamRel(c, center) + b.orbit[k + 1]);
-                rlVertex3f(p0.x, p0.y, p0.z);
-                rlVertex3f(p1.x, p1.y, p1.z);
-            }
+            for (size_t k = 0; k + 1 < b.orbit.size(); k++)
+                front.Line(ToF(CamRel(c, center) + b.orbit[k]), ToF(CamRel(c, center) + b.orbit[k + 1]), col);
             rlEnd();
             continue;
         }
@@ -74,12 +153,8 @@ static void DrawOrbits(App& app) {
         col.a = (int)i == app.target ? 150 : asteroid ? 40 : (d.parent == 0 ? 70 : 55);
         rlCheckRenderBatchLimit((int)b.orbit.size() * 2);
         rlBegin(RL_LINES);
-        rlColor4ub(col.r, col.g, col.b, col.a);
-        for (size_t k = 0; k + 1 < b.orbit.size(); k++) {
-            Vector3 p0 = ToF(CamRel(c, center) + b.orbit[k]), p1 = ToF(CamRel(c, center) + b.orbit[k + 1]);
-            rlVertex3f(p0.x, p0.y, p0.z);
-            rlVertex3f(p1.x, p1.y, p1.z);
-        }
+        for (size_t k = 0; k + 1 < b.orbit.size(); k++)
+            front.Line(ToF(CamRel(c, center) + b.orbit[k]), ToF(CamRel(c, center) + b.orbit[k + 1]), col);
         rlEnd();
     }
     // 重力モード: これから飛ぶ軌道の予測（基準天体と一緒に動く座標で、軌道 1 周分か 30 日分。天体の位置は今のまま）
@@ -109,10 +184,7 @@ static void DrawOrbits(App& app) {
                 if (b.d.probe < 0 && Len(rb.pos + r - b.pos) < b.d.radius) hit = true;
             V3 pnt = rb.pos + r;
             unsigned char al = (unsigned char)(200 * (1.0 - 0.7 * k / N));
-            rlColor4ub(120, 230, 255, al);
-            Vector3 p0 = ToF(prev - c.pos), p1 = ToF(pnt - c.pos);
-            rlVertex3f(p0.x, p0.y, p0.z);
-            rlVertex3f(p1.x, p1.y, p1.z);
+            front.Line(ToF(prev - c.pos), ToF(pnt - c.pos), {120, 230, 255, al});
             prev = pnt;
             if (hit) break;   // 天体に当たる所まで
         }
@@ -129,13 +201,11 @@ static void DrawOrbits(App& app) {
         double P = 1.0 / b.d.tleN;
         rlCheckRenderBatchLimit(N * 2 + 2);
         rlBegin(RL_LINES);
-        rlColor4ub(255, 196, 120, (unsigned char)((int)i == app.target ? 150 : 60));
+        const Color col = {255, 196, 120, (unsigned char)((int)i == app.target ? 150 : 60)};
         V3 prev = app.B[B_EARTH].pos + SatellitePos(b.d, app.tDays);
         for (int k = 1; k <= N; k++) {
             V3 pnt = app.B[B_EARTH].pos + SatellitePos(b.d, app.tDays + P * k / N);
-            Vector3 p0 = ToF(prev - c.pos), p1 = ToF(pnt - c.pos);
-            rlVertex3f(p0.x, p0.y, p0.z);
-            rlVertex3f(p1.x, p1.y, p1.z);
+            front.Line(ToF(prev - c.pos), ToF(pnt - c.pos), col);
             prev = pnt;
         }
         rlEnd();
@@ -180,10 +250,7 @@ static void DrawOrbits(App& app) {
                     V3 pnt = sg.body > 0 ? app.B[sg.body].pos + SegPos(sg, tt) : ProbePosAt(b.d, tt, planetAt, &act, nullptr, si);
                     if (have) {
                         unsigned char a = (unsigned char)(tgt ? (prevT <= app.tDays ? 150 : 60) : (prevT <= app.tDays ? 45 : 18));
-                        rlColor4ub(255, 196, 120, a);
-                        Vector3 p0 = ToF(prev - c.pos), p1 = ToF(pnt - c.pos);
-                        rlVertex3f(p0.x, p0.y, p0.z);
-                        rlVertex3f(p1.x, p1.y, p1.z);
+                        front.Line(ToF(prev - c.pos), ToF(pnt - c.pos), {255, 196, 120, a});
                     }
                     prev = pnt; prevT = tt; have = true;
                 }
@@ -191,10 +258,8 @@ static void DrawOrbits(App& app) {
             if (have) {   // 区間の最後の点まで
                 bool act;
                 V3 pnt = sg.body > 0 ? app.B[sg.body].pos + SegPos(sg, tb) : ProbePosAt(b.d, tb, planetAt, &act, nullptr, si);
-                rlColor4ub(255, 196, 120, (unsigned char)(tgt ? (prevT <= app.tDays ? 150 : 60) : (prevT <= app.tDays ? 45 : 18)));
-                Vector3 p0 = ToF(prev - c.pos), p1 = ToF(pnt - c.pos);
-                rlVertex3f(p0.x, p0.y, p0.z);
-                rlVertex3f(p1.x, p1.y, p1.z);
+                front.Line(ToF(prev - c.pos), ToF(pnt - c.pos),
+                           {255, 196, 120, (unsigned char)(tgt ? (prevT <= app.tDays ? 150 : 60) : (prevT <= app.tDays ? 45 : 18))});
             }
             rlEnd();
         }
@@ -207,10 +272,7 @@ static void DrawOrbits(App& app) {
             rlBegin(RL_LINES);
             for (size_t k = 1; k < orb.size(); k++) {
                 unsigned char a = (unsigned char)(tgt ? (ots[k] <= app.tDays ? 150 : 60) : (ots[k] <= app.tDays ? 45 : 18));
-                rlColor4ub(255, 196, 120, a);
-                Vector3 p0 = ToF(o + orb[k - 1]), p1 = ToF(o + orb[k]);
-                rlVertex3f(p0.x, p0.y, p0.z);
-                rlVertex3f(p1.x, p1.y, p1.z);
+                front.Line(ToF(o + orb[k - 1]), ToF(o + orb[k]), {255, 196, 120, a});
             }
             rlEnd();
         }

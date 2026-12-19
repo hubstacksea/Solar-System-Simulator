@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.1.0 (2026-12-19)
+
+- Parts of orbit lines passing in front of a body were painted over by the body. Orbit lines are drawn before the bodies, and each body is drawn with the depth cleared, so wherever a line overlapped a body's disc it vanished, whether it was in front or behind. Near Earth, the near half of the ISS and Hubble orbits disappeared and only the arcs at Earth's sides showed, so a satellite in front of Earth seemed to be off its orbit (its position was right). After the bodies are drawn, the parts of the lines in front of them are now drawn again (this also applies to moon orbits close to planets, spacecraft tracks around bodies and the gravity-mode orbit prediction; lines behind bodies stay hidden as before)
+
 ## 3.0.0 (2026-12-18)
 
 - Added JAXA's Martian Moons eXploration (MMX), launched on 20 October 2026 and due at Mars in August 2027. The trajectory is JAXA's orbit determination in JPL Horizons (JAXA's prediction after 6 December 2026) up to 16 January 2027; it will differ from reality if plans change. It is also added to the spacecraft voyages
