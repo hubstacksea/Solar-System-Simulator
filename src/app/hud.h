@@ -700,10 +700,11 @@ struct CompassFrame { bool local; V3 upRef, north, east; double heading, pitch, 
 static CompassFrame GetCompass(const App& app) {
     const Cam& c = app.cam;
     const Ship& s = app.ship;
-    const Body& ref = app.B[s.ref];
+    const int ri = SurfaceFrameBody(app);
+    const Body& ref = app.B[ri];
     V3 rel = ShipWorld(app) - ref.pos;
     CompassFrame f;
-    f.local = s.ref != B_SUN && Len(rel) < ref.d.radius * 30;
+    f.local = ri != B_SUN && Len(rel) < ref.d.radius * 30;
     if (f.local) {
         f.upRef = Norm(rel);
         f.east = Cross(ref.pole, f.upRef);
@@ -734,7 +735,7 @@ static CompassFrame GetCompass(const App& app) {
 static void DrawCompass(const App& app) {
     const Cam& c = app.cam;
     const Ship& s = app.ship;
-    const Body& ref = app.B[s.ref];
+    const Body& ref = app.B[SurfaceFrameBody(app)];
     CompassFrame cf = GetCompass(app);
     bool local = cf.local;
     V3 north = cf.north, east = cf.east;
@@ -1323,10 +1324,11 @@ static void DrawInfoCard(const App& app) {
 
 // 立っている天体（地表にいなければ -1）
 static int GroundBody(const App& app) {
-    const Body& b = app.B[app.ship.ref];
+    const int g = SurfaceFrameBody(app);   // 地表に降りた探査機が基準の時は、その探査機が立つ天体
+    const Body& b = app.B[g];
     // 小惑星など小さな天体は地平線がすぐ近くで丸いので対象にしない（半径 100 km 以上）
     if (app.warpT >= 0 || b.d.kind == KIND_PROBE || b.d.kind == KIND_GAS || b.d.kind == KIND_STAR || b.d.radius < 100) return -1;
-    return SurfaceDist(b, ShipWorld(app)) < 2 ? app.ship.ref : -1;
+    return SurfaceDist(b, ShipWorld(app)) < 2 ? g : -1;
 }
 
 static V3 GroundFixed(const App& app, int g) {

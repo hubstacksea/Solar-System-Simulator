@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.2.0 (2026-12-20)
+
+- After warping to a spacecraft resting on a surface, such as SLIM or Chandrayaan-3 on the Moon, that spacecraft became the reference frame, so the surface display (place, latitude and longitude, the target's altitude and azimuth, rise and set times, the horizon) did not appear even on the ground, and the compass was based on the spacecraft instead of the Moon. When the reference frame is a spacecraft on a surface, the surface display and the compass now use the body it stands on (the reference frame stays the spacecraft, so the ship still moves with it when it is placed again on newly loaded terrain)
+
 ## 3.1.0 (2026-12-19)
 
 - Parts of orbit lines passing in front of a body were painted over by the body. Orbit lines are drawn before the bodies, and each body is drawn with the depth cleared, so wherever a line overlapped a body's disc it vanished, whether it was in front or behind. Near Earth, the near half of the ISS and Hubble orbits disappeared and only the arcs at Earth's sides showed, so a satellite in front of Earth seemed to be off its orbit (its position was right). After the bodies are drawn, the parts of the lines in front of them are now drawn again (this also applies to moon orbits close to planets, spacecraft tracks around bodies and the gravity-mode orbit prediction; lines behind bodies stay hidden as before)

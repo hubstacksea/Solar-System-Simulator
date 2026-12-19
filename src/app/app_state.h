@@ -254,6 +254,19 @@ static V3 ShipWorld(const App& app) { return app.B[app.ship.ref].pos + app.ship.
 static void SetShipWorld(App& app, V3 w) { app.ship.local = w - app.B[app.ship.ref].pos; }
 static void Toast(App& app, const std::string& s) { app.toast = s; app.toastTime = 2.5; }
 
+// 地表で方位・地平線を測る天体: 基準の天体。ただし地表に降りた探査機（SLIM・チャンドラヤーン 3 号など）が基準の時は、
+// その探査機が立つ天体（基準は探査機のまま。地形を読んで探査機が置き直されても、自機が一緒に動くように）
+static int SurfaceFrameBody(const App& app) {
+    const Body& r = app.B[app.ship.ref];
+    if (r.d.kind != KIND_PROBE) return app.ship.ref;
+    for (size_t g = 1; g < app.B.size(); g++) {
+        const Body& b = app.B[g];
+        if (b.active && b.d.kind != KIND_PROBE && b.d.kind != KIND_GAS && b.d.kind != KIND_STAR && SurfaceDist(b, r.pos) < 1)
+            return (int)g;
+    }
+    return app.ship.ref;
+}
+
 // 基準系の再判定: 影響圏に入っている最も小さい天体を基準にする
 static void UpdateReferenceFrame(App& app) {
     V3 w = ShipWorld(app);
