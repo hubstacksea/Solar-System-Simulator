@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.3.1 (2026-12-21)
+
+- In the animation at the top of the README (docs/screenshots/demo.webp), dark space (especially in the final launch scene) and the sky while entering the atmosphere broke up into blocks. It is now encoded with Pillow's libwebp at quality 85 instead of ffmpeg at quality 70 (10.7 MB to 18.9 MB)
+
 ## 3.3.0 (2026-12-21)
 
 - The image at the top of the README is now a 20-second animation (docs/screenshots/demo.webp): descending from 60,000 km above Japan into the atmosphere (about 9 km up; high up, time runs at 1 hour per second so Earth's rotation shows, and slower lower down), warping to Saturn and backing away to watch its moons orbit at 1 day per second, Apollo 15 landing on the Moon, and the Artemis II launch. All of it was captured in the app (the descent to Earth frame by frame, changing the position and time for each frame)
