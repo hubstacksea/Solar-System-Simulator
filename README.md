@@ -8,7 +8,7 @@ Body positions are computed from the PC clock (UTC); at 1x time scale they orbit
 - Rendering engine: [raylib 5.5](https://www.raylib.com/) (OpenGL 3.3)
 - Platforms: Linux (gcc) / Windows (MinGW-w64)
 
-![Daytime Earth seen from above Japan](docs/screenshots/earth_day.jpg)
+![Descending to Japan through the atmosphere, warping to Saturn and watching its moons orbit, Apollo 15 landing on the Moon, and the Artemis II launch](docs/screenshots/demo.webp)
 
 **Earth and the Moon**
 

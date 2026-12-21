@@ -963,7 +963,7 @@ int main(int argc, char** argv) {
         UpdateWarp(app, dt);
         UpdateTour(app, dt);
         UpdateAutopilot(app, dt);
-        app.testBrake = opt.brakeAt >= 0 && frame * dt >= opt.brakeAt;
+        app.testBrake = opt.brakeAt >= 0 && frame * dt >= opt.brakeAt && (opt.stopAt < 0 || frame < (int)(opt.stopAt * 60));   // --stop-at で止めたら逆噴射もやめる
         if (opt.stopAt >= 0 && frame == (int)(opt.stopAt * 60)) app.ship.speed = 0;
         if (opt.shot && frame * dt < opt.throttleSec) {
             const Engine& e = ENGINES[app.ship.engine];

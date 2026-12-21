@@ -8,7 +8,7 @@
 - 描画エンジン: [raylib 5.5](https://www.raylib.com/)（OpenGL 3.3）
 - 対応: Linux (gcc) / Windows (MinGW-w64)
 
-![日本上空から見た昼の地球](docs/screenshots/earth_day.jpg)
+![日本へ大気圏まで降りる・土星へワープして衛星の公転を見る・アポロ 15 号の月面着陸・アルテミス II の打ち上げ](docs/screenshots/demo.webp)
 
 **地球と月**
 

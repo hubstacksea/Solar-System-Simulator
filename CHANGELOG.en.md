@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.3.0 (2026-12-21)
+
+- The image at the top of the README is now a 20-second animation (docs/screenshots/demo.webp): descending from 60,000 km above Japan into the atmosphere (about 9 km up; high up, time runs at 1 hour per second so Earth's rotation shows, and slower lower down), warping to Saturn and backing away to watch its moons orbit at 1 day per second, Apollo 15 landing on the Moon, and the Artemis II launch. All of it was captured in the app (the descent to Earth frame by frame, changing the position and time for each frame)
+- With the testing options, reverse thrust from --brake-at continued after --stop-at had stopped the ship; it now stops there
+
 ## 3.2.0 (2026-12-20)
 
 - After warping to a spacecraft resting on a surface, such as SLIM or Chandrayaan-3 on the Moon, that spacecraft became the reference frame, so the surface display (place, latitude and longitude, the target's altitude and azimuth, rise and set times, the horizon) did not appear even on the ground, and the compass was based on the spacecraft instead of the Moon. When the reference frame is a spacecraft on a surface, the surface display and the compass now use the body it stands on (the reference frame stays the spacecraft, so the ship still moves with it when it is placed again on newly loaded terrain)
