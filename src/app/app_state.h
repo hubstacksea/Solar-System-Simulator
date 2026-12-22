@@ -216,6 +216,9 @@ struct App {
     Shader zodiShader{}, airglowShader{};  // 黄道光と大気光（skyglow.h）
     Texture2D zodiTex{};
     int locZodi[7]{}, locAirglow[6]{};
+    Shader auroraShader{};               // オーロラ（aurora.h）
+    Texture2D auroraTex{};
+    int locAurora[8]{};
     Shader plumeShader{};                 // イオの噴煙（plumes.h）
     int locPlume[8] = {};
     Material geyserMat{};                 // エンケラドゥスの噴水（plumes.h）と、画面に張る格子

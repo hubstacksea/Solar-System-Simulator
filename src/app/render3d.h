@@ -2169,6 +2169,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 
 #include "plumes.h"   // エンケラドゥスの噴水とイオの噴煙
 #include "skyglow.h"
+#include "aurora.h"
 
 static void DrawBodies(App& app) {
     const Cam& c = app.cam;
@@ -2465,7 +2466,7 @@ static void DrawBodies(App& app) {
             rlEnableBackfaceCulling();
         }
         if (!rv.on) DrawPlumes(app, it.i);
-        if (it.i == B_EARTH) DrawAirglow(app, true);
+        if (it.i == B_EARTH) DrawAirglow(app, true), DrawAurora(app, true);
     }
 }
 

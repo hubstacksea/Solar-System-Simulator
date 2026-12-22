@@ -2161,6 +2161,95 @@ void main() {
 }
 )";
 
+// 地球のオーロラ（aurora.h）。磁気の極を囲む普通の日の帯の明るさ（天頂 キロレイリー）の絵を、高さの分布（緑の線は 115 km で最も明るい。
+// 赤い線は 240 km。上へ長く尾を引く形で、厚さは目安）に沿って視線の上で足す。明るさは大気光と同じ単位（S10）と露出
+static const char* AURORA_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform sampler2D texture0;   // 左: 北半球, 右: 南半球（極が中心、縁が余緯度 50°）。r: 緑の線, g: 赤い線（平方根）
+uniform vec3 camP;    // 地球の中心から見たカメラ km（楕円体を球に直した座標）
+uniform vec4 pole;    // 極の向きと、その向きに伸ばす割合
+uniform vec3 sunP;
+uniform vec3 axX;     // 経度 0° と東経 90° の向き
+uniform vec3 axY;
+uniform vec4 level;   // x: 見える割合, y: 1 画素の長さ km, z: 地球の半径 km, w: 0 地上の物差し 〜 1 宇宙の物差し
+out vec4 finalColor;
+)" GLOW_GLSL R"(
+vec2 band(vec3 u) {   // 向き u の地点の天頂の明るさ キロレイリー
+    float z = dot(u, pole.xyz), day = dot(u, sunP);
+    if (abs(z) < 0.65 || day > -0.12) return vec2(0.0);   // 余緯度 49° より外と、日の当たる空
+    float c = acos(min(abs(z), 1.0)) / 0.872665;
+    vec2 q = vec2(dot(u, axX), dot(u, axY));
+    q = q / max(length(q), 1e-6) * c * 0.5 + 0.5;
+    vec2 t = texture(texture0, vec2(q.x * 0.5 + (z < 0.0 ? 0.5 : 0.0), q.y)).rg;
+    return t * t * vec2(2.5, 0.5) * (1.0 - smoothstep(-0.26, -0.12, day));
+}
+// 緑の線（と、一緒に出る窒素の青 427.8・470.9 nm）・赤い線 1 キロレイリーの S10
+const vec3 GREEN = vec3(66.0, 310.0, 45.0), RED = vec3(310.0, 0.0, 0.0);
+// 暗い所では目が色を感じにくいので、天の川くらいの明るさでは灰色に、その 10 倍以上で元の色になるように寄せる（度合いは目安）。
+// 赤い線は暗い所を見る細胞にほとんど感じないので、灰色では暗くする
+vec3 eye(vec3 l) {
+    float m = max(l.r, max(l.g, l.b));
+    return mix(vec3(dot(l, vec3(0.1, 0.85, 0.05))), l, 0.12 + 0.88 * smoothstep(6.4, 9.2, log(max(m, 1.0))));   // 600〜10000 S10
+}
+void main() {
+    vec3 v = normalize(fragDir);
+    vec3 d = normalize(v + pole.xyz * dot(v, pole.xyz) * pole.w);
+    float B = -dot(camP, d), P = length(cross(camP, d)), top = level.z + 420.0, r2 = dot(camP, camP);
+    if (P > top || (B < 0.0 && r2 > top * top)) discard;
+    float hs = sqrt((top - P) * (top + P)), t0 = max(B - hs, 0.0), t1 = B + hs, g2 = (level.z - P) * (level.z + P);
+    if (g2 > 0.0 && B > 0.0) t1 = max(B - sqrt(g2), 0.0);
+    vec2 H = max(vec2(14.0, 45.0), vec2(level.y * 0.6)), H0 = vec2(115.0, 240.0);
+    // 光る高さより下は飛ばす（地球に一番近づく所の手前と奥の 2 区間に分ける）
+    float tm = clamp(B, t0, t1), low = level.z + max(H0.x - 2.2 * H.x, 0.0), sl = sqrt(max((low - P) * (low + P), 0.0));
+    vec3 light = vec3(0.0);
+    float air = P > level.z && B > 0.0 ? level.w * 75.0 * exp(-(P - level.z) / 8.5) : 0.0;   // 縁の奥の半分を遮る低い所の空気
+    vec3 through = exp(-vec3(0.15, 0.20, 0.32) * air);
+    vec2 rh = vec2(level.z) + H0, cs = sqrt(max(1.0 - P * P / (rh * rh), 0.0));   // 光る高さを横切る角度の余弦
+    float hc = sqrt(r2) - level.z;
+    if (cs.x > (B > 0.0 || hc < 75.0 ? 0.18 : 0.6) && (B <= 0.0 || P < level.z)) {   // 縁より内側と、大気の中から見上げる空: 層を 1 回だけ横切り、一番明るい高さの 1 点で決まる（カメラより上か下の分だけ）
+        vec2 F = exp(-exp(-(vec2(hc) - H0) / H)), up = B > 0.0 ? -cs : cs;
+        vec2 t = B + rh * up, w = (B > 0.0 ? F : 1.0 - F) / cs;
+        vec2 g = band((camP + d * t.x) / rh.x);
+        float q = w.y > 0.01 ? band((camP + d * t.y) / rh.y).y : 0.0;
+        light = g.x * w.x * GREEN + q * w.y * RED;
+    } else for (int k = 0; k < 2; k++) {
+        float a = k == 0 ? t0 : max(tm, B + sl), b = k == 0 ? min(tm, B - sl) : t1;
+        if (b - a < 0.01) continue;
+        int n = P > level.z + 190.0 ? 3 : b - a < 1000.0 ? 5 : 8;   // 上の方は赤い線だけでなめらか
+        float ds = (b - a) / float(n), h = sqrt(P * P + (a - B) * (a - B)) - level.z;
+        vec2 F = exp(-exp(-(vec2(h) - H0) / H)), sum = vec2(0.0);
+        for (int i = 0; i < 8; i++) {
+            if (i >= n) break;
+            float t = a + ds * float(i + 1), h1 = sqrt(P * P + (t - B) * (t - B)) - level.z, dh = h1 - h, hm = 0.5 * (h + h1);
+            vec2 F1 = exp(-exp(-(vec2(h1) - H0) / H)), y = (vec2(hm) - H0) / H;
+            vec2 w = abs(dh) > 1.0 ? (F1 - F) / dh : exp(-y - exp(-y)) / H;   // 高さの分布の、この区間での平均
+            if (w.x + w.y > 1e-5) sum += w * ds * band((camP + d * (t - 0.5 * ds)) / (level.z + hm));
+            h = h1;
+            F = F1;
+        }
+        light += (sum.x * GREEN + sum.y * RED) * (k == 0 ? vec3(1.0) : through);
+    }
+    vec3 raw = light;
+    light = eye(light);
+    float y = max(light.r, max(light.g, light.b));
+    if (y < 1.0) discard;
+    // 宇宙から: 真下に見える帯（天の川くらいの明るさ）は天の川と同じ物差しで、その何倍も明るい縁は大気光と同じ露出で描く
+    float limb = smoothstep(level.z, level.z + 60.0, P) * smoothstep(0.0, 800.0, B);
+    vec3 space = pow(light / y, vec3(1.0 / 1.5)) * (1.0 - 0.8 * limb) * 0.3 * (1.0 - exp(-pow(y / 820.0, 1.0 / 1.5) * 0.667 / 0.3))
+               + 0.5 * (1.0 - exp(-light / 13000.0 / 0.5));
+    vec3 ground = vec3(0.0);
+    if (level.w < 1.0) {   // 天の川・黄道光と同じ物差し
+        float X = airMass(v);
+        vec3 l = raw * exp(-airExt * X * clamp(1.669 * log(X) / log(10.0) - 0.146, 0.0, 1.0));
+        l = eye(l);
+        float m = max(l.r, max(l.g, l.b));
+        ground = pow(l / max(m, 1e-6), vec3(1.0 / 1.5)) * 0.6 * (1.0 - exp(-pow(m / 820.0, 1.0 / 1.5) * 0.667 / 0.6));
+    }
+    finalColor = vec4(clamp(mix(ground, space, level.w) * level.x + grain(), 0.0, 1.0), 1.0);
+}
+)";
+
 // 衛星の噴水・噴煙（plumes.h）。天体を中心に天体と一緒に回る座標（半径 1）で、視線に沿って明るさを足す。天体に隠れる所と、
 // 天体の影の中は計算で除く
 #define PLUME_GLSL R"(

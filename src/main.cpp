@@ -733,6 +733,7 @@ int main(int argc, char** argv) {
     app.locSkyDust = GetShaderLocation(app.skyShader, "dust");
     LoadPlumes(app);
     LoadSkyGlow(app);
+    LoadAurora(app);
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
     app.terrainMesh = GenTerrainGrid(TERRAIN_RINGS, TERRAIN_SLICES);
@@ -1137,6 +1138,7 @@ int main(int argc, char** argv) {
             BeginMode3D(sky);
             DrawSkyAtmosphere(app);   // 昼は星を隠す
             DrawAirglow(app, false);
+            DrawAurora(app, false);
             EndMode3D();
             if (lowRes) rlScalef(rk, rk, 1);
         }
@@ -1253,6 +1255,7 @@ int main(int argc, char** argv) {
     UnloadShader(app.shader);
     UnloadShader(app.skyShader);
     UnloadSkyGlow(app);
+    UnloadAurora(app);
     UnloadShader(app.plumeShader);
     UnloadShader(app.geyserMat.shader);
     UnloadMesh(app.geyserGrid);

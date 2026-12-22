@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.6.0 (2026-12-22)
+
+- The Earth's aurora is now drawn as it is on an ordinary day: a band around each magnetic pole on the night side, brightest around midnight, and dimmer and closer to the pole in the evening and on the day side. Its brightness comes from OVATION Prime (Newell et al. 2010), a model built from DMSP satellite observations, run with the median of six years of solar wind records, and it varies with the season. Its position comes from tracing the field lines of the geomagnetic model IGRF-14
+- The band on an ordinary day is about as bright as the Milky Way, too dim for the eye to see much colour, so it is shifted towards grey and only the bright edge, where the light adds up seen from the side, stays green (the amount is an estimate). The brightness of the red light and the vertical spread are also estimates
+- The arcs and curtains, and the changes from day to day and minute to minute, cannot be reproduced from a date and are not drawn. Nor is the aurora drawn where the Sun is in view or in sunlit sky (daylight scenes look the same as before)
+
 ## 3.5.0 (2026-12-22)
 
 - The zodiacal light is now drawn: sunlight scattered by dust between the planets, reaching along the ecliptic from the side of the Sun, seen from the ground after dusk and before dawn, from the night side of the Earth, the Moon and other bodies, and in the shadow of a body (with the gegenschein opposite the Sun). Its brightness comes from the observed table (Leinert et al. 1998, as published by STScI) and, near the Sun, from fits to STEREO and SOHO observations, on the same scale as the Milky Way (the match between the two is an estimate). The dust plane is tilted 3° from the ecliptic, and the light fades with distance from the Sun and is absent beyond 3.3 AU. The "Milky Way & nebulae" setting turns it off
