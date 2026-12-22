@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.7.1 (2026-12-22)
+
+- Fixed the rocket lying on its side on the launch pad for about half a second after choosing the MMX voyage. It now points straight up until liftoff. The attitude of the Jupiter entry probe and the Deep Impact impactor is guarded against the same error at the start of their trajectories
+- Fixed the Moon and other bodies suddenly lighting up as you move away, where they change from a small disc to a point of light (about 2 million km from the Moon on a screen 1080 pixels high, 1.4 million km at 720). The light is now added gradually before the change
+- Smoothed two more sudden changes: the Moon's brightness at the top of the Earth's atmosphere (84-120 km up), and the earthlight on the Moon's night side at 50,000 km from the Moon. The Moon seen from the ground is as bright as before
+
 ## 3.7.0 (2026-12-22)
 
 - Added the Chinese space station Tiangong. Like the ISS and Hubble, its position is computed from CelesTrak orbital elements (within 15 km of JPL Horizons within 6 hours of the epoch, drifting further off away from it). It changes shape as it was assembled, from the Tianhe module alone in April 2021 to the finished T shape with Wentian and Mengtian in November 2022, and its solar wings turn to follow the Sun. The size of the Tianhe wings and the fine details are approximate, and docked Shenzhou and Tianzhou craft are not drawn

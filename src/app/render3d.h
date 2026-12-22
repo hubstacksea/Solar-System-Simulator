@@ -1870,6 +1870,18 @@ static const SkyAtmosphere* CameraAtmosphere(const App& app, double* density, V3
     return nullptr;
 }
 
+// カメラが大気の中にいる度合い（0: 大気の外、1: 大気の高さの 7 割より下）。地上からの見え方と宇宙からの見え方を、大気の
+// 上の端で飛ばずにつなぐ
+static double InAir(const App& app) {
+    for (const SkyAtmosphere& a : SKY_ATM) {
+        const Body& b = app.B[a.body];
+        V3 rel = app.cam.pos - b.pos;
+        double alt = Len(rel) - SurfaceRadius(b, Norm(rel));
+        if (alt <= a.top) return std::min(1.0, (a.top - alt) / (a.top * 0.3));
+    }
+    return 0;
+}
+
 // 大気の中から見た、向き dir の大気の外の光が通り抜ける割合（R・G・B）。惑星のシェーダの thruAir と同じ式（空気の量は
 // Kasten & Young 1989 の式で地平線で天頂の約 38 倍、オゾンの層は高さ 22 km の薄い層として約 12 倍）。大気の外では 1
 static Col3 ViewTransmission(const App& app, V3 dir) {
@@ -2384,7 +2396,7 @@ static void DrawBodies(App& app) {
                 beta = a->beta, mie = a->mie, ozone = a->ozone, dust = a->dust;
                 // 夜の空では目が暗さに慣れ、月はまぶしいほど明るく白く見える（満月の明るさは約 2,500 cd/m²、夜空はその 10 万分の 1
                 // 以下）。昼の空の明るさで見る時より明るく持ち上げる（満月の高地がほぼ白、海は暗く見分けられる。持ち上げ方は目安）
-                night = (float)(1.0 - SkyDaylight(app));
+                night = (float)((1.0 - SkyDaylight(app)) * InAir(app));
             }
             PlanetUniform(app, app.locThruAir, air, SHADER_UNIFORM_VEC4);
             PlanetUniform(app, app.locThruExt, ext, SHADER_UNIFORM_VEC4);
@@ -3020,8 +3032,9 @@ static void DrawProbes(App& app) {
                 for (size_t k = 0; k < app.B.size(); k++)
                     if (std::strcmp(app.B[k].d.en, "Tempel 1") == 0) tempel = (int)k;
             int jup = pm == PM_DI_IMPACTOR && tempel >= 0 ? tempel : B_JUPITER;
+            const double ta = std::max(app.tDays - h, g_probes[b.d.probe].segs.front().t.front());   // 軌跡の始まりより前は無い
             V3 v = (PosAt(app.B, (int)i, app.tDays + h) - PosAt(app.B, jup, app.tDays + h)) -
-                   (PosAt(app.B, (int)i, app.tDays - h) - PosAt(app.B, jup, app.tDays - h));
+                   (PosAt(app.B, (int)i, ta) - PosAt(app.B, jup, ta));
             if (Len(v) > 0) aim = v;
         }
         if (pm == PM_CSS) pm = CssModel(app.tDays);

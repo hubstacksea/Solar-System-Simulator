@@ -49,9 +49,11 @@ static void LaunchState(const App& app, int i, double t, V3* r, V3* v) {
 // ロケットの向き（-Z が前）: 地面に対して進む向き（発射台では真上）。第 2 段の第 1 回の燃焼の間に、慣性の速度の向きへ移す
 // （大気の外では向きは地面と関係ないので。噴射の間の実際の姿勢の決まりは公開されていないので目安）。上は地球の北へ
 static Quaternion LaunchPose(const App& app, int i, const LaunchDef& l, double t) {
+    const Body& E = app.B[B_EARTH];
+    // 発射台で待つ間は真上（速度からは決めない。軌跡の始まりの時刻では、その前の位置が無いので速度が正しく出ない）
+    if (t <= LaunchT0(l)) return QuatFromBasis(Norm(PosAt(app.B, i, t) - PosAt(app.B, B_EARTH, t)), E.pole);
     V3 r, v;
     LaunchState(app, i, t, &r, &v);
-    const Body& E = app.B[B_EARTH];
     V3 up = Norm(r), w = E.pole * (2 * PI / (E.d.rotPeriod * 86400));
     V3 vg = v - Cross(w, r);
     double s = (t - LaunchT0(l)) * 86400;

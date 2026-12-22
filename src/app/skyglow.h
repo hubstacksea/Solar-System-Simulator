@@ -131,9 +131,10 @@ static void EarthLight(const App& app, float out[4]) {
     out[0] = (float)u.x, out[1] = (float)u.y, out[2] = (float)u.z;
     double phase = 0.5 - 0.5 * Dot(u, Norm(s)), sunlit = 1 - SunCover(app, app.B[B_EARTH].pos);
     // 黄道光より明るく見えるように、宇宙から遠くの月を見る時は強める（地上からは空気で弱まるので強めない）
-    double density, sunEl;
-    V3 up;
-    double k = Len(app.cam.pos - app.B[B_MOON].pos) > 5e4 && !CameraAtmosphere(app, &density, &up, &sunEl) ? 2.0 : 0.9;
+    // 強さは月からの距離 2.5 万〜10 万 km の間と、大気の上の端でなめらかに移す
+    double x = std::log(std::max(1.0, Len(app.cam.pos - app.B[B_MOON].pos)) / 2.5e4) / std::log(4.0);
+    x = std::max(0.0, std::min(1.0, x));
+    double k = 0.9 + 1.1 * x * x * (3 - 2 * x) * (1 - InAir(app));
     out[3] = (float)(k * phase * sunlit * FaintSkyVisible(app));
 }
 

@@ -453,7 +453,38 @@ static void DrawSunGlowAndDots(const App& app) {
                 float a = StarDotAlpha(mag) * (float)(i == B_SUN ? 1.0 : StarVisibility(mag, lim));
                 if (a >= 4) DrawStarDot(p, StarDotSize(mag), StarColor(bv, (unsigned char)a));
             }
-        } else if (i == B_MOON && px >= 0.8 && !Occluded(app, c.pos, b.pos, (int)i)) {
+            continue;
+        }
+        // 惑星など: 星と同じく等級で大きさと濃さを決める（金星は −4 等台で空で一番明るい点）。大気の中では地平線に近いほど
+        // 暗く赤く（月と同じ式）、空が明るいほど暗いものから見えなくなる（金星は明るい薄明や昼でも見える）。とても明るい時は
+        // 光がにじむ。w: 描く濃さ
+        auto dot = [&](double mag0, double w) {
+            Col3 T = ViewTransmission(app, b.pos - c.pos), k = ColorThroughAir(T);
+            double mag = mag0 - 2.5 * std::log10(std::max(T.g, 1e-6f)), v = StarVisibility(mag, lim) * w;
+            if (v <= 0) return;
+            const Col3& bc = b.d.c1;
+            float m = std::max(bc.r, std::max(bc.g, bc.b));
+            auto ch = [&](float x, float kk) { return (unsigned char)std::min(255.0f, (x / m * 0.55f + 0.45f) * 255 * kk); };
+            Color col = {ch(bc.r, k.r), ch(bc.g, k.g), ch(bc.b, k.b), (unsigned char)(StarDotAlpha((float)mag) * v)};
+            if (mag < -1.5) {
+                BeginBlendMode(BLEND_ADDITIVE);
+                float r = (float)(4 - mag * 2.5) * g_dpiScale;
+                DrawCircleGradient((int)p.x, (int)p.y, r, {col.r, col.g, col.b, (unsigned char)(std::min(160.0, -mag * 30) * v)}, {col.r, col.g, col.b, 0});
+                EndBlendMode();
+            }
+            DrawStarDot(p, std::max(StarDotSize((float)mag), 1.0f), col);
+        };
+        // 小さな円盤（3D で後から重なる）: 遠ざかって点に替わる時に急に輝かないよう、半径 3.2 画素から 0.8 画素（点に替わる
+        // 大きさ）までの間に、点の光を少しずつ重ねていく。大気の中の月は下の式
+        double q = b.outer / dist * c.focal;
+        if (b.d.probe < 0 && b.d.lander < 0 && q >= 0.8 && q < 3.2) {
+            double x = std::log(3.2 / q) / std::log(4.0), w = x * x * (3 - 2 * x) * (i == B_MOON ? 1 - InAir(app) : 1.0);
+            if (w > 0.004 && !Occluded(app, c.pos, b.pos, (int)i)) {
+                Appearance ap = SeenFromPoint(app, (int)i, c.pos);
+                if (ap.ok && !std::isnan(ap.mag)) dot(ap.mag, w);
+            }
+        }
+        if (i == B_MOON && px >= 0.8 && !Occluded(app, c.pos, b.pos, (int)i)) {
             // 大気の中から見た月のまぶしさ: 明るさは位相角 α による −12.73 + 0.026|α| + 4×10⁻⁹ α⁴ 等（平均距離 384,400 km。
             // Allen's Astrophysical Quantities）。−6 等より明るい時、円盤のまわりに淡い光をにじませる（満月は −12.7 等。
             // 円盤は 3D で後から重なる）。通り抜ける光の分だけ暗く染め、月食で地球の影に入った分は暗く、昼の空では見えない
@@ -463,10 +494,7 @@ static void DrawSunGlowAndDots(const App& app) {
             double lit = 1.0 - SunCover(app, b.pos);
             double mag = -12.73 + 0.026 * al + 4e-9 * std::pow(al, 4) + 5 * std::log10(dist / 384400.0) -
                          2.5 * std::log10(std::max(T.g, 1e-6f)) - 2.5 * std::log10(std::max(lit, 1e-6));
-            double density, sunEl;
-            V3 up;
-            bool inAir = CameraAtmosphere(app, &density, &up, &sunEl) != nullptr;
-            float g = inAir ? (float)(std::max(0.0, std::min(1.0, (-6.0 - mag) / 7.0)) * (1.0 - day)) : 0.0f;
+            float g = (float)(std::max(0.0, std::min(1.0, (-6.0 - mag) / 7.0)) * (1.0 - day) * InAir(app));
             if (g > 0.01f) {
                 float r = (float)(px * 1.6 + 4 + 10 * g);
                 BeginBlendMode(BLEND_ADDITIVE);
@@ -484,23 +512,7 @@ static void DrawSunGlowAndDots(const App& app) {
                 if (col.a >= 4) DrawCircleV(p, b.d.parent == 0 ? 1.8f : 1.2f, col);
                 continue;
             }
-            // 惑星など: 星と同じく等級で大きさと濃さを決める（金星は −4 等台で空で一番明るい点）。大気の中では地平線に近いほど
-            // 暗く赤く（月と同じ式）、空が明るいほど暗いものから見えなくなる（金星は明るい薄明や昼でも見える）。とても明るい時は
-            // 光がにじむ
-            Col3 T = ViewTransmission(app, b.pos - c.pos), k = ColorThroughAir(T);
-            double mag = ap.mag - 2.5 * std::log10(std::max(T.g, 1e-6f)), v = StarVisibility(mag, lim);
-            if (v <= 0) continue;
-            const Col3& bc = b.d.c1;
-            float m = std::max(bc.r, std::max(bc.g, bc.b));
-            auto ch = [&](float x, float kk) { return (unsigned char)std::min(255.0f, (x / m * 0.55f + 0.45f) * 255 * kk); };
-            Color col = {ch(bc.r, k.r), ch(bc.g, k.g), ch(bc.b, k.b), (unsigned char)(StarDotAlpha((float)mag) * v)};
-            if (mag < -1.5) {
-                BeginBlendMode(BLEND_ADDITIVE);
-                float r = (float)(4 - mag * 2.5) * g_dpiScale;
-                DrawCircleGradient((int)p.x, (int)p.y, r, {col.r, col.g, col.b, (unsigned char)(std::min(160.0, -mag * 30) * v)}, {col.r, col.g, col.b, 0});
-                EndBlendMode();
-            }
-            DrawStarDot(p, std::max(StarDotSize((float)mag), 1.0f), col);
+            dot(ap.mag, 1);
         }
     }
 }
