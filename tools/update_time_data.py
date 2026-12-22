@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Solar System Voyager — Copyright (c) 2026 hubstacksea
 # MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
-"""時とともに古くなるデータを新しくする: ΔT の観測値と、ISS・ハッブルの軌道要素（TLE）。
+"""時とともに古くなるデータを新しくする: ΔT の観測値と、ISS・ハッブル・天宮の軌道要素（TLE）。
 
 1. ΔT（地球時 − UT1）: IERS EOP 20 C04（パリ天文台。UT1 − UTC の日ごとの値）と、JPL Horizons の TDB − UTC（5 日ごと）から
    ΔT = (TDB − UTC) − (UT1 − UTC) を求め、1962.25 年から C04 の最後の日まで 0.25 年ごとの表にして、src/app/bodies.h の
    DELTA_T_LAST・DELTA_T_SLOPE（最後の 1.6 年の変化）・DELTA_T_OBS を書き換える
-2. TLE: CelesTrak の最新の TLE（ISS 25544、ハッブル 20580）で、src/solar_data.h の SATELLITES の軌道要素の行を書き換える
-3. README（日本語・英語）の、ΔT の観測値の終わりの月と TLE の日付を書き換える
+2. TLE: CelesTrak の最新の TLE（ISS 25544、ハッブル 20580、天宮 48274）で、src/solar_data.h の SATELLITES の軌道要素の行を書き換える
+3. README（日本語・英語）と THIRD_PARTY_NOTICES.md の、ΔT の観測値の終わりの月と TLE の日付を書き換える
 
 その後は、ビルドし直して tools/fetch_ephem_ref.py で照合の参照の位置を取り直し、tools/run_checks.py を流す。
 
@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 UA = "solar-voyager-tools"
 C04_URL = "https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now"
-SATS = [("ISS", 25544), ("Hubble", 20580)]
+SATS = [("ISS", 25544), ("Hubble", 20580), ("Tiangong", 48274)]   # 天宮は天和の番号
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 
@@ -131,12 +131,14 @@ def main():
         rep(S, r'(\{"[^"]*", "%s", \d+, [-\d.]+,[^\n]*\n\s*)[^\n]*' % re.escape(name), lambda m: m.group(1) + row)
         print("TLE %s: epoch %s" % (name, t["when"]))
 
-    # README: ΔT の観測値の終わりの月と、TLE の日付（2 つのうち早い方）
+    # README: ΔT の観測値の終わりの月と、TLE の日付（いちばん早いもの）
     w = min(whens)
     rep(os.path.join(ROOT, "README.md"), r"from 1962 to [A-Z][a-z]+ \d{4}", "from 1962 to %s %d" % (MONTHS[last.month - 1], last.year))
     rep(os.path.join(ROOT, "README.ja.md"), r"1962 年〜\d{4} 年 \d+ 月", "1962 年〜%d 年 %d 月" % (last.year, last.month))
     rep(os.path.join(ROOT, "README.md"), r"TLE of \d+ [A-Z][a-z]+ \d{4}", "TLE of %d %s %d" % (w.day, MONTHS[w.month - 1], w.year))
     rep(os.path.join(ROOT, "README.ja.md"), r"TLE、\d{4} 年 \d+ 月 \d+ 日", "TLE、%d 年 %d 月 %d 日" % (w.year, w.month, w.day))
+    rep(os.path.join(ROOT, "THIRD_PARTY_NOTICES.md"), r"\) as of \d+ [A-Z][a-z]+ \d{4}, obtained by",
+        ") as of %d %s %d, obtained by" % (w.day, MONTHS[w.month - 1], w.year))
     print("next: rebuild, python3 tools/fetch_ephem_ref.py build/solar_voyager <work>, python3 tools/run_checks.py")
 
 

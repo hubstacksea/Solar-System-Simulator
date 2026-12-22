@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Solar System Voyager — Copyright (c) 2026 hubstacksea
 # MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
-"""ISS とハッブル宇宙望遠鏡の軌道要素を CelesTrak から取得し、src/solar_data.h の SATELLITES 表の行を出力する。
+"""ISS・ハッブル宇宙望遠鏡・天宮の軌道要素を CelesTrak から取得し、src/solar_data.h の SATELLITES 表の行を出力する。
 
 データ: CelesTrak GP（https://celestrak.org/NORAD/elements/gp.php、米宇宙軍 18th SDS の平均軌道要素 TLE を
 JSON にしたもの）。元期・平均運動 [周/日]・その変化の半分 [周/日²]・離心率・軌道傾斜角・昇交点赤経・近地点引数・
@@ -14,7 +14,7 @@ import json
 import urllib.request
 
 UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
-SATS = [("ISS", 25544), ("Hubble", 20580)]
+SATS = [("ISS", 25544), ("Hubble", 20580), ("Tiangong", 48274)]
 J2000_UNIX = 946728000.0
 
 

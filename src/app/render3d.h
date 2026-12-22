@@ -2797,6 +2797,12 @@ static void DrawLaunchPlume(const App& app, int i, const LaunchDef& l, Quaternio
 static const double GALILEO_PROBE_RELEASE = -1633.27, DART_LICIACUBE_RELEASE = 8289.468, DEEP_IMPACT_RELEASE = 2009.75;
 // 2026-09-03 12:29 UTC: ベピコロンボが MTM を切り離す（ESA が地上で切り離しを捉えた 12:41 UTC から、電波が届く 11.5 分を引いた）
 static const double BEPICOLOMBO_MTM_SEPARATION = 9742.020;
+// 天宮の組み立て: 問天が前の口に着く 2022-07-24 19:13、右の口へ移る 2022-09-30 04:44、夢天が前の口に着く 2022-10-31 20:27、左の口へ
+// 移る 2022-11-03 01:32（UTC）
+static const double CSS_WENTIAN = 8240.3007, CSS_WENTIAN_MOVE = 8307.6972, CSS_MENGTIAN = 8339.3521, CSS_MENGTIAN_MOVE = 8341.5639;
+static int CssModel(double t) {
+    return t < CSS_WENTIAN ? PM_CSS_CORE : t < CSS_WENTIAN_MOVE ? PM_CSS_W_FWD : t < CSS_MENGTIAN ? PM_CSS_W : t < CSS_MENGTIAN_MOVE ? PM_CSS_M_FWD : PM_CSS;
+}
 // 2010-06-13 10:51 UTC: はやぶさが試料回収カプセルを切り離す（JAXA の発表の 19:51 JST。カプセルの軌跡は無い）
 static const double HAYABUSA_CAPSULE_RELEASE = 3815.952;
 // 2023-08-17 07:45 UTC: チャンドラヤーン 3 号の着陸機が推進モジュールと分かれる（推進モジュールの軌跡が無い時の代わり）
@@ -2947,6 +2953,8 @@ static void DrawProbes(App& app) {
             if (lnModel >= 0) size = std::max(size, (double)app.probeOuter[lnModel] * 1.1 + 0.2);   // 噴流の分（SRB-3 は 200 m まで）
             if (!lnNear[lnK].empty()) near = &lnNear[lnK];
         }
+        // 人工衛星: 機体の大きさ（ISS は中心から端まで 57 m。20 m のままだと、近くから見て奥の端が切れる）
+        if (b.d.tleN > 0) size = std::max(size, b.outer * 1.1);
         if (near)
             for (const ApolloPiece& p : *near) size = std::max(size, Len(p.pos - b.pos) + (double)app.probeOuter[p.pm] * 1.1);
         V3 rel = ViewRel(app, b.pos);
@@ -3016,6 +3024,7 @@ static void DrawProbes(App& app) {
                    (PosAt(app.B, (int)i, app.tDays - h) - PosAt(app.B, jup, app.tDays - h));
             if (Len(v) > 0) aim = v;
         }
+        if (pm == PM_CSS) pm = CssModel(app.tDays);
         if (pm == PM_CASSINI && app.tDays < HuygensRelease()) pm = PM_CASSINI_HUYGENS;
         if (pm == PM_BEPICOLOMBO && app.tDays >= BEPICOLOMBO_MTM_SEPARATION) pm = PM_BEPICOLOMBO_MCS;
         V3 ldUp;
@@ -3065,6 +3074,21 @@ static void DrawProbes(App& app) {
                          MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f * (float)dsUp), QuaternionToMatrix(q)), MatrixTranslate((float)top.x, (float)top.y, (float)top.z)));
         }
         rlEnableBackfaceCulling();
+        if (b.d.probeModel == PM_CSS) {
+            // 天宮の太陽電池は太陽を追って回る。天和は翼の長さの向き（左右）を軸に、問天・夢天はモジュールの長さの向きを軸に回ったうえで、
+            // 翼の長さの向きを軸にも回る（2 軸なので、いつも真正面から光を受ける）
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), sun = Norm(app.B[B_SUN].pos - b.pos);
+            auto wing = [&](int wpm, V3 at, V3 axis, bool lab) {
+                V3 l = lab ? Cross(axis, sun) : axis;
+                if (Len(l) < 1e-4) l = Cross(axis, Norm(b.pos - app.B[B_EARTH].pos));
+                meshAt(wpm, b.pos + at * 0.001, QuatFromBasis(Norm(l), sun), {1, 1, 1}, 0);
+            };
+            wing(PM_CSS_WING_CORE, f * -CSS_CORE_WING, r, false);
+            const V3 ahead = f * (-CSS_HUB + CSS_LAB_WING), abreast = f * -CSS_HUB;
+            if (pm == PM_CSS_W_FWD || pm == PM_CSS_M_FWD) wing(PM_CSS_WING_LAB, ahead, f, true);
+            if (pm == PM_CSS || pm == PM_CSS_W || pm == PM_CSS_M_FWD) wing(PM_CSS_WING_LAB, abreast + r * CSS_LAB_WING, r, true);
+            if (pm == PM_CSS) wing(PM_CSS_WING_LAB, abreast - r * CSS_LAB_WING, r, true);
+        }
         if (lnModel == PM_H3_CORE_OPEN || lnModel == PM_H3_STAGE2)   // フェアリングを捨てた後は中の MMX が見える
             meshAt(PM_MMX_STOWED, b.pos, QuaternionMultiply(q, LaunchPayloadRot()), {1, 1, 1}, 0);
         if (near)

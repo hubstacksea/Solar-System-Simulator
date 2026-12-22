@@ -169,11 +169,11 @@ U.S. Government (NASA / USGS) except where noted; use does not imply endorsement
   MEGDRs MEGT_S_512_1 and MEGT_N_512_1 (polar stereographic, 512 pixels per degree; Smith, D. E. et al., MGS-M-MOLA-5-MEGDR-L3-V1.0,
   NASA PDS Geosciences Node, https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) are averaged down to about 460 m per pixel.
 
-## ISS and Hubble orbital elements (src/solar_data.h, SATELLITES)
+## ISS, Hubble and Tiangong orbital elements (src/solar_data.h, SATELLITES)
 
-Mean orbital elements (TLE) of the International Space Station (NORAD 25544) and the Hubble Space Telescope (NORAD
-20580) as of 28 October 2026, obtained by `tools/fetch_tle.py` from CelesTrak (https://celestrak.org/, data from the
-U.S. Space Force 18th Space Defense Squadron).
+Mean orbital elements (TLE) of the International Space Station (NORAD 25544), the Hubble Space Telescope (NORAD
+20580) and the Tiangong space station (NORAD 48274, the Tianhe module) as of 21 December 2026, obtained by
+`tools/fetch_tle.py` from CelesTrak (https://celestrak.org/, data from the U.S. Space Force 18th Space Defense Squadron).
 
 ## Asteroids and other small bodies (assets/asteroids.bin)
 

@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.7.0 (2026-12-22)
+
+- Added the Chinese space station Tiangong. Like the ISS and Hubble, its position is computed from CelesTrak orbital elements (within 15 km of JPL Horizons within 6 hours of the epoch, drifting further off away from it). It changes shape as it was assembled, from the Tianhe module alone in April 2021 to the finished T shape with Wentian and Mengtian in November 2022, and its solar wings turn to follow the Sun. The size of the Tianhe wings and the fine details are approximate, and docked Shenzhou and Tianzhou craft are not drawn
+- Fixed the far end of the ISS sometimes being cut off when seen from close by
+- Updated the orbital elements of the ISS and Hubble to 21-22 December 2026 and the observed ΔT to 21 November 2026
+- Updated the James Webb Space Telescope's trajectory to JPL's revised forecast from 2027 on (a difference of up to about 100 km)
+
 ## 3.6.0 (2026-12-22)
 
 - The Earth's aurora is now drawn as it is on an ordinary day: a band around each magnetic pole on the night side, brightest around midnight, and dimmer and closer to the pole in the evening and on the day side. Its brightness comes from OVATION Prime (Newell et al. 2010), a model built from DMSP satellite observations, run with the median of six years of solar wind records, and it varies with the season. Its position comes from tracing the field lines of the geomagnetic model IGRF-14

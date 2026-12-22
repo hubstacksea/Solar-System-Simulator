@@ -293,9 +293,13 @@ enum ProbeModel {
     // 2 組目も切り離した後、フェアリングを捨てた後、第 1 段を切り離した後の第 2 段。切り離した部品（切り離す前と同じ座標）:
     // SRB-3 1 本（45° の向き）、フェアリングの半分（+X の側）、第 1 段。太陽電池パドルをたたんだ MMX（MMX と同じ座標）
     PM_H3, PM_H3_2SRB, PM_H3_CORE, PM_H3_CORE_OPEN, PM_H3_STAGE2, PM_H3_SRB, PM_H3_FAIRING, PM_H3_STAGE1, PM_MMX_STOWED,
+    // 中国の宇宙ステーション「天宮」（130 は天体の定義で使う番号。-Z が進む向き、+Y が天頂、原点は 3 つのモジュールの重心のあたり）:
+    // 完成した T 字の形（2022-11-03 から）、天和だけ、問天が前の口、問天が右の口、問天が右で夢天が前の口。太陽電池は太陽を追って回るので
+    // 別に描く（長さが ±Z、受光面が +Y の、左右 1 組）: 天和のもの、問天・夢天のもの
+    PM_CSS, PM_CSS_CORE, PM_CSS_W_FWD, PM_CSS_W, PM_CSS_M_FWD, PM_CSS_WING_CORE, PM_CSS_WING_LAB,
     PM_COUNT
 };
-static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117 && PM_AKATSUKI == 118 && PM_VENUS_EXPRESS == 119 && PM_MMX == 120,
+static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117 && PM_AKATSUKI == 118 && PM_VENUS_EXPRESS == 119 && PM_MMX == 120 && PM_CSS == 130,
               "番号は src/solar_data.h の探査機の定義で使う");
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
 // 向き SIM_ANG（高利得アンテナの反対側とする）を中心に幅の分の角度 ±SIM_HALF、機械船の真ん中（z 0）から SIM_ZC を中心に長さ
@@ -704,6 +708,35 @@ inline void H3Srb(ShipMeshBuilder& mb, float a) {
     mb.Tube({x, y, H3Z(13.0f)}, {x, y, H3Z(1.6f)}, 1.25f, 24, white, SM_PAINT);
     mb.Revolve(x, y, {{H3Z(1.6f), 0.5f}, {H3Z(0.8f), 0.75f}, {H3Z(0.0f), 0.95f}}, 20, dark, SM_NOZZLE);
 }
+// 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
+// モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
+const float CSS_HUB = -2.7f, CSS_PORT = 1.4f, CSS_CORE_WING = CSS_HUB + 4.7f, CSS_LAB_WING = CSS_PORT + 16.9f;
+
+// 天宮の実験モジュール（問天・夢天）。from の口から dir の向きへ伸びる
+inline void CssLab(ShipMeshBuilder& mb, Vector3 from, Vector3 dir, bool wentian) {
+    const Color white = {230, 230, 226, 255}, grey = {168, 170, 174, 255}, dark = {52, 54, 58, 255};
+    auto P = [&](float s) { return Vector3Add(from, Vector3Scale(dir, s)); };
+    Vector3 up = {0, 1, 0}, side = Vector3CrossProduct(dir, up);
+    auto box = [&](float s, float y, float x, Vector3 h, Color c) {   // h: 長さ・上下・横の半分
+        mb.OBox(Vector3Add(P(s), Vector3Add(Vector3Scale(up, y), Vector3Scale(side, x))), Vector3Scale(dir, h.x), Vector3Scale(up, h.y),
+                Vector3Scale(side, h.z), c, SM_PAINT);
+    };
+    mb.Tube(P(0), P(0.9f), 0.8f, 20, grey, SM_METAL);          // ドッキング機構
+    mb.Tube(P(0.9f), P(1.5f), 1.5f, 24, white, SM_PAINT);
+    mb.Tube(P(1.5f), P(9.6f), 2.1f, 32, white, SM_PAINT);      // 作業区画（直径 4.2 m）
+    for (float s : {1.6f, 4.3f, 7.0f, 9.5f}) mb.Tube(P(s - 0.05f), P(s + 0.05f), 2.13f, 32, grey, SM_METAL);
+    mb.Tube(P(9.6f), P(13.2f), wentian ? 1.4f : 1.9f, 24, white, SM_PAINT);   // エアロック・貨物の区画
+    for (int k = -1; k <= 1; k += 2) box(11.4f, 0, k * 1.55f, {1.6f, 1.2f, 0.35f}, grey);   // 船外の実験装置の台
+    box(11.4f, 1.55f, 0, {1.6f, 0.3f, 1.2f}, white);
+    for (int k = 0; k < 4; k++) {                               // 先端までの骨組み
+        float a = PI / 4 + PI / 2 * k;
+        Vector3 o = Vector3Add(Vector3Scale(up, sinf(a) * 1.15f), Vector3Scale(side, cosf(a) * 1.15f));
+        mb.Tube(Vector3Add(P(13.2f), o), Vector3Add(P(16.0f), o), 0.07f, 6, grey, SM_METAL);
+    }
+    mb.Tube(P(13.2f), P(16.0f), 0.7f, 16, dark, SM_METAL);
+    mb.Tube(P(16.0f), P(17.9f), 1.1f, 24, white, SM_PAINT);    // 太陽電池を回す区画
+}
+
 inline Mesh GenProbeMesh(int model) {
     ShipMeshBuilder mb;
     const Color white = {226, 224, 216, 255}, gold = {176, 140, 62, 255}, metal = {120, 122, 128, 255};
@@ -1797,6 +1830,61 @@ inline Mesh GenProbeMesh(int model) {
         if (model == PM_SATURN_V || model == PM_SATURN_SII_RING || model == PM_SATURN_SII_LES) {   // 打ち上げ脱出用のロケット（S-II の点火の後に切り離す）
             mb.Tube({0, 0, z}, {0, 0, z - 4.5f}, 0.35f, 8, {150, 150, 156, 255}, SM_METAL);
             mb.Revolve(0, 0, {{z - 4.5f, 0.35f}, {z - 7.5f, 0.35f}, {z - 9.0f, 0.0f}}, 12, {200, 60, 40, 255}, SM_PAINT);
+        }
+        break;
+    }
+    case PM_CSS:
+    case PM_CSS_CORE:
+    case PM_CSS_W_FWD:
+    case PM_CSS_W:
+    case PM_CSS_M_FWD: {
+        // 天宮。天和: 前から、球形のドッキング区画、細い居住区画（直径 2.8 m）、太い作業区画（4.2 m）、後ろの機器の区画と口
+        const Color body = {230, 230, 226, 255}, ring = {168, 170, 174, 255};
+        const float h = CSS_HUB;
+        mb.Revolve(0, 0, {{h - 1.4f, 0.65f}, {h - 1.0f, 1.0f}, {h - 0.5f, 1.32f}, {h, 1.4f}, {h + 0.6f, 1.3f}, {h + 1.2f, 1.05f}, {h + 1.4f, 1.05f}}, 28, body, SM_PAINT);
+        mb.Disc({0, 0, h - 1.4f}, {0, 0, -1}, 0.65f, 20, dark, SM_METAL);
+        mb.Tube({0, 0, h + 1.4f}, {0, 0, h + 6.4f}, 1.4f, 28, body, SM_PAINT);
+        mb.Revolve(0, 0, {{h + 6.4f, 1.4f}, {h + 7.3f, 2.1f}}, 32, body, SM_PAINT);
+        mb.Tube({0, 0, h + 7.3f}, {0, 0, h + 12.9f}, 2.1f, 32, body, SM_PAINT);
+        for (float z : {7.4f, 10.1f, 12.8f}) mb.Tube({0, 0, h + z - 0.05f}, {0, 0, h + z + 0.05f}, 2.13f, 32, ring, SM_METAL);
+        mb.Revolve(0, 0, {{h + 12.9f, 2.1f}, {h + 13.3f, 1.4f}, {h + 14.6f, 1.4f}}, 28, ring, SM_METAL);
+        mb.Tube({0, 0, h + 14.6f}, {0, 0, h + 15.2f}, 0.8f, 20, dark, SM_METAL);
+        for (int k = 0; k < 4; k++) {   // 主エンジン 4 基
+            float a = PI / 4 + PI / 2 * k;
+            mb.Tube({cosf(a) * 1.1f, sinf(a) * 1.1f, h + 14.6f}, {cosf(a) * 1.1f, sinf(a) * 1.1f, h + 15.0f}, 0.2f, 10, dark, SM_METAL);
+        }
+        mb.Tube({0, -1.3f, h}, {0, -1.9f, h}, 0.65f, 20, dark, SM_METAL);   // 地球の側の口
+        for (int sx = -1; sx <= 1; sx += 2) mb.Tube({sx * 1.2f, 0, h}, {sx * CSS_PORT, 0, h}, 0.8f, 20, ring, SM_METAL);
+        mb.Tube({0, 2.1f, h + 11.5f}, {0, 3.2f, h + 11.5f}, 0.06f, 6, metal, SM_METAL);   // 中継衛星へのアンテナ
+        mb.Dish({0, 3.3f, h + 11.5f}, {0, 1, 0}, 0.6f, 0.15f, white, SM_PAINT);
+        // 長さ 10 m のロボットアーム（折りたたんで天和の上に置いた形。普段の置き方は目安）
+        mb.Tube({0.5f, 2.1f, h + 8.0f}, {0.5f, 2.6f, h + 8.0f}, 0.2f, 10, body, SM_PAINT);
+        mb.Tube({0.5f, 2.6f, h + 8.0f}, {0.5f, 3.4f, h + 3.4f}, 0.17f, 10, body, SM_PAINT);
+        mb.Tube({0.5f, 3.4f, h + 3.4f}, {0.5f, 1.4f, h + 0.6f}, 0.17f, 10, body, SM_PAINT);
+        const Vector3 fwd = {0, 0, h - 1.4f}, right = {CSS_PORT, 0, h}, left = {-CSS_PORT, 0, h};
+        if (model == PM_CSS_W_FWD) CssLab(mb, fwd, {0, 0, -1}, true);
+        if (model == PM_CSS || model == PM_CSS_W || model == PM_CSS_M_FWD) CssLab(mb, right, {1, 0, 0}, true);
+        if (model == PM_CSS) CssLab(mb, left, {-1, 0, 0}, false);
+        if (model == PM_CSS_M_FWD) CssLab(mb, fwd, {0, 0, -1}, false);
+        break;
+    }
+    case PM_CSS_WING_CORE:
+    case PM_CSS_WING_LAB: {
+        // 天宮の太陽電池（幕を 2 枚並べた翼が両側に 1 つずつ）。問天・夢天: 端から端まで 55.4 m・1 つの翼 110 m²（公表値は「55 m 以上」と
+        // 110 m²）。天和: 面積はその半分ほど（「問天は天和の 2 倍あまり」）で、翼の長さ 12.6 m は目安
+        const bool lab = model == PM_CSS_WING_LAB;
+        const Color cell = {58, 36, 28, 255}, line = {150, 98, 48, 255}, edge = {206, 100, 40, 255}, mast = {150, 150, 154, 255};
+        const float z0 = lab ? 2.7f : 2.0f, z1 = lab ? 27.7f : 14.6f, w = lab ? 1.1f : 1.03f, gap = 0.25f;
+        for (int s = -1; s <= 1; s += 2) {
+            mb.Tube({0, 0, 0}, {0, 0, s * z1}, 0.09f, 8, mast, SM_METAL);
+            for (float z : {z0, z1}) mb.Box({0, 0, s * z}, {gap + 2 * w, 0.06f, 0.08f}, mast, SM_METAL);
+            for (int k = -1; k <= 1; k += 2) {
+                float x = k * (gap + w);
+                mb.Box({x, 0, s * (z0 + z1) / 2}, {w, 0.012f, (z1 - z0) / 2}, cell, SM_GLASS);
+                for (float z : {z0 + 0.3f, z1 - 0.3f}) mb.Box({x, 0, s * z}, {w, 0.02f, 0.25f}, edge, SM_PAINT);
+                int n = (int)((z1 - z0) / 0.6f);
+                for (int j = 1; j < n; j++) mb.Box({x, 0, s * (z0 + (z1 - z0) * j / n)}, {w, 0.018f, 0.02f}, line, SM_PAINT);
+            }
         }
         break;
     }

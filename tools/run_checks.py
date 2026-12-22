@@ -7,15 +7,15 @@
   1b. 天体の動き: --check-motion で、全天体の位置が途中で飛ばず、数値として壊れていないか（紀元前 3000 年〜西暦 3000 年の
      時刻と区切りの時刻、探査機の全期間を 10 分おき、アポロ・アルテミスを 1 分おき、着陸機の降下を 5 秒おき。2.85.0〜2.91.0 で
      あかつき・マンガルヤーンの位置がまれに何千万 km 外れていた）
-  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（2,281 点。
+  1c. 天体の位置: --dump-positions の全天体の位置を、tools/ephem_ref.json の JPL Horizons の位置（2,298 点。
      tools/fetch_ephem_ref.py で作る）と比べ、README に書いた精度に収まるか。惑星は 60 km（火星〜冥王星は系の重心）、重心から
      惑星の中心へのずれ（衛星の位置と質量から）で 10 km、月は 6 km（式と Horizons の差の軌跡の間引きの許容 5 km）、衛星と小惑星・彗星は
      src/solar_data.h の行末に書いた最大の差の 1.1 倍 + 0.02°（ディモルフォスは DART の衝突の前 1°・後 8°）、探査機は軌跡を
-     間引いた時の許容の誤差の 1.1 倍（探査機が消えていないかも）、ISS・ハッブルは軌道要素の元期の前後 6 時間で 15 km
+     間引いた時の許容の誤差の 1.1 倍（探査機が消えていないかも）、ISS・ハッブル・天宮は軌道要素の元期の前後 6 時間で 15 km
   1d. 探査機の軌跡の継ぎ目: tools/make_probe_assets.py が Horizons の軌跡の解の継ぎ目を混ぜた窓（tools/probe_blends.json）で、
      配布する assets/probes.bin（同じ時に書いたハッシュと一致するか）の軌跡の、中心の天体の重力のほかの加速度が、重力（か
      ずれを窓で消すのに要る分）の 100 倍を超えないか。混ぜ方が壊れると何千倍にもなる（2.91.0 までの OSIRIS-REx の 2019-02-01）
-  1e. 古くなるデータ: ISS・ハッブルの軌道要素（TLE）の元期が 45 日より古くないか（数日で数百 km ずれる）と、ΔT の観測値の
+  1e. 古くなるデータ: ISS・ハッブル・天宮の軌道要素（TLE）の元期が 45 日より古くないか（数日で数百 km ずれる）と、ΔT の観測値の
      終わり（src/app/bodies.h の DELTA_T_LAST）が 1 年より古くないか。古ければ tools/update_time_data.py で新しくする
   2. 日食: 9 件の日食（紀元前 763 年〜2950 年）が NASA の日食表（Espenak & Meeus, Five Millennium Catalog of
      Solar Eclipses）と、時刻 3 分・食の中心 2° 以内（緯度・経度は整数の度で出るので 1° は丸め）で合うか
@@ -144,7 +144,7 @@ def check_ephem(exe):
     src = open(os.path.join(HERE, "..", "src", "solar_data.h"), encoding="utf-8").read()
     sat, small = ephem_limits(src)
     shares = moon_shares(src)
-    # ISS・ハッブルの軌道要素を新しくしたら、参照も取り直す
+    # ISS・ハッブル・天宮の軌道要素を新しくしたら、参照も取り直す
     for name, ep in ref["tle_epochs"].items():   # 元期の読み方は tools/fetch_ephem_ref.py の tle_epoch と同じ
         m = re.search(r'"%s", \d+, [-\d.]+,[^\n]*\n\s*([-\d.]+),' % re.escape(name), src)
         if not m or abs(float(m.group(1)) - ep) > 1e-6:
@@ -296,7 +296,7 @@ def check_dated(exe):
     src = open(os.path.join(HERE, "..", "src", "solar_data.h"), encoding="utf-8").read()
     body = open(os.path.join(HERE, "..", "src", "app", "bodies.h"), encoding="utf-8").read()
     info, bad = [], []
-    for name in ("ISS", "Hubble"):
+    for name in ("ISS", "Hubble", "Tiangong"):
         m = re.search(r'"%s", \d+, [-\d.]+,[^\n]*\n\s*([-\d.]+),' % re.escape(name), src)
         ep = datetime.date(2000, 1, 1) + datetime.timedelta(days=float(m.group(1)) + 0.5)
         age = (today - ep).days

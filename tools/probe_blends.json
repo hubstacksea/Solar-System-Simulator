@@ -1,5 +1,5 @@
 {
-"probes_sha256": "8057c15f7703ef7ebaa1538a794d73af20b037835beee553ba311f7c60f707e9",
+"probes_sha256": "2e3d2e51f6e8cdb3e89113ccdd2ccced2e7ea6d999b78508b7c46d663be24d35",
 "accel_max": 100.0,
 "blends": [
 {
@@ -1634,12 +1634,12 @@
 "probe": "James Webb Space Telescope",
 "center": "Earth",
 "mu": 398600.435,
-"t0": 9863.506944667,
-"t1": 9864.506944667,
-"offset": 251.882074,
+"t0": 9870.506944667,
+"t1": 9871.506944667,
+"offset": 377.73484,
 "window": 86400.0,
 "dt": 3600.0,
-"accel": 0.867
+"accel": 0.877
 },
 {
 "probe": "BepiColombo",

@@ -784,6 +784,7 @@ int main(int argc, char** argv) {
             r2 = std::max(r2, v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         }
         if (r2 > 0) b.outer = std::sqrt(r2) * 0.001;
+        if (pm == PM_CSS) b.outer = std::hypot((double)CSS_LAB_WING, (double)app.probeOuter[PM_CSS_WING_LAB] * 1000) * 0.001;   // 別に描く太陽電池の先まで
     }
     for (int i = 0; i < 260; i++)
         app.dust.push_back({GetRandomValue(-1200, 1200) / 10000.0f, GetRandomValue(-1200, 1200) / 10000.0f, GetRandomValue(-1200, 1200) / 10000.0f});

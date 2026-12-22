@@ -829,8 +829,8 @@ static V3 PlanetOrbitPoint(const BodyDef& d, double E) {
 // 1962.25 年からの ΔT（地球時 − UT1）の観測値 [秒]（0.25 年ごと）。JPL Horizons の TDB − UTC から、IERS EOP 20 C04 の UT1 − UTC を
 // 引いた値（DELTA_T_LAST まで。線形の補間の誤差は 0.03 秒以下）。DELTA_T_SLOPE は最後の 1.6 年の変化 秒/年。
 // この 4 つは tools/update_time_data.py が書き換える（tools/run_checks.py は、観測値の終わりが 1 年より古いと FAIL）
-static const char* const DELTA_T_LAST = "2026-11-13";
-static const double DELTA_T_SLOPE = 0.047;
+static const char* const DELTA_T_LAST = "2026-11-21";
+static const double DELTA_T_SLOPE = 0.054;
 static const double DELTA_T_Y0 = 1962.25;
 static const double DELTA_T_OBS[] = {
     34.12, 34.24, 34.33, 34.47, 34.60, 34.74, 34.84, 35.03, 35.23, 35.40, 35.53, 35.74,
