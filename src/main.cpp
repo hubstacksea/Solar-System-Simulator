@@ -730,6 +730,7 @@ int main(int argc, char** argv) {
     app.locSkyOzone = GetShaderLocation(app.skyShader, "ozone");
     app.locSkySunVis = GetShaderLocation(app.skyShader, "sunVis");
     app.locSkyDust = GetShaderLocation(app.skyShader, "dust");
+    LoadPlumes(app);
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
     app.terrainMesh = GenTerrainGrid(TERRAIN_RINGS, TERRAIN_SLICES);
@@ -1247,6 +1248,9 @@ int main(int argc, char** argv) {
     UnloadShader(app.shipShader);
     UnloadShader(app.shader);
     UnloadShader(app.skyShader);
+    UnloadShader(app.plumeShader);
+    UnloadShader(app.geyserMat.shader);
+    UnloadMesh(app.geyserGrid);
     UnloadShader(app.miniShader);
     UnloadShader(app.beltShader);
     if (app.beltVao) rlUnloadVertexArray(app.beltVao);

@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.4.0 (2026-12-22)
+
+- Enceladus now has its geysers, erupting from the fractures ("tiger stripes") at its south pole: 98 jets whose positions and directions are known from Cassini images (Porco et al. 2014), plus the ice grains spreading around them. The plume glows when you look toward the Sun through it and is almost invisible from the sunlit side. Its brightness follows the moon's orbit and peaks when Enceladus is farthest from Saturn. The real plume is hundreds of times dimmer than sunlit ground, so it is brightened 15 times. The width of the jets is an estimate
+- Io now has its volcanic plumes: long-lived ones such as Prometheus, and those that Galileo and New Horizons saw only for a time (such as Tvashtar in 2007), at their measured positions and heights, drawn as umbrellas of dust falling back on ballistic paths. The brightness is matched to measurements of Prometheus; the density of the other plumes is an estimate. Loki's 1979 plumes are not included
+- In the Japanese text of the Cassini voyage, one spelling of Enceladus now matches the rest of the app
+
 ## 3.3.1 (2026-12-21)
 
 - In the animation at the top of the README (docs/screenshots/demo.webp), dark space (especially in the final launch scene) and the sky while entering the atmosphere broke up into blocks. It is now encoded with Pillow's libwebp at quality 85 instead of ffmpeg at quality 70 (10.7 MB to 18.9 MB)

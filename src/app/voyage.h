@@ -511,7 +511,7 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "Built by JPL, it was launched on a Titan IVB-Centaur from Cape Canaveral on 15 October 1997.\nIt stands about 6.8 m tall"},
     {"Cassini", 1, "2004 年 7 月 1 日に土星を回る軌道に入り、それから 13 年あまり土星を回った",
      "It entered orbit around Saturn on 1 July 2004 and circled it for more than 13 years"},
-    {"Cassini", 1, "2005 年、衛星エンケラドスの南極から水蒸気や氷の粒が噴き出しているのを見つけた。氷の下に海がある証拠になった",
+    {"Cassini", 1, "2005 年、衛星エンケラドゥスの南極から水蒸気や氷の粒が噴き出しているのを見つけた。氷の下に海がある証拠になった",
      "In 2005 it found water vapour and ice grains jetting from Enceladus's south pole, evidence of an ocean under the ice"},
     {"Cassini", 1, "最後の 5 か月で、土星と環の間のすき間を 22 回くぐった",
      "In its last five months it dived 22 times through the gap between Saturn and its rings"},

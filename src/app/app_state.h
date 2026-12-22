@@ -213,6 +213,11 @@ struct App {
     int locMapInfo = -1, locMapInfo2 = -1, locMapLatK = -1, locOppB0 = -1;
     Shader skyShader{};                   // 大気の中から見た空
     int locSkyUp = -1, locSkySun = -1, locSkyBeta = -1, locSkyMie = -1, locSkyOzone = -1, locSkyDensity = -1, locSkySunVis = -1, locSkyDust = -1;
+    Shader plumeShader{};                 // イオの噴煙（plumes.h）
+    int locPlume[8] = {};
+    Material geyserMat{};                 // エンケラドゥスの噴水（plumes.h）と、画面に張る格子
+    Mesh geyserGrid{};
+    int locGeyser[11] = {};
     int quality = 2;                      // 画質 0: 低, 1: 中, 2: 高
     float autoRes = 1;                    // ブラウザ版: 描くのが重い時に 3D の解像度に掛ける倍率（UpdateAutoRes）
     float exposure = 1;                   // 明るさの自動調整の倍率（UpdateExposure）

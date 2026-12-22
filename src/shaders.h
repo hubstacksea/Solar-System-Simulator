@@ -2045,6 +2045,213 @@ void main() {
 }
 )";
 
+// 衛星の噴水・噴煙（plumes.h）。天体を中心に天体と一緒に回る座標（半径 1）で、視線に沿って明るさを足す。天体に隠れる所と、
+// 天体の影の中は計算で除く
+#define PLUME_GLSL R"(
+uniform vec3 axX;          // 天体と一緒に回る座標の軸（描画座標）
+uniform vec3 axY;
+uniform vec3 axZ;
+uniform vec3 camP;         // カメラの位置（天体と一緒に回る座標、半径 1）
+uniform vec3 sunP;         // 太陽の向き（同上）
+// 点 p に日光が当たる割合（天体の影。縁は w だけぼかす）
+float lit(vec3 p, float w) {
+    float a = dot(p, sunP);
+    return a > 0.0 ? 1.0 : smoothstep(1.0 - w, 1.0 + w, length(p - sunP * a));
+}
+// 向き d の視線が天体（半径 1 の球）に当たる距離（当たらなければ -1）。back: 後ろの地面の明るさの目安（面の明るさ alb）
+float hitBody(vec3 d, float alb, out float back) {
+    float tc = -dot(camP, d);
+    vec3 m = camP + d * tc;
+    float h2 = 1.0 - dot(m, m);
+    back = 0.0;
+    if (h2 <= 0.0 || tc <= 0.0) return -1.0;
+    float t = max(tc - sqrt(h2), 0.0);
+    back = alb * max(0.0, dot(camP + d * t, sunP));
+    return t;
+}
+)"
+
+// エンケラドゥス: 98 個の噴流を細い円錐（解析的な積分）、まわりに広がる粒を 9 つの広い円錐（視線を刻む）で表す。画素ごとに計算すると
+// 重い（内蔵 GPU で 1 フレーム 40 ms）ので、画面に張った格子の頂点で計算して補間する。天体の縁で途切れないよう、天体より手前の分と
+// 向こうの分を分けて求め、向こうの分を隠すかどうかだけを画素ごとに決める
+static const char* GEYSER_VS = R"(
+#version 330
+in vec3 vertexPosition;    // 格子の中の位置 0..1
+uniform vec4 rect;         // 格子を張る範囲（画面の座標 -1..1）: 左, 下, 右, 上
+uniform vec3 viewX;        // カメラの右・上（画面の端までの長さ）と前（描画座標）
+uniform vec3 viewY;
+uniform vec3 viewZ;
+uniform float cell;        // 格子の間隔の半分の角度 rad
+uniform vec4 jetP[98];     // 噴流の口の向き, w: 割合
+uniform vec4 jetA[98];     // 噴き出す向き
+uniform vec4 wide[9];      // 広がる粒の口の向き, w: 割合
+out vec3 fragDir;
+out vec2 fragSum;          // 手前の分, 向こうの分
+)" PLUME_GLSL R"(
+const float R_EN = 252.1;
+// 高さ z（半径 1）の明るさ（幅で積分した I/F、高さ 85 km を 1 とする）。測定（高さ 50〜450 km）は Z = sqrt(z / (1 + z)) に
+// ほぼ比例して減る。1500 km までになめらかに消す（その先は E 環へ広がる）
+float profile(float z) {
+    float Z = sqrt(max(z, 0.0) / (1.0 + max(z, 0.0)));
+    return max(0.0, 1.926 - 1.852 * Z) * (1.0 - smoothstep(2.5, 5.0, z));
+}
+float narrow(float z) { return 0.7 * exp(-z * R_EN / 120.0); }   // 細い噴流に残っている割合（目安）
+
+// 広がる粒（半角 約 15°（1σ）の円錐）の、距離 ta から tb までの和。口の近くを細かく刻む（tm・dm: 最も近づく所の距離と間隔）
+float spread(vec3 o, vec3 d, float ta, float tb, float tm, float dm) {
+    if (tb <= ta) return 0.0;
+    const int N = 9;
+    float a0 = atan((ta - tm) / dm), da = (atan((tb - tm) / dm) - a0) / float(N), sum = 0.0;
+    for (int k = 0; k < N; k++) {
+        float tt = tan(a0 + (float(k) + 0.5) * da);
+        vec3 p = o + d * (tm + dm * tt);
+        float r = length(p), z = max(r - 1.0, 0.0);
+        float pr = profile(z) * (1.0 - narrow(z)) * lit(p, 0.01);
+        float sg = 14.0 / R_EN + 0.27 * z, v = 0.0;
+        for (int i = 0; i < 9; i++) {
+            vec3 e = p - wide[i].xyz * r;
+            v += wide[i].w * exp(-dot(e, e) / (2.0 * sg * sg));
+        }
+        sum += pr * v / (6.2832 * sg * sg) * dm * (1.0 + tt * tt) * da;
+    }
+    return sum;
+}
+void main() {
+    vec2 n = mix(rect.xy, rect.zw, vertexPosition.xy);
+    gl_Position = vec4(n, 0.0, 1.0);
+    fragDir = viewZ + viewX * n.x + viewY * n.y;
+    vec3 w = normalize(fragDir);
+    vec3 d = vec3(dot(w, axX), dot(w, axY), dot(w, axZ)), o = camP;
+    fragSum = vec2(0.0);
+    float tc = -dot(o, d);
+    vec3 m = o + d * tc;
+    float m2 = dot(m, m);
+    if (m2 >= 36.0) return;
+    float ht = sqrt(36.0 - m2), hs = sqrt(max(1.0 - m2, 0.0));   // 噴水の届く球と、天体を通る長さの半分
+    if (dot(o + d * max(tc, 0.0), o + d * max(tc, 0.0)) < 5.8) {
+        for (int i = 0; i < 98; i++) {
+            vec3 p = jetP[i].xyz, a = jetA[i].xyz, w0 = o - p;
+            float b = dot(d, a), D = dot(d, w0), E = dot(a, w0), den = max(1.0 - b * b, 0.004);
+            float s = clamp((E - b * D) / den, 0.0, 1.5);
+            float t = b * s - D, tp = max(t, 0.0);
+            vec3 q = p + a * s;
+            float sg = 0.6 / R_EN + 0.07 * s;                       // 太さ: 半角 約 4°（1σ）
+            float px = cell * tp, s2 = sg * sg + px * px;           // 格子より細かい噴流は格子の太さで（明るさの合計は同じ）
+            vec3 e = o + d * tp - q;
+            float g = dot(e, e) / (2.0 * s2);
+            if (g > 12.0) continue;
+            float z = length(q) - 1.0;
+            float v = jetP[i].w * profile(z) * narrow(z) * exp(-g) / (2.5066 * sqrt(s2) * sqrt(den))
+                    * smoothstep(-1.0, 1.0, t / sg + 0.5) * lit(q, 0.004 + sg);
+            float f = smoothstep(-0.5, 0.5, (tc - t) / sqrt(s2));
+            fragSum += v * vec2(f, 1.0 - f);
+        }
+    }
+    float tm = dot(vec3(0.0, -1.0, 0.0) - o, d), dm = max(length(o + d * tm - vec3(0.0, -1.0, 0.0)), 0.12);
+    fragSum.x += spread(o, d, max(tc - ht, 0.0), tc - hs, tm, dm);
+    fragSum.y += spread(o, d, max(tc + hs, 0.0), tc + ht, tm, dm);
+}
+)";
+static const char* GEYSER_FS = R"(
+#version 330
+in vec3 fragDir;
+in vec2 fragSum;
+uniform vec2 info;         // x: 明るさ, y: 表示で持ち上げる倍率
+out vec4 finalColor;
+)" PLUME_GLSL R"(
+void main() {
+    vec3 w = normalize(fragDir);
+    vec3 d = vec3(dot(w, axX), dot(w, axY), dot(w, axZ));
+    float back, tHit = hitBody(d, 0.95, back);
+    float I = max(tHit >= 0.0 ? fragSum.x : fragSum.x + fragSum.y, 0.0) * info.x / 252.1;
+    // 散乱の強さ（散乱角 22°（位相角 158°）を 1 とする）。氷の粒は光を前へ強く散らす。g = 0.94 は、散乱角 2.4° の全体の明るさ
+    // （Ingersoll & Ewald 2011: 5,400 km²）が 22° の約 135 倍になることに合わせた値。90° より後ろは推定
+    const float g = 0.94;
+    I *= pow((1.0 + g * g - 2.0 * g * 0.92718) / (1.0 + g * g - 2.0 * g * dot(d, sunP)), 1.5);
+    I *= mix(info.y, 1.0, clamp(back * 1.5, 0.0, 1.0));             // 明るい地面の手前では持ち上げない
+    I = I / (1.0 + I);
+    float v = pow(pow(back, 2.2) + I, 0.4545) - back;
+    v += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;   // 8 bit の段を目立たなく
+    finalColor = vec4(vec3(0.93, 0.97, 1.0) * max(v, 0.0), 0.0);
+}
+)";
+
+// イオ: 噴出口から仰角 35° 以上へ一様に飛び出した粒が弾道で落ちる時の濃さ（傘の形は、粒の道が折り返す所に集まるため）。噴煙を囲む
+// 箱の裏の面だけを描くので、カメラが中にいても外にいても 1 画素に 1 回で済む
+static const char* PLUME_VS = R"(
+#version 330
+in vec3 vertexPosition;
+uniform mat4 mvp;
+out vec3 fragDir;
+void main() {
+    fragDir = vertexPosition;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+)";
+static const char* PLUME_FS = R"(
+#version 330
+in vec3 fragDir;           // カメラから見た向き（描画座標）
+uniform float bright;      // 明るさ
+uniform vec4 vent;         // 噴出口の向き, w: 高さ（半径 1）
+uniform vec3 look;         // x 濃さ, y 巨大な噴煙（1。中心の柱が薄い）, z 視線の刻みの数
+out vec4 finalColor;
+)" PLUME_GLSL R"(
+// イオの噴煙の濃さ。r: 噴出口からの水平の距離, z: 高さ（噴煙の高さを 1 とする）
+float fountain(float r, float z) {
+    float q = 1.0 - z - r * r * 0.25;
+    if (z < 0.0 || q < -0.06) return 0.0;
+    float S = sqrt(max(q, 0.0) + 0.03 * (1.0 - max(q, 0.0))), v = 0.0;   // 0.03: 飛び出す速さのばらつき（噴出口では 0）
+    for (int k = 0; k < 2; k++) {
+        float h = 2.0 * (k == 0 ? 1.0 + S : 1.0 - S);
+        v += smoothstep(0.55, 0.85, h / max(r, 1e-5)) / (r * r + h * h + 1e-4);
+    }
+    return v / S * smoothstep(-0.06, 0.06, q) * mix(1.0, smoothstep(0.1, 0.9, length(vec2(r, z))), look.y);
+}
+
+void main() {
+    vec3 w = normalize(fragDir);
+    vec3 d = vec3(dot(w, axX), dot(w, axY), dot(w, axZ)), o = camP;
+    float back, tHit = hitBody(d, 0.75, back);
+    // 噴出口を中心に、噴煙の高さの 2.3 倍の球の中
+    float H = vent.w;
+    vec3 c = vent.xyz;
+    float tm = dot(c - o, d);
+    vec3 e = o + d * tm - c;
+    float rb = 2.3 * H, rr = rb * rb - dot(e, e);
+    if (rr <= 0.0) discard;
+    // 噴煙の上端の高さの球の中だけを刻む
+    float tc = -dot(o, d), top = 1.0 + 1.07 * H;
+    vec3 m = o + d * tc;
+    float hr = top * top - dot(m, m);
+    if (hr <= 0.0) discard;
+    hr = sqrt(hr);
+    rr = sqrt(rr);
+    float t0 = max(max(tm - rr, tc - hr), 0.0), t1 = min(tm + rr, tc + hr);
+    if (tHit >= 0.0) t1 = min(t1, tHit);
+    if (t1 <= t0) discard;
+    float dm = max(length(e), 0.01 * H), a0 = atan((t0 - tm) / dm), a1 = atan((t1 - tm) / dm);
+    int N = int(look.z);
+    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float tau = 0.0, I = 0.0;
+    for (int k = 0; k < N; k++) {
+        float tt = tan(mix(a0, a1, (float(k) + jit) / float(N)));
+        vec3 p = o + d * (tm + dm * tt);
+        float dt = dm * (1.0 + tt * tt) * (a1 - a0) / float(N) / H;
+        float r = length(p), z = (r - 1.0) / H;
+        float x = length(p / r - c) / H;
+        float dn = fountain(x, z) * look.x * dt;
+        if (dn <= 0.0) continue;
+        I += exp(-tau) * (1.0 - exp(-dn)) * lit(p, 0.002);
+        tau += dn;
+    }
+    I *= bright;
+    float a = 1.0 - exp(-tau);
+    float b2 = back * (1.0 - a);
+    float v = pow(pow(b2, 2.2) + I, 0.4545) - b2;
+    finalColor = vec4(vec3(0.92, 0.96, 1.0) * v, a);
+}
+)";
+
 // 小惑星帯などの粒（約 10 万個）: 軌道要素から GPU で位置を求め、画面に投影して 1 画素の点で描く。
 // 位置は AU 単位の float（誤差は数十 km で点の位置には影響しない）。CPU の計算（UpdateAsteroids）と同じ式
 static const char* BELT_VS = R"(

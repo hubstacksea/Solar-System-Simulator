@@ -2167,6 +2167,8 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
             (float)(D * (hw.tint[2] + (1 - hw.tint[2]) * k))};
 }
 
+#include "plumes.h"   // エンケラドゥスの噴水とイオの噴煙
+
 static void DrawBodies(App& app) {
     const Cam& c = app.cam;
     // 光速に近い時は、天体の頂点ごとに光行差を掛ける（シェーダ）。天体全体を動かさないので、近くの大きな天体も正しく歪む
@@ -2182,7 +2184,7 @@ static void DrawBodies(App& app) {
         V3 rel = CamRel(c, b.pos);
         double dist = Len(rel);
         if (b.d.probe >= 0 || b.d.lander >= 0) continue;  // 探査機と着陸機は DrawProbes で描く
-        if (!rv.on && Dot(rel, c.fwd) < -b.outer) continue;   // 光速に近いと後ろの天体も前方に見えるので省かない
+        if (!rv.on && Dot(rel, c.fwd) < -std::max(b.outer, PlumeReach((int)i))) continue;   // 光速に近いと後ろの天体も前方に見えるので省かない
         if (b.outer / dist * c.focal < 0.8) continue;  // サブピクセルは 2D の点で描く
         items.push_back({(int)i, dist});
     }
@@ -2458,6 +2460,7 @@ static void DrawBodies(App& app) {
             DrawPlanetMesh(app, app.ringMesh[ri], BodyMatrix(b, rel * s, d.radius * s, d.radius * s, 0));
             rlEnableBackfaceCulling();
         }
+        if (!rv.on) DrawPlumes(app, it.i);
     }
 }
 
