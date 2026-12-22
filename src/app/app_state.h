@@ -210,9 +210,12 @@ struct App {
     int beltCount = 0;
     struct BodyMap { std::string name; int kind = 0; bool height = false, wide = false, liquid = false; float mean = 0.5f; Texture2D color{}, mask{}, data{}; };
     std::vector<BodyMap> maps;            // 探査機の画像による地図（assets/maps.bin）
-    int locMapInfo = -1, locMapInfo2 = -1, locMapLatK = -1, locOppB0 = -1;
+    int locMapInfo = -1, locMapInfo2 = -1, locMapLatK = -1, locOppB0 = -1, locEarthLit = -1;
     Shader skyShader{};                   // 大気の中から見た空
     int locSkyUp = -1, locSkySun = -1, locSkyBeta = -1, locSkyMie = -1, locSkyOzone = -1, locSkyDensity = -1, locSkySunVis = -1, locSkyDust = -1;
+    Shader zodiShader{}, airglowShader{};  // 黄道光と大気光（skyglow.h）
+    Texture2D zodiTex{};
+    int locZodi[7]{}, locAirglow[6]{};
     Shader plumeShader{};                 // イオの噴煙（plumes.h）
     int locPlume[8] = {};
     Material geyserMat{};                 // エンケラドゥスの噴水（plumes.h）と、画面に張る格子

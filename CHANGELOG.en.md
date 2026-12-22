@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.5.0 (2026-12-22)
+
+- The zodiacal light is now drawn: sunlight scattered by dust between the planets, reaching along the ecliptic from the side of the Sun, seen from the ground after dusk and before dawn, from the night side of the Earth, the Moon and other bodies, and in the shadow of a body (with the gegenschein opposite the Sun). Its brightness comes from the observed table (Leinert et al. 1998, as published by STScI) and, near the Sun, from fits to STEREO and SOHO observations, on the same scale as the Milky Way (the match between the two is an estimate). The dust plane is tilted 3° from the ecliptic, and the light fades with distance from the Sun and is absent beyond 3.3 AU. The "Milky Way & nebulae" setting turns it off
+- The Earth's airglow is now drawn: above the edge of the night side, a yellow-green layer at 90–97 km and a faint red one at 270 km (zenith brightness: averages from Noll et al. 2012). The edge is many times brighter than the Milky Way, so it is toned down. The layer thickness is an estimate, and day-to-day changes and auroras are not included
+- Neither is drawn where the Sun is in direct view, because its glare hides them (daylight scenes look the same as before)
+- In the same darkness, the night side of the Moon is now visible by earthshine. Its brightness follows the phase of the Earth seen from the Moon, at a level chosen to be easy to see
+
 ## 3.4.0 (2026-12-22)
 
 - Enceladus now has its geysers, erupting from the fractures ("tiger stripes") at its south pole: 98 jets whose positions and directions are known from Cassini images (Porco et al. 2014), plus the ice grains spreading around them. The plume glows when you look toward the Sun through it and is almost invisible from the sunlit side. Its brightness follows the moon's orbit and peaks when Enceladus is farthest from Saturn. The real plume is hundreds of times dimmer than sunlit ground, so it is brightened 15 times. The width of the jets is an estimate

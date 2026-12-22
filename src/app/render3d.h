@@ -2168,6 +2168,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 }
 
 #include "plumes.h"   // エンケラドゥスの噴水とイオの噴煙
+#include "skyglow.h"
 
 static void DrawBodies(App& app) {
     const Cam& c = app.cam;
@@ -2293,6 +2294,9 @@ static void DrawBodies(App& app) {
         PlanetUniform(app, app.locMapLatK, &mapLatK, SHADER_UNIFORM_FLOAT);
         float oppB0 = d.atmStrength > 0 ? 0.0f : 1.0f;   // 衝効果は大気の無い天体だけ（シェーダの oppB0）
         PlanetUniform(app, app.locOppB0, &oppB0, SHADER_UNIFORM_FLOAT);
+        float el[4] = {0, 1, 0, 0};
+        if (it.i == B_MOON) EarthLight(app, el);
+        PlanetUniform(app, app.locEarthLit, el, SHADER_UNIFORM_VEC4);
         // 模様の細かさは 1 画素の大きさで決める。地球の雲は高度 10〜35 km で消える（地表付近で地面が白く覆われないように）
         float cloudK = (float)std::min(1.0, std::max(0.0, (alt - d.radius * 0.0015) / (d.radius * 0.004)));
         int style = d.style;
@@ -2461,6 +2465,7 @@ static void DrawBodies(App& app) {
             rlEnableBackfaceCulling();
         }
         if (!rv.on) DrawPlumes(app, it.i);
+        if (it.i == B_EARTH) DrawAirglow(app, true);
     }
 }
 

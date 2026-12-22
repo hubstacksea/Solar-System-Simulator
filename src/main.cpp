@@ -714,6 +714,7 @@ int main(int argc, char** argv) {
     app.locMapInfo2 = PlanetLoc(app, "mapInfo2");
     app.locMapLatK = PlanetLoc(app, "mapLatK");
     app.locOppB0 = PlanetLoc(app, "oppB0");
+    app.locEarthLit = PlanetLoc(app, "earthLit");
     app.locExposure = PlanetLoc(app, "exposure");
     app.skyShader = LoadShaderFromMemory(GlslForPlatform(SKY_VS).c_str(), GlslForPlatform(SKY_FS).c_str());
     app.beltShader = LoadShaderFromMemory(GlslForPlatform(BELT_VS).c_str(), GlslForPlatform(BELT_FS).c_str());
@@ -731,6 +732,7 @@ int main(int argc, char** argv) {
     app.locSkySunVis = GetShaderLocation(app.skyShader, "sunVis");
     app.locSkyDust = GetShaderLocation(app.skyShader, "dust");
     LoadPlumes(app);
+    LoadSkyGlow(app);
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
     app.terrainMesh = GenTerrainGrid(TERRAIN_RINGS, TERRAIN_SLICES);
@@ -1122,6 +1124,7 @@ int main(int argc, char** argv) {
             Camera3D sky = {{0, 0, 0}, {0, 0, -1}, {0, 1, 0}, 60, CAMERA_PERSPECTIVE};
             BeginMode3D(sky);
             DrawMilkyWay(app);
+            DrawZodiacalLight(app);
             EndMode3D();
             if (lowRes) rlScalef(rk, rk, 1);   // EndMode3D で modelview が単位行列に戻るので、縮小を掛け直す
         }
@@ -1133,6 +1136,7 @@ int main(int argc, char** argv) {
             Camera3D sky = {{0, 0, 0}, {0, 0, -1}, {0, 1, 0}, 60, CAMERA_PERSPECTIVE};
             BeginMode3D(sky);
             DrawSkyAtmosphere(app);   // 昼は星を隠す
+            DrawAirglow(app, false);
             EndMode3D();
             if (lowRes) rlScalef(rk, rk, 1);
         }
@@ -1248,6 +1252,7 @@ int main(int argc, char** argv) {
     UnloadShader(app.shipShader);
     UnloadShader(app.shader);
     UnloadShader(app.skyShader);
+    UnloadSkyGlow(app);
     UnloadShader(app.plumeShader);
     UnloadShader(app.geyserMat.shader);
     UnloadMesh(app.geyserGrid);

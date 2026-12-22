@@ -654,6 +654,7 @@ uniform vec3 lightDir;     // ワールド空間（カメラ相対）での太�
 uniform vec3 lightDirObj;  // 本体（自転込み）/ 環の座標系での太陽方向
 uniform float relBeta;     // 光速に近い時の見え方の β と進む向き（頂点シェーダと同じ。色のドップラー効果に使う）
 uniform vec3 relDir;
+uniform vec4 earthLit;     // 月の夜側を照らす地球の光（地球照）: xyz 地球の向き, w 強さ（月のほかと、目が暗さに慣れていない時は 0）
 uniform float oppB0;       // 衝効果の強さ B0（大気の無い天体は 1、ほかは 0）
 uniform vec4 sunInfo;      // 太陽の黒点: x 活動の強さ（負なら既定の模様）, y 黒点の平均の緯度 deg, z 緯度の広がり deg
 uniform vec4 scars[20];    // 木星の衝突痕（シューメーカー・レビー第 9 彗星）: xyz 本体座標の向き, w 半径 rad
@@ -1929,7 +1930,7 @@ void main() {
         // 月の目安 B0 = 1, h = 0.06。位相角 45° で 1 になるよう割る）。大気のある天体（火星）は oppB0 = 0
         float tg = tan(acos(clamp(dot(L, V), -1.0, 1.0)) * 0.5);
         float opp = (1.0 + oppB0 / (1.0 + tg / 0.06)) / (1.0 + oppB0 / (1.0 + 0.41421 / 0.06));
-        col = base * ((mix(ndl, ls * 0.5, 0.5) * 1.15 * opp * sunTint + skyL) * gnorm + 0.012);
+        col = base * ((mix(ndl, ls * 0.5, 0.5) * 1.15 * opp * sunTint + skyL) * gnorm + 0.012 + earthLit.w * max(dot(N, earthLit.xyz), 0.0));
     } else if (kind == 2) {
         col = base * (ndl * 1.05 + 0.015) * (0.8 + 0.2 * sqrt(mu));
     } else {
@@ -2042,6 +2043,121 @@ void main() {
     vec3 col = airSky(normalize(fragDir), up, sunDir, density, beta, mieTint, ozone, sunVis, dust);
     float a = clamp(max(col.r, max(col.g, col.b)) * 2.5, 0.0, 1.0);
     finalColor = vec4(min(col / max(a, 1e-3), vec3(1.0)), a);
+}
+)";
+
+// 黄道光と大気光（skyglow.h）。明るさ S10 → 画面の明るさ: 天の川の画像と同じ物差しと階調（render3d.h の DrawMilkyWay は 170 / 255 倍）
+#define GLOW_GLSL R"(
+uniform vec3 airUp;    // カメラのいる場所の真上
+uniform vec3 airExt;   // 天頂方向の光学的厚さ（大気の外では 0）
+float airMass(vec3 d) {   // Kasten & Young 1989
+    float mu = max(dot(d, airUp), 0.0);
+    return 1.0 / (mu + 0.50572 * pow(degrees(asin(min(mu, 1.0))) + 6.07995, -1.6364));
+}
+// 空いっぱいに広がる光は、視線から散らされて減る分をほかの向きから散らされた光が補うので、点の光より弱まり方が小さい
+// （f 倍の厚さ。Noll ほか 2012 の式 19・24）
+// 淡い階調の縞を消す細かい揺らぎ
+float grain() { return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }
+)"
+
+static const char* ZODI_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform sampler2D texture0;   // 基準の式との比の対数（横: 太陽からの黄経の差 0〜180°、縦: 緯度 −90〜90°）
+uniform vec3 axX;             // 太陽の向き
+uniform vec3 axY;
+uniform vec3 axZ;             // 塵の面に垂直な向き
+uniform vec4 hide;            // 近くの天体に隠れる向き: xyz 天体の中心の向き, w 視半径の余弦
+uniform vec4 level;           // x: 比の対数の最大, y: テクスチャの幅, z: 引く光 S10, w: 見える割合
+out vec4 finalColor;
+)" GLOW_GLSL R"(
+float innerS10(vec3 d) {   // skyglow.h の ZodiInnerS10 と同じ
+    float r = max(length(d.yz), 1e-6), e = max(degrees(atan(r, d.x)), 0.27);
+    float K = 1.62 * pow(e / 50.0, 0.091);
+    float q = pow(pow(abs(d.y) / r, 1.25) + pow(K * abs(d.z) / r, 1.25), 0.8);
+    return 5.4547e6 * pow(e * q, -2.337);
+}
+void main() {
+    vec3 v = normalize(fragDir);
+    if (dot(v, hide.xyz) > hide.w) discard;
+    vec3 d = vec3(dot(v, axX), dot(v, axY), dot(v, axZ));
+    float e = degrees(atan(length(d.yz), d.x)), w = 1.0 - smoothstep(100.0, 160.0, e);
+    float base = log(150.0 + innerS10(d) * w);
+    vec2 uv = vec2(degrees(atan(abs(d.y), d.x)) / 180.0, degrees(asin(clamp(d.z, -1.0, 1.0))) / 180.0 + 0.5);
+    float t = texture(texture0, (uv * 72.0 + 0.5) / 73.0).r;
+    float s10 = t > 0.0 ? exp(base + level.x + (t - 1.0) * level.y) : 0.0;
+    // 色は日光とほぼ同じ（わずかに赤い）
+    vec3 light = vec3(1.0, 0.94, 0.85) * s10;
+    float lg = log(max(s10 * 1.28, 1.0)) / log(10.0);
+    light *= exp(-airExt * airMass(v) * clamp(lg < 2.244 ? 1.407 * lg - 2.692 : 0.527 * lg - 0.715, 0.0, 0.75));
+    float y = max(light.r, max(light.g, light.b)), x = max(y - level.z, 0.0) / 820.0;
+    float s = 0.6 * (1.0 - exp(-pow(x, 1.0 / 1.5) * 0.667 / 0.6)) * level.w;   // 明るい所はなめらかに頭打ち
+    finalColor = vec4(s > 0.0 ? clamp(pow(light / max(y, 1e-6), vec3(1.0 / 1.5)) * s + grain(), 0.0, 1.0) : vec3(0.0), 1.0);
+}
+)";
+
+// 大気光: 高さごとに光る薄い球の殻を重ね、視線が殻の中を通る長さを足す。天頂の明るさは Noll ほか 2012（チリのパラナル山での
+// 平均）: 酸素の緑の線 190 レイリー・高さ 97 km、ナトリウム 43 レイリー・92 km、酸素の赤い線 190 レイリー・270 km、
+// 連続光 4.3 レイリー/nm・90 km。目の感度で S10 に直した値。層の厚さは目安（緑の線の半値幅はロケットの観測で 6〜11 km）
+static const char* AIRGLOW_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform vec3 camP;    // 地球の中心から見たカメラ km（楕円体を球に直した座標）
+uniform vec4 pole;    // 極の向きと、その向きに伸ばす割合
+uniform vec3 sunP;
+uniform vec4 level;   // x: 見える割合, y: 1 画素の長さ km, z: 地球の半径 km, w: 1 なら地球より後に描く
+out vec4 finalColor;
+)" GLOW_GLSL R"(
+float P, B, T0;        // 視線と地球の中心の距離、一番近づく所までの長さ、地面に当たる長さ
+float inside(float r) {   // 視線のうち半径 r の球の中を通る長さ
+    float h2 = (r - P) * (r + P);
+    if (h2 <= 0.0) return 0.0;
+    float h = sqrt(h2);
+    return max(min(B + h, T0) - max(B - h, 0.0), 0.0);
+}
+// 高さ h・厚さ（標準偏差）s km の層を通る長さ / 天頂の長さ。画素より薄い層は画素の幅に広げる
+float layer(float h, float s) {
+    s = max(s, level.y * 0.6);
+    float a = inside(level.z + h - 2.45 * s), sum = 0.0, tot = 0.0;
+    for (int i = 0; i < 7; i++) {
+        float x = -2.1 + 0.7 * float(i), w = exp(-0.5 * x * x), b = inside(level.z + h + (x + 0.35) * s);
+        sum += w * (b - a);
+        tot += w;
+        a = b;
+    }
+    return sum / (tot * 0.7 * s);
+}
+float night(vec3 d, float h) {   // 視線が層を通る所で太陽が沈んでいるか
+    float r = level.z + h, k = max((r - P) * (r + P), 0.0), t = B - sqrt(k);
+    if (t < 0.0) t = B + sqrt(k);
+    if (P > level.z) t = max(B, 0.0);   // 縁
+    return 1.0 - smoothstep(-0.26, -0.12, dot(normalize(camP + d * t), sunP));
+}
+void main() {
+    vec3 v = normalize(fragDir);
+    vec3 d = normalize(v + pole.xyz * dot(v, pole.xyz) * pole.w);
+    B = -dot(camP, d);
+    P = length(cross(camP, d));
+    if (P > level.z + 370.0 + 3.0 * level.y || (B < 0.0 && dot(camP, camP) > (level.z + 370.0) * (level.z + 370.0))) discard;
+    float hg = (level.z - P) * (level.z + P);
+    T0 = hg > 0.0 && B > 0.0 ? max(B - sqrt(hg), 0.0) : 1e9;
+    vec3 light = vec3(0.0);
+    float e = layer(97.0, 3.5), g = layer(90.5, 4.5), f = layer(270.0, 35.0);
+    if (e + g + f <= 0.0) discard;
+    float n = night(d, 95.0);
+    light += (e * vec3(12.5, 59.0, 0.0) + g * vec3(128.0, 108.0, 88.0)) * n;   // 緑の線、連続光とナトリウム
+    light += f * vec3(65.0, 0.0, 0.0) * night(d, 270.0);                       // 赤い線
+    // 縁の一番明るい所が中くらいの明るさになる露出で、明るさに比例させる。天頂 1 つ分の光は引く（背景を黒く保つ）
+    if (level.w > 0.5) {   // 縁のすぐ上では、奥の半分の光が低い所の濃い空気に遮られる
+        float air = P > level.z ? 75.0 * exp(-(P - level.z) / 8.5) : 0.0;
+        light *= 0.5 + 0.5 * exp(-vec3(0.15, 0.20, 0.32) * air);
+    } else {
+        float X = airMass(v);
+        light *= exp(-airExt * X * clamp(1.669 * log(X) / log(10.0) - 0.146, 0.0, 1.0));
+    }
+    vec3 c = max(light - vec3(140.0, 170.0, 90.0), 0.0) / 13000.0;
+    c = 0.8 * (1.0 - exp(-c / 0.8)) * level.x;
+    finalColor = vec4(max(c.r, c.g) > 0.0 ? clamp(c + grain(), 0.0, 1.0) : vec3(0.0), 1.0);
 }
 )";
 
