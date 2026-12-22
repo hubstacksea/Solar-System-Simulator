@@ -567,7 +567,7 @@ static void DrawAurora(App& app, bool afterEarth) {
     // 見える範囲（地平線の先の、高さ 420 km の層まで）が余緯度 50° に届かない所では計算しない
     double reach = std::acos(std::min(1.0, R / r)) + std::acos(R / (R + 420));
     if (std::asin(std::min(1.0, std::fabs(Dot(rel, b.pole)) / r)) + reach < 40 * DEG) return;
-    double vis = FaintSkyVisible(app) * std::min(1.0, (120 - px) / 40);
+    double vis = app.faintSky * std::min(1.0, (120 - px) / 40);
     if (vis < 0.01) return;
     V3 sun = Norm(app.B[B_SUN].pos - b.pos), east = b.ez * -1;   // east: 東経 90°
     // 季節: 太陽の黄経（春分点から）

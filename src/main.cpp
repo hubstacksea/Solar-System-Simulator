@@ -1122,6 +1122,7 @@ int main(int argc, char** argv) {
         }
         ClearBackground({1, 2, 6, 255});
         UpdateExposure(app, (float)dt);
+        UpdateFaintSky(app, dt);
         {
             Camera3D sky = {{0, 0, 0}, {0, 0, -1}, {0, 1, 0}, 60, CAMERA_PERSPECTIVE};
             BeginMode3D(sky);

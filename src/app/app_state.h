@@ -215,6 +215,7 @@ struct App {
     int locSkyUp = -1, locSkySun = -1, locSkyBeta = -1, locSkyMie = -1, locSkyOzone = -1, locSkyDensity = -1, locSkySunVis = -1, locSkyDust = -1;
     Shader zodiShader{}, airglowShader{};  // 黄道光と大気光（skyglow.h）
     Texture2D zodiTex{};
+    float faintSky = 0;                   // 空の淡い光（黄道光・大気光・オーロラ・地球照）が見える割合（UpdateFaintSky）
     int locZodi[7]{}, locAirglow[6]{};
     Shader auroraShader{};               // オーロラ（aurora.h）
     Texture2D auroraTex{};

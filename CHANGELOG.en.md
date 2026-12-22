@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.7.2 (2026-12-23)
+
+- The Earth seen from far away was only a dim blue dot. It now shines with its real brightness (the magnitude formula of Mallama & Hilton 2018, for average cloud cover), brighter than the Moon seen from the same direction
+- Fixed the sudden change in screen brightness on entering or leaving the shadow of a body, where the zodiacal light, airglow, aurora and earthlight switched in an instant. They now change over about 5 seconds going in and 3 seconds coming out, as eyes adapt (the times are rough choices; the brightness after adapting is unchanged)
+- Fixed the brief freezes in shadow each time the brightness table of the zodiacal light was recalculated. The calculation is lighter and is spread over several frames, starting while still in sunlight
+
 ## 3.7.1 (2026-12-22)
 
 - Fixed the rocket lying on its side on the launch pad for about half a second after choosing the MMX voyage. It now points straight up until liftoff. The attitude of the Jupiter entry probe and the Deep Impact impactor is guarded against the same error at the start of their trajectories

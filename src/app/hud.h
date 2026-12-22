@@ -1027,6 +1027,7 @@ static Appearance SeenFromPoint(const App& app, int i, V3 O) {
             a.mag = -0.613 + x * (6.3280e-2 + x * (-1.6336e-3 + x * (3.3644e-5 + x * (-3.4265e-7 + x * (1.6893e-9 - x * 3.0334e-12))))) + rd;
             break;
         case B_VENUS: a.mag = -4.384 + x * (-1.044e-3 + x * (3.687e-4 + x * (-2.814e-6 + x * 8.938e-9))) + rd; break;
+        case B_EARTH: a.mag = -3.99 + x * (-1.060e-3 + x * 2.054e-4) + rd; break;   // 平均の雲の量で
         case B_MARS: a.mag = -1.601 + x * (2.267e-2 - x * 1.302e-4) + rd; break;
         case B_JUPITER: a.mag = -9.395 + x * (3.7e-4 + x * 6.16e-4) + rd; break;
         case B_SATURN: {   // 環の傾き（観測者から見た土星の環の開き）で明るさが変わる

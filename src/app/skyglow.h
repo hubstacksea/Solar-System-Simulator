@@ -81,7 +81,7 @@ static double ZodiTableRatio(double lon, double lat) {
 // exp(−2.1 |sin β|)（ヘリオス探査機。Leinert ほか 1981）、3.3 AU より外は無いとする（パイオニア 10 号が見えなくなった所。目安）。
 // 散らす向きは Hong 1985 の式
 static double ZodiModel(V3 o, V3 d) {
-    auto hg = [](double g, double c) { return (1 - g * g) / std::pow(1 + g * g - 2 * g * c, 1.5); };
+    auto hg = [](double g, double c) { double q = 1 + g * g - 2 * g * c; return (1 - g * g) / (q * std::sqrt(q)); };
     double b = Dot(o, d), q = 3.3 * 3.3 - (Dot(o, o) - b * b);
     if (q <= 0) return 0;
     double t1 = -b + std::sqrt(q), t0 = std::max(0.0, -b - std::sqrt(q)), sum = 0;
@@ -135,7 +135,7 @@ static void EarthLight(const App& app, float out[4]) {
     double x = std::log(std::max(1.0, Len(app.cam.pos - app.B[B_MOON].pos)) / 2.5e4) / std::log(4.0);
     x = std::max(0.0, std::min(1.0, x));
     double k = 0.9 + 1.1 * x * x * (3 - 2 * x) * (1 - InAir(app));
-    out[3] = (float)(k * phase * sunlit * FaintSkyVisible(app));
+    out[3] = (float)(k * phase * sunlit * app.faintSky);
 }
 
 static void LoadSkyGlow(App& app) {
@@ -186,47 +186,97 @@ static void SetGlowAir(const App& app, const Shader& sh, int locUp, int locExt) 
     SetShaderValue(sh, locExt, &e, SHADER_UNIFORM_VEC3);
 }
 
+// 塵の雲の対称面に垂直な向き: 昇交点黄経 87°・傾き 3.0°（ヘリオス探査機。Leinert ほか 1980）
+static V3 ZodiPlane() {
+    const double om = 87 * DEG, inc = 3 * DEG;
+    return EclToRender(std::sin(om) * std::sin(inc), -std::cos(om) * std::sin(inc), std::cos(inc));
+}
+static bool ZodiInRange(V3 pos) { double r = Len(pos); return r <= 6 && r >= 0.02; }   // pos: 太陽からの位置 AU
+
+// 黄道光の明るさの表。一度に計算すると画面が止まるので、日なたにいる間から数コマに分けて計算しておき、できあがったら替える。
+// 0.4% 動いたら計算し直す（その間は前の表で描く。差は目に見えない）
+struct ZodiTable {
+    V3 pos{1e9, 0, 0};      // 今の表の位置（太陽から、AU）
+    float level = 0;        // 比の対数の最大
+    V3 jobPos;
+    int row = -1;           // 計算中の行（−1: 計算していない）
+    std::vector<double> ln = std::vector<double>(ZODI_N * ZODI_M), ref = std::vector<double>(ZODI_N * ZODI_M);   // ref: 模型の地球の軌道での値
+    int refRows = 0;
+
+    bool Fresh(V3 p) const { return Len(p - pos) <= 0.004 * Len(p); }
+    bool Usable(V3 p) const { return Len(p - pos) <= 0.05 * Len(p); }
+    void Row(int j) {
+        V3 n = ZodiPlane(), X = Norm(jobPos * -1), Y = Norm(Cross(n, X)), Z = Cross(X, Y);
+        // 塵の面を基準にした座標（z は面からの高さ）
+        V3 nx = Norm(X - n * Dot(X, n)), ny = Cross(n, nx);
+        auto cloud = [&](V3 v) { return V3(Dot(v, nx), Dot(v, ny), Dot(v, n)); };
+        V3 o = cloud(jobPos);
+        for (int i = 0; i < ZODI_N; i++) {
+            double lo = 180.0 * i / (ZODI_N - 1), la = 180.0 * j / (ZODI_M - 1) - 90;
+            double e = std::acos(std::max(-1.0, std::min(1.0, std::cos(la * DEG) * std::cos(lo * DEG)))) / DEG;
+            if (e < 1.5) lo = 1.5, la = 0;   // 太陽のすぐ近くは比が決まらない
+            V3 d(std::cos(la * DEG) * std::cos(lo * DEG), std::cos(la * DEG) * std::sin(lo * DEG), std::sin(la * DEG));
+            double& rf = ref[j * ZODI_N + i];
+            if (j >= refRows) rf = ZodiTableRatio(lo, la) - std::log(ZodiModel(V3(-1, 0, 0), d));
+            ln[j * ZODI_N + i] = rf + std::log(std::max(ZodiModel(o, cloud(X * d.x + Y * d.y + Z * d.z)), 1e-12));
+        }
+        refRows = std::max(refRows, j + 1);
+    }
+    // sec: このコマで使ってよい秒数
+    void Update(App& app, V3 p, double sec) {
+        if (row < 0) {
+            if (Fresh(p)) return;
+            jobPos = p, row = 0;
+        } else if (Len(p - jobPos) > 0.05 * Len(p)) {
+            jobPos = p, row = 0;   // 計算の間に大きく動いた
+        }
+        for (double t0 = GetTime(); row < ZODI_M; ) {
+            Row(row++);
+            if (GetTime() - t0 > sec) break;
+        }
+        if (row < ZODI_M) return;
+        double top = *std::max_element(ln.begin(), ln.end());
+        std::vector<unsigned char> px(ln.size());
+        for (size_t k = 0; k < ln.size(); k++)
+            px[k] = (unsigned char)std::max(0.0, std::min(255.0, 255 * (1 + (ln[k] - top) / ZODI_SPAN) + 0.5));
+        rlDrawRenderBatchActive();
+        UpdateTexture(app.zodiTex, px.data());
+        level = (float)top, pos = jobPos, row = -1;
+    }
+};
+static ZodiTable g_zodi;
+
+// 空の淡い光の見える割合を、目が暗さに慣れるように時間をかけて変える（影に入る時は 5 秒、出る時は 3 秒。実際は何分もかかるので
+// 目安）。太陽が隠れるのは一瞬なので、そのままでは画面の明るさが急に変わる。ワープ・共有リンク・旅の場面の切り替えのように
+// 別の場所へ飛んだ時はすぐ合わせる（速く飛んでいるだけの時は、前のコマと同じくらい動くので当たらない）
+static void UpdateFaintSky(App& app, double dt) {
+    static V3 last(1e300, 0, 0);
+    static double lastMove = 0, t = 0;   // t: 0〜1。画面にはなめらかな曲線にして渡す
+    double move = Len(app.cam.pos - last), target = FaintSkyVisible(app);
+    bool cut = !(move <= std::max(100.0, lastMove * 10));
+    last = app.cam.pos, lastMove = move;
+    V3 pos = (app.cam.pos - app.B[B_SUN].pos) * (1 / AU_KM);
+    if (app.showMilkyWay && ZodiInRange(pos)) {
+        g_zodi.Update(app, pos, cut && target >= 0.01 ? 1e9 : 0.0015);
+        if (!g_zodi.Usable(pos)) target = 0;   // 表ができてから明るくする
+    }
+    // 曲線の逆: 目標の割合になる t
+    double goal = 0.5 - std::sin(std::asin(1 - 2 * std::max(0.0, std::min(1.0, target))) / 3);
+    if (cut) t = goal;
+    else t = goal > t ? std::min(goal, t + dt / 5) : std::max(goal, t - dt / 3);
+    app.faintSky = (float)(t == goal ? target : t * t * (3 - 2 * t));
+}
+
 // 黄道光。天の川の次、星より前に描く
 static void DrawZodiacalLight(App& app) {
     if (!app.showMilkyWay || !app.zodiShader.id || GetRelativity(app).on) return;
     const Cam& c = app.cam;
     V3 pos = (c.pos - app.B[B_SUN].pos) * (1 / AU_KM);
-    double r = Len(pos);
-    if (r > 6 || r < 0.02) return;
-    double vis = FaintSkyVisible(app);
+    if (!ZodiInRange(pos) || !g_zodi.Usable(pos)) return;
+    double vis = app.faintSky;
     if (vis < 0.01) return;
-    // 塵の雲の対称面: 昇交点黄経 87°・傾き 3.0°（ヘリオス探査機。Leinert ほか 1980）
-    const double om = 87 * DEG, inc = 3 * DEG;
-    V3 n = EclToRender(std::sin(om) * std::sin(inc), -std::cos(om) * std::sin(inc), std::cos(inc));
-    V3 X = Norm(pos * -1), Y = Norm(Cross(n, X)), Z = Cross(X, Y);   // X: 太陽の向き
-    static V3 last(1e9, 0, 0);
-    static float level = 0;
-    if (Len(pos - last) > 0.004 * r) {   // 0.4% 動いたら表を計算し直す
-        last = pos;
-        // 塵の面を基準にした座標（z は面からの高さ）
-        V3 nx = Norm(X - n * Dot(X, n)), ny = Cross(n, nx);
-        auto cloud = [&](V3 v) { return V3(Dot(v, nx), Dot(v, ny), Dot(v, n)); };
-        V3 o = cloud(pos), ref(-1, 0, 0);
-        std::vector<double> ln(ZODI_N * ZODI_M);
-        double top = -1e9;
-        for (int j = 0; j < ZODI_M; j++)
-            for (int i = 0; i < ZODI_N; i++) {
-                double lo = 180.0 * i / (ZODI_N - 1), la = 180.0 * j / (ZODI_M - 1) - 90;
-                double e = std::acos(std::max(-1.0, std::min(1.0, std::cos(la * DEG) * std::cos(lo * DEG)))) / DEG;
-                double lo2 = lo, la2 = la;
-                if (e < 1.5) lo2 = 1.5, la2 = 0;   // 太陽のすぐ近くは比が決まらない
-                V3 d(std::cos(la2 * DEG) * std::cos(lo2 * DEG), std::cos(la2 * DEG) * std::sin(lo2 * DEG), std::sin(la2 * DEG));
-                double m = ZodiModel(o, cloud(X * d.x + Y * d.y + Z * d.z)) / ZodiModel(ref, d);
-                double v = ZodiTableRatio(lo2, la2) + std::log(std::max(m, 1e-9));
-                ln[j * ZODI_N + i] = v;
-                top = std::max(top, v);
-            }
-        level = (float)top;
-        std::vector<unsigned char> px(ln.size());
-        for (size_t k = 0; k < ln.size(); k++)
-            px[k] = (unsigned char)std::max(0.0, std::min(255.0, 255 * (1 + (ln[k] - top) / ZODI_SPAN) + 0.5));
-        UpdateTexture(app.zodiTex, px.data());
-    }
+    V3 n = ZodiPlane(), X = Norm(pos * -1), Y = Norm(Cross(n, X)), Z = Cross(X, Y);   // X: 太陽の向き
+    float level = g_zodi.level;
     if (level < -5) return;
     SetPassProjection(c, 1.0, 1e6);
     rlDisableDepthTest();
@@ -273,7 +323,7 @@ static void DrawAirglow(App& app, bool afterEarth) {
     double px = std::max(0.0, r - R) / c.focal;   // 縁での 1 画素の長さ km（およそ）
     if (px > 60) return;   // 層が 1 画素よりずっと薄い
     if (Dot(rel * (-1 / r), c.fwd) < 0 && r > R * 3) return;
-    double vis = FaintSkyVisible(app) * std::min(1.0, (60 - px) / 20);
+    double vis = app.faintSky * std::min(1.0, (60 - px) / 20);
     if (vis < 0.01) return;
     // 楕円体を球にする座標（極の向きに a/b 倍）、単位 km
     double k = R / (R - 21.385);
