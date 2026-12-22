@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.8.0 (2026-12-23)
+
+- Rebuilt the International Space Station (ISS), the Hubble Space Telescope and the James Webb Space Telescope (JWST) in much finer detail from published dimensions (the shapes and positions of small parts are rough)
+- ISS: every module is modeled separately, with the truss framework, radiators and robotic arm. The solar arrays turn to follow the Sun, and the arrays added later (iROSA) appear from the dates they were installed
+- Hubble: the proportions of the front tube and the wider rear section now match the real telescope, with the open aperture door, the inside of the tube, equipment doors, handrails and antennas. The solar arrays turn to follow the Sun
+- JWST: fixed the mirror, which was parallel to the sunshield and looked directly away from the Sun. It now stands on the sunshield and looks at right angles to the Sun. The 18 mirror segments, the secondary mirror struts, the five-layer sunshield and the spacecraft bus are modeled too
+
 ## 3.7.2 (2026-12-23)
 
 - The Earth seen from far away was only a dim blue dot. It now shines with its real brightness (the magnitude formula of Mallama & Hilton 2018, for average cloud cover), brighter than the Moon seen from the same direction

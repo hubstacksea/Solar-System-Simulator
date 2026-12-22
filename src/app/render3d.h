@@ -3087,6 +3087,40 @@ static void DrawProbes(App& app) {
                          MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f * (float)dsUp), QuaternionToMatrix(q)), MatrixTranslate((float)top.x, (float)top.y, (float)top.z)));
         }
         rlEnableBackfaceCulling();
+        if (b.d.probeModel == PM_ISS) {
+            // トラスの外側はトラスを軸に、翼は長さの向きを軸に回り、受光面をいつも太陽へ向ける。ロシア側の翼は 1 軸だけ回る。
+            // 膜の表と裏の色を分けるため、裏を向いた面は描かない
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), u = Cross(r, f), sun = Norm(app.B[B_SUN].pos - b.pos);
+            auto at = [&](double x, double y, double z) { return b.pos + (r * x + u * y - f * z) * 0.001; };
+            auto part = [&](int m, V3 pos, V3 l, V3 n) {   // l: 部品の長さの向き（-Z）、n: 受光面の向き
+                V3 pr = ViewRel(app, pos);
+                DrawMesh(app.probeMesh[m], app.shipMat, MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(QuatFromBasis(Norm(l), n))),
+                                                                       MatrixTranslate((float)pr.x, (float)pr.y, (float)pr.z)));
+            };
+            V3 l = Cross(sun, r);
+            if (Len(l) < 1e-4) l = f;
+            l = Norm(l);
+            const V3 flat = Cross(r, l);   // トラスの外側の「上」（太陽のある側）
+            part(PM_ISS_OUTER, at(0, ISS_TY, ISS_TZ), l, flat);
+            // iROSA が付いた日（UTC、J2000 からの日数）: 2021-06-20・25（4B・2B）、2022-12-03（3A）・22（4A）、2023-06-09（1A）・15（1B）、
+            // 2026-10-29（2A）、11-05（3B）。同じ所の 2 枚のどちら側かは目安
+            static const struct { double x; int side; double t; } W[] = {
+                {-ISS_WING_OUT, 1, 7841.0}, {-ISS_WING_OUT, -1, 7846.0}, {ISS_WING_IN, 1, 8372.0}, {-ISS_WING_IN, 1, 8391.0},
+                {ISS_WING_IN, -1, 8560.0}, {ISS_WING_OUT, 1, 8566.0}, {-ISS_WING_IN, -1, 9798.0}, {ISS_WING_OUT, -1, 9805.0}};
+            for (double x : {-ISS_WING_OUT, -ISS_WING_IN, ISS_WING_IN, ISS_WING_OUT}) part(PM_ISS_WING, at(x, ISS_TY, ISS_TZ), l, sun);
+            for (const auto& w : W)
+                if (app.tDays >= w.t) part(PM_ISS_IROSA, at(w.x, ISS_TY, ISS_TZ), l * -w.side, sun);
+            V3 n = sun - r * Dot(sun, r);
+            n = Len(n) > 1e-4 ? Norm(n) : u;
+            part(PM_ISS_RSWING, at(0, ISS_MY, ISS_ZV_WING), r, n);
+            part(PM_ISS_RSWING, at(0, ISS_NK_Y, ISS_NK_Z - 1.0), r, n);
+        }
+        if (b.d.probeModel == PM_HUBBLE) {   // 太陽電池は筒と直角の軸だけで回る（実際は望遠鏡も筒のまわりに回って真正面にする）
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), sun = Norm(app.B[B_SUN].pos - b.pos);
+            V3 n = sun - r * Dot(sun, r);
+            n = Len(n) > 1e-4 ? Norm(n) : Cross(r, f);
+            meshAt(PM_HUBBLE_WING, b.pos - f * (HST_WING_Z * 0.001), QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
+        }
         if (b.d.probeModel == PM_CSS) {
             // 天宮の太陽電池は太陽を追って回る。天和は翼の長さの向き（左右）を軸に、問天・夢天はモジュールの長さの向きを軸に回ったうえで、
             // 翼の長さの向きを軸にも回る（2 軸なので、いつも真正面から光を受ける）
