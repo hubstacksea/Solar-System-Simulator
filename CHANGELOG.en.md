@@ -4,6 +4,16 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.14.0 (2026-12-23)
+
+- Rebuilt NEAR Shoemaker, Stardust, Deep Impact (with its impactor), Ulysses and the first Hayabusa in much finer detail from the dimensions in NASA, JPL, APL, ESA and JAXA documents and from published drawings, frame definitions and assembly photographs (the shapes and positions of small parts are rough)
+- Stardust: fixed the solar arrays, which stood at right angles to the antenna, and the dust shields, which were on the wrong side. The dust collector is now out only while it was collecting (the days in 2000 and 2002 are rough), and the capsule is no longer drawn after its release on 15 January 2006
+- Deep Impact: fixed how the solar array and telescopes are mounted; the high-gain antenna now turns separately from the body to face Earth, and the impactor sits at the end of the long axis
+- Ulysses: the body was drawn at the size of the whole spacecraft with its booms stowed; it is now its proper, smaller size
+- Hayabusa: the solar arrays are now rows of three panels lying parallel to the body
+- NEAR, Stardust and Hayabusa keep their body-fixed solar arrays toward the Sun while tilting the antenna toward Earth
+- Near their targets, NEAR turns its instruments to Eros, Stardust its dust shields to the direction of travel, and Deep Impact its telescopes to the comet (the distances at which they turn are rough)
+
 ## 3.13.0 (2026-12-23)
 
 - Rebuilt BepiColombo, JUICE, Europa Clipper and Hera in much finer detail from the dimensions in ESA and NASA documents and the layouts in the ESA and NAIF frame definitions (the shapes and positions of small parts are rough)

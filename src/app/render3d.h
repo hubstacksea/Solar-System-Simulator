@@ -2820,6 +2820,16 @@ static int CssModel(double t) {
 }
 // 2010-06-13 10:51 UTC: はやぶさが試料回収カプセルを切り離す（JAXA の発表の 19:51 JST。カプセルの軌跡は無い）
 static const double HAYABUSA_CAPSULE_RELEASE = 3815.952;
+static const double STARDUST_CAPSULE_RELEASE = 2205.748;   // スターダストがカプセルを切り離した時（2006-01-15 05:57 UTC）
+// スターダストが採集器を出していた期間: 恒星間の塵（2000 年 2〜5 月と 2002 年 8〜12 月。日は目安）、ヴィルト第 2 彗星（2003-12-24 から
+// 最接近 2004-01-02 19:22 UTC の 6 時間半後まで）
+static bool StardustCollecting(double t) { return (t > 51.5 && t < 120.5) || (t > 946.5 && t < 1072.5) || (t > 1452.5 && t < 1462.578); }
+// 天体の名前（英語）から番号を引く（無ければ -1）
+static int BodyNamed(const App& app, const char* en) {
+    for (size_t k = 0; k < app.B.size(); k++)
+        if (std::strcmp(app.B[k].d.en, en) == 0) return (int)k;
+    return -1;
+}
 // フィラエの切り離し（2014-11-12 08:35 UTC）と、はやぶさ2 のカプセルの切り離し（2020-12-05 05:30 UTC）
 static const double PHILAE_RELEASE = 5428.858, HAYABUSA2_CAPSULE_RELEASE = 7643.729;
 static const double OSIRIS_REX_CAPSULE_RELEASE = 8666.946;   // オシリス・レックスがカプセルを切り離した時（2023-09-24 10:42 UTC）
@@ -3003,10 +3013,10 @@ static void DrawProbes(App& app) {
             aim = SatellitePos(b.d, app.tDays + 1.0 / 86400) - SatellitePos(b.d, app.tDays);
             upHint = Norm(b.pos - app.B[B_EARTH].pos);
         }
-        if (pm == PM_JUNO || pm == PM_HAYABUSA2 || pm == PM_LUCY) {
-            // 太陽電池が機体に固定なので、太陽へ向けたまま、アンテナを地球へ傾けられるだけ傾ける（20° まで。範囲は目安）
+        if (pm == PM_JUNO || pm == PM_HAYABUSA2 || pm == PM_LUCY || pm == PM_NEAR || pm == PM_STARDUST || pm == PM_HAYABUSA) {
+            // 太陽電池が機体に固定なので、太陽へ向けたまま、アンテナを地球へ傾けられるだけ傾ける（20° まで。範囲は目安。NEAR は公表の 40° まで）
             const V3 sun = Norm(app.B[B_SUN].pos - b.pos), e = Norm(aim), side = e - sun * Dot(e, sun);
-            const double ang = std::atan2(Len(side), Dot(e, sun)), lim = 20 * PI / 180;
+            const double ang = std::atan2(Len(side), Dot(e, sun)), lim = (pm == PM_NEAR ? 40 : 20) * PI / 180;
             if (ang > lim) aim = sun * std::cos(lim) + (Len(side) > 1e-9 ? Norm(side) : V3()) * std::sin(lim);
         }
         if (pm == PM_DART) {
@@ -3027,6 +3037,51 @@ static void DrawProbes(App& app) {
             double k = std::max(0.0, std::min(1.0, (au - (far - 0.1)) / 0.1));
             k = k * k * (3 - 2 * k);
             aim = Norm(sun) * (1 - k) + Norm(aim) * k;
+        }
+        // 近づくほど 1 になる重み（near より近いと 1、far より遠いと 0）
+        auto nearW = [](double d, double nearD, double farD) {
+            const double k = std::max(0.0, std::min(1.0, (farD - d) / (farD - nearD)));
+            return k * k * (3 - 2 * k);
+        };
+        if (pm == PM_HAYABUSA || pm == PM_STARDUST || pm == PM_NEAR) upHint = Norm(Cross(Y_UP, aim));   // イオンエンジン・長い軸を軌道の面の中へ
+        if (pm == PM_NEAR) {   // エロスのそばでは、観測装置（+Y）をエロスの側へ
+            static const int eros = BodyNamed(app, "Eros");
+            const V3 d = eros >= 0 ? app.B[eros].pos - b.pos : V3(1e9, 0, 0);
+            const double w = nearW(Len(d), 1000, 2000);
+            if (w > 0 && Len(d) > 1e-6) upHint = upHint * (1 - w) + Norm(d) * w;
+        }
+        if (pm == PM_STARDUST) {   // 彗星のそばでは、塵の盾（+Y）を彗星に対して進む向きへ（塵が前から当たる）
+            static const int comets[2] = {BodyNamed(app, "Wild 2"), BodyNamed(app, "Tempel 1")};
+            const double h = 10.0 / 86400;
+            for (int k : comets) {
+                if (k < 0) continue;
+                const double w = nearW(Len(app.B[k].pos - b.pos), 2e5, 4e5);
+                if (w <= 0) continue;
+                const V3 v = Norm((PosAt(app.B, (int)i, app.tDays) - PosAt(app.B, k, app.tDays)) - (PosAt(app.B, (int)i, app.tDays - h) - PosAt(app.B, k, app.tDays - h)));
+                const V3 sun = Norm(app.B[B_SUN].pos - b.pos), s = sun - v * Dot(sun, v);
+                if (Len(s) < 1e-6) continue;
+                aim = Norm(aim) * (1 - w) + Norm(s) * w;
+                upHint = upHint * (1 - w) + v * w;
+            }
+        }
+        if (pm == PM_DEEP_IMPACT) {
+            // ディープ・インパクト: 太陽電池（-Z）を太陽へ、長い軸（+Y）を地球の側へ（高利得アンテナが回れる側）。彗星のそばでは、機体に固定の
+            // 望遠鏡（-X と -Y の間）を彗星へ向け、太陽電池をなるべく太陽へ向ける（切り替える距離は目安）
+            static const int comets[2] = {BodyNamed(app, "Tempel 1"), BodyNamed(app, "Hartley 2")};
+            const V3 sun = Norm(app.B[B_SUN].pos - b.pos), e = Norm(app.B[B_EARTH].pos - b.pos);
+            aim = sun;
+            upHint = Len(Cross(e, sun)) > 1e-3 ? Norm(e - sun * Dot(e, sun)) : Y_UP;
+            for (int k : comets) {
+                if (k < 0) continue;
+                const V3 d = app.B[k].pos - b.pos;
+                const double w = nearW(Len(d), 5e6, 6e6);
+                if (w <= 0 || Len(d) < 1e-6) continue;
+                const V3 c = Norm(d), s = sun - c * Dot(sun, c);
+                if (Len(s) < 1e-6) continue;
+                const V3 y = Norm(s);
+                aim = sun * (1 - w) + y * w;
+                upHint = upHint * (1 - w) + Norm(Cross(y, c) - c) * w;
+            }
         }
         if (pm == PM_BEPICOLOMBO) {
             // ベピコロンボ: 放熱板の反対の面（+Y）を太陽へ向けたまま、イオンエンジン（+Z）を太陽に対して進む側へ（減速の向き。噴いていない間の向きは目安）。
@@ -3049,8 +3104,6 @@ static void DrawProbes(App& app) {
         if ((pm == PM_ROSETTA || pm == PM_DAWN || pm == PM_OSIRIS_REX || pm == PM_PSYCHE || pm == PM_JUICE || pm == PM_EUROPA_CLIPPER || pm == PM_HERA) && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
         if (pm == PM_GALILEO && app.tDays < ProbeTrackStart("Galileo Probe", GALILEO_PROBE_RELEASE)) pm = PM_GALILEO_PROBE;
         if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
-        if (pm == PM_DEEP_IMPACT && app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) pm = PM_DEEP_IMPACT_DOCKED;
-        if (pm == PM_HAYABUSA && app.tDays < HAYABUSA_CAPSULE_RELEASE) pm = PM_HAYABUSA_CAPSULE;
         if (pm == PM_VIKRAM && app.tDays < ProbeTrackStart("Chandrayaan-3 Propulsion Module", CH3_SEPARATION)) pm = PM_CH3_STACK;
         bool slimNear = pm == PM_SLIM && Len(b.pos - app.B[B_MOON].pos) < 3000;
         if (pm == PM_VIKRAM || slimNear) {
@@ -3223,6 +3276,13 @@ static void DrawProbes(App& app) {
         }
         if (pm == PM_GALILEO || pm == PM_GALILEO_PROBE) meshAt(app.tDays < GALILEO_HGA_DEPLOY ? PM_GALILEO_HGA_STOWED : PM_GALILEO_HGA_STUCK, b.pos, q, {1, 1, 1}, 0);
         if (pm == PM_OSIRIS_REX && app.tDays < OSIRIS_REX_CAPSULE_RELEASE) meshAt(PM_OSIRIS_REX_CAPSULE, b.pos, q, {1, 1, 1}, 0);
+        if (pm == PM_HAYABUSA && app.tDays < HAYABUSA_CAPSULE_RELEASE) meshAt(PM_HAYABUSA_CAPSULE, b.pos, q, {1, 1, 1}, 0);
+        if (pm == PM_STARDUST && app.tDays < STARDUST_CAPSULE_RELEASE) meshAt(StardustCollecting(app.tDays) ? PM_STARDUST_OPEN : PM_STARDUST_CAPSULE, b.pos, q, {1, 1, 1}, 0);
+        if (pm == PM_DEEP_IMPACT) {
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), u = Cross(r, f);
+            meshAt(PM_DEEP_IMPACT_HGA, b.pos + u * (DI_HGA_Y * 0.001), QuatFromBasis(Norm(app.B[B_EARTH].pos - b.pos), r), {1, 1, 1}, 0);
+            if (app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) meshAt(PM_DI_IMPACTOR, b.pos + u * (DI_IMPACTOR_Y * 0.001), QuatFromBasis(u * -1.0, f), {1, 1, 1}, 0);
+        }
         if (pm == PM_HAYABUSA2 && app.tDays < HAYABUSA2_CAPSULE_RELEASE) meshAt(PM_HAYABUSA2_CAPSULE, b.pos, q, {1, 1, 1}, 0);
         if (pm == PM_PARKER) {
             // 太陽電池は、太陽に近づくほどシールドの陰へ畳む（0.25 天文単位より内側で深く畳む。角度は目安）
