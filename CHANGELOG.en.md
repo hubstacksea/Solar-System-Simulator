@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.9.0 (2026-12-23)
+
+- Rebuilt Hayabusa2, Parker Solar Probe, Juno and Rosetta in much finer detail from the dimensions and layouts in JAXA, NASA and ESA documents (the shapes and positions of small parts are rough)
+- Hayabusa2: fixed the solar arrays, which faced at right angles to the antennas, and the sampler horn, which was on the wrong side. The re-entry capsule is no longer drawn once it was released
+- Hayabusa2 and Juno: their solar arrays are fixed to the body, but at times they faced away from the Sun. They now stay within 20° of the Sun, tilted toward Earth (the range is a rough choice)
+- Rosetta: the solar arrays turn on their axis to follow the Sun. The lander Philae is no longer drawn once it was released
+- Parker Solar Probe: the solar arrays fold into the shade of the heat shield as it nears the Sun (the angles are rough)
+
 ## 3.8.0 (2026-12-23)
 
 - Rebuilt the International Space Station (ISS), the Hubble Space Telescope and the James Webb Space Telescope (JWST) in much finer detail from published dimensions (the shapes and positions of small parts are rough)

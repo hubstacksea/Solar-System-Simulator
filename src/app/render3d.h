@@ -2817,6 +2817,8 @@ static int CssModel(double t) {
 }
 // 2010-06-13 10:51 UTC: はやぶさが試料回収カプセルを切り離す（JAXA の発表の 19:51 JST。カプセルの軌跡は無い）
 static const double HAYABUSA_CAPSULE_RELEASE = 3815.952;
+// フィラエの切り離し（2014-11-12 08:35 UTC）と、はやぶさ2 のカプセルの切り離し（2020-12-05 05:30 UTC）
+static const double PHILAE_RELEASE = 5428.858, HAYABUSA2_CAPSULE_RELEASE = 7643.729;
 // 2023-08-17 07:45 UTC: チャンドラヤーン 3 号の着陸機が推進モジュールと分かれる（推進モジュールの軌跡が無い時の代わり）
 static const double CH3_SEPARATION = 8628.823;
 // SLIM が月面で止まった時（軌跡で止まる 2024-01-19 15:19 TDB = 15:17:51 UTC。JAXA の発表は 15:20 UTC）
@@ -2995,6 +2997,14 @@ static void DrawProbes(App& app) {
             aim = SatellitePos(b.d, app.tDays + 1.0 / 86400) - SatellitePos(b.d, app.tDays);
             upHint = Norm(b.pos - app.B[B_EARTH].pos);
         }
+        if (pm == PM_JUNO || pm == PM_HAYABUSA2) {
+            // 太陽電池が機体に固定なので、太陽へ向けたまま、アンテナを地球へ傾けられるだけ傾ける（20° まで。範囲は目安）
+            const V3 sun = Norm(app.B[B_SUN].pos - b.pos), e = Norm(aim), side = e - sun * Dot(e, sun);
+            const double ang = std::atan2(Len(side), Dot(e, sun)), lim = 20 * PI / 180;
+            if (ang > lim) aim = sun * std::cos(lim) + (Len(side) > 1e-9 ? Norm(side) : V3()) * std::sin(lim);
+        }
+        // ロゼッタは翼の軸を黄道面と直角にする（地球へアンテナを、翼を軸で回して太陽へ、同時に向けられる）
+        if (pm == PM_ROSETTA && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
         if (pm == PM_GALILEO && app.tDays < ProbeTrackStart("Galileo Probe", GALILEO_PROBE_RELEASE)) pm = PM_GALILEO_PROBE;
         if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
         if (pm == PM_DEEP_IMPACT && app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) pm = PM_DEEP_IMPACT_DOCKED;
@@ -3114,6 +3124,23 @@ static void DrawProbes(App& app) {
             n = Len(n) > 1e-4 ? Norm(n) : u;
             part(PM_ISS_RSWING, at(0, ISS_MY, ISS_ZV_WING), r, n);
             part(PM_ISS_RSWING, at(0, ISS_NK_Y, ISS_NK_Z - 1.0), r, n);
+        }
+        if (pm == PM_ROSETTA) {
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), sun = Norm(app.B[B_SUN].pos - b.pos);
+            V3 n = sun - r * Dot(sun, r);
+            n = Len(n) > 1e-4 ? Norm(n) : f;
+            meshAt(PM_ROSETTA_WING, b.pos + Cross(r, f) * (0.42 * 0.001), QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
+            if (app.tDays < PHILAE_RELEASE) meshAt(PM_PHILAE, b.pos, q, {1, 1, 1}, 0);
+        }
+        if (pm == PM_HAYABUSA2 && app.tDays < HAYABUSA2_CAPSULE_RELEASE) meshAt(PM_HAYABUSA2_CAPSULE, b.pos, q, {1, 1, 1}, 0);
+        if (pm == PM_PARKER) {
+            // 太陽電池は、太陽に近づくほどシールドの陰へ畳む（0.25 天文単位より内側で深く畳む。角度は目安）
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), u = Cross(r, f);
+            const double au = Len(aim) / 149597870.7, k = std::max(0.0, std::min(1.0, (0.7 - au) / 0.6)), a = (10 + 62 * k * k * (3 - 2 * k)) * PI / 180;
+            for (int s = -1; s <= 1; s += 2) {
+                const V3 o = r * (double)s, x = o * std::cos(a) - f * std::sin(a), n = f * std::cos(a) + o * std::sin(a);   // x: 板の伸びる向き、n: 受光面
+                meshAt(PM_PARKER_WING, b.pos + (o * (double)PSP_HINGE_X - f * (double)PSP_HINGE_Z) * 0.001, QuatFromBasis(n, u * (double)s), {1, 1, 1}, 0);
+            }
         }
         if (b.d.probeModel == PM_HUBBLE) {   // 太陽電池は筒と直角の軸だけで回る（実際は望遠鏡も筒のまわりに回って真正面にする）
             const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), sun = Norm(app.B[B_SUN].pos - b.pos);

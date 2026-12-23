@@ -785,6 +785,8 @@ int main(int argc, char** argv) {
         }
         if (r2 > 0) b.outer = std::sqrt(r2) * 0.001;
         if (pm == PM_ISS) b.outer = std::hypot((double)ISS_WING_OUT, (double)app.probeOuter[PM_ISS_WING] * 1000) * 0.001;
+        if (pm == PM_ROSETTA) b.outer = std::max(b.outer, (double)app.probeOuter[PM_ROSETTA_WING]);
+        if (pm == PM_PARKER) b.outer = std::max(b.outer, 0.0019);   // 開いた太陽電池の先まで
         if (pm == PM_CSS) b.outer = std::hypot((double)CSS_LAB_WING, (double)app.probeOuter[PM_CSS_WING_LAB] * 1000) * 0.001;   // 別に描く太陽電池の先まで
     }
     for (int i = 0; i < 260; i++)
