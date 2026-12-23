@@ -298,11 +298,11 @@ open build/SolarSystemVoyager.app
 
 ### 自動ビルドとリリース（GitHub Actions）
 
-`v3.8.0` のようなタグを push すると、`.github/workflows/release.yml` が Linux (.deb / .rpm)・Windows (.7z)・macOS (.zip)・ブラウザ版を作り、GitHub のリリースにパッケージを添付し、ブラウザ版を `gh-pages` ブランチへ置いて GitHub Pages で公開します。Linux 版は実際に起動してスクリーンショット（地球・火星・全体図・英語の設定画面）とログを撮り、実行結果の `screenshots-linux` に保存します（起動に失敗してもリリースは止めません）。macOS 版はデータを読めるかだけ確かめます（GitHub の Mac の仮想マシンは GPU が無く、ウィンドウを作れないため）。ブラウザ版もヘッドレスの Chrome で開き（`tools/web_smoke.py`、探査機の旅のリンクと、キー・クリック・ドラッグの操作、月の南極と火星の北極の上空で近づいた時に読むデータを使い始めたかも）、画面とコンソールの出力を `screenshots-web` に保存します（後から読むデータがページを開いてから全部届くまでの秒数と、近づいた時に読むデータが届くまでの秒数も表示）。公開したブラウザ版の天体の位置がデスクトップ版と同じかは `python3 tools/web_positions.py build/solar_voyager <ページの URL> <出力先フォルダ>` で確かめられます（40 の時刻の全天体。`tools/run_checks.py` も手元のブラウザ版のビルドで同じことをする。URL の `dump=` で、後から読むデータが届いた後の位置をコンソールに出す）。
+`v3.9.0` のようなタグを push すると、`.github/workflows/release.yml` が Linux (.deb / .rpm)・Windows (.7z)・macOS (.zip)・ブラウザ版を作り、GitHub のリリースにパッケージを添付し、ブラウザ版を `gh-pages` ブランチへ置いて GitHub Pages で公開します。Linux 版は実際に起動してスクリーンショット（地球・火星・全体図・英語の設定画面）とログを撮り、実行結果の `screenshots-linux` に保存します（起動に失敗してもリリースは止めません）。macOS 版はデータを読めるかだけ確かめます（GitHub の Mac の仮想マシンは GPU が無く、ウィンドウを作れないため）。ブラウザ版もヘッドレスの Chrome で開き（`tools/web_smoke.py`、探査機の旅のリンクと、キー・クリック・ドラッグの操作、月の南極と火星の北極の上空で近づいた時に読むデータを使い始めたかも）、画面とコンソールの出力を `screenshots-web` に保存します（後から読むデータがページを開いてから全部届くまでの秒数と、近づいた時に読むデータが届くまでの秒数も表示）。公開したブラウザ版の天体の位置がデスクトップ版と同じかは `python3 tools/web_positions.py build/solar_voyager <ページの URL> <出力先フォルダ>` で確かめられます（40 の時刻の全天体。`tools/run_checks.py` も手元のブラウザ版のビルドで同じことをする。URL の `dump=` で、後から読むデータが届いた後の位置をコンソールに出す）。
 
 ```sh
-git tag v3.8.0
-git push origin master v3.8.0
+git tag v3.9.0
+git push origin master v3.9.0
 ```
 
 ### リリース前の確認
