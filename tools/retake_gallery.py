@@ -92,10 +92,10 @@ SHOTS = {
     "artemis2_prox": (lambda: ["--frames", "200", "--photo", "2", "--share", "?artemis=2&t=9587.6100"], None),
     "artemis2_flyby": (lambda: ["--frames", "400", "--photo", "2", "--share", "?artemis=2&scene=16"], None),
     "artemis1_flyby": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=1&scene=11"], None),
-    # スカイクレーン: 着地の 8.5 秒前のパーシビアランス（中心から 3391.6015 km）の南 69 m・上 55.5 m から北へ 36° 見下ろす
+    # スカイクレーン: 着地の 8.5 秒前のパーシビアランス（中心から 3391.6015 km）の南 69 m・上 55.5 m から北へ 34.7° 見下ろす
     # （着陸機は地形の上に降ろすので、地表の高さが変わると合わせ直す）
-    "perseverance_skycrane": (lambda: ["--frames", "200", "--zoom", "12", "--dpi", "2", *COCKPIT, "--share",
-                                       at("Mars", 3391.6015, 18.444626 - math.degrees(0.069 / 3391.6015), 77.450789, 0.0555, 0, -36,
+    "perseverance_skycrane": (lambda: ["--frames", "200", "--zoom", "7.6", "--dpi", "2", *COCKPIT, "--share",
+                                       at("Mars", 3391.6015, 18.444626 - math.degrees(0.069 / 3391.6015), 77.450789, 0.0555, 0, -34.7,
                                           "%.8f" % (7719.36375947 - 8.5 / 86400)) + "&tg=Perseverance"], "half"),
     "spirit_airbags": (lambda: ["--frames", "200", "--zoom", "16", "--dpi", "2", *COCKPIT, "--share",
                                 at("Mars", 3392.30, -14.5747, 175.4785, 0.15, 359.2, 46, "%.8f" % (1463.68439725 - 3 / 86400))

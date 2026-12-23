@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.17.0 (2026-12-24)
+
+- Rebuilt Curiosity and Perseverance in much finer detail, from entry capsule and parachute to descent stage and rover, using the dimensions in NASA's press kits, NAIF's frame definitions, assembly photographs and design drawings. The two rovers used to share one shape; they now differ in their wheel treads, arm tools, cameras and deck instruments (the shapes and positions of small parts are rough)
+- Perseverance's parachute now carries the binary pattern that spells "DARE MIGHTY THINGS" and JPL's coordinates, as in NASA's decoder diagram (the arrangement of colors on Curiosity's parachute is rough)
+- Rover camera masts: they were already up during the descent; they now land folded down and go up two days later. The wheels start folded and open as the lowering ends (the folded shapes and the time the mast goes up are rough)
+- Retook the README picture of the sky crane
+
 ## 3.16.0 (2026-12-23)
 
 - Rebuilt Chandrayaan-3 (lander and propulsion module), SLIM, the Galileo entry probe and Huygens in much finer detail from ISRO's multi-view drawings, JAXA's external views, NASA photographs and dimensions in ESA and NASA documents (the shapes and positions of small parts and the size of the propulsion module are rough)

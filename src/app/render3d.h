@@ -2846,6 +2846,7 @@ static const double SLIM_NOZZLE_LOST = SLIM_TOUCHDOWN - 34.0 / 86400;   // 高�
 static int LanderModel(int li, double s, double* dsUp) {
     const LanderDef& L = LANDERS[li];
     const double* e = L.ev;
+    const bool m20 = std::strcmp(L.table, "PERSEVERANCE") == 0;
     *dsUp = -1;
     switch (L.kind) {
     case LK_HUYGENS:   // 09:05:53 に大気に入り、包んでいた断熱材が燃え尽きる（時刻は目安）。主パラシュートを開く 09:10:23、前面シールドを
@@ -2855,13 +2856,16 @@ static int LanderModel(int li, double s, double* dsUp) {
         // パーシビアランスは Karlgaard ほか（MEDLI2 の再構成）の表、吊り下げは NAIF の SPK の説明。キュリオシティのパラシュートと
         // 背面カバーは SPK の軌道の加速度の変わり目から求め、前面シールドはパラシュートの 24 秒後（打ち上げ前の NASA の資料の目安）
         if (s < e[0]) return PM_EDL_ENTRY;
-        if (s < e[1]) return PM_EDL_CHUTE;
-        if (s < e[2]) return PM_EDL_BACKSHELL;
+        if (s < e[1]) return m20 ? PM_EDL_CHUTE_M20 : PM_EDL_CHUTE;
+        if (s < e[2]) return m20 ? PM_EDL_BACKSHELL_M20 : PM_EDL_BACKSHELL;
         if (s < 0) {   // 背面カバーを切り離した後、着地まで（着地の後に飛び去る降下段は描かない）
             double u = std::max(0.0, std::min(1.0, (s - e[3]) / (e[4] - e[3])));
             *dsUp = L.lower * u * u * (3 - 2 * u);
         }
-        return PM_MARS_ROVER;
+        // 車輪は吊り下げ終わる時に開き（NASA: 着地の直前）、カメラの塔は 2 日後に立てる（どちらの機体も着陸の 2 日後の日付。時刻は目安）
+        if (s < e[4]) return m20 ? PM_M20_STOWED : PM_MSL_STOWED;
+        if (s < 2 * 86400) return m20 ? PM_M20_LANDED : PM_MSL_LANDED;
+        return m20 ? PM_M20_ROVER : PM_MARS_ROVER;
     case LK_AIRBAG:
         // パラシュートは軌道の加速度の変わり目から。前面シールドはその 20 秒後、着陸機を吊るのはさらに 10 秒後、エアバッグは
         // 最初に地面に当たる 8 秒前、跳ねて止まるのは 10 分後（目安）。止まった後はローバーだけを描く（エアバッグをしぼませて
@@ -3179,7 +3183,8 @@ static void DrawProbes(App& app) {
             double sp = Len(v) * 1000, f = std::max(0.0, std::min(1.0, (sp - 100) / 100));
             aim = ldUp * (1 - f * f * (3 - 2 * f)) - (sp > 0 ? v * (1.0 / Len(v)) : V3()) * (f * f * (3 - 2 * f));
             upHint = app.B[k].pole;
-            V3 dd = pm == PM_MARS_ROVER || pm == PM_MER_ROVER ? LanderDriveDir(app.B, b.d.lander, app.tDays) : V3();
+            const bool rover = pm == PM_MARS_ROVER || pm == PM_MSL_STOWED || pm == PM_MSL_LANDED || pm == PM_M20_ROVER || pm == PM_M20_STOWED || pm == PM_M20_LANDED;
+            V3 dd = rover || pm == PM_MER_ROVER ? LanderDriveDir(app.B, b.d.lander, app.tDays) : V3();
             if (Len(dd) > 0) upHint = Cross(dd, ldUp);   // ローバーの前（+X）を走ってきた向きへ（+Y = 前 × 天頂）
         }
         Quaternion q = QuatFromBasis(Len(aim) > 1e-6 ? aim : V3(1, 0, 0), upHint);
@@ -3206,14 +3211,14 @@ static void DrawProbes(App& app) {
         // 15〜17 号: 科学機器室の扉を捨てた後は、機械船に開いた所を重ねる
         bool withSm = pm == PM_APOLLO_CSM || pm == PM_APOLLO_CSM_LM || pm == PM_APOLLO_CSM_LMG || pm == PM_APOLLO_CSM_LMA;
         if (withSm && mission >= 0 && app.tDays >= ApolloSimDoorT(APOLLO_MISSIONS[mission])) DrawMesh(app.probeMesh[PM_SIM_BAY], app.shipMat, model);
-        if (dsUp >= 0) {   // 降下段（ローバーの上面 1.3 m の上）と、吊り下げている間の吊りひも
-            V3 at = rel + ldUp * ((1.3 + dsUp) * 0.001);
+        if (dsUp >= 0) {   // 降下段（ローバーの上面の上）と、吊り下げている間の吊りひも
+            V3 at = rel + ldUp * ((ROVER_DECK + dsUp) * 0.001);
             DrawMesh(app.probeMesh[PM_DESCENT_STAGE], app.shipMat,
                      MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)), MatrixTranslate((float)at.x, (float)at.y, (float)at.z)));
-            V3 top = rel + ldUp * 0.0013;
+            V3 top = rel + ldUp * (ROVER_DECK * 0.001);
             if (dsUp > 0.01)
                 DrawMesh(app.probeMesh[PM_BRIDLES], app.shipMat,
-                         MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f * (float)dsUp), QuaternionToMatrix(q)), MatrixTranslate((float)top.x, (float)top.y, (float)top.z)));
+                         MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f * ((float)dsUp + 0.22f)), QuaternionToMatrix(q)), MatrixTranslate((float)top.x, (float)top.y, (float)top.z)));
         }
         rlEnableBackfaceCulling();
         if (b.d.probeModel == PM_ISS) {
