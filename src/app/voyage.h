@@ -926,9 +926,9 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "JAXA's Martian Moons eXploration. It is to bring back at least 10 g of material from Phobos, to find out whether Phobos\n"
      "and Deimos are captured asteroids or formed from debris thrown out when a large body struck Mars"},
     {"MMX", 1, "往路・探査・復路の 3 つのモジュールを重ねた機体。火星を回る軌道に入った後に往路モジュールを切り離し、\n"
-     "地球へは復路モジュールだけで帰る（この機体の形は、大きさのほかは目安）",
+     "地球へは復路モジュールだけで帰る（機体の細かい部品の形は目安）",
      "The spacecraft stacks three modules: propulsion, exploration and return. The propulsion module is dropped after it\n"
-     "enters orbit around Mars, and only the return module flies home (apart from its size, the shape here is approximate)"},
+     "enters orbit around Mars, and only the return module flies home (the shapes of its small parts are approximate here)"},
     {"MMX", 1, "フランス（CNES）とドイツ（DLR）が作ったローバー IDEFIX（約 25 kg）を積む。本体より先にフォボスに降り、\n"
      "100 日ほど表面を走って調べる",
      "It carries IDEFIX, a rover of about 25 kg built by France (CNES) and Germany (DLR). It lands on Phobos before the\n"

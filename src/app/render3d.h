@@ -3101,7 +3101,16 @@ static void DrawProbes(App& app) {
                 upHint = sun;
             }
         }
-        if ((pm == PM_ROSETTA || pm == PM_DAWN || pm == PM_OSIRIS_REX || pm == PM_PSYCHE || pm == PM_JUICE || pm == PM_EUROPA_CLIPPER || pm == PM_HERA) && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
+        if ((pm == PM_ROSETTA || pm == PM_DAWN || pm == PM_OSIRIS_REX || pm == PM_PSYCHE || pm == PM_JUICE || pm == PM_EUROPA_CLIPPER || pm == PM_HERA ||
+             pm == PM_MOM || pm == PM_TIANWEN1 || pm == PM_AKATSUKI || pm == PM_VENUS_EXPRESS || pm == PM_MMX) && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
+        if (pm == PM_VENUS_EXPRESS) {
+            // 機体の裏（+Z）を太陽に当てないよう、太陽と地球のなす角が 90° を超える間は裏返り、反対の面の小さいアンテナ HGA2 を地球へ向ける
+            const V3 e = Norm(aim), sun = Norm(app.B[B_SUN].pos - b.pos), r = Cross(e, upHint);
+            double f = std::max(0.0, std::min(1.0, 0.5 - Dot(e, sun) / 0.004));
+            f = f * f * (3 - 2 * f) * PI;
+            aim = e * std::cos(f) + Cross(r, e) * std::sin(f);
+            upHint = Cross(r, e) * std::cos(f) - e * std::sin(f);
+        }
         if (pm == PM_GALILEO && app.tDays < ProbeTrackStart("Galileo Probe", GALILEO_PROBE_RELEASE)) pm = PM_GALILEO_PROBE;
         if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
         if (pm == PM_VIKRAM && app.tDays < ProbeTrackStart("Chandrayaan-3 Propulsion Module", CH3_SEPARATION)) pm = PM_CH3_STACK;
@@ -3237,6 +3246,14 @@ static void DrawProbes(App& app) {
             else if (pm == PM_OSIRIS_REX) meshAt(PM_OSIRIS_REX_WING, b.pos + (u * 0.55 - f * 0.10) * 0.001, QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
             else   // DART の翼は本体の対角の角に付くので、1 枚ずつ描く
                 for (int e = -1; e <= 1; e += 2) meshAt(PM_DART_WING, b.pos + (r * 0.72 + u * DART_WING_Y) * (0.001 * e), QuatFromBasis(Cross(n, r * e), n), {1, 1, 1}, 0);
+        }
+        if (pm == PM_MOM || pm == PM_TIANWEN1 || pm == PM_AKATSUKI || pm == PM_VENUS_EXPRESS || pm == PM_MMX) {   // 太陽電池は軸で回って太陽を追う
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), u = Cross(r, f), sun = Norm(app.B[B_SUN].pos - b.pos);
+            V3 n = sun - r * Dot(sun, r);
+            n = Len(n) > 1e-4 ? Norm(n) : f;
+            const V3 at = pm == PM_MMX ? u * (double)MMX_WING_Y - f * (double)MMX_WING_Z : V3();
+            meshAt(pm == PM_MOM ? PM_MOM_WING : pm == PM_TIANWEN1 ? PM_TIANWEN1_WING : pm == PM_AKATSUKI ? PM_AKATSUKI_WING : pm == PM_VENUS_EXPRESS ? PM_VENUS_EXPRESS_WING : PM_MMX_WING,
+                   b.pos + at * 0.001, QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
         }
         if (pm == PM_JUICE || pm == PM_EUROPA_CLIPPER || pm == PM_HERA) {
             const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), u = Cross(r, f), sun = Norm(app.B[B_SUN].pos - b.pos);

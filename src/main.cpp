@@ -794,6 +794,11 @@ int main(int argc, char** argv) {
         if (pm == PM_JUICE) b.outer = std::max(b.outer, (double)app.probeOuter[PM_JUICE_WING]);
         if (pm == PM_EUROPA_CLIPPER) b.outer = std::max(b.outer, (double)app.probeOuter[PM_EUROPA_CLIPPER_WING]);
         if (pm == PM_HERA) b.outer = std::max(b.outer, (double)app.probeOuter[PM_HERA_WING]);
+        if (pm == PM_MOM) b.outer = std::max(b.outer, (double)app.probeOuter[PM_MOM_WING]);
+        if (pm == PM_TIANWEN1) b.outer = std::max(b.outer, (double)app.probeOuter[PM_TIANWEN1_WING]);
+        if (pm == PM_AKATSUKI) b.outer = std::max(b.outer, (double)app.probeOuter[PM_AKATSUKI_WING]);
+        if (pm == PM_VENUS_EXPRESS) b.outer = std::max(b.outer, (double)app.probeOuter[PM_VENUS_EXPRESS_WING]);
+        if (pm == PM_MMX) b.outer = std::max(b.outer, (double)app.probeOuter[PM_MMX_WING] + 0.001);
         if (pm == PM_PARKER) b.outer = std::max(b.outer, 0.0019);   // 開いた太陽電池の先まで
         if (pm == PM_CSS) b.outer = std::hypot((double)CSS_LAB_WING, (double)app.probeOuter[PM_CSS_WING_LAB] * 1000) * 0.001;   // 別に描く太陽電池の先まで
     }

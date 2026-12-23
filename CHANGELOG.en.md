@@ -4,6 +4,15 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.15.0 (2026-12-23)
+
+- Rebuilt the Mars Orbiter Mission, Tianwen-1, Akatsuki, Venus Express and MMX in much finer detail from ISRO, CAST, JAXA and ESA values and from published drawings, assembly photographs and frame definitions (the shapes and positions of small parts are rough)
+- Fixed the solar arrays of all five, which were fixed to the body and did not follow the Sun
+- Mars Orbiter Mission: the three solar panels now sit in a row parallel to the body's face, and the high-gain antenna opens out beside the body
+- Akatsuki: the flat antenna, drawn too large at 1.6 m, is now about 0.9 m across, read from a JAXA drawing
+- Venus Express: while the angle between the Sun and Earth is more than 90°, it flips over and points the small antenna on its opposite side at Earth
+- MMX: the three modules, landing legs, antennas and solar arrays now follow the three-view drawing in JAXA's 2026 press kit. During launch the legs and arrays are folded, and they open after it separates and turns (the folding and the time of opening are rough). The voyage text is corrected to match
+
 ## 3.14.0 (2026-12-23)
 
 - Rebuilt NEAR Shoemaker, Stardust, Deep Impact (with its impactor), Ulysses and the first Hayabusa in much finer detail from the dimensions in NASA, JPL, APL, ESA and JAXA documents and from published drawings, frame definitions and assembly photographs (the shapes and positions of small parts are rough)
