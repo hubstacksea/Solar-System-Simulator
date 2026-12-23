@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.12.0 (2026-12-23)
+
+- Rebuilt OSIRIS-REx, DART (with LICIACube), Lucy and Psyche in much finer detail from the dimensions in NASA, APL and JPL documents and the layouts in NAIF frame definitions and assembly photographs (the shapes and positions of small parts are rough)
+- Fixed the solar arrays of all four, which were fixed at right angles to the antenna and did not follow the Sun. Those of OSIRIS-REx, DART and Psyche now turn on their axis to follow it, and Lucy keeps its whole body within 20° of the Sun (the range is rough)
+- OSIRIS-REx: fixed the sampling arm, which was always extended; it is now folded as usual. The sample capsule is no longer drawn after its release on 24 September 2023
+- DART: fixed the width and mounting positions of the solar arrays. It now flies with its camera toward Didymos (its attitude before impact; rough for earlier times)
+
 ## 3.11.0 (2026-12-23)
 
 - Rebuilt Pioneer 10 and 11, Galileo, MESSENGER and Dawn in much finer detail from the dimensions and layout drawings in NASA, JPL and APL documents (the shapes and positions of small parts are rough)
