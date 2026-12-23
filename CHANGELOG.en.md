@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.10.0 (2026-12-23)
+
+- Rebuilt Cassini, New Horizons and Voyager in much finer detail from the dimensions and layout drawings in NASA and APL documents (the shapes and positions of small parts, the size of Voyager's body, the directions of its two 10 m antennas and the arrangement of Cassini's RTGs are rough)
+- Fixed some flat faces of spacecraft, rockets and landers whose sunlit and shaded brightness was reversed (for example, the deck behind Juno's antenna looked black; about 50 models)
+
 ## 3.9.0 (2026-12-23)
 
 - Rebuilt Hayabusa2, Parker Solar Probe, Juno and Rosetta in much finer detail from the dimensions and layouts in JAXA, NASA and ESA documents (the shapes and positions of small parts are rough)
