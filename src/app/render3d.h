@@ -2809,6 +2809,9 @@ static void DrawLaunchPlume(const App& app, int i, const LaunchDef& l, Quaternio
 static const double GALILEO_PROBE_RELEASE = -1633.27, DART_LICIACUBE_RELEASE = 8289.468, DEEP_IMPACT_RELEASE = 2009.75;
 // 2026-09-03 12:29 UTC: ベピコロンボが MTM を切り離す（ESA が地上で切り離しを捉えた 12:41 UTC から、電波が届く 11.5 分を引いた）
 static const double BEPICOLOMBO_MTM_SEPARATION = 9742.020;
+// 2026-12-09 22:47 UTC: みおが MPO から離れる（ESA の予告の、開始を決める 21:17 CET の 2 時間半後）。日よけ MOSIF は 12 月 16 日に外す予定だったが、
+// 外れずに付いたまま（2026 年 12 月 23 日の時点）
+static const double BEPICOLOMBO_MIO_SEPARATION = 9839.450;
 // 天宮の組み立て: 問天が前の口に着く 2022-07-24 19:13、右の口へ移る 2022-09-30 04:44、夢天が前の口に着く 2022-10-31 20:27、左の口へ
 // 移る 2022-11-03 01:32（UTC）
 static const double CSS_WENTIAN = 8240.3007, CSS_WENTIAN_MOVE = 8307.6972, CSS_MENGTIAN = 8339.3521, CSS_MENGTIAN_MOVE = 8341.5639;
@@ -3017,7 +3020,33 @@ static void DrawProbes(App& app) {
             if (Len(Cross(Norm(aim), Norm(sun))) > 1e-3) upHint = sun * DART_SUN_SIDE;
         }
         // ロゼッタ・ドーン・オシリス・レックス・サイキは翼の軸を黄道面と直角にする（地球へアンテナを、翼を軸で回して太陽へ、同時に向けられる）
-        if ((pm == PM_ROSETTA || pm == PM_DAWN || pm == PM_OSIRIS_REX || pm == PM_PSYCHE) && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
+        if (pm == PM_JUICE || pm == PM_EUROPA_CLIPPER) {
+            // 太陽に近い間は、高利得アンテナを日よけにして太陽へ向ける（クリッパーは 2 天文単位まで。JUICE の 1.4 天文単位と、切り替えの幅は目安）
+            const V3 sun = app.B[B_SUN].pos - b.pos;
+            const double au = Len(sun) / AU_KM, far = pm == PM_JUICE ? 1.4 : 2.0;
+            double k = std::max(0.0, std::min(1.0, (au - (far - 0.1)) / 0.1));
+            k = k * k * (3 - 2 * k);
+            aim = Norm(sun) * (1 - k) + Norm(aim) * k;
+        }
+        if (pm == PM_BEPICOLOMBO) {
+            // ベピコロンボ: 放熱板の反対の面（+Y）を太陽へ向けたまま、イオンエンジン（+Z）を太陽に対して進む側へ（減速の向き。噴いていない間の向きは目安）。
+            // みおと分かれた後は、観測装置の面（+Z）を水星へ向け、放熱板を太陽と反対の側にして回る
+            const double h = 60.0 / 86400;
+            const bool orbit = app.tDays >= BEPICOLOMBO_MIO_SEPARATION;
+            const V3 sun = Norm(app.B[B_SUN].pos - b.pos), m = b.pos - app.B[B_MERCURY].pos;
+            if (orbit && Len(m) > 1e-6) {
+                const V3 m2 = PosAt(app.B, (int)i, app.tDays + h) - PosAt(app.B, B_MERCURY, app.tDays + h);
+                const V3 hn = Cross(m, m2);
+                aim = m;
+                upHint = Len(hn) > 1e-9 ? Norm(hn) * (Dot(hn, sun) < 0 ? -1.0 : 1.0) : sun;
+            } else {
+                const V3 v = PosAt(app.B, (int)i, app.tDays) - PosAt(app.B, (int)i, app.tDays - h);
+                const V3 s = v - sun * Dot(v, sun);
+                aim = Len(s) > 1e-9 ? Norm(s) * -1.0 : Norm(Cross(Y_UP, sun));
+                upHint = sun;
+            }
+        }
+        if ((pm == PM_ROSETTA || pm == PM_DAWN || pm == PM_OSIRIS_REX || pm == PM_PSYCHE || pm == PM_JUICE || pm == PM_EUROPA_CLIPPER || pm == PM_HERA) && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
         if (pm == PM_GALILEO && app.tDays < ProbeTrackStart("Galileo Probe", GALILEO_PROBE_RELEASE)) pm = PM_GALILEO_PROBE;
         if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
         if (pm == PM_DEEP_IMPACT && app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) pm = PM_DEEP_IMPACT_DOCKED;
@@ -3062,7 +3091,7 @@ static void DrawProbes(App& app) {
         }
         if (pm == PM_CSS) pm = CssModel(app.tDays);
         if (pm == PM_CASSINI && app.tDays < HuygensRelease()) pm = PM_CASSINI_HUYGENS;
-        if (pm == PM_BEPICOLOMBO && app.tDays >= BEPICOLOMBO_MTM_SEPARATION) pm = PM_BEPICOLOMBO_MCS;
+        if (pm == PM_BEPICOLOMBO && app.tDays >= BEPICOLOMBO_MTM_SEPARATION) pm = app.tDays < BEPICOLOMBO_MIO_SEPARATION ? PM_BEPICOLOMBO_MCS : PM_BEPICOLOMBO_MPO;
         V3 ldUp;
         if (ldModel >= 0) {
             // 着陸機: 前面シールドを進む向きへ（パラシュートは後ろへなびく）。地表に対して秒速 200 m より遅くなると上を天頂へ
@@ -3155,6 +3184,36 @@ static void DrawProbes(App& app) {
             else if (pm == PM_OSIRIS_REX) meshAt(PM_OSIRIS_REX_WING, b.pos + (u * 0.55 - f * 0.10) * 0.001, QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
             else   // DART の翼は本体の対角の角に付くので、1 枚ずつ描く
                 for (int e = -1; e <= 1; e += 2) meshAt(PM_DART_WING, b.pos + (r * 0.72 + u * DART_WING_Y) * (0.001 * e), QuatFromBasis(Cross(n, r * e), n), {1, 1, 1}, 0);
+        }
+        if (pm == PM_JUICE || pm == PM_EUROPA_CLIPPER || pm == PM_HERA) {
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), u = Cross(r, f), sun = Norm(app.B[B_SUN].pos - b.pos);
+            V3 n = sun - r * Dot(sun, r);
+            n = Len(n) > 1e-4 ? Norm(n) : f;
+            meshAt(pm == PM_JUICE ? PM_JUICE_WING : pm == PM_HERA ? PM_HERA_WING : PM_EUROPA_CLIPPER_WING, b.pos, QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
+            if (pm == PM_JUICE) {   // 中利得アンテナは、いつも地球へ向ける
+                const V3 at = b.pos + (r * JUICE_MGA_AT.x + u * JUICE_MGA_AT.y - f * JUICE_MGA_AT.z) * 0.001;
+                meshAt(PM_JUICE_MGA, at, QuatFromBasis(Norm(app.B[B_EARTH].pos - at), u), {1, 1, 1}, 0);
+            }
+        }
+        if (pm == PM_BEPICOLOMBO || pm == PM_BEPICOLOMBO_MCS || pm == PM_BEPICOLOMBO_MPO) {
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), u = Cross(r, f), sun = Norm(app.B[B_SUN].pos - b.pos);
+            auto at = [&](Vector3 p) { return b.pos + (r * p.x + u * p.y - f * p.z) * 0.001; };
+            // 太陽電池は軸で回って太陽を追い、太陽に近づくほど傾けて熱を逃がす（0.7 天文単位の外は正面、0.3 天文単位で 65°。角度は目安）
+            const double au = Len(app.B[B_SUN].pos - b.pos) / AU_KM, t = 65 * PI / 180 * std::max(0.0, std::min(1.0, (0.7 - au) / 0.4));
+            auto track = [&](V3 ax) {
+                V3 n = sun - ax * Dot(sun, ax);
+                n = Len(n) > 1e-4 ? Norm(n) : Norm(Cross(ax, r));
+                return n;
+            };
+            if (pm == PM_BEPICOLOMBO) {
+                const V3 n0 = track(r), n = n0 * std::cos(t) + Cross(r, n0) * std::sin(t);
+                meshAt(PM_BEPI_MTM_WING, at({0, 0, BEPI_MTM_Z}), QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
+            }
+            const V3 ax = Norm(r * BEPI_WING_AX.x + u * BEPI_WING_AX.y - f * BEPI_WING_AX.z), n0 = track(ax);
+            // MPO の翼は軸が太陽の側へ傾いていて斜めに受けるので、その分を引いてから傾ける
+            const double off = std::acos(std::max(-1.0, std::min(1.0, Dot(n0, sun)))), t2 = std::max(0.0, t - off);
+            meshAt(PM_BEPI_MPO_WING, at(BEPI_WING_AT), QuatFromBasis(ax, n0 * std::cos(t2) + Cross(ax, n0) * std::sin(t2)), {1, 1, 1}, 0);
+            meshAt(PM_BEPI_HGA, at(BEPI_HGA_AT), QuatFromBasis(Norm(app.B[B_EARTH].pos - b.pos), u), {1, 1, 1}, 0);
         }
         if (pm == PM_MESSENGER) {
             // 太陽電池は、太陽に近づくほど傾けて熱を逃がす（0.7 天文単位の外は正面、0.3 天文単位で 65°。角度は目安）

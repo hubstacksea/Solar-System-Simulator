@@ -4,6 +4,16 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.13.0 (2026-12-23)
+
+- Rebuilt BepiColombo, JUICE, Europa Clipper and Hera in much finer detail from the dimensions in ESA and NASA documents and the layouts in the ESA and NAIF frame definitions (the shapes and positions of small parts are rough)
+- Fixed the solar arrays of all four, which were fixed to the body and did not follow the Sun. They now turn on their axis to follow it, and BepiColombo's tilt away as it gets closer (the angle is rough)
+- BepiColombo: fixed the radiator and solar array, which were on each other's sides; it now flies with the side opposite the radiator toward the Sun (its attitudes in cruise and in orbit are estimates). After Mio's separation on 9 December 2026, only MPO is drawn, with the sunshield still attached. The voyage text is updated to match
+- JUICE: fixed the direction of the magnetometer boom and added the missing 16 m radar antenna
+- Europa Clipper: the radar antennas, which ran along the solar arrays, are now at right angles to them as on the real spacecraft. The direction of the magnetometer boom is fixed too
+- JUICE and Europa Clipper point their high-gain antennas at the Sun as a sunshade while near it (the changeover distance for JUICE is rough)
+- Hera: fixed its attitude, which pointed the camera side at Earth instead of the antenna
+
 ## 3.12.0 (2026-12-23)
 
 - Rebuilt OSIRIS-REx, DART (with LICIACube), Lucy and Psyche in much finer detail from the dimensions in NASA, APL and JPL documents and the layouts in NAIF frame definitions and assembly photographs (the shapes and positions of small parts are rough)

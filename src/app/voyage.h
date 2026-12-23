@@ -620,8 +620,8 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "It is named after Giuseppe Colombo, who explained Mercury's spin-orbit resonance and devised\nthe orbit that let Mariner 10 return to Mercury again and again"},
     {"BepiColombo", 1, "電気推進のエンジンの不調で、水星を回る軌道に入るのは 2025 年 12 月から 2026 年 11 月に延びた",
      "A problem with its electric propulsion delayed its arrival in Mercury orbit from December 2025 to November 2026"},
-    {"BepiColombo", 1, "2026 年 11 月 21 日に水星を回る軌道に入った。不具合で噴射が早く止まり、予定の 58 時間ではなく\n75 時間で回る軌道になったが、2 機が 12 月 9〜10 日に分かれる予定は変わらない",
-     "It entered Mercury orbit on 21 November 2026. A glitch cut the burn short, giving a 75-hour orbit instead of\nthe planned 58 hours, but the two orbiters still part on 9-10 December as planned"},
+    {"BepiColombo", 1, "2026 年 11 月 21 日に水星を回る軌道に入った。不具合で噴射が早く止まり、予定の 58 時間ではなく\n75 時間で回る軌道になったが、2 機は予定どおり 12 月 9 日に分かれた。みおを太陽の熱から守ってきた\n日よけは、12 月 16 日に外す予定だったが、まだ MPO に付いている（2026 年 12 月 23 日の時点）",
+     "It entered Mercury orbit on 21 November 2026. A glitch cut the burn short, giving a 75-hour orbit instead of\nthe planned 58 hours, but the two orbiters parted on 9 December as planned. The sunshield that protected Mio\nwas due to be released on 16 December but is still attached to MPO (as of 23 December 2026)"},
     {"BepiColombo", 1, "水星を回る軌道に入った後は、噴射を重ねて軌道を小さくしていき、2027 年 2 月下旬には 1 周 約 3 時間になる\n"
      "（この軌跡は 2026 年 12 月に JPL Horizons から取ったもので、その後の部分は予定）",
      "After entering Mercury orbit it shrinks the orbit with burn after burn, down to about 3 hours per lap by late February 2027\n"
