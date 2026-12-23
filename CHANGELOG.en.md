@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.11.0 (2026-12-23)
+
+- Rebuilt Pioneer 10 and 11, Galileo, MESSENGER and Dawn in much finer detail from the dimensions and layout drawings in NASA, JPL and APL documents (the shapes and positions of small parts are rough)
+- Galileo: fixed the high-gain antenna, which was drawn fully open. It is now furled until 11 April 1991 and only partly open afterwards (the opening angle is rough)
+- MESSENGER: fixed the sunshade, which did not face the Sun. The solar panels tilt as the spacecraft nears the Sun (the angles are rough)
+- Dawn: the solar arrays now turn on their axis to follow the Sun
+
 ## 3.10.0 (2026-12-23)
 
 - Rebuilt Cassini, New Horizons and Voyager in much finer detail from the dimensions and layout drawings in NASA and APL documents (the shapes and positions of small parts, the size of Voyager's body, the directions of its two 10 m antennas and the arrangement of Cassini's RTGs are rough)

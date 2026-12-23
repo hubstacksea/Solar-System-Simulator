@@ -2819,6 +2819,7 @@ static int CssModel(double t) {
 static const double HAYABUSA_CAPSULE_RELEASE = 3815.952;
 // フィラエの切り離し（2014-11-12 08:35 UTC）と、はやぶさ2 のカプセルの切り離し（2020-12-05 05:30 UTC）
 static const double PHILAE_RELEASE = 5428.858, HAYABUSA2_CAPSULE_RELEASE = 7643.729;
+static const double GALILEO_HGA_DEPLOY = -3187.0;   // ガリレオの高利得アンテナを開こうとした日（1991-04-11。時刻は目安）
 // 2023-08-17 07:45 UTC: チャンドラヤーン 3 号の着陸機が推進モジュールと分かれる（推進モジュールの軌跡が無い時の代わり）
 static const double CH3_SEPARATION = 8628.823;
 // SLIM が月面で止まった時（軌跡で止まる 2024-01-19 15:19 TDB = 15:17:51 UTC。JAXA の発表は 15:20 UTC）
@@ -2990,9 +2991,9 @@ static void DrawProbes(App& app) {
         SetShaderValue(app.shipShader, app.locEngGlow, &off, SHADER_UNIFORM_FLOAT);
         SetShaderValue(app.shipShader, app.locNavBlink, &off, SHADER_UNIFORM_FLOAT);
         // パーカーは耐熱シールドを太陽へ、ほかは高利得アンテナを地球へ向ける
-        // パーカーと JWST は太陽へ、地球を回る人工衛星は進む向き（上が天頂）、ほかは高利得アンテナを地球へ向ける
+        // パーカー・JWST・メッセンジャー（日よけ）は太陽へ、地球を回る人工衛星は進む向き（上が天頂）、ほかは高利得アンテナを地球へ向ける
         int pm = b.d.probeModel;
-        V3 aim = (pm == PM_PARKER || pm == PM_JWST ? app.B[B_SUN].pos : app.B[B_EARTH].pos) - b.pos, upHint = Y_UP;
+        V3 aim = (pm == PM_PARKER || pm == PM_JWST || pm == PM_MESSENGER ? app.B[B_SUN].pos : app.B[B_EARTH].pos) - b.pos, upHint = Y_UP;
         if (b.d.tleN > 0) {
             aim = SatellitePos(b.d, app.tDays + 1.0 / 86400) - SatellitePos(b.d, app.tDays);
             upHint = Norm(b.pos - app.B[B_EARTH].pos);
@@ -3003,8 +3004,8 @@ static void DrawProbes(App& app) {
             const double ang = std::atan2(Len(side), Dot(e, sun)), lim = 20 * PI / 180;
             if (ang > lim) aim = sun * std::cos(lim) + (Len(side) > 1e-9 ? Norm(side) : V3()) * std::sin(lim);
         }
-        // ロゼッタは翼の軸を黄道面と直角にする（地球へアンテナを、翼を軸で回して太陽へ、同時に向けられる）
-        if (pm == PM_ROSETTA && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
+        // ロゼッタとドーンは翼の軸を黄道面と直角にする（地球へアンテナを、翼を軸で回して太陽へ、同時に向けられる）
+        if ((pm == PM_ROSETTA || pm == PM_DAWN) && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
         if (pm == PM_GALILEO && app.tDays < ProbeTrackStart("Galileo Probe", GALILEO_PROBE_RELEASE)) pm = PM_GALILEO_PROBE;
         if (pm == PM_DART && app.tDays < ProbeTrackStart("LICIACube", DART_LICIACUBE_RELEASE)) pm = PM_DART_LICIA;
         if (pm == PM_DEEP_IMPACT && app.tDays < ProbeTrackStart("Deep Impact Impactor", DEEP_IMPACT_RELEASE)) pm = PM_DEEP_IMPACT_DOCKED;
@@ -3132,6 +3133,19 @@ static void DrawProbes(App& app) {
             meshAt(PM_ROSETTA_WING, b.pos + Cross(r, f) * (0.42 * 0.001), QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
             if (app.tDays < PHILAE_RELEASE) meshAt(PM_PHILAE, b.pos, q, {1, 1, 1}, 0);
         }
+        if (pm == PM_DAWN) {
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), sun = Norm(app.B[B_SUN].pos - b.pos);
+            V3 n = sun - r * Dot(sun, r);
+            n = Len(n) > 1e-4 ? Norm(n) : f;
+            meshAt(PM_DAWN_WING, b.pos, QuatFromBasis(Cross(n, r), n), {1, 1, 1}, 0);
+        }
+        if (pm == PM_MESSENGER) {
+            // 太陽電池は、太陽に近づくほど傾けて熱を逃がす（0.7 天文単位の外は正面、0.3 天文単位で 65°。角度は目安）
+            const V3 f = Norm(aim), r = Norm(Cross(f, upHint)), u = Cross(r, f);
+            const double au = Len(app.B[B_SUN].pos - b.pos) / AU_KM, k = std::max(0.0, std::min(1.0, (0.7 - au) / 0.4)), t = 65 * PI / 180 * k;
+            meshAt(PM_MESSENGER_WING, b.pos, QuatFromBasis(f * std::cos(t) + u * std::sin(t), u * std::cos(t) - f * std::sin(t)), {1, 1, 1}, 0);
+        }
+        if (pm == PM_GALILEO || pm == PM_GALILEO_PROBE) meshAt(app.tDays < GALILEO_HGA_DEPLOY ? PM_GALILEO_HGA_STOWED : PM_GALILEO_HGA_STUCK, b.pos, q, {1, 1, 1}, 0);
         if (pm == PM_HAYABUSA2 && app.tDays < HAYABUSA2_CAPSULE_RELEASE) meshAt(PM_HAYABUSA2_CAPSULE, b.pos, q, {1, 1, 1}, 0);
         if (pm == PM_PARKER) {
             // 太陽電池は、太陽に近づくほどシールドの陰へ畳む（0.25 天文単位より内側で深く畳む。角度は目安）
