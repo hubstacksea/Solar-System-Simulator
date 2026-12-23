@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.16.0 (2026-12-23)
+
+- Rebuilt Chandrayaan-3 (lander and propulsion module), SLIM, the Galileo entry probe and Huygens in much finer detail from ISRO's multi-view drawings, JAXA's external views, NASA photographs and dimensions in ESA and NASA documents (the shapes and positions of small parts and the size of the propulsion module are rough)
+- SLIM: it was drawn lying on its side after landing; it now comes to rest upside down with its engines up, as JAXA announced. One main-engine nozzle breaks off 34 seconds before touchdown (the tumbling motion is rough). The voyage text is corrected to match
+- Chandrayaan-3's propulsion module and SLIM: their body-fixed solar arrays now face the Sun on the way to the Moon and in lunar orbit
+- Huygens: wrapped in insulation until it enters the atmosphere, and drops its front shield 30 seconds after the main parachute opens (when the insulation burns away and the colors and line lengths of the parachutes are rough)
+- Retook the seven README pictures that showed spacecraft in their old shapes (Voyager 1 and 2, Cassini, two of Juno, Rosetta and Huygens)
+
 ## 3.15.0 (2026-12-23)
 
 - Rebuilt the Mars Orbiter Mission, Tianwen-1, Akatsuki, Venus Express and MMX in much finer detail from ISRO, CAST, JAXA and ESA values and from published drawings, assembly photographs and frame definitions (the shapes and positions of small parts are rough)

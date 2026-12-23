@@ -2839,6 +2839,8 @@ static const double GALILEO_HGA_DEPLOY = -3187.0;   // ガリレオの高利得�
 static const double CH3_SEPARATION = 8628.823;
 // SLIM が月面で止まった時（軌跡で止まる 2024-01-19 15:19 TDB = 15:17:51 UTC。JAXA の発表は 15:20 UTC）
 static const double SLIM_TOUCHDOWN = 8784.13740;
+static const double SLIM_NOSE_DROP = 0.00156;   // 逆立ちした時に頭が地面に着くよう、中心を下げる長さ km（置く高さは原点の 2 m 下が地面）
+static const double SLIM_NOZZLE_LOST = SLIM_TOUCHDOWN - 34.0 / 86400;   // 高さ 50 m でノズルが外れた時（JAXA: 接地の 34 秒前）
 // 着陸機の形（基準からの秒 s）。スカイクレーンの着陸機は背面カバーを切り離した後、降下段をローバーの上に別に描く（*dsUp: 吊り下げで
 // 伸ばした長さ m。降下段を描かない時は負）
 static int LanderModel(int li, double s, double* dsUp) {
@@ -2846,9 +2848,9 @@ static int LanderModel(int li, double s, double* dsUp) {
     const double* e = L.ev;
     *dsUp = -1;
     switch (L.kind) {
-    case LK_HUYGENS:   // 主パラシュートを開く 09:10:23 まで大気に入る時の形（前面シールドを切り離す 09:10:53 までの 30 秒は描き分けない）、
-                       // 安定用パラシュートに替える 09:25:21、着地 11:38:11（Lebreton ほか 2005）
-        return s < 623 ? PM_HUYGENS_ENTRY : s < 1521 ? PM_HUYGENS_MAIN : s < L.land ? PM_HUYGENS_STAB : PM_HUYGENS;
+    case LK_HUYGENS:   // 09:05:53 に大気に入り、包んでいた断熱材が燃え尽きる（時刻は目安）。主パラシュートを開く 09:10:23、前面シールドを
+                       // 切り離す 09:10:53、安定用パラシュートに替える 09:25:21、着地 11:38:11（Lebreton ほか 2005）
+        return s < 500 ? PM_HUYGENS_COAST : s < 623 ? PM_HUYGENS_ENTRY : s < 653 ? PM_HUYGENS_MAIN_FS : s < 1521 ? PM_HUYGENS_MAIN : s < L.land ? PM_HUYGENS_STAB : PM_HUYGENS;
     case LK_SKYCRANE:
         // パーシビアランスは Karlgaard ほか（MEDLI2 の再構成）の表、吊り下げは NAIF の SPK の説明。キュリオシティのパラシュートと
         // 背面カバーは SPK の軌道の加速度の変わり目から求め、前面シールドはパラシュートの 24 秒後（打ち上げ前の NASA の資料の目安）
@@ -3127,16 +3129,28 @@ static void DrawProbes(App& app) {
             aim = up * (1 - f) - (sp > 0 ? Norm(v) : V3()) * f;
             upHint = app.B[B_MOON].pole;
         }
-        Quaternion qLand = {0, 0, 0, 1};
-        double landF = 0;
+        Quaternion qLand = {0, 0, 0, 1}, qCruise = {0, 0, 0, 1};
+        double landF = 0, cruiseF = 0;
+        const bool ch3Array = pm == PM_CH3_STACK || pm == PM_CH3_PM;
+        if (ch3Array || pm == PM_SLIM) {
+            // 太陽電池が機体に固定なので、飛んでいる間は太陽へ向ける: 推進モジュールは -X の面、SLIM は +Y の面。軸のまわりの回し方は目安。
+            // SLIM は降下を始める前の 5 分で、減速の姿勢へ移る（時刻は目安）
+            const V3 sun = Norm(app.B[B_SUN].pos - b.pos), fwd = Norm(Y_UP - sun * Dot(Y_UP, sun));
+            qCruise = QuatFromBasis(fwd, ch3Array ? Cross(sun * -1.0, fwd) : sun);
+            cruiseF = ch3Array || !slimNear ? 1 : std::max(0.0, std::min(1.0, ((SLIM_TOUCHDOWN - app.tDays) * 1440 - 21) / 5));
+            cruiseF = cruiseF * cruiseF * (3 - 2 * cruiseF);
+        }
+        if (pm == PM_SLIM && app.tDays > SLIM_NOZZLE_LOST) pm = PM_SLIM_LOST;
         if (slimNear && app.tDays > SLIM_TOUCHDOWN) {
-            // SLIM は着地の時に横へ倒れ、太陽電池（+Y の面）を西へ向けて止まった（SORA-Q の画像。倒れた向きは目安）。
-            // 8 秒かけて倒す。横の姿勢: 上面（-Z）を北へ、+Y を西へ（+X が天頂、-X の面が地表）
-            V3 up = Norm(b.pos - app.B[B_MOON].pos), pole = app.B[B_MOON].pole;
-            V3 north = Norm(pole - up * Dot(pole, up)), east = Cross(north, up);
-            qLand = QuatFromBasis(north, east * -1.0);
+            // SLIM は接地の後に転び、主エンジンを上にしたほぼ鉛直の逆立ちで、太陽電池（+Y の面）を西へ向けて止まった（JAXA の発表）。
+            // 東への傾き 12° は JAXA の想像図から、8 秒かけて転ぶ動きは目安
+            const V3 up = Norm(b.pos - app.B[B_MOON].pos), pole = app.B[B_MOON].pole;
+            const V3 north = Norm(pole - up * Dot(pole, up)), west = Cross(up, north);
+            const double tilt = 12 * PI / 180;
+            qLand = QuatFromBasis(west * std::sin(tilt) - up * std::cos(tilt), west * std::cos(tilt) + up * std::sin(tilt));
             landF = std::min(1.0, (app.tDays - SLIM_TOUCHDOWN) * 86400 / 8);
             landF = landF * landF * (3 - 2 * landF);
+            rel = rel - up * (SLIM_NOSE_DROP * landF);
         }
         if (pm == PM_JUPITER_PROBE || pm == PM_DI_IMPACTOR) {
             // 大気圏突入機: 前面シールドを木星に対して進む向きへ。ディープ・インパクトの衝突機: 前のカメラを彗星に対して進む向きへ
@@ -3169,6 +3183,7 @@ static void DrawProbes(App& app) {
             if (Len(dd) > 0) upHint = Cross(dd, ldUp);   // ローバーの前（+X）を走ってきた向きへ（+Y = 前 × 天頂）
         }
         Quaternion q = QuatFromBasis(Len(aim) > 1e-6 ? aim : V3(1, 0, 0), upHint);
+        if (cruiseF > 0) q = QuaternionSlerp(q, qCruise, (float)cruiseF);
         if (landF > 0) q = QuaternionSlerp(q, qLand, (float)landF);
         if (apModel >= 0) {
             pm = apModel;

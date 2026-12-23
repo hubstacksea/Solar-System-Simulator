@@ -85,8 +85,8 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "Around 12:33 UTC on 23 August 2023 it touched down on the highlands at 69.4° south: the first landing in the Moon's\nsouth polar region, making India the fourth country to soft-land on the Moon. The Pragyan rover drove about 100 m\nand confirmed sulphur in the soil"},
     // SLIM の着地の時刻・場所・姿勢は JAXA と Wikipedia から
     {"SLIM", nullptr, "Moon", false, "月", "the Moon", "神酒の海の西に着陸", "Landing west of Mare Nectaris",
-     "2024 年 1 月 19 日 15:20 UTC（日本時間 20 日 0:20）、シオリ・クレーターのそばに着陸し、日本は月に軟着陸した 5 番目の国に\nなった。目標の 100 m 以内に降りたが、降りる途中でエンジンのノズルが 1 つ外れ、横に倒れて太陽電池が西を向いた。\n直前に放した小型ロボット LEV-1・LEV-2（SORA-Q）が月面で動き、LEV-2 が倒れた SLIM を撮った",
-     "At 15:20 UTC on 19 January 2024 it touched down beside the crater Shioli, making Japan the fifth country to soft-land on\nthe Moon. It came down within 100 m of its target, but lost an engine nozzle on the way and toppled onto its side with its\nsolar cells facing west. The small robots LEV-1 and LEV-2 (SORA-Q), released just before, worked on the surface and\nLEV-2 photographed the toppled SLIM"},
+     "2024 年 1 月 19 日 15:20 UTC（日本時間 20 日 0:20）、シオリ・クレーターのそばに着陸し、日本は月に軟着陸した 5 番目の国に\nなった。目標の 100 m 以内に降りたが、降りる途中でエンジンのノズルが 1 つ外れ、接地の後に転んで、\nエンジンを上にした逆立ちの姿勢で止まり、太陽電池が西を向いた。\n直前に放した小型ロボット LEV-1・LEV-2（SORA-Q）が月面で動き、LEV-2 が逆立ちした SLIM を撮った",
+     "At 15:20 UTC on 19 January 2024 it touched down beside the crater Shioli, making Japan the fifth country to soft-land on\nthe Moon. It came down within 100 m of its target, but lost an engine nozzle on the way, tumbled after touchdown and came\nto rest upside down, engines up, with its solar cells facing west. The small robots LEV-1 and LEV-2 (SORA-Q), released just before, worked on the surface and\nLEV-2 photographed the upturned SLIM"},
 };
 // 打ち上げ（ロケットが発射台を離れた）時刻 "YYYYMMDDhhmm[ss]"（UTC）。公開されている軌跡は、ロケットから離れた後の
 // 数十分〜2 日後から始まるので、旅の出発のカードにこの時刻を出し、「出発から」もここから数える。
@@ -869,8 +869,8 @@ static const struct VoyageTip { const char* probe; int leg; const char* jp; cons
      "Rather than heading straight for the Moon, it took four months looping out with a lunar swingby and the Sun's gravity,\nsaving fuel"},
     {"SLIM", 1, "この軌跡は JPL Horizons のものを直して使っている。いくつもの解をつないだもので、継ぎ目で位置が跳んだり、\n2 週間分の位置がずれていたりする所があり、そこを重力の計算でつないだ（継ぎ目の前後数時間〜1 日の道は推定）",
      "This trajectory is a repaired version of the JPL Horizons one, which is stitched from many solutions: it jumps at the\nseams and is offset for two weeks. Those parts were joined with gravity calculations (a few hours to a day around each\nseam is an estimate)"},
-    {"SLIM", 1, "横倒しで着いたが、9 日後に西から日が当たって目を覚まし、月の夜を 3 回越えた。最後に応答したのは\n2024 年 4 月",
-     "Though it landed on its side, it woke nine days later when the sunlight came from the west, and survived three lunar\nnights. It last answered in April 2024"},
+    {"SLIM", 1, "逆立ちの姿勢で止まったが、9 日後に西から日が当たって目を覚まし、月の夜を 3 回越えた。最後に応答したのは\n2024 年 4 月",
+     "Though it came to rest upside down, it woke nine days later when the sunlight came from the west, and survived three lunar\nnights. It last answered in April 2024"},
     {"Akatsuki", 1, "2010 年 5 月 21 日 6:58（日本時間）、H-IIA ロケット 17 号機で種子島から打ち上げた。太陽の光の圧力で進む\n"
      "帆の実験機 IKAROS も同じロケットで打ち上げた。重さ 約 500 kg の、日本の初めての金星探査機",
      "It was launched from Tanegashima at 06:58 Japan time on 21 May 2010 on H-IIA flight 17, together with IKAROS, an experiment\n"
