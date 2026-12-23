@@ -2867,22 +2867,27 @@ static int LanderModel(int li, double s, double* dsUp) {
         if (s < 2 * 86400) return m20 ? PM_M20_LANDED : PM_MSL_LANDED;
         return m20 ? PM_M20_ROVER : PM_MARS_ROVER;
     case LK_AIRBAG:
-        // パラシュートは軌道の加速度の変わり目から。前面シールドはその 20 秒後、着陸機を吊るのはさらに 10 秒後、エアバッグは
-        // 最初に地面に当たる 8 秒前、跳ねて止まるのは 10 分後（目安）。止まった後はローバーだけを描く（エアバッグをしぼませて
-        // 花びらを開くまでと、残した着陸台は描かない）
+        // パラシュートは軌道の加速度の変わり目から。前面シールドはその 20 秒後、着陸機を吊るのはさらに 10 秒後、エアバッグは最初に
+        // 地面に当たる 8 秒前、ひもを切るのは 3 秒前（NASA の資料の計画の値）。跳ねて止まるのは 10 分後（目安）。止まった後は花びらを
+        // 開いた着陸台の上に載り、ローバーが地面に降りた日時（2004-01-15 08:41・2004-01-31 09:50 UTC ごろ）からローバーだけを描く
+        // （エアバッグをしぼませて花びらを開く途中と、残した着陸台は描かない）
         if (s < e[0]) return PM_MER_ENTRY;
         if (s < e[1]) return PM_MER_CHUTE;
         if (s < e[2]) return PM_MER_BACKSHELL;
         if (s < e[3]) return PM_MER_BRIDLE;
-        if (s < 0) return PM_MER_AIRBAG_DESC;
-        return s < e[4] ? PM_AIRBAG : PM_MER_ROVER;
+        if (s < -3) return PM_MER_AIRBAG_DESC;
+        if (s < e[4]) return PM_AIRBAG;
+        return s < (li == 3 ? 11.178 : 6.205) * 86400 ? PM_MER_LANDED : PM_MER_ROVER;
     default:
         // パラシュートと背面カバーから離れる時は軌道の加速度の変わり目から。前面シールドはパラシュートの 15 秒後（目安）
         if (s < e[0]) return PM_LEG_ENTRY;
         if (s < e[1]) return PM_LEG_CHUTE;
-        if (s < e[2]) return PM_LEG_BACKSHELL;
-        if (s < 0) return PM_LEG_POWERED;
-        return li == 5 ? PM_PHX_LANDED : PM_INSIGHT_LANDED;
+        // 太陽電池は、舞い上がった塵が落ち着くのを待って着地の 20 分後に開く。インサイトは 2019-02-12 までに地震計・覆い・熱の探査機を
+        // 腕で地面に置いた（1 つずつ置く途中は描かない）
+        if (s < e[2]) return li == 5 ? PM_LEG_BACKSHELL : PM_INS_BACKSHELL;
+        if (s < 1200) return li == 5 ? PM_LEG_POWERED : PM_INS_POWERED;
+        if (li == 5) return PM_PHX_LANDED;
+        return s < 77.2 * 86400 ? PM_INSIGHT_LANDED : PM_INSIGHT_WORK;
     }
 }
 static void DrawProbes(App& app) {

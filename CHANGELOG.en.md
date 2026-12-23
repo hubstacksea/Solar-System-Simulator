@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.18.0 (2026-12-24)
+
+- Rebuilt Spirit, Opportunity, Phoenix and InSight in much finer detail, from entry capsule to landed craft, using the dimensions in NASA's press kits, NAIF's frame definitions, assembly and test photographs and the landers' own pictures from Mars (the airbag size, the open parachute sizes and the shapes and positions of small parts are rough)
+- Phoenix and InSight used to share their descent shapes; each now has its own
+- Spirit and Opportunity turned into bare rovers 10 minutes after landing; they now sit on their opened landers until the day they really drove off (11 and 6 days later). The bridle holding the lander is cut 3 seconds before first impact
+- Phoenix and InSight had their solar arrays open from the moment of touchdown; the arrays now open 20 minutes later. From 12 February 2019 InSight has its seismometer, shield and heat probe on the ground
+- Retook the README picture of the airbags
+
 ## 3.17.0 (2026-12-24)
 
 - Rebuilt Curiosity and Perseverance in much finer detail, from entry capsule and parachute to descent stage and rover, using the dimensions in NASA's press kits, NAIF's frame definitions, assembly photographs and design drawings. The two rovers used to share one shape; they now differ in their wheel treads, arm tools, cameras and deck instruments (the shapes and positions of small parts are rough)
