@@ -67,7 +67,7 @@ static void LaunchFrame(int model, double* mid, double* half) {
     switch (model) {
     case PM_H3: case PM_H3_2SRB: case PM_H3_CORE: *mid = 18.8; *half = 31.5; return;   // フェアリングの先 -12.7 m から機体の底 +50.3 m
     case PM_H3_CORE_OPEN: *mid = 23.8; *half = 26.5; return;                           // MMX の上の端 -2.65 m から
-    case PM_H3_STAGE2: *mid = 7.3; *half = 10.0; return;                               // LE-5B-3 の噴射口 +17.3 m まで
+    case PM_H3_STAGE2: *mid = 5.2; *half = 7.9; return;                                // LE-5B-3 の噴射口 +13.1 m まで
     default: *mid = 0; *half = 0; return;
     }
 }
@@ -109,7 +109,7 @@ static std::vector<LaunchPart> LaunchParts(const LaunchDef& l) {
                      V3(-0.7071, 0.7071, 0), -3});
     }
     for (int k = 0; k < 2; k++)
-        v.push_back({PM_H3_FAIRING, l.fairing, 40, (float)(PI * k), V3(2.6, 0, H3Z(46.6f)), V3(4, 0, 0), V3(0, 1, 0), -20});
+        v.push_back({PM_H3_FAIRING, l.fairing, 40, (float)(PI * k), V3(2.6, 0, H3Z(H3_FAIR)), V3(4, 0, 0), V3(0, 1, 0), -20});
     v.push_back({PM_H3_STAGE1, l.stage1, 60, 0, V3(0, 0, H3Z(18.0f)), V3(0, 0, 1), V3(1, 0, 0), 0.5});
     v.push_back({PM_H3_STAGE2, l.sep, 300, 0, V3(0, 0, H3Z(40.0f)), V3(0, 0, 0.5), V3(1, 0, 0), 0.2});
     return v;

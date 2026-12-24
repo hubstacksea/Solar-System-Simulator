@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.23.0 (2026-12-24)
+
+- Rebuilt the Saturn V in fine detail, with heights from Boeing's 1967 drawing and paint from Apollo 11 photos (the shapes of small parts and the position and number of the letterings are rough; every mission uses Apollo 11's paint)
+- Corrected the Saturn V's height, which was about 15 m too tall, to 110.6 m, and matched the stage separations and the lunar module extraction to it
+- Rebuilt the H3 rocket that launches MMX in fine detail from JAXA's illustrations (the angles of the solid boosters, the fairing lettering and the details inside the second stage are rough)
+- Corrected the H3's colors, the boundary between its first and second stages (the interstage stays with the first stage), the height of the second-stage engine nozzle, and the spacing of the solid boosters
+
 ## 3.22.0 (2026-12-24)
 
 - Rebuilt the Artemis program's Orion spacecraft, SLS rocket and parachutes in fine detail, from the dimensions in the SLS and Orion Reference Guides and NASA photos (the positions of the windows and hatch, and the layout of small parts and markings, are rough)

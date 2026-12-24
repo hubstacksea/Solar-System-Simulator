@@ -1452,9 +1452,9 @@ static const ApolloBurn* ApolloBurnAt(const BodyDef& d, double t) {
 }
 
 // 月着陸船を引き出す手順（ApolloTde）の、第3段に対する司令船の動き。第3段の座標（第3段の機体の座標。原点は底、-Z が前）で、
-// 司令船の原点は離れる前は -27.95 m（アダプターの上 27.2 m に機械船の筒の後ろの端）、ドッキングした形では -30.45 m（第3段の中の
-// 月着陸船の上の口 24.0 m に、向きを変えた司令船の先端）
-static const double TDE_CSM_Z0 = -27.95, TDE_CSM_ZDOCK = -30.45;
+// 司令船の原点は離れる前は -22.27 m（アダプターの上 21.52 m に機械船の筒の後ろの端）、ドッキングした形では -24.77 m（第3段の中の
+// 月着陸船の上の口 18.32 m に、向きを変えた司令船の先端）
+static const double TDE_CSM_Z0 = -22.27, TDE_CSM_ZDOCK = -24.77;
 static const double TDE_UNDO_DELAY = 60, TDE_UNDO_SEC = 240;   // 引き出した後、1 分たってから 4 分かけて普段の向きへ戻す
 
 static double ApolloHermite(double t0, double p0, double m0, double t1, double p1, double m1, double t) {
@@ -1771,9 +1771,9 @@ static bool ApolloStagingTimes(const ApolloMission& m, double* tA, double* tR, d
     return std::isfinite(*tA) && std::isfinite(*tR) && std::isfinite(*tB);
 }
 // 切り離した瞬間に残った機体が跳ばないように、軌跡の点（形の原点）を前へずらす量 km。第1段を切り離すとサターンの形の
-// 原点が第1段のノズルの下端から段間リングの底へ 47.9 m、第2段を切り離すと第3段の底へ 36.0 m 移るので、その分を前へずらし、
+// 原点が第1段のノズルの下端から段間リングの底へ 42.7 m、第2段を切り離すと第3段の底へ 30.0 m 移るので、その分を前へずらし、
 // 次の切り離しまで（第2段の後は 1 時間で）滑らかに軌跡の点へ戻す（記録の軌跡は数 km の精度で、この分は誤差より小さい）
-static const double STAGE_SHIFT_A = 0.0479, STAGE_SHIFT_B = 0.0360;
+static const double STAGE_SHIFT_A = SAT_SEP1 * 0.001, STAGE_SHIFT_B = (SAT_S4B - SAT_SEP1) * 0.001;
 static double ApolloStageShift(const ApolloMission& m, double t) {
     double tA, tR, tB;
     if (!ApolloStagingTimes(m, &tA, &tR, &tB) || t < tA) return 0;
@@ -1879,7 +1879,7 @@ static double ApolloTdeCamW(const App& app, int mission, double t) {
     if (t < ts - lead || t > tEnd) return 0;
     if (t < ts) return ApolloSmooth((t - (ts - lead)) / lead);
     V3 fwd = FromF(Vector3RotateByQuaternion({0, 0, -1}, ApolloTdeStackPose(app, c, m)));
-    double gap = Len(ApolloTdeOffset(app, mission, fwd, t) + fwd * 0.012);
+    double gap = Len(ApolloTdeOffset(app, mission, fwd, t) + fwd * 0.009);
     return (1 - ApolloSmooth((gap - 0.15) / 0.25)) * (1 - ApolloSmooth((t - (tEnd - TDE_VIEW_END / 86400)) * 86400 / TDE_VIEW_END));
 }
 
@@ -1900,16 +1900,16 @@ static bool ApolloTdeAt(const App& app, int mission, ApolloTdeView* v) {
         // 離れる前の 20 秒: サターン（第3段と司令船）の真ん中を、2 機を入れる見方で見始める
         v->model = -1;
         v->sivb = app.B[c].pos;
-        v->camTarget = v->sivb + fwd * 0.0215;
-        v->camSize = 0.044;
+        v->camTarget = v->sivb + fwd * 0.0165;
+        v->camSize = 0.040;
         return true;
     }
     double s = (t - ts) * 86400;
     v->sivb = app.B[c].pos + ApolloTdeOffset(app, mission, fwd, t);
     v->model = s < ApolloTdeSec(m, m.tde->dock) && m.tde->dock ? PM_SIVB_LM : PM_SIVB_EMPTY;
-    // 2 機の間（第3段は底から 12 m の所）を、離れた距離に合わせた大きさで見る。引き出した後（8 号は離れる噴射の後）、
+    // 2 機の間（第3段は底から 9 m の所）を、離れた距離に合わせた大きさで見る。引き出した後（8 号は離れる噴射の後）、
     // 150〜400 m 離れる間と手順の終わりの前に、司令船だけの見方へ戻す（ApolloTdeCamW）
-    V3 mid = v->sivb + fwd * 0.012;
+    V3 mid = v->sivb + fwd * 0.009;
     double gap = Len(mid - app.B[c].pos);
     v->camTarget = (mid + app.B[c].pos) * 0.5;
     v->camSize = gap + 0.025;
@@ -2413,7 +2413,7 @@ static bool ApolloPiecesAt(const App& app, int mission, ApolloPieces* out) {
         // 外れた後もその速さで回り続ける
         const double tRel = 3.0, omega = 30 * DEG, vOut = 2.5;
         double s = tv.panelS, ang = s < tRel ? 0.5 * (omega / tRel) * s * s : 45 * DEG + omega * (s - tRel);
-        float r0 = 3.3f - (3.3f - 1.956f) * SLA_FIXED / SLA_LEN, zh = -(18.7f + SLA_FIXED);
+        float r0 = 3.3f - (3.3f - 1.956f) * SLA_FIXED / SLA_LEN, zh = -(SAT_IU_TOP + SLA_FIXED);
         V3 cen(-0.748, 0, -(SLA_LEN - SLA_FIXED) * 0.5);   // 板の重心（ちょうつがいの中央から）m
         for (int k = 0; k < 4; k++) {
             float phi = PI / 2 * k;

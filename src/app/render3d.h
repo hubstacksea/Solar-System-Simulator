@@ -2695,9 +2695,9 @@ static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, fl
         for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 4 + PI / 2 * k) * rad, sinf(PI / 4 + PI / 2 * k) * rad, z, r};
         out[n++] = {0, 0, z, r};
     };
-    if (model == PM_SATURN_V) { *kind = 0; five(3.0f, -0.1f, 1.85f); }
-    else if (model == PM_SATURN_SII_RING || model == PM_SATURN_SII_LES || model == PM_SATURN_SII) { *kind = 1; five(2.6f, 3.4f - SATURN_RING_LEN, 1.0f); }
-    else if (model == PM_SATURN_SIVB) { *kind = 1; out[n++] = {0, 0, 3.4f, 1.0f}; }
+    if (model == PM_SATURN_V) { *kind = 0; five(SAT_F1_R, 0, SAT_F1_EXIT); }
+    else if (model == PM_SATURN_SII_RING || model == PM_SATURN_SII_LES || model == PM_SATURN_SII) { *kind = 1; five(SAT_J2_R, SAT_J2_II, SAT_J2_EXIT); }
+    else if (model == PM_SATURN_SIVB) { *kind = 1; out[n++] = {0, 0, SAT_J2_IVB, SAT_J2_EXIT}; }
     else if (csm) { *kind = 2; out[n++] = {0, 0, 3.72f, 1.25f}; }
     else if (model == PM_APOLLO_LM || model == PM_LM_JETT) { *kind = 2; out[n++] = {0, 0, -0.45f, 0.75f}; }
     else if (model == PM_LM_ASCENT) { *kind = 2; out[n++] = {0, 0, -3.1f, 0.39f}; }
@@ -2783,7 +2783,7 @@ static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
     }
     if (s >= 0 && s < l.meco)
         for (int k = 0; k < 2; k++) out[n++] = {k ? 1.3f : -1.3f, 0, H3Z(0.0f), 0.95f, 1};
-    if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2)) out[n++] = {0, 0, H3Z(33.0f), 0.85f, 1};
+    if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2)) out[n++] = {0, 0, H3Z(H3_LE5_EXIT), H3_LE5_R, 1};
     return n;
 }
 // 点火と停止から 0.4 秒で立ち上がり、消える割合（ApolloPlume と同じ）
