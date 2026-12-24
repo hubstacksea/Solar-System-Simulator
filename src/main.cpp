@@ -41,6 +41,7 @@
 #include "platform_paths.h"
 #include "shaders.h"
 #include "ship_model.h"
+#include "own_ship.h"
 #include "solar_data.h"
 #include "vsop87_data.h"
 #include "sound.h"
@@ -761,9 +762,10 @@ int main(int argc, char** argv) {
     app.locEngColor = GetShaderLocation(app.shipShader, "engineColor");
     app.locEngGlow = GetShaderLocation(app.shipShader, "engineGlow");
     app.locNavBlink = GetShaderLocation(app.shipShader, "navBlink");
+    app.locPartGlow = GetShaderLocation(app.shipShader, "partGlow");
     app.shipMat = LoadMaterialDefault();
     app.shipMat.shader = app.shipShader;
-    app.shipMesh = GenShipMesh();
+    for (int i = 0; i < SP_COUNT; i++) app.shipPart[i] = GenShipPart(i);
     for (int i = 0; i < PM_COUNT; i++) {
         app.probeMesh[i] = GenProbeMesh(i);
         float r2 = 0;
@@ -1267,7 +1269,7 @@ int main(int argc, char** argv) {
     UnloadMesh(app.sphere);
     for (Mesh& m : app.ringMesh) UnloadMesh(m);
     for (Mesh& m : app.shapeMesh) UnloadMesh(m);
-    UnloadMesh(app.shipMesh);
+    for (Mesh& m : app.shipPart) UnloadMesh(m);
     for (Mesh& m : app.probeMesh) UnloadMesh(m);
     UnloadShader(app.shipShader);
     UnloadShader(app.shader);

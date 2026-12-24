@@ -183,12 +183,16 @@ struct App {
     Mesh sphere{};
     std::vector<Mesh> ringMesh;           // 環（RingSets() と同じ並び）
     std::vector<Mesh> shapeMesh;          // 実際の形（g_shapes と同じ並び）
-    Mesh shipMesh{};
+    Mesh shipPart[SP_COUNT]{};             // 自機の部品（own_ship.h）
+    ShipPose shipPose = ShipPoseOf(0);     // 自機の今の形（エンジンを替えると約 1 秒で次の形へ）
+    ShipPose shipPoseVel{};                // その動く速さ（1 秒あたり）
+    bool shipPoseInit = false;
+    Vector3 flameCol = {1, 1, 1};          // 炎の色（0..1）
     Mesh probeMesh[PM_COUNT]{};
     float probeOuter[PM_COUNT]{};          // 機体の形の大きさ（原点から最も遠い頂点まで）km
     Material shipMat{};
     Shader shipShader{};
-    int locSunDir = -1, locSunColor = -1, locFillDir = -1, locFillColor = -1, locEngColor = -1, locEngGlow = -1, locNavBlink = -1;
+    int locSunDir = -1, locSunColor = -1, locFillDir = -1, locFillColor = -1, locEngColor = -1, locEngGlow = -1, locNavBlink = -1, locPartGlow = -1;
     Material mat{};
     Shader shader{};
     Texture2D earthColor{}, earthData{};  // 地球の実データ（読めなければ手続き生成で描く）

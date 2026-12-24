@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Solar System Voyager — Copyright (c) 2026 hubstacksea
 # MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
-"""README の画像のうち、地表の見え方（光り方・地図の色・露出）が変わると撮り直すものを、毎回同じ場面で撮る。
+"""README の画像のうち、地表の見え方（光り方・地図の色・露出）や自機の形が変わると撮り直すものを、毎回同じ場面で撮る。
 
 日時はすべて固定（PC の時刻によらない）。場所と向きは天体に固定した座標の共有リンク（at=）で指定する。
 
@@ -12,6 +12,7 @@
 import datetime
 import math
 import os
+import shutil
 import subprocess
 import sys
 
@@ -41,6 +42,18 @@ def earth_alt(lat, alt_km):
     a, b, l = 6378.137, 6356.752, math.radians(lat)
     r = math.sqrt(((a * a * math.cos(l)) ** 2 + (b * b * math.sin(l)) ** 2) / ((a * math.cos(l)) ** 2 + (b * math.sin(l)) ** 2))
     return r + alt_km - a
+
+
+BODIES = {}
+
+
+def body(en):
+    """--target に渡す天体の番号（天体を足すとずれるので、英語名から引く）"""
+    if not BODIES:
+        r = subprocess.run([os.path.abspath(sys.argv[1]), "--dump-positions", "9800"], capture_output=True, text=True, timeout=120)
+        names = [ln.split(None, 7)[7].strip() for ln in r.stdout.splitlines() if ln.startswith("POS ")]
+        BODIES.update({n: str(i) for i, n in enumerate(names)})
+    return BODIES[en]
 
 
 COCKPIT = ["--cockpit", "--photo", "2"]
@@ -74,14 +87,38 @@ SHOTS = {
     "triton_cantaloupe": (lambda: ["--frames", "300", *COCKPIT, "--share", at("Triton", 1353.4, 22, -15, 150, 270, -45, 9832.9)], None),
     "lunar_eclipse": (lambda: ["--frames", "200", "--hours", hours("2028-12-31 16:52"), "--target", "10", "--warp", "--face",
                                    "--photo", "1"], None),   # 2028 年 12 月 31 日の皆既月食の最大（天体の名前が月に重なるので表示を隠す）
-    # プロキシマ・ケンタウリ（番号 104）のフレア（明るさが最大の 13:50:12 に撮る）と、プロキシマ・ケンタウリ b の地上（都市 39）
-    "red_dwarf_flare": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 13:50:08.667"), "--target", "104", "--warp"], None),
-    # 速い自転でつぶれたアルタイル（番号 128）。光は楕円の縁から広がる
-    "altair": (lambda: ["--frames", "200", "--hours", hours("2026-11-28 20:40"), "--target", "128", "--warp"], None),
+    # プロキシマ・ケンタウリのフレア（明るさが最大の 13:50:12 に撮る）と、プロキシマ・ケンタウリ b の地上（都市 39）
+    "red_dwarf_flare": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 13:50:08.667"), "--target", body("Proxima Centauri"), "--warp"], None),
+    # 速い自転でつぶれたアルタイル。光は楕円の縁から広がる
+    "altair": (lambda: ["--frames", "200", "--hours", hours("2026-11-28 20:40"), "--target", body("Altair"), "--warp"], None),
     "proxima_b_ground":(lambda: ["--frames", "200", "--hours", hours("2026-11-05 22:23:09"), "--city", "39"], None),
     # 歴史上の天文現象（イベント一覧の 4 ページ目。並びは固定）: 1054 年の超新星（明け方）と、ガリレオの見た木星（夕方）
     "supernova_1054": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "5"], None),
     "galileo_1610": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "12"], None),
+    # 自機と計器の写る場面
+    "earth_night": (lambda: ["--frames", "150", "--hours", hours("2026-11-16 22:00"), "--target", "3", "--at", "48", "10", "1500"], None),
+    "solar_eclipse": (lambda: ["--frames", "400", "--hours", hours("2026-11-28 00:00"), "--goto-event", "18"], None),   # 2027 年 8 月 2 日
+    "shoemaker_levy9": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "17"], None),
+    "saturn": (lambda: ["--frames", "200", "--hours", hours("2026-11-16 03:49:30"), "--target", "6", "--warp"], None),
+    "halley": (lambda: ["--frames", "400", "--events-page", "1", "--goto-event", "8"], None),
+    "hyakutake": (lambda: ["--frames", "400", "--events-page", "1", "--goto-event", "22"], None),
+    "constellations": (lambda: ["--frames", "150", "--hours", hours("2026-11-16 03:49:26"), "--sky", "2"], None),
+    "sirius": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 06:03:12"), "--target", body("Sirius A"), "--warp", "--info"], None),
+    "sirius_b": (lambda: ["--frames", "400", "--hours", hours("2026-11-01 00:00"), "--tour", "20"], None),
+    "brown_dwarf": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 13:20:09"), "--target", body("Luhman 16 B"), "--warp"], None),
+    "exoplanet": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 06:37:57"), "--target", body("Epsilon Eridani b"), "--warp",
+                           "--info"], None),
+    "hyperdrive": (lambda: ["--frames", "150", "--hours", hours("2026-10-31 13:58:17"), "--target", body("Alpha Centauri A"), "--face",
+                            "--engine", "7", "--throttle", "10"], None),
+    "relativistic": (lambda: ["--frames", "592", "--hours", hours("2026-10-31 23:36:32"), "--target", body("Alpha Centauri A"), "--face",
+                              "--engine", "6", "--throttle", "9.9"], None),
+    "frame_lock": (lambda: ["--frames", "60", "--hours", hours("2026-10-30 09:40"), "--target", "3", "--at", "0", "120", "8000", "--look", "147", "-8",
+                            "--frame-lock", "--timescale", "600"], None),
+    "body_info": (lambda: ["--frames", "200", "--hours", hours("2026-11-16 01:37:30"), "--target", "5", "--warp", "--info"], None),
+    # 火星の上空の共有リンク（写真モードではないので p=1 を外す）
+    "share_link": (lambda: ["--frames", "120", "--share", at("Mars", 3389.5, 15.3, 0, 2306, 180, -89.5, 9800.2535).replace("&p=1", "")], None),
+    "first_run": (lambda: ["--frames", "120", "--hours", hours("2026-10-29 07:33:58"), "--intro"], None),
+    "settings_large": (lambda: ["--frames", "120", "--hours", hours("2026-10-30 07:00"), "--settings"], None),   # 文字の大きさは「特大」
     "apollo15_undock": (lambda: ["--frames", "400", "--photo", "2", "--share", "?apollo=15&scene=10"], None),
     "apollo15_landing": (lambda: ["--frames", "600", "--photo", "2", "--share", "?apollo=15&scene=12"], None),
     # 深宇宙での船外活動（飛行士が科学機器室に立っているところ。打ち上げから 242:11:30）
@@ -114,7 +151,14 @@ def main():
     for n in names:
         opts, finish = SHOTS[n]
         png = os.path.join(out, n + ".png")
-        r = subprocess.run([exe, "--shot", png, *opts()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
+        run = exe
+        if n == "settings_large":   # 設定ファイルは実行ファイルの隣に置くので、写しで動かして普段の設定に触らない
+            tmp = os.path.join(out, "large")
+            os.makedirs(tmp, exist_ok=True)
+            run = shutil.copy2(exe, tmp)
+            with open(os.path.join(tmp, "solar_voyager.cfg"), "w") as f:
+                f.write("lang=ja\ntextsize=2\n")
+        r = subprocess.run([run, "--shot", png, *opts()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
         print(n, r.returncode)
         if "--apply" in sys.argv:
             from PIL import Image

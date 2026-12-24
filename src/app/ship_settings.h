@@ -32,28 +32,51 @@ static void GlowCone(Vector3 o, float r0, float len, Color base) {
     rlEnd();
 }
 
-// 噴射炎: 加算合成のグラデーション円錐を重ねる（単位: m、ノズルは z=+14.4）
-static void DrawExhaust(const Ship& s, double glow) {
+// 噴射炎: 加算合成のグラデーション円錐を重ねる（単位: m）。位置と太さは自機の形（ShipPose）に合わせる
+static void DrawExhaust(const ShipPose& p, Vector3 col, double glow) {
     if (glow < 0.01) return;
-    Color f = ENGINES[s.engine].flame;
-    float t = (float)GetTime();
+    const float t = (float)GetTime();
     BeginBlendMode(BLEND_ADDITIVE);
     rlDisableDepthMask();
     rlDisableBackfaceCulling();
-    for (int sgn = -1; sgn <= 1; sgn += 2) {
-        float flick = 1.0f + 0.07f * sinf(t * 43.0f + sgn) + 0.05f * sinf(t * 71.0f);
-        float len = (float)(3.0 + 13.0 * glow) * flick;
-        Vector3 o = {3.35f * sgn, -0.3f, 14.45f};
-        auto a = [&](float k) { return (unsigned char)std::min(255.0, k * (0.3 + 0.7 * glow)); };
-        GlowCone(o, 1.0f, len, {f.r, f.g, f.b, a(110)});
-        GlowCone(o, 0.8f, len * 0.6f, {f.r, f.g, f.b, a(170)});
-        GlowCone(o, 0.55f, len * 0.3f, {255, 245, 230, a(230)});
-        // 衝撃波のリング（マッハダイヤモンド風）
-        for (int k = 1; k <= 3; k++) {
-            float z = len * 0.16f * k, r = 0.5f * (1.0f - 0.22f * k);
-            GlowCone({o.x, o.y, o.z + z - 0.3f}, r, 0.9f, {255, 255, 255, a(90.0f / k)});
-        }
+    auto jet = [&](Vector3 o, float r, float full, float w, float seed) {
+        const float g = (float)glow * w;
+        if (g < 0.01f) return;
+        const float flick = 1.0f + 0.07f * sinf(t * 43.0f + seed) + 0.05f * sinf(t * 71.0f), len = full * (0.2f + 0.8f * g) * flick;
+        auto a = [&](float k) { return (unsigned char)std::min(255.0f, k * std::min(1.0f, w * 1.5f) * (0.3f + 0.7f * (float)glow)); };
+        const Color f = {(unsigned char)(col.x * 255), (unsigned char)(col.y * 255), (unsigned char)(col.z * 255), 255};
+        GlowCone(o, r, len, {f.r, f.g, f.b, a(110)});
+        GlowCone(o, r * 0.8f, len * 0.6f, {f.r, f.g, f.b, a(170)});
+        GlowCone(o, r * 0.55f, len * 0.3f, {255, 245, 230, a(230)});
+        for (int k = 1; k <= 3; k++)   // 衝撃波のリング（マッハダイヤモンド風）
+            GlowCone({o.x, o.y, o.z + len * 0.16f * k - 0.3f}, r * 0.5f * (1.0f - 0.22f * k), 0.9f * r, {255, 255, 255, a(90.0f / k)});
+    };
+    for (int s = -1; s <= 1; s += 2) {
+        const Matrix B = ShipBlockMatrix(p, (float)s);
+        for (int e = -1; e <= 1; e += 2) jet(Vector3Transform({(1.45f + 1.52f) * s, 1.0f * e, 6.2f}, B), 0.40f, 6.5f, p.glow[0], (float)(s + 2 * e));
+        jet(Vector3Transform({1.45f * s, 0, 6.6f}, B), 1.0f, 17.0f, p.glow[1], (float)s);
     }
+    jet({0, SHIP_MAIN_Y, ShipBellZ(p) + 4.1f}, 2.4f, 25.0f, p.glow[2], 3);
+    jet({0, SHIP_MAIN_Y, 6.2f}, 1.5f + 0.5f * p.ringOut, 22.0f + 12.0f * p.ringOut, p.glow[3], 5);
+    // 光る輪のまわりの、にじんだ光
+    if (p.glow[3] > 0.01f)
+        for (int k = 0; k < 3; k++) {
+            const Vector2 g = ShipRing(p, k);
+            for (int h = 0; h < 3; h++) {
+                const float w = 0.18f + 0.16f * h, al = (float)glow * p.glow[3] * (90.0f - 24.0f * h);
+                const int segs = 48;
+                rlBegin(RL_TRIANGLES);
+                for (int i = 0; i < segs; i++) {
+                    const float a0 = 2 * PI * i / segs, a1 = 2 * PI * (i + 1) / segs, r = 1.8f * g.y;
+                    auto v = [&](float a, float d, float al) {
+                        rlColor4ub((unsigned char)(col.x * 255), (unsigned char)(col.y * 255), (unsigned char)(col.z * 255), (unsigned char)al);
+                        rlVertex3f(cosf(a) * (r + d), SHIP_MAIN_Y + sinf(a) * (r + d), g.x);
+                    };
+                    for (int e = -1; e <= 1; e += 2) { v(a0, 0, al); v(a1, 0, al); v(a1, w * e, 0); v(a0, 0, al); v(a1, w * e, 0); v(a0, w * e, 0); }
+                }
+                rlEnd();
+            }
+        }
     rlDrawRenderBatchActive();
     rlEnableBackfaceCulling();
     rlEnableDepthMask();

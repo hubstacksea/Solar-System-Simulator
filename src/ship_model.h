@@ -11,7 +11,7 @@
 #include <array>
 #include <vector>
 
-enum ShipMat { SM_PAINT = 0, SM_METAL = 1, SM_GLASS = 2, SM_NOZZLE = 3, SM_NAVLIGHT = 4 };
+enum ShipMat { SM_PAINT = 0, SM_METAL = 1, SM_GLASS = 2, SM_NOZZLE = 3, SM_NAVLIGHT = 4, SM_ENGINE = 5 };
 
 class ShipMeshBuilder {
 public:
@@ -269,6 +269,11 @@ public:
 
     // from 番目より後に足した頂点をずらす
     size_t Count() const { return pos.size(); }
+    // from より後の頂点を左右に返す（面の向きも直す）
+    void MirrorX(size_t from) {
+        for (size_t i = from; i < pos.size(); i++) pos[i].x = -pos[i].x, nrm[i].x = -nrm[i].x;
+        for (size_t i = 0; i + 2 < idx.size(); i += 3) if (idx[i] >= from) std::swap(idx[i + 1], idx[i + 2]);
+    }
     void TurnZ(size_t from) { for (size_t i = from; i < pos.size(); i++) { pos[i] = {-pos[i].x, -pos[i].y, pos[i].z}; nrm[i] = {-nrm[i].x, -nrm[i].y, nrm[i].z}; } }   // Z 軸のまわりに 180° 回す
     void TurnY(size_t from) { for (size_t i = from; i < pos.size(); i++) { pos[i] = {-pos[i].x, pos[i].y, -pos[i].z}; nrm[i] = {-nrm[i].x, nrm[i].y, -nrm[i].z}; } }   // Y 軸のまわりに 180° 回す
     void ScaleXY(size_t from, float k) { for (size_t i = from; i < pos.size(); i++) { pos[i].x *= k; pos[i].y *= k; nrm[i] = Vector3Normalize({nrm[i].x, nrm[i].y, nrm[i].z * k}); } }
@@ -8051,95 +8056,6 @@ inline Mesh GenProbeMesh(int model) {
 // 胴体断面（超楕円）の寸法表: z, 半幅, 半高, 中心の高さ
 struct HullStation { float z, w, h, cy; };
 
-inline Mesh GenShipMesh() {
-    ShipMeshBuilder mb;
-    const Color paint = {214, 218, 226, 255}, accent = {205, 62, 44, 255}, antiGlare = {48, 52, 60, 255};
-    const Color metal = {92, 96, 106, 255}, dark = {28, 30, 34, 255}, glass = {20, 34, 52, 255};
-
-    // ---- 胴体: 断面を補間しながらロフト
-    const HullStation st[] = {
-        {-19.0f, 0.02f, 0.02f, -0.30f}, {-18.2f, 0.55f, 0.42f, -0.26f}, {-16.5f, 1.05f, 0.82f, -0.16f}, {-13.5f, 1.55f, 1.20f, -0.05f},
-        {-9.5f, 1.90f, 1.48f, 0.0f},    {-2.0f, 2.20f, 1.50f, 0.0f},    {5.0f, 2.30f, 1.40f, 0.0f},     {10.0f, 1.95f, 1.15f, 0.08f},
-        {12.0f, 1.60f, 0.95f, 0.12f},
-    };
-    const int NS = sizeof(st) / sizeof(st[0]);
-    const int rings = 64, segs = 40;
-    std::vector<std::vector<Vector3>> P;
-    std::vector<std::vector<Color>> C;
-    for (int r = 0; r <= rings; r++) {
-        float z = st[0].z + (st[NS - 1].z - st[0].z) * r / rings;
-        int k = 0;
-        while (k < NS - 2 && z > st[k + 1].z) k++;
-        float t = (z - st[k].z) / (st[k + 1].z - st[k].z);
-        t = t * t * (3 - 2 * t);
-        float w = st[k].w + (st[k + 1].w - st[k].w) * t, h = st[k].h + (st[k + 1].h - st[k].h) * t;
-        float cy = st[k].cy + (st[k + 1].cy - st[k].cy) * t;
-        std::vector<Vector3> row;
-        std::vector<Color> crow;
-        for (int s = 0; s < segs; s++) {
-            float a = 2 * PI * s / segs, ca = cosf(a), sa = sinf(a);
-            const float n = 2.6f;  // 超楕円の指数（角の丸い箱型）
-            float x = w * copysignf(powf(fabsf(ca), 2 / n), ca), y = h * copysignf(powf(fabsf(sa), 2 / n), sa) + cy;
-            row.push_back({x, y, z});
-            Color c = paint;
-            if (z > -12.6f && z < -11.6f) c = accent;                         // 機首の帯
-            if (z > -17.5f && z < -11.0f && sa > 0.55f) c = antiGlare;        // 防眩塗装
-            if (z > 1.0f && z < 9.0f && fabsf(ca) > 0.92f && sa < 0.2f && sa > -0.4f) c = accent;  // 側面のライン
-            crow.push_back(c);
-        }
-        P.push_back(row);
-        C.push_back(crow);
-    }
-    mb.Grid(P, true, C, SM_PAINT);
-    mb.Disc({0, 0.12f, 12.0f}, {0, 0, 1}, 1.2f, 24, dark, SM_METAL);
-
-    // ---- キャノピー（上半分の楕円体）
-    {
-        std::vector<std::vector<Vector3>> CP;
-        std::vector<std::vector<Color>> CC;
-        const int cr = 12, cs = 28;
-        for (int r = 0; r <= cr; r++) {
-            float th = (PI * 0.5f) * r / cr;  // 0: 頂点 → π/2: 縁
-            std::vector<Vector3> row;
-            for (int s = 0; s < cs; s++) {
-                float a = 2 * PI * s / cs;
-                row.push_back({1.05f * sinf(th) * cosf(a), 1.05f + 0.95f * cosf(th), -9.2f + 3.4f * sinf(th) * sinf(a)});
-            }
-            CP.push_back(row);
-            CC.push_back(std::vector<Color>(cs, glass));
-        }
-        mb.Grid(CP, true, CC, SM_GLASS);
-    }
-
-    for (int side = -1; side <= 1; side += 2) {
-        float sx = (float)side;
-        // ---- 主翼（わずかな下反角）
-        Vector3 span = Vector3Normalize({sx, -0.06f, 0});
-        mb.Wing({1.8f * sx, -0.35f, 0}, span, {0, 1, 0}, 10.8f, -4.0f, 10.5f, 6.4f, 9.6f, 0.75f, 0.22f, paint, SM_PAINT);
-        Vector3 tip = Vector3Add({1.8f * sx, -0.35f, 0}, Vector3Scale(span, 10.8f));
-
-        // ---- 翼端ポッドと航法灯（左: 赤, 右: 緑）
-        mb.Revolve(tip.x, tip.y, {{3.2f, 0.02f}, {3.6f, 0.28f}, {4.6f, 0.42f}, {9.5f, 0.42f}, {10.8f, 0.25f}, {11.2f, 0.02f}}, 14, metal, SM_METAL);
-        Color nav = side < 0 ? Color{255, 40, 30, 255} : Color{40, 255, 90, 255};
-        mb.Revolve(tip.x, tip.y, {{2.75f, 0.01f}, {2.85f, 0.16f}, {3.1f, 0.22f}, {3.35f, 0.16f}, {3.45f, 0.01f}}, 10, nav, SM_NAVLIGHT);
-
-        // ---- エンジンナセル
-        float nx = 3.35f * sx, ny = -0.3f;
-        mb.Revolve(nx, ny, {{1.6f, 0.95f}, {1.8f, 1.12f}, {2.6f, 1.22f}, {6.0f, 1.28f}, {11.0f, 1.26f}, {13.2f, 1.12f}, {14.2f, 1.0f}, {14.4f, 0.98f}},
-                   28, metal, SM_METAL);
-        mb.Disc({nx, ny, 1.65f}, {0, 0, -1}, 0.92f, 24, dark, SM_METAL);    // 吸気口
-        mb.Disc({nx, ny, 14.35f}, {0, 0, 1}, 0.9f, 28, {255, 255, 255, 255}, SM_NOZZLE);
-        // ノズル外周のリング
-        mb.Revolve(nx, ny, {{14.2f, 1.02f}, {14.6f, 1.06f}, {15.0f, 0.98f}}, 28, dark, SM_METAL);
-
-        // ---- 尾翼（外側へ傾けた双垂直尾翼）
-        float cant = 0.32f;
-        Vector3 finSpan = {sinf(cant) * sx, cosf(cant), 0}, finThick = {cosf(cant) * sx, -sinf(cant), 0};
-        mb.Wing({1.25f * sx, 1.05f, 0}, finSpan, finThick, 4.6f, 4.6f, 11.8f, 9.4f, 12.4f, 0.3f, 0.12f, paint, SM_PAINT);
-    }
-    return mb.Build();
-}
-
 static const char* SHIP_VS = R"(
 #version 330
 in vec3 vertexPosition;
@@ -8178,6 +8094,7 @@ uniform vec3 fillColor;
 uniform vec3 engineColor;
 uniform float engineGlow; // 0..1
 uniform float navBlink;   // 0..1
+uniform vec4 partGlow;    // 自機の噴射口の組ごとの強さ
 out vec4 finalColor;
 uniform float exposure;    // 明るさの自動調整の倍率（UpdateExposure）。0.75 までは掛けたまま、それより明るい所はなめらかに 1 へ寄せる（白く飛ばない）
 vec3 expo(vec3 c) {
@@ -8199,6 +8116,14 @@ void main() {
         vec3 hot = mix(vec3(1.0), engineColor, smoothstep(0.0, 0.8, r));
         float k = 0.15 + 1.6 * engineGlow;
         finalColor = vec4(hot * k * (1.1 - 0.5 * r), 1.0);
+        return;
+    }
+    if (fragMat == 5) {   // 自機の噴射口と光る輪（own_ship.h の ShipGlow の組ごとの強さ）
+        int g = int(fragColor.r * 3.0 + 0.5);
+        float r = g == 2 ? length(fragObj.xy) / 0.74 : g == 1 ? length(vec2(abs(fragObj.x) - 1.45, fragObj.y)) / 1.3 : g == 0 ? 0.2 : 0.62;
+        float w = g == 0 ? partGlow.x : g == 1 ? partGlow.y : g == 2 ? partGlow.z : partGlow.w;
+        vec3 hot = mix(vec3(1.0), engineColor, smoothstep(0.0, 0.8, r));
+        finalColor = vec4(mix(vec3(0.05), hot * (0.15 + 1.6 * engineGlow) * (1.1 - 0.5 * r), w), 1.0);
         return;
     }
     if (fragMat == 4) {   // 航法灯

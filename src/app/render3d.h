@@ -2552,6 +2552,26 @@ static void SetShipLighting(App& app, V3 shipWorld) {
     SetShaderValue(app.shipShader, app.locFillColor, &fillColor, SHADER_UNIFORM_VEC3);
 }
 
+// 選んだエンジンの形へ、今の形からなめらかに近づける（どの部品も約 1 秒で動き終わる）
+static void UpdateShipPose(App& app, double dt) {
+    const ShipPose to = ShipPoseOf(app.ship.engine);
+    const Color f = ENGINES[app.ship.engine].flame;
+    const Vector3 col = {f.r / 255.0f, f.g / 255.0f, f.b / 255.0f};
+    if (!app.shipPoseInit) { app.shipPose = to; app.flameCol = col; app.shipPoseInit = true; return; }
+    // 行き過ぎないばね（臨界減衰）の厳密な解: 動き出しも止まる所もなめらかで、途中で替えてもそこから続く。約 1 秒で着く
+    const float w = 6.5f, h = (float)std::max(0.0, dt), e = std::exp(-w * h);
+    const auto step = [&](float& x, float& v, float x1) {
+        const float d = x - x1, c = v + w * d;
+        x = x1 + (d + c * h) * e;
+        v = (v - c * w * h) * e;
+    };
+    static_assert(sizeof(ShipPose) == 14 * sizeof(float), "ShipPose は float だけ");
+    float *x = &app.shipPose.out, *v = &app.shipPoseVel.out;
+    const float* x1 = &to.out;
+    for (size_t i = 0; i < sizeof(ShipPose) / sizeof(float); i++) step(x[i], v[i], x1[i]);
+    app.flameCol = Vector3Lerp(app.flameCol, col, 1 - e);
+}
+
 static void DrawShipPass(App& app, double dt) {
     const Cam& c = app.cam;
     const Ship& s = app.ship;
@@ -2582,24 +2602,27 @@ static void DrawShipPass(App& app, double dt) {
         app.glow += (target - app.glow) * std::min(1.0, dt * 6);
 
         SetShipLighting(app, sw);
-        Color f = ENGINES[s.engine].flame;
-        Vector3 engColor = {f.r / 255.0f, f.g / 255.0f, f.b / 255.0f};
+        UpdateShipPose(app, dt);
+        Vector3 engColor = app.flameCol;
         float glow = (float)app.glow;
         float blink = std::fmod(GetTime(), 1.4) < 0.12 ? 1.0f : 0.0f;  // 航法灯の点滅
         SetShaderValue(app.shipShader, app.locEngColor, &engColor, SHADER_UNIFORM_VEC3);
         SetShaderValue(app.shipShader, app.locEngGlow, &glow, SHADER_UNIFORM_FLOAT);
         SetShaderValue(app.shipShader, app.locNavBlink, &blink, SHADER_UNIFORM_FLOAT);
+        SetShaderValue(app.shipShader, app.locPartGlow, app.shipPose.glow, SHADER_UNIFORM_VEC4);
         Matrix model = MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(s.q)),
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         rlDisableBackfaceCulling();  // 薄い翼の裏面も描く（シェーダ側で法線を反転）
-        DrawMesh(app.shipMesh, app.shipMat, model);
+        static std::vector<ShipPiece> pieces;
+        ShipAssemble(app.shipPose, pieces);
+        for (const ShipPiece& p : pieces) DrawMesh(app.shipPart[p.part], app.shipMat, MatrixMultiply(p.m, model));
         rlEnableBackfaceCulling();
 
         rlPushMatrix();
         rlTranslatef((float)rel.x, (float)rel.y, (float)rel.z);
         rlMultMatrixf(MatrixToFloat(QuaternionToMatrix(s.q)));
         rlScalef(0.001f, 0.001f, 0.001f);
-        DrawExhaust(s, app.glow);
+        DrawExhaust(app.shipPose, app.flameCol, app.glow);
         rlPopMatrix();
     }
     rlDrawRenderBatchActive();

@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.24.0 (2026-12-24)
+
+- Rebuilt your ship with a new shape (a fictional craft about 23 m long, with a big center nozzle and two side engine blocks held on arms)
+- Switching engines now changes the ship's shape and where it fires from in about a second (1–3: small nozzles, 4–5: the side blocks, 6: the big center nozzle, 7–8: glowing rings)
+- Retook the README pictures that show your ship, and the video
+
 ## 3.23.0 (2026-12-24)
 
 - Rebuilt the Saturn V in fine detail, with heights from Boeing's 1967 drawing and paint from Apollo 11 photos (the shapes of small parts and the position and number of the letterings are rough; every mission uses Apollo 11's paint)
