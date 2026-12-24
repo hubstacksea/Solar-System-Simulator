@@ -497,7 +497,10 @@ float bodyHeight(vec3 d, float sp, float hm) {
         if (k > 0.0) hm += k * STRATA_M * (strataStep(t, dd) - t);
         g_cliff = cliffWall(s) * w; g_wall = cliffRidgeA(s) * w;
     }
-    return hm + vertexBumps(d, sp, 20.0 / terrE.x, mix(mix(mix(terrE.y, terrE.w, w), detD.y / 6.2831853, w2), 0.5 / detF.y, wq), o) * terrE.x;
+    float fLo = mix(mix(terrE.y, terrE.w, w), detD.y / 6.2831853, w2);
+    // 極の標高が無い時は detF.y が 0。0 で割った値は重み 0 で混ぜても NaN になり、起伏が抜けて CPU の高さとずれる
+    if (wq > 0.0) fLo = mix(fLo, 0.5 / detF.y, wq);
+    return hm + vertexBumps(d, sp, 20.0 / terrE.x, fLo, o) * terrE.x;
 }
 // 地形の影に使う標高 m: 全球の標高と細かい標高の窓だけ（手続きの起伏は入れない。bumpAt を呼ぶ所を増やさないためでもある）。
 // s: 調べる間隔（単位球の長さ）。それに合わせて縮小した画像から引く

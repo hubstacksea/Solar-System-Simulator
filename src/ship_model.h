@@ -7669,6 +7669,7 @@ inline Mesh GenProbeMesh(int model) {
         ApolloCSM(mb, 0, true, true, model == PM_CSM_BAY);
         break;
     case PM_APOLLO_SM:   // 司令・機械船と同じ座標
+    case PM_SM_BAY:
         ApolloCSM(mb, 0, true, false, model == PM_SM_BAY);
         break;
     case PM_SUBSAT_STOWED:

@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.25.1 (2026-12-25)
+
+- Fixed the service module turning into the Voyager probe when it was jettisoned on the way back to Earth on Apollo 15 to 17
+- Fixed fine ground relief going missing on worlds without polar elevation data, and in the browser version before that data arrives (in some places the camera ended up below the ground and the ground vanished)
+
 ## 3.25.0 (2026-12-24)
 
 - Added the Apollo astronauts on the lunar surface, in the seven scenes where photos show where and how they stood (Apollo 11's flag and seismometer, and beside the flags of Apollo 12, 14, 15, 16 and 17). The camera comes down close to the photographer

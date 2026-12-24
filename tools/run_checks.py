@@ -426,6 +426,16 @@ def check_shader(exe):
     return n == 1, "bumpAt called from %d place(s) in PLANET_VS%s" % (n, "" if n == 1 else " (must be 1)")
 
 
+def check_models(exe):
+    # 探査機・宇宙船の形（src/ship_model.h の ProbeModel）のどれも、GenProbeMesh に作る case があるか。無い番号は
+    # default のボイジャーの形になってしまう
+    src = re.sub(r"//[^\n]*", "", open("src/ship_model.h", encoding="utf-8").read())
+    names = [x.split("=")[0].strip() for x in re.search(r"enum ProbeModel \{(.*?)\n\};", src, re.S).group(1).split(",")]
+    cases = set(re.findall(r"case (PM_\w+)\b", src[src.index("inline Mesh GenProbeMesh"):]))
+    lack = [n for n in names if n and n not in cases and n not in ("PM_VOYAGER", "PM_MOON_SUIT_LAST", "PM_COUNT")]
+    return not lack, "%d models%s" % (len(names), ", no shape for " + ", ".join(lack) if lack else "")
+
+
 def body_count(exe):
     out = run(exe, ["--check-assets"])
     m = re.search(r"bodies (\d+)", out)
@@ -624,7 +634,7 @@ def main():
     display = "--no-display" not in args
     jobs = int(args[args.index("--jobs") + 1]) if "--jobs" in args else 3
     checks = [("assets", check_assets), ("motion", check_motion), ("ephem", check_ephem), ("blends", check_blends), ("dated", check_dated), ("eclipses", check_eclipses), ("history", check_history), ("voyages", check_voyages),
-              ("webfont", check_webfont), ("shader", check_shader)]
+              ("webfont", check_webfont), ("shader", check_shader), ("models", check_models)]
     if "--no-web" not in args:
         checks += [("webpos", lambda e: check_webpos(e, web)), ("websize", lambda e: check_websize(web))]
     if display:
