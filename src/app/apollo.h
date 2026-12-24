@@ -13,6 +13,7 @@ struct ApolloEvent {
     int vehicle;            // そのできごとで追う機体（0: 司令船とそれにつながった機体, 1: 月着陸船）
     int look;               // 見る向き（AP_LOOK_FWD か天体の番号）
     const char *jp, *en, *textJp, *textEn;
+    bool added = false;     // 後から足した場面（URL の番号は、ほかの場面の後ろに続く番号にして、前に配ったリンクを変えない）
 };
 // 機体の形の切り替え（その時刻から）
 struct ApolloShape {
@@ -158,6 +159,12 @@ static const ApolloEvent APOLLO11_EVENTS[] = {
     {"109:24:15", 1, B_EARTH, "人類が初めて月面に立つ", "First step on the Moon",
      "アームストロングが月面に降り立った。「これは一人の人間にとっては小さな一歩だが、人類にとっては偉大な飛躍だ」。\nオルドリンも続き、2 人は 2 時間半ほど月面で活動した",
      "Armstrong stepped onto the surface: \"That's one small step for a man, one giant leap for mankind.\"\nAldrin followed, and the two worked outside for about two and a half hours"},
+    {"110:09:43", 1, B_EARTH, "星条旗を立てる", "Raising the flag",
+     "アームストロングが旗を立て、オルドリンが敬礼した。旗を横に張る棒が伸びきらず、旗は波打ったままになった",
+     "Armstrong planted the flag and Aldrin saluted it. The rod holding it out would not extend fully,\nso the flag kept a ripple", true},
+    {"111:06:34", 1, B_EARTH, "地震計を置く", "Setting up the seismometer",
+     "オルドリンが地震計の太陽電池を開き、着陸船の方を振り返った。アームストロングが写真を撮っている",
+     "Aldrin has opened the seismometer's solar panels and looks back toward the lunar module as Armstrong takes a photograph", true},
     {"124:22:00.79", 1, AP_LOOK_FWD, "月面を離れる", "Lunar liftoff",
      "21 時間 36 分の月面滞在を終え、上昇段が飛び立った。下降段は発射台として月面に残った",
      "After 21 h 36 min on the Moon the ascent stage lifted off. The descent stage stayed behind as its launch pad"},
@@ -361,6 +368,9 @@ static const ApolloEvent APOLLO12_EVENTS[] = {
     {"115:22:22", 1, B_EARTH, "月面に立つ", "On the surface",
      "コンラッドが月面に降り立ち、ビーンも続いた。1 回目の月面活動で観測装置を置いた",
      "Conrad stepped onto the Moon, followed by Bean. On the first moonwalk they set up the experiment package"},
+    {"116:20:22", 1, B_EARTH, "星条旗を立てる", "Raising the flag",
+     "旗を横に張る棒の留め金が壊れていたので、コンラッドが旗の端を手で持ち上げて、ビーンが写真を撮った",
+     "The latch of the rod that holds the flag out was broken, so Conrad held up its corner while Bean took the picture", true},
     {"119:47:13.2", 0, B_MOON, "司令船の軌道面の変更", "CSM plane change",
      "月着陸船の離陸に合わせて、司令船が軌道面を変えた", "The command module changed its orbital plane to match the lunar module's liftoff"},
     {"131:32:45", 1, B_EARTH, "サーベイヤー3号へ", "To Surveyor 3",
@@ -495,6 +505,9 @@ static const ApolloEvent APOLLO14_EVENTS[] = {
     {"113:39:11", 1, B_EARTH, "月面での活動", "Moonwalks",
      "2 回の月面活動で観測装置を置き、手押しの運搬車を使って岩石を集めた。2 回目の終わりに、シェパードがゴルフボールを打った",
      "On two moonwalks they set up experiments and gathered rocks with a hand-pulled cart. At the end of the second, Shepard hit\ngolf balls"},
+    {"114:44:39", 1, B_EARTH, "星条旗を立てる", "Raising the flag",
+     "シェパードとミッチェルが交代で旗のそばに立ち、写真を撮り合った。船長の宇宙服には、見分けるための赤い帯が付いた",
+     "Shepard and Mitchell took turns posing by the flag. The commander's suit now had red stripes to tell the two apart", true},
     {"117:29:33.1", 0, B_MOON, "司令船の軌道面の変更", "CSM plane change",
      "月着陸船の離陸に合わせて、司令船が軌道面を変えた", "The command module changed its orbital plane to match the lunar module's liftoff"},
     {"141:45:40", 1, AP_LOOK_FWD, "月面を離れる", "Lunar liftoff",
@@ -562,6 +575,9 @@ static const ApolloEvent APOLLO15_EVENTS[] = {
     {"142:14:48", 1, B_EARTH, "創世記の石", "The Genesis Rock",
      "2 回目の月面活動で、月の初めの頃にできた白い斜長岩を見つけた。のちに「創世記の石」と呼ばれた",
      "On the second moonwalk they found a white anorthosite from the Moon's early crust, later called the Genesis Rock"},
+    {"163:59:05", 1, B_EARTH, "星条旗に敬礼", "Saluting the flag",
+     "3 回目の月面活動の始めに、アーウィンが旗のそばで敬礼し、スコットが写真を撮った。後ろは月着陸船と月面車、ハドリー・デルタ山",
+     "At the start of the third moonwalk Irwin saluted beside the flag and Scott took the picture, with the lunar module, the rover\nand Mount Hadley Delta behind", true},
     {"163:18:14", 1, B_EARTH, "ハンマーと羽根", "Hammer and feather",
      "3 回目の月面活動の終わりに、スコットがハンマーと羽根を同時に落とし、空気のない所では同時に落ちることを見せた",
      "At the end of the third moonwalk Scott dropped a hammer and a feather together; with no air, they landed at the same time"},
@@ -639,6 +655,9 @@ static const ApolloEvent APOLLO16_EVENTS[] = {
      "下降エンジンを噴射し続けて月面へ降りる", "The descent engine fired continuously down to the surface"},
     {"104:29:35", 1, B_EARTH, "月面に着陸", "Landed on the Moon",
      "デカルト高地（南緯 8.973°・東経 15.500°）に着陸", "Touchdown in the Descartes highlands (8.973° S, 15.500° E)"},
+    {"120:25:49", 1, B_EARTH, "跳び上がって敬礼", "The jumping salute",
+     "ヤングが旗のそばで 2 回跳び上がりながら敬礼し、デュークが写真を撮った。高さは 42 cm と 34 cm、最初の跳躍は 1.45 秒間宙に浮いた",
+     "Young jumped twice while saluting by the flag as Duke took the pictures. He rose 42 cm and 34 cm, and the first jump\nkept him off the ground for 1.45 seconds", true},
     {"165:31:28", 1, B_EARTH, "月面での活動", "Moonwalks",
      "3 回の月面活動は合わせて約 20 時間、月面車で約 27 km を走った。最後は北レイ・クレーターの縁まで行った",
      "Three moonwalks totalled about 20 hours and some 27 km of driving, the last reaching the rim of North Ray crater"},
@@ -713,6 +732,9 @@ static const ApolloEvent APOLLO17_EVENTS[] = {
     {"114:21:49", 1, B_EARTH, "月面での活動", "Moonwalks",
      "3 回の月面活動は合わせて約 22 時間、月面車で約 36 km を走った。2 回目にはショーティ・クレーターでオレンジ色の土を見つけた",
      "Three moonwalks totalled about 22 hours and some 36 km of driving. On the second they found orange soil at Shorty crater"},
+    {"118:26:32", 1, B_EARTH, "星条旗に敬礼", "Saluting the flag",
+     "シュミットに続いて、サーナンが旗の端を持って敬礼した。この旗は、11 号から管制センターの壁に掛けられていたもの",
+     "After Schmitt, Cernan held a corner of the flag and saluted. This flag had hung in Mission Control since Apollo 11", true},
     {"160:52:48", 1, B_EARTH, "最後の月面活動", "Last moonwalk",
      "3 回目の月面活動。最後に月面を離れたのはサーナンで、これまでで最後の有人の月面着陸になっている",
      "The third moonwalk. Cernan was the last to leave the surface; this remains the most recent crewed landing on the Moon"},
@@ -2486,8 +2508,23 @@ static bool ApolloPiecesAt(const App& app, int mission, ApolloPieces* out) {
     return !out->parts.empty() || out->camW > 0;
 }
 
+// 場面の並びの番号と、URL の番号（どちらも 0 から）。後から足した場面は、ほかの場面の後ろの番号
+static int ApolloSceneNumber(const ApolloMission& m, int index) {
+    int first = 0, before = 0;
+    for (int k = 0; k < m.eventCount; k++) {
+        first += !m.events[k].added;
+        before += k < index && m.events[k].added == m.events[index].added;
+    }
+    return m.events[index].added ? first + before : before;
+}
+static int ApolloSceneIndex(const ApolloMission& m, int number) {
+    for (int k = 0; k < m.eventCount; k++)
+        if (ApolloSceneNumber(m, k) == number) return k;
+    return number;
+}
+
 // 月着陸船が降りた所（月固定、地形で持ち上げる前）。着陸する前や、着陸しなかった飛行は false
-static bool ApolloSite(const App& app, int mission, V3* f) {
+static bool ApolloSiteFixed(const App& app, int mission, V3* f) {
     const ApolloMission& m = APOLLO_MISSIONS[mission];
     if (!m.liftoff || !std::isfinite(m.siteLat)) return false;
     int lm = ApolloBody(app, mission, 1);
@@ -2496,10 +2533,18 @@ static bool ApolloSite(const App& app, int mission, V3* f) {
     double tl = ApolloT(m, m.liftoff) - 1.0 / 86400;
     for (const ApolloSeg& s : g_apollo[app.B[lm].d.apollo].segs)
         if (s.fixed && s.body == B_MOON && s.t.front() <= tl && tl <= s.t.back()) {
-            if (app.tDays < s.t.front()) return false;
             *f = HermiteAt(s.t, s.p, s.v, tl);
             return true;
         }
+    return false;
+}
+// 降りた後だけ
+static bool ApolloSite(const App& app, int mission, V3* f) {
+    if (!ApolloSiteFixed(app, mission, f)) return false;
+    const ApolloMission& m = APOLLO_MISSIONS[mission];
+    const double tl = ApolloT(m, m.liftoff) - 1.0 / 86400;
+    for (const ApolloSeg& s : g_apollo[app.B[ApolloBody(app, mission, 1)].d.apollo].segs)
+        if (s.fixed && s.body == B_MOON && s.t.front() <= tl && tl <= s.t.back()) return app.tDays >= s.t.front();
     return false;
 }
 
@@ -2517,23 +2562,118 @@ static bool ApolloDescentStage(const App& app, int mission, V3* pos, V3* up) {
 // 月面に残した物。e・n: 月着陸船の中心から東・北へ m、az: 正面の方位（北から東回りの度）、get: 描き始める時刻（置いた船外活動の終わり。
 // 船外活動の時刻は Apollo by the Numbers）。
 // 位置: 月着陸船・中央局・地震計・月面車は LROC の座標の一覧（2016 年）の差、17 号の旗・月面車・中央局・電源は Haase ほか（2019 年）の測量、15 号の旗は
-// Preliminary Science Report の図（11 m、方位 30°）。11 号の旗の距離（8.2 m）は乗員の報告。11・12・14・16 号の旗の方位（12・14・16 号は距離も）、反射鏡の細かい
-// 位置、17 号のほかの電源の位置、すべての物の向きは推定
-struct ApolloSurfaceItem { const char* mission; int pm; double e, n, az; const char* get; };
+// Preliminary Science Report の図（11 m、方位 30°）。11 号の旗の距離（8.2 m）は乗員の報告。11・12・14 号の旗の方位（12・14 号は距離も）、反射鏡の細かい
+// 位置、17 号のほかの電源の位置、旗のほかの物の向きは推定。16 号の旗の位置、旗の向き、旗のそばの月面車（until まで）の位置と向きは、写真
+// （MOONWALKS と同じ求め方）から。旗を立てた時刻は Apollo Lunar Surface Journal
+struct ApolloSurfaceItem { const char* mission; int pm; double e, n, az; const char* get; const char* until = nullptr; };
 static const ApolloSurfaceItem APOLLO_SURFACE[] = {
-    {"Apollo 11", PM_LUNAR_FLAG, -7.1, 4.1, 0, "111:39:13"}, {"Apollo 11", PM_EASEP_PSE, 0.3, -28.5, 0, "111:39:13"}, {"Apollo 11", PM_LRRR, -6.4, -24.0, 0, "111:39:13"},
-    {"Apollo 12", PM_LUNAR_FLAG12, -11.3, -4.1, 0, "119:06:38"}, {"Apollo 12", PM_ALSEP_CS, -90.8, 91.0, 0, "119:06:38"},
+    {"Apollo 11", PM_LUNAR_FLAG, -7.1, 4.1, 180, "110:09:43"}, {"Apollo 11", PM_EASEP_PSE, 0.3, -28.5, 0, "111:05:30"}, {"Apollo 11", PM_LRRR, -6.4, -24.0, 0, "111:07:40"},
+    {"Apollo 12", PM_LUNAR_FLAG, -11.3, -4.1, 217, "116:19:33", "116:21:10"}, {"Apollo 12", PM_LUNAR_FLAG12, -11.3, -4.1, 217, "116:21:10"}, {"Apollo 12", PM_ALSEP_CS, -90.8, 91.0, 0, "119:06:38"},
     {"Apollo 12", PM_ALSEP_RTG, -94.0, 93.5, 0, "119:06:38"}, {"Apollo 12", PM_ALSEP_PSE, -87.8, 88.0, 0, "119:06:38"},
-    {"Apollo 14", PM_LUNAR_FLAG, -9.4, 3.4, 0, "118:27:01"}, {"Apollo 14", PM_ALSEP_CS, -173.7, 51.5, 0, "118:27:01"},
+    {"Apollo 14", PM_LUNAR_FLAG, -9.4, 3.4, 90, "114:43:45"}, {"Apollo 14", PM_ALSEP_CS, -173.7, 51.5, 0, "118:27:01"},
     {"Apollo 14", PM_ALSEP_RTG, -176.5, 49.0, 0, "118:27:01"}, {"Apollo 14", PM_ALSEP_PSE, -173.4, 54.9, 0, "118:27:01"}, {"Apollo 14", PM_LRRR, -207.6, 51.0, 0, "118:27:01"},
-    {"Apollo 15", PM_LUNAR_FLAG, 5.5, 9.5, 0, "149:27:02"}, {"Apollo 15", PM_ALSEP_CS, -92.3, 50.6, 0, "126:11:59"},
+    {"Apollo 15", PM_LUNAR_FLAG, 5.5, 9.5, 17, "148:55:00"}, {"Apollo 15", PM_LRV, 0.75, 9.75, 17, "148:50:00", "164:03:40"}, {"Apollo 15", PM_ALSEP_CS, -92.3, 50.6, 0, "126:11:59"},
     {"Apollo 15", PM_ALSEP_RTG, -89.5, 48.0, 0, "126:11:59"}, {"Apollo 15", PM_ALSEP_PSE, -95.3, 52.2, 0, "126:11:59"},
     {"Apollo 15", PM_LRRR300, -134.0, 28.5, 0, "126:11:59"}, {"Apollo 15", PM_LRV, 128.8, -19.7, 270, "168:08:04"},
-    {"Apollo 16", PM_LUNAR_FLAG, -9.0, -5.0, 0, "126:04:40"}, {"Apollo 16", PM_ALSEP_CS, -74.9, -75.8, 0, "126:04:40"},
+    {"Apollo 16", PM_LUNAR_FLAG, -4.6, 14.2, 0, "120:23:50"}, {"Apollo 16", PM_LRV, -1.1, 6.9, 280, "120:20:00", "120:45:00"}, {"Apollo 16", PM_ALSEP_CS, -74.9, -75.8, 0, "126:04:40"},
     {"Apollo 16", PM_ALSEP_RTG, -78.0, -73.5, 0, "126:04:40"}, {"Apollo 16", PM_ALSEP_PSE, -72.5, -77.6, 0, "126:04:40"}, {"Apollo 16", PM_LRV, 77.9, 15.2, 270, "171:11:31"},
-    {"Apollo 17", PM_LUNAR_FLAG, -5.4, 18.2, 0, "121:33:42"}, {"Apollo 17", PM_ALSEP_CS, -192.4, 35.8, 0, "121:33:42"},
+    {"Apollo 17", PM_LUNAR_FLAG, -5.4, 18.2, 185, "118:21:34", "185:21:37"}, {"Apollo 17", PM_LUNAR_FLAG, -5.4, 18.2, 90, "185:21:37"},
+    {"Apollo 17", PM_LRV, -5.0, 7.7, 290, "118:18:00", "118:36:00"}, {"Apollo 17", PM_ALSEP_CS, -192.4, 35.8, 0, "121:33:42"},
     {"Apollo 17", PM_ALSEP_RTG, -189.3, 37.3, 0, "121:33:42"}, {"Apollo 17", PM_LRV, 132.6, -43.4, 270, "168:07:56"},
 };
+// 月面の宇宙飛行士: 写真で場所と姿勢が分かる時だけ描く（旗のそばと、11 号の地震計のそば）。撮った時刻と動きは Apollo Lunar Surface Journal
+// の写真の目録と交信の記録、場所は写真（60 mm レンズ、画角 47.7°）に写った人・旗・着陸船の大きさと方位から求めた（誤差は 1 m ほど）。
+// 撮る人は写真を撮った所に立つ。写真と写真の間の歩き方と道筋、描き始めと終わりの居場所は推定
+struct MoonwalkKey { const char* get; double e, n, az; int pose; };
+struct MoonwalkMan { bool cdr; const MoonwalkKey* k; int n; };
+// from〜to: 描く間。cam: 見る所（東・北 m と地面からの高さ m）、at: 見る点。scene: できごとの時刻（時間をいちばんゆっくりにする）
+struct Moonwalk { const char* mission; const char *from, *to, *scene; MoonwalkMan man[2]; double cam[3], at[3]; };
+static const MoonwalkKey MW11A_CDR[] = {{"110:08:30", -7.73, 4.56, 190, MW_HOLD}, {"110:11:00", -7.73, 4.56, 190, MW_WALK}, {"110:11:10", -7.5, 10.9, 180, MW_CAMERA}, {"110:12:30", -7.5, 10.9, 180, MW_CAMERA}};
+static const MoonwalkKey MW11A_LMP[] = {{"110:08:30", -9.7, 4.7, 95, MW_STAND}, {"110:09:50", -9.7, 4.7, 95, MW_SALUTE}, {"110:10:20", -9.7, 4.7, 95, MW_STAND}, {"110:11:02", -9.7, 4.7, 95, MW_WALK},
+    {"110:11:06", -8.3, 4.9, 100, MW_SALUTE}, {"110:11:50", -8.3, 4.9, 92, MW_STAND}, {"110:12:30", -8.3, 4.9, 92, MW_STAND}};
+static const MoonwalkKey MW11B_CDR[] = {{"111:05:30", 2.5, -34.9, 346, MW_CAMERA}, {"111:07:40", 2.5, -34.9, 346, MW_CAMERA}};
+static const MoonwalkKey MW11B_LMP[] = {{"111:05:30", -1.55, -29.0, 30, MW_STAND}, {"111:07:40", -1.55, -29.0, 30, MW_STAND}};
+static const MoonwalkKey MW12_CDR[] = {{"116:19:33", -9.84, -5.22, 25, MW_HOLD}, {"116:21:10", -9.84, -5.22, 25, MW_STAND}, {"116:21:50", -9.84, -5.22, 25, MW_STAND}};
+static const MoonwalkKey MW12_LMP[] = {{"116:19:33", -6.3, 3.2, 205, MW_CAMERA}, {"116:21:50", -6.3, 3.2, 205, MW_CAMERA}};
+static const MoonwalkKey MW14_CDR[] = {{"114:43:45", -9.75, 2.7, 90, MW_HOLD}, {"114:44:55", -9.75, 2.7, 90, MW_WALK}, {"114:45:04", -6.5, 5.2, 90, MW_WALK}, {"114:45:12", -3.4, 3.3, 270, MW_CAMERA}, {"114:46:20", -3.4, 3.3, 270, MW_CAMERA}};
+static const MoonwalkKey MW14_LMP[] = {{"114:43:45", -3.4, 3.3, 270, MW_CAMERA}, {"114:44:55", -3.4, 3.3, 270, MW_WALK}, {"114:45:04", -6.5, 1.4, 270, MW_WALK}, {"114:45:12", -9.9, 3.0, 90, MW_STAND}, {"114:46:20", -9.9, 3.0, 90, MW_STAND}};
+static const MoonwalkKey MW15_CDR[] = {{"163:57:40", 6.3, 9.1, 17, MW_STAND}, {"163:58:35", 6.3, 9.1, 17, MW_WALK}, {"163:58:43", 7.9, 13.4, 10, MW_WALK}, {"163:58:50", 6.3, 17.8, 197, MW_CAMERA}, {"164:00:10", 6.3, 17.8, 197, MW_CAMERA}};
+static const MoonwalkKey MW15_LMP[] = {{"163:57:40", 6.3, 17.8, 197, MW_CAMERA}, {"163:58:35", 6.3, 17.8, 197, MW_WALK}, {"163:58:43", 4.6, 13.4, 190, MW_WALK}, {"163:58:50", 6.3, 9.1, 17, MW_SALUTE}, {"163:59:30", 6.3, 9.1, 17, MW_STAND}, {"164:00:10", 6.3, 9.1, 17, MW_STAND}};
+static const MoonwalkKey MW16_CDR[] = {{"120:24:50", -6.2, 6.0, 350, MW_STAND}, {"120:25:23", -6.2, 6.0, 350, MW_WALK}, {"120:25:35", -6.24, 13.15, 0, MW_SALUTE}, {"120:26:00", -6.24, 13.15, 0, MW_WALK}, {"120:26:06", -7.9, 17.2, 0, MW_WALK},
+    {"120:26:11", -5.4, 20.8, 183, MW_CAMERA}, {"120:27:00", -5.4, 20.8, 183, MW_CAMERA}};
+static const MoonwalkKey MW16_LMP[] = {{"120:24:50", -5.4, 20.8, 183, MW_CAMERA}, {"120:26:00", -5.4, 20.8, 183, MW_WALK}, {"120:26:06", -2.8, 17.2, 183, MW_WALK}, {"120:26:12", -6.0, 13.2, 0, MW_SALUTE}, {"120:26:33", -6.0, 13.2, 0, MW_STAND}, {"120:27:00", -6.0, 13.2, 0, MW_STAND}};
+static const MoonwalkKey MW17_CDR[] = {{"118:25:20", -2.6, 20.2, 200, MW_CAMERA}, {"118:26:12", -2.6, 20.2, 200, MW_WALK}, {"118:26:18", -1.3, 18.6, 200, MW_WALK}, {"118:26:23", -3.29, 17.86, 5, MW_SALUTE_HOLD}, {"118:26:50", -3.29, 17.86, 5, MW_HOLD}, {"118:27:30", -3.29, 17.86, 5, MW_HOLD}};
+static const MoonwalkKey MW17_LMP[] = {{"118:25:20", -3.25, 17.65, 20, MW_STAND}, {"118:26:12", -3.25, 17.65, 20, MW_WALK}, {"118:26:18", -3.6, 20.0, 0, MW_WALK}, {"118:26:23", -1.68, 20.7, 209, MW_CAMERA}, {"118:27:30", -1.68, 20.7, 209, MW_CAMERA}};
+#define MW_MEN(a) {{true, a##_CDR, (int)(sizeof a##_CDR / sizeof *a##_CDR)}, {false, a##_LMP, (int)(sizeof a##_LMP / sizeof *a##_LMP)}}
+static const Moonwalk MOONWALKS[] = {
+    {"Apollo 11", "110:08:30", "110:12:30", "110:09:43", MW_MEN(MW11A), {-4.9, 13.4, 2.2}, {-7.6, 5.0, 1.25}},
+    {"Apollo 11", "111:05:30", "111:07:40", "111:06:34", MW_MEN(MW11B), {5.1, -36.5, 2.2}, {-0.4, -29.0, 1.25}},
+    {"Apollo 12", "116:19:33", "116:21:50", "116:20:22", MW_MEN(MW12), {-7.9, 7.2, 2.2}, {-9.0, -4.7, 1.25}},
+    {"Apollo 14", "114:43:45", "114:46:20", "114:44:39", MW_MEN(MW14), {-1.2, 6.2, 2.2}, {-7.5, 2.4, 1.25}},
+    {"Apollo 15", "163:57:40", "164:00:10", "163:59:05", MW_MEN(MW15), {4.9, 20.5, 2.2}, {5.6, 9.3, 1.25}},
+    {"Apollo 16", "120:24:50", "120:27:00", "120:25:49", MW_MEN(MW16), {-7.4, 23.2, 2.2}, {-5.0, 14.0, 1.25}},
+    {"Apollo 17", "118:25:20", "118:27:30", "118:26:32", MW_MEN(MW17), {-4.0, 23.8, 2.2}, {-3.7, 17.9, 1.25}},
+};
+static const double MW_CAM_SEC = 12;       // 見方を移す秒
+// 月着陸船から東へ e・北へ n（m）の地面
+struct ApolloGround { V3 at, up, no, ea; };
+static ApolloGround ApolloGroundAt(const App& app, V3 site, double east, double north) {
+    const Body& moon = app.B[B_MOON];
+    const double r = Len(site);
+    const V3 u = site * (1 / r), e = Norm(Cross(V3(0, 0, 1), u)), n = Cross(u, e);
+    const V3 g = Norm(site + e * (east * 0.001) + n * (north * 0.001)) * r;
+    ApolloGround o;
+    o.at = moon.pos + FixedToRender(moon, moon.spin, TerrainLift(moon, g));
+    o.up = Norm(o.at - moon.pos);
+    o.no = Norm(moon.pole - o.up * Dot(moon.pole, o.up));
+    o.ea = Cross(o.no, o.up);
+    return o;
+}
+static const Moonwalk* MoonwalkAt(const App& app, int mission) {
+    const ApolloMission& m = APOLLO_MISSIONS[mission];
+    for (const Moonwalk& w : MOONWALKS)
+        if (std::strcmp(w.mission, m.name) == 0 && app.tDays >= ApolloT(m, w.from) && app.tDays <= ApolloT(m, w.to)) return &w;
+    return nullptr;
+}
+// その時の居場所と姿勢（up: 地面からの高さ m）。歩く間は、片足を前に出したまま低く跳ねて進む月面の歩き方（跳ねる幅と高さは目安）
+static MoonwalkKey MoonwalkPose(const ApolloMission& m, const MoonwalkMan& w, double t, double* up) {
+    int i = 0;
+    while (i + 2 < w.n && t >= ApolloT(m, w.k[i + 1].get)) i++;
+    MoonwalkKey k = w.k[i];
+    const MoonwalkKey& b = w.k[i + 1];
+    *up = 0;
+    const double d = std::hypot(b.e - k.e, b.n - k.n);
+    if (k.pose == MW_WALK && d > 0.01) {
+        const double t0 = ApolloT(m, k.get), s = std::max(0.0, std::min(1.0, (t - t0) / (ApolloT(m, b.get) - t0)));
+        const double hops = std::max(1.0, std::floor(d / 0.8 + 0.5)), f = s * hops - std::floor(s * hops);
+        k.az = std::atan2(b.e - k.e, b.n - k.n) * 180 / PI;
+        k.e += (b.e - k.e) * s;
+        k.n += (b.n - k.n) * s;
+        *up = 0.10 * 4 * f * (1 - f);
+    }
+    // 16 号のヤングの 2 回の跳躍（高さ 0.42 m と 0.34 m、宙にいた 1.45 秒と 1.30 秒、いちばん高い時刻。ALSJ）
+    if (w.k == MW16_CDR)
+        for (int j = 0; j < 2; j++) {
+            const double s = (t - ApolloT(m, j ? "120:25:52" : "120:25:49")) * 86400 / (j ? 0.65 : 0.725);
+            if (std::fabs(s) < 1) *up = (j ? 0.34 : 0.42) * (1 - s * s);
+        }
+    return k;
+}
+// 月面の宇宙飛行士を見る見方。w: 移す割合。無ければ false
+struct MoonwalkView { double w = 0; V3 cam, target, up; };
+static bool MoonwalkCam(const App& app, int mission, MoonwalkView* v) {
+    const Moonwalk* w = MoonwalkAt(app, mission);
+    V3 f;
+    if (!w || !ApolloSite(app, mission, &f)) return false;
+    const ApolloMission& m = APOLLO_MISSIONS[mission];
+    const double a = (app.tDays - ApolloT(m, w->from)) * 86400 / MW_CAM_SEC, b = (ApolloT(m, w->to) - app.tDays) * 86400 / MW_CAM_SEC;
+    v->w = ApolloSmooth(std::min(a, b));
+    const ApolloGround c = ApolloGroundAt(app, f, w->cam[0], w->cam[1]), g = ApolloGroundAt(app, f, w->at[0], w->at[1]);
+    v->cam = c.at + c.up * (w->cam[2] * 0.001);
+    v->target = g.at + g.up * (w->at[2] * 0.001);
+    v->up = g.up;
+    return v->w > 0;
+}
 // 月面に残した物の位置と向き（カメラが着陸地点から 20 km より遠ければ空）
 static void ApolloSurfaceAt(const App& app, int mission, std::vector<ApolloPiece>* out) {
     const ApolloMission& m = APOLLO_MISSIONS[mission];
@@ -2541,13 +2681,21 @@ static void ApolloSurfaceAt(const App& app, int mission, std::vector<ApolloPiece
     if (!ApolloSite(app, mission, &f)) return;
     const Body& moon = app.B[B_MOON];
     if (Len(moon.pos + FixedToRender(moon, moon.spin, f) - app.cam.pos) > 20) return;
-    const double r = Len(f);
-    const V3 u = f * (1 / r), e = Norm(Cross(V3(0, 0, 1), u)), n = Cross(u, e);
+    if (const Moonwalk* w = MoonwalkAt(app, mission))
+        for (const MoonwalkMan& man : w->man) {
+            double h;
+            const MoonwalkKey k = MoonwalkPose(m, man, app.tDays, &h);
+            const ApolloGround g = ApolloGroundAt(app, f, k.e, k.n);
+            ApolloPiece pc;
+            pc.pm = PM_MOON_SUIT + k.pose * 2 + (man.cdr && mission >= 0 && std::strcmp(m.name, "Apollo 14") >= 0 ? 1 : 0);
+            pc.pos = g.at + g.up * (h * 0.001);
+            pc.q = QuatFromBasis(g.up, g.no * std::cos(k.az * PI / 180) + g.ea * std::sin(k.az * PI / 180));
+            out->push_back(pc);
+        }
     for (const ApolloSurfaceItem& s : APOLLO_SURFACE) {
-        if (std::strcmp(s.mission, m.name) != 0 || app.tDays < ApolloT(m, s.get)) continue;
-        const V3 g = Norm(f + e * (s.e * 0.001) + n * (s.n * 0.001)) * r;
-        const V3 at = moon.pos + FixedToRender(moon, moon.spin, TerrainLift(moon, g)), up = Norm(at - moon.pos);
-        const V3 no = Norm(moon.pole - up * Dot(moon.pole, up)), ea = Cross(no, up), face = no * std::cos(s.az * PI / 180) + ea * std::sin(s.az * PI / 180);
+        if (std::strcmp(s.mission, m.name) != 0 || app.tDays < ApolloT(m, s.get) || (s.until && app.tDays >= ApolloT(m, s.until))) continue;
+        const ApolloGround gr = ApolloGroundAt(app, f, s.e, s.n);
+        const V3 at = gr.at, up = gr.up, no = gr.no, ea = gr.ea, face = no * std::cos(s.az * PI / 180) + ea * std::sin(s.az * PI / 180);
         const Quaternion q = QuatFromBasis(up, face);
         const V3 earth = Norm(app.B[B_EARTH].pos - at);
         auto add = [&](int pm, V3 p, Quaternion o) {

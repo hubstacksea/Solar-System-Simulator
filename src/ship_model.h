@@ -426,6 +426,7 @@ enum ProbeModel {
     PM_LRV, PM_LRV_HGA, PM_ALSEP_CS, PM_ALSEP_ANT, PM_ALSEP_RTG, PM_ALSEP_PSE, PM_LRRR, PM_LRRR_STAND, PM_LRRR300, PM_LRRR300_STAND, PM_EASEP_PSE, PM_LUNAR_FLAG, PM_LUNAR_FLAG12,
     // 科学機器室から伸びる腕（15・16 号）とアンテナ（17 号）、船外活動の管（長さ 1 m の 1 節）
     PM_SIM_BOOM, PM_SIM_GAMMA, PM_SIM_MASS, PM_SIM_HF, PM_SIM_YAGI, PM_EVA_HOSE,
+    PM_MOON_SUIT, PM_MOON_SUIT_LAST = PM_MOON_SUIT + 11,   // 月面の宇宙飛行士: 姿勢 MW_ の順に、普通と船長（赤い帯）
     PM_ORION_CHARRED, PM_ORION_SPLASH,   // オリオンの司令船: 大気の熱で焦げた後と、着水して風船を開いた後
     PM_COUNT
 };
@@ -806,12 +807,14 @@ inline void SimBay(ShipMeshBuilder& mb, bool j17, bool released) {
     for (int k = 0; k < 4; k++) rod(P(0.66f - 0.02f * k, 1.60f - 0.08f * k, 0.70f), P(0.67f - 0.02f * k, 1.62f - 0.08f * k, 2.16f), 0.010f, k % 2 ? white : gold);
 }
 
+// 手足の姿勢（EvaSuit の座標）。[0] が右、[1] が左
+struct SuitPose { Vector3 el[2], wr[2], hd[2], kn[2], an[2]; bool camera = false; };
 // 船外活動の宇宙服（A7LB、身長 1.9 m ほど）。原点が腰、-Z が頭、+Y が顔の向き。whole が false なら腰から上だけ（ハッチに立つ乗員）。
 // 地球へ戻る途中の船外活動では背中の生命維持装置は無く、首の後ろに予備の酸素の箱（OPS）を付け、宇宙船と管でつながる（管は描かない）。
 // stripe: ヘルメットの赤い帯（16・17 号の写真 S72-37001・S72-49971）。姿勢（両手を前に出す）と体の太さは目安
-inline void EvaSuit(ShipMeshBuilder& mb, bool whole, bool stripe) {
+inline void EvaSuit(ShipMeshBuilder& mb, bool whole, bool stripe, const SuitPose* pose = nullptr) {
     const Color suit = {232, 231, 224, 255}, fold = {206, 205, 198, 255}, visor = {204, 160, 62, 255}, metal = {164, 166, 172, 255}, glove = {214, 214, 210, 255};
-    const Color blue = {60, 92, 160, 255}, red = {178, 44, 44, 255}, sole = {168, 158, 140, 255}, grey = {120, 122, 128, 255};
+    const Color blue = {60, 92, 160, 255}, red = {178, 44, 44, 255}, sole = {168, 158, 140, 255}, boot = {150, 150, 150, 255}, grey = {120, 122, 128, 255};
     // 先へ細くなる手足: 節ごとに少しくびれる
     auto limb = [&](Vector3 a, Vector3 b, float r0, float r1, int folds) {
         const Vector3 d = Vector3Subtract(b, a);
@@ -851,40 +854,109 @@ inline void EvaSuit(ShipMeshBuilder& mb, bool whole, bool stripe) {
         for (int i = 0; i < 16; i++) Face4(mb, B[i][0], B[i][1], B[i + 1][1], B[i + 1][0], Vector3Subtract(VLerp(B[i][0], B[i + 1][1], 0.5f), hc), red, SM_PAINT);
     }
     // 首の後ろの酸素の箱
-    mb.Box({0, -0.20f, -0.66f}, {0.24f, 0.075f, 0.125f}, suit, SM_PAINT);
-    mb.Box({0, -0.278f, -0.66f}, {0.20f, 0.004f, 0.09f}, fold, SM_PAINT);
-    for (int e = -1; e <= 1; e += 2) mb.Box({e * 0.15f, -0.284f, -0.60f}, {0.03f, 0.004f, 0.02f}, grey, SM_PAINT);
+    const float by = pose ? -0.255f : -0.20f, bz = pose ? -0.70f : -0.66f;   // 月面では背中の装置の上に載る
+    mb.Box({0, by, bz}, {0.24f, 0.075f, 0.125f}, suit, SM_PAINT);
+    mb.Box({0, by - 0.078f, bz}, {0.20f, 0.004f, 0.09f}, fold, SM_PAINT);
+    if (pose) {
+        // 背中の生命維持装置（高さ 66 cm・奥行き 24 cm。ALSJ）、背負う帯、通信のアンテナ
+        mb.Box({0, -0.275f, -0.235f}, {0.235f, 0.115f, 0.325f}, suit, SM_PAINT);
+        mb.Box({0, -0.393f, -0.235f}, {0.205f, 0.004f, 0.285f}, fold, SM_PAINT);
+        for (int k = 0; k < 2; k++) mb.Box({0, -0.399f, -0.42f + 0.30f * k}, {0.21f, 0.004f, 0.012f}, grey, SM_PAINT);
+        mb.Tube({0.10f, by, bz - 0.12f}, {0.10f, by, bz - 0.42f}, 0.004f, 6, metal, SM_METAL);
+        for (int e = -1; e <= 1; e += 2) {
+            const Vector3 p[4] = {{e * 0.15f, -0.17f, -0.55f}, {e * 0.15f, 0.02f, -0.625f}, {e * 0.13f, 0.165f, -0.47f}, {e * 0.10f, 0.185f, -0.27f}};
+            for (int k = 0; k < 3; k++) mb.Tube(p[k], p[k + 1], 0.014f, 8, fold, SM_PAINT);
+            mb.Tube({e * 0.19f, -0.18f, -0.02f}, {e * 0.075f, 0.165f, -0.16f}, 0.012f, 8, fold, SM_PAINT);
+            // 装置と胸をつなぐ管
+            const Vector3 h[4] = {{e * 0.20f, -0.20f, -0.12f}, {e * 0.27f, 0.02f, -0.16f}, {e * 0.20f, 0.19f, -0.24f}, {e * 0.075f, 0.17f, -0.355f}};
+            for (int k = 0; k < 3; k++) mb.Tube(h[k], h[k + 1], 0.017f, 8, grey, SM_PAINT);
+        }
+        // 胸の操作箱
+        mb.Box({0, 0.215f, -0.26f}, {0.13f, 0.055f, 0.075f}, suit, SM_PAINT);
+        mb.Box({0, 0.215f, -0.337f}, {0.10f, 0.035f, 0.004f}, grey, SM_PAINT);
+        if (pose->camera) {   // 胸に付けたハッセルブラッドのカメラ
+            mb.Box({0, 0.335f, -0.30f}, {0.052f, 0.075f, 0.055f}, metal, SM_METAL);
+            mb.Tube({0, 0.41f, -0.30f}, {0, 0.50f, -0.30f}, 0.036f, 18, {40, 41, 45, 255}, SM_PAINT);
+            mb.Disc({0, 0.502f, -0.30f}, {0, 1, 0}, 0.030f, 18, {24, 32, 50, 255}, SM_GLASS);
+            mb.Tube({0, 0.335f, -0.245f}, {0, 0.345f, -0.13f}, 0.016f, 10, {40, 41, 45, 255}, SM_PAINT);
+        }
+    }
+    for (int e = -1; e <= 1; e += 2) mb.Box({e * 0.15f, by - 0.084f, bz + 0.06f}, {0.03f, 0.004f, 0.02f}, grey, SM_PAINT);
     // 胸の管の口（青と赤）と、操作箱、腰の帯
     for (int k = 0; k < 6; k++) mb.Lathe({(k % 2 ? 0.075f : -0.075f), 0.135f, -0.44f + 0.085f * (k / 2)}, {0, 1, 0}, {{0, 0.028f}, {0.035f, 0.028f}, {0.035f, 0.016f}}, 16, k % 2 ? red : blue, SM_METAL);
     mb.Box({0, 0.175f, -0.17f}, {0.085f, 0.030f, 0.055f}, metal, SM_METAL);
     for (int e = -1; e <= 1; e += 2) {
-        const Vector3 sh = {e * 0.235f, 0, -0.50f}, el = {e * 0.36f, 0.12f, -0.29f}, wr = {e * 0.29f, 0.36f, -0.20f}, hd = {e * 0.27f, 0.45f, -0.20f};
+        const int si = e > 0 ? 1 : 0;
+        const Vector3 sh = {e * 0.235f, 0, -0.50f}, el = pose ? pose->el[si] : Vector3{e * 0.36f, 0.12f, -0.29f};
+        const Vector3 wr = pose ? pose->wr[si] : Vector3{e * 0.29f, 0.36f, -0.20f}, hd = pose ? pose->hd[si] : Vector3{e * 0.27f, 0.45f, -0.20f};
         limb(sh, el, 0.092f, 0.074f, 3);
         limb(el, wr, 0.074f, 0.058f, 3);
         mb.Lathe(wr, Vector3Normalize(Vector3Subtract(hd, wr)), {{-0.02f, 0.060f}, {0, 0.066f}, {0.025f, 0.060f}}, 20, e > 0 ? red : blue, SM_METAL);   // 手首の輪
-        limb(Vector3Add(wr, {0, 0.03f, 0}), hd, 0.050f, 0.048f, 1);
+        // 手: ap が指の向き、gx が指の並ぶ向き、gz が指の曲がる向き
+        const Vector3 ap = pose ? Vector3Normalize(Vector3Subtract(hd, wr)) : Vector3{0, 1, 0};
+        Vector3 gx = Vector3Subtract({1, 0, 0}, Vector3Scale(ap, ap.x));
+        if (Vector3Length(gx) < 0.5f) gx = Vector3Subtract({0, 1, 0}, Vector3Scale(ap, ap.y));
+        gx = Vector3Normalize(gx);
+        const Vector3 gz = Vector3CrossProduct(gx, ap);
+        auto H = [&](float x, float y, float z) { return Vector3Add(Vector3Add(Vector3Add(hd, Vector3Scale(gx, x)), Vector3Scale(ap, y)), Vector3Scale(gz, z)); };
+        limb(Vector3Add(wr, Vector3Scale(ap, 0.03f)), hd, 0.050f, 0.048f, 1);
         for (int k = 0; k < 4; k++) {   // 指（先は青い）
-            const Vector3 a = {hd.x + (k - 1.5f) * 0.022f, hd.y + 0.01f, hd.z}, b = {a.x, a.y + 0.055f, a.z + 0.015f};
-            mb.Tube(a, b, 0.012f, 8, glove, SM_PAINT);
-            mb.Tube(b, {b.x, b.y + 0.010f, b.z + 0.030f}, 0.012f, 8, blue, SM_PAINT);
+            const float x = (k - 1.5f) * 0.022f;
+            mb.Tube(H(x, 0.01f, 0), H(x, 0.065f, 0.015f), 0.012f, 8, glove, SM_PAINT);
+            mb.Tube(H(x, 0.065f, 0.015f), H(x, 0.075f, 0.045f), 0.012f, 8, blue, SM_PAINT);
         }
-        mb.Tube({hd.x - e * 0.045f, hd.y - 0.02f, hd.z}, {hd.x - e * 0.070f, hd.y + 0.035f, hd.z + 0.02f}, 0.013f, 8, blue, SM_PAINT);
+        mb.Tube(H(-e * 0.045f, -0.02f, 0), H(-e * 0.070f, 0.035f, 0.02f), 0.013f, 8, blue, SM_PAINT);
+        if (pose && stripe) {   // 船長の赤い帯（腕）
+            const Vector3 u = Vector3Subtract(el, sh), n = Vector3Normalize(u);
+            mb.Lathe(Vector3Add(sh, Vector3Scale(u, 0.62f)), n, {{-0.018f, 0.080f}, {-0.016f, 0.090f}, {0.016f, 0.088f}, {0.018f, 0.078f}}, 24, red, SM_PAINT);
+        }
         if (!whole) continue;
-        const Vector3 hp = {e * 0.105f, 0, 0.08f}, kn = {e * 0.125f, 0.07f, 0.46f}, an = {e * 0.125f, 0, 0.83f};
+        const Vector3 hp = {e * 0.105f, 0, 0.08f}, kn = pose ? pose->kn[si] : Vector3{e * 0.125f, 0.07f, 0.46f}, an = pose ? pose->an[si] : Vector3{e * 0.125f, 0, 0.83f};
         limb(hp, kn, 0.112f, 0.090f, 3);
         limb(kn, an, 0.090f, 0.070f, 3);
+        if (pose && stripe) {   // 脚の赤い帯
+            const Vector3 u = Vector3Subtract(kn, hp), n = Vector3Normalize(u);
+            mb.Lathe(Vector3Add(hp, Vector3Scale(u, 0.86f)), n, {{-0.018f, 0.088f}, {-0.016f, 0.099f}, {0.016f, 0.097f}, {0.018f, 0.086f}}, 24, red, SM_PAINT);
+        }
         mb.Box({e * 0.20f, 0.03f, 0.27f}, {0.022f, 0.07f, 0.09f}, fold, SM_PAINT);   // 腿の物入れ
         // 靴
         std::vector<Vector2> f;
-        for (int k = 0; k < 20; k++) { const float a = 2 * PI * k / 20; f.push_back({an.x + cosf(a) * 0.058f, 0.055f + sinf(a) * 0.150f}); }
+        for (int k = 0; k < 20; k++) { const float a = 2 * PI * k / 20; f.push_back({an.x + cosf(a) * 0.058f, an.y + 0.055f + sinf(a) * 0.150f}); }
         const size_t at = mb.Count();
-        mb.Extrude(f, 0.80f, 0.885f, suit, SM_PAINT);
-        mb.Extrude(f, 0.885f, 0.905f, sole, SM_PAINT);
+        const float fz = an.z - 0.83f;
+        mb.Extrude(f, fz + 0.80f, fz + 0.885f, pose ? boot : suit, SM_PAINT);
+        mb.Extrude(f, fz + 0.885f, fz + 0.905f, sole, SM_PAINT);
         (void)at;
     }
     // 左の肩の旗（赤と白の縞、青い四角）
     for (int j = 0; j < 7; j++) mb.Box({0.335f, 0.045f, -0.425f + 0.010f * j}, {0.010f, 0.040f, 0.005f}, j % 2 ? suit : red, SM_PAINT);
     mb.Box({0.337f, 0.062f, -0.412f}, {0.010f, 0.020f, 0.018f}, blue, SM_PAINT);
+}
+
+// 月面の宇宙飛行士の姿勢（写真の姿勢に合わせた目安）。原点が足の裏、-Z が上、+Y が顔の向き、+X が左手の側。red: 船長の赤い帯（14 号から）
+enum { MW_STAND, MW_WALK, MW_SALUTE, MW_HOLD, MW_SALUTE_HOLD, MW_CAMERA, MW_POSES };
+const float MW_HIP = 0.905f;
+inline void MoonSuit(ShipMeshBuilder& mb, int p, bool red) {
+    SuitPose s;
+    for (int i = 0; i < 2; i++) {
+        const float e = i ? 1.0f : -1.0f;
+        s.el[i] = {e * 0.365f, 0.03f, -0.235f}; s.wr[i] = {e * 0.375f, 0.17f, -0.01f}; s.hd[i] = {e * 0.360f, 0.215f, 0.065f};
+        s.kn[i] = {e * 0.135f, 0.07f, 0.46f}; s.an[i] = {e * 0.150f, 0, 0.83f};
+    }
+    if (p == MW_WALK) {
+        s.kn[0] = {-0.125f, 0.20f, 0.44f}; s.an[0] = {-0.125f, 0.17f, 0.83f};
+        s.kn[1] = {0.125f, 0.02f, 0.47f}; s.an[1] = {0.125f, -0.27f, 0.76f};
+        for (int i = 0; i < 2; i++) { const float e = i ? 1.0f : -1.0f; s.el[i] = {e * 0.40f, 0.05f, -0.28f}; s.wr[i] = {e * 0.40f, 0.29f, -0.19f}; s.hd[i] = {e * 0.375f, 0.375f, -0.185f}; }
+    }
+    if (p == MW_SALUTE || p == MW_SALUTE_HOLD) { s.el[0] = {-0.475f, 0.12f, -0.545f}; s.wr[0] = {-0.285f, 0.235f, -0.755f}; s.hd[0] = {-0.205f, 0.245f, -0.815f}; }
+    if (p == MW_HOLD || p == MW_SALUTE_HOLD) { s.el[1] = {0.445f, 0.13f, -0.365f}; s.wr[1] = {0.625f, 0.31f, -0.400f}; s.hd[1] = {0.690f, 0.365f, -0.410f}; }
+    if (p == MW_CAMERA) {
+        for (int i = 0; i < 2; i++) { const float e = i ? 1.0f : -1.0f; s.el[i] = {e * 0.375f, 0.10f, -0.255f}; s.wr[i] = {e * 0.185f, 0.285f, -0.245f}; s.hd[i] = {e * 0.110f, 0.335f, -0.270f}; }
+        s.camera = true;
+    }
+    const size_t at = mb.Count();
+    EvaSuit(mb, true, red, &s);
+    mb.Shift(at, {0, 0, -MW_HIP});
 }
 
 // ---- アポロの月面に残した物。原点が地面、-Z が上、+Y が正面 ----
@@ -7670,6 +7742,18 @@ inline Mesh GenProbeMesh(int model) {
         EvaSuit(mb, model != PM_EVA_HATCH_CREW, model == PM_EVA_SUIT_RED);
         break;
     case PM_LRV: LunarRover(mb); break;
+    case PM_MOON_SUIT + 0:
+    case PM_MOON_SUIT + 1:
+    case PM_MOON_SUIT + 2:
+    case PM_MOON_SUIT + 3:
+    case PM_MOON_SUIT + 4:
+    case PM_MOON_SUIT + 5:
+    case PM_MOON_SUIT + 6:
+    case PM_MOON_SUIT + 7:
+    case PM_MOON_SUIT + 8:
+    case PM_MOON_SUIT + 9:
+    case PM_MOON_SUIT + 10:
+    case PM_MOON_SUIT + 11: MoonSuit(mb, (model - PM_MOON_SUIT) / 2, (model - PM_MOON_SUIT) % 2 != 0); break;
     case PM_LRV_HGA: LrvAntenna(mb); break;
     case PM_ALSEP_CS: AlsepStation(mb); break;
     case PM_ALSEP_ANT: AlsepAntenna(mb); break;

@@ -178,7 +178,7 @@ static std::string VoyageQuery(const App& app) {
         n = n.substr(n.find(' ') + 1);
         const char* key = m.program == PROG_ARTEMIS ? "artemis" : "apollo";
         if (m.program == PROG_ARTEMIS) n = std::to_string(RomanValue(n));
-        if (app.voyCard >= 0) snprintf(q, sizeof q, "?%s=%s&scene=%d", key, n.c_str(), app.voyCard + 1);
+        if (app.voyCard >= 0) snprintf(q, sizeof q, "?%s=%s&scene=%d", key, n.c_str(), ApolloSceneNumber(m, app.voyCard) + 1);
         else snprintf(q, sizeof q, "?%s=%s&t=%.6f", key, n.c_str(), app.tDays);
         return q;
     }

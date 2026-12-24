@@ -693,6 +693,10 @@ int main(int argc, char** argv) {
     app.locDetE = PlanetLoc(app, "detE");
     app.locDetF = PlanetLoc(app, "detF");
     app.locTerrE = PlanetLoc(app, "terrE");
+    app.locNearOn = PlanetLoc(app, "nearOn");
+    app.locNearI = PlanetLoc(app, "nearI");
+    app.locNearF = PlanetLoc(app, "nearF");
+    app.locNearSite = PlanetLoc(app, "nearSite");
     TerrainOff(app);
     app.mat = LoadMaterialDefault();
     LoadEarthTextures(app);

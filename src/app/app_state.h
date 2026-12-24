@@ -137,6 +137,7 @@ struct App {
     double voyLaunchK = 1, voyLaunchMid = 0; // 打ち上げのロケット: カメラの離れ方の倍率と見る点 km（形が変わる時に滑らかに。LaunchCamK）
     double voyCamK = 1, voyCamMid = 0;       // アポロ: カメラの離れ方の倍率と、見る点の機体の底からの高さ km（形が変わる時に滑らかに）
     double voyGroundW = 0;                   // アポロ: 地面の近くの見方への移り具合（0: 上空の見方, 1: 地面から）
+    double voyLowCam = 0;      // 月面の宇宙飛行士のそばまでカメラを下げる割合（0: ふつうの最低の高さ）
     double voyPullW = 0, voyPullDist = 0;    // 天体を短い周期で回る間に、天体から離れて軌道ごと見る見方への移り具合と、天体の中心からの距離 km
     V3 voyPullDir = Y_UP;                    // その時の天体からカメラへの向き（どれも VoyageOrbitPull を滑らかにしたもの）
     V3 voyPullN = Y_UP;                      // その時の軌道の面の法線（探査機のそばから見る向きと離れて見る向きの間を移す時に回す軸）
@@ -243,6 +244,7 @@ struct App {
     Mesh terrainMesh{};                   // 地表近くの地形の格子（頂点は (u, φ)。形はシェーダで作る）
     int locTerrA = -1, locTerrB = -1, locTerrC = -1, locTerrD = -1, locTerrRing = -1, locTerrStep = -1;
     int locDetA = -1, locDetB = -1, locDetC = -1, locDetD = -1, locDetE = -1, locDetF = -1, locTerrE = -1;
+    int locNearOn = -1, locNearI = -1, locNearF = -1, locNearSite = -1;
     std::vector<Vector3> dust;
     double glow = 0;
     double camYaw = NAN, camPitch = 0, camDist = 60;

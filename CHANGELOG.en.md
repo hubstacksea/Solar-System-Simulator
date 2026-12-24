@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.25.0 (2026-12-24)
+
+- Added the Apollo astronauts on the lunar surface, in the seven scenes where photos show where and how they stood (Apollo 11's flag and seismometer, and beside the flags of Apollo 12, 14, 15, 16 and 17). The camera comes down close to the photographer
+- The US flags now appear when they were actually raised and face the way the photos show. Corrected the position of Apollo 16's flag, and added the rovers parked near the flags of Apollo 15 to 17
+- Fixed small craters breaking up into blocks when seen from very close to the ground
+- Around the Apollo landing sites the larger procedural craters and boulders are no longer shaded, to match the photos
+
 ## 3.24.0 (2026-12-24)
 
 - Rebuilt your ship with a new shape (a fictional craft about 23 m long, with a big center nozzle and two side engine blocks held on arms)

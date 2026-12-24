@@ -1594,11 +1594,18 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
             s.q = QuaternionSlerp(s.q, q, (float)w);
             s.local = s.local * (1 - w) + cam * w;
         }
+        MoonwalkView mw;   // 月面の宇宙飛行士: 旗のそばの低い所から
+        app.voyLowCam = 0;
+        if (MoonwalkCam(app, app.apolloMission, &mw)) {
+            s.q = QuaternionSlerp(s.q, QuatFromBasis(Norm(mw.target - mw.cam), mw.up), (float)mw.w);
+            s.local = s.local * (1 - mw.w) + (mw.cam - ShipUp(s) * 0.0025 - b.pos) * mw.w;   // 操縦席の目の高さ（UpdateCamera）の分を引く
+            app.voyLowCam = mw.w;
+        }
         int fixedBody = ApolloFixedBody(b.d, app.tDays);
         if (fixedBody >= 0) {
             const Body& o = app.B[fixedBody];
             V3 cam = b.pos + s.local, up = Norm(cam - o.pos);
-            double alt = SurfaceDist(o, cam), minAlt = fixedBody == B_EARTH ? 0.03 : 0.002;
+            double alt = SurfaceDist(o, cam), minAlt = fixedBody == B_EARTH ? 0.03 : 0.002 - 0.004 * app.voyLowCam;
             if (alt < minAlt) s.local = s.local + up * (minAlt - alt);
         }
     }
@@ -1810,6 +1817,22 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
             if (app.tDays > t0 - EVA_FADE / day && app.tDays < t1 + EVA_FADE / day) rate = std::min(rate, EVA_RATE);
         }
     }
+    if (app.apolloMission >= 0)   // 月面の宇宙飛行士: 始まりと終わりの前後もゆっくりに
+        for (const Moonwalk& w : MOONWALKS) {
+            const ApolloMission& m = APOLLO_MISSIONS[app.apolloMission];
+            if (std::strcmp(w.mission, m.name) != 0) continue;
+            const double a = ApolloT(m, w.from), b = ApolloT(m, w.to), d = app.tDays < a ? a - app.tDays : app.tDays > b ? app.tDays - b : 0;
+            // 立っている間は 4 倍まで、歩いている間は 1.5 倍まで
+            double cap = 4;
+            for (const MoonwalkMan& man : w.man)
+                for (int i = 0; i + 1 < man.n; i++) {
+                    if (man.k[i].pose != MW_WALK) continue;
+                    const double wa = ApolloT(m, man.k[i].get), wb = ApolloT(m, man.k[i + 1].get);
+                    const double s = app.tDays < wa ? wa - app.tDays : app.tDays > wb ? app.tDays - wb : 0;
+                    cap = std::min(cap, 1.5 + s * day / 4);
+                }
+            rate = std::min(rate, std::max(cap, d * day / VOY_RAMP_SEC));
+        }
     rate = std::min(rate, ArtemisRateCap(app));   // アルテミス II の手動操縦の試験の間
     {   // 天体を短い周期で回る間は、離れて軌道ごと見る見方を使わない時（抑えても長くならない）と、その見方へ移る間と戻る間は、
         // 画面の 1 秒に 0.5 周まで（探査機のそばから見たまま 1 秒に何周もすると、天体が画面のあちこちへ飛んで見える。VoyageOrbitPull）
@@ -2054,6 +2077,7 @@ static void StartPendingVoyage(App& app) {
             if ("Apollo " + app.pendingApollo == APOLLO_MISSIONS[k].name || app.pendingApollo == APOLLO_MISSIONS[k].name) mission = k;
         const std::string& sc = app.pendingScene;
         int scene = sc == "end" || sc == "arrive" ? -1 : sc.empty() || sc == "launch" ? 0 : std::max(1, atoi(sc.c_str())) - 1;
+        if (mission >= 0 && scene > 0) scene = ApolloSceneIndex(APOLLO_MISSIONS[mission], scene);
         if (mission < 0 || !StartApollo(app, mission, scene, app.pendingVoyageT)) Toast(app, T(UI_VOY_NOT_FOUND));
         app.pendingApollo.clear();
         return;

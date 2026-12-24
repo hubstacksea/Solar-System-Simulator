@@ -29,10 +29,7 @@ float vnoise(vec3 x) {
 }
 
 // 値ノイズと解析的な勾配 (x: 値 0..1, yzw: 勾配)
-vec4 noised(vec3 x) {
-    vec3 fl = floor(x);
-    ivec3 i = ivec3(fl);
-    vec3 w = x - fl;
+vec4 noisedAt(ivec3 i, vec3 w) {   // i: 格子のセル、w: セルの中の位置
     vec3 u = w * w * (3.0 - 2.0 * w);
     vec3 du = 6.0 * w * (1.0 - w);
     float a = hash1(i), b = hash1(i + ivec3(1, 0, 0)), c = hash1(i + ivec3(0, 1, 0)), d = hash1(i + ivec3(1, 1, 0));
@@ -46,13 +43,13 @@ vec4 noised(vec3 x) {
                         k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y);
     return vec4(v, dv);
 }
+vec4 noised(vec3 x) {
+    vec3 fl = floor(x);
+    return noisedAt(ivec3(fl), x - fl);
+}
 
 // 3D 格子のセルに 1 つずつ置く円形の模様（クレーター・火山・黒点）。無ければ false
-bool cellSpot(vec3 p, float F, float density, vec3 salt, float rmin, float rmax, out vec3 d, out float r, out float rnd) {
-    vec3 q = p * F + salt;
-    vec3 fl = floor(q);
-    ivec3 c = ivec3(fl);
-    vec3 f = q - fl;
+bool cellSpotAt(ivec3 c, vec3 f, float density, float rmin, float rmax, out vec3 d, out float r, out float rnd) {
     d = vec3(0.0); r = 1.0; rnd = 0.0;
     if (hash1(c + ivec3(5, 71, 29)) > density) return false;
     float sz = hash1(c + ivec3(41, 13, 97));
@@ -61,6 +58,10 @@ bool cellSpot(vec3 p, float F, float density, vec3 salt, float rmin, float rmax,
     d = f - ctr;
     rnd = hash1(c + ivec3(11, 12, 13));
     return true;
+}
+bool cellSpot(vec3 p, float F, float density, vec3 salt, float rmin, float rmax, out vec3 d, out float r, out float rnd) {
+    vec3 q = p * F + salt, fl = floor(q);
+    return cellSpotAt(ivec3(fl), q - fl, density, rmin, rmax, d, r, rnd);
 }
 
 )"
@@ -371,6 +372,7 @@ out vec3 fragObj;
 out vec3 fragNormal;
 out vec3 fragWorld;
 out float fragAlt;   // 地形の高さ km（金星のもやの計算に使う。地形でなければ 0）
+out vec3 fragDc;     // 地形の格子の中心（真下の点）から見た点の位置（単位球）。地形でなければ 0
 out float fragShade; // 地形の影: 日なたの割合（地形の格子の頂点で求めて補間する。地形でなければ 1）
 uniform vec3 lightDirObj;  // 本体（自転込み）の座標系での太陽方向
 uniform float sunAng;      // 太陽の視半径 rad
@@ -546,6 +548,7 @@ void main() {
     fragObj = vertexPosition;
     fragAlt = 0.0;
     fragShade = 1.0;
+    fragDc = vec3(0.0);
     if (terrA.x > 0.5) {
         int ri = int(vertexPosition.x * terrD.z + 0.5);
         int si = int(vertexPosition.y / 6.2831853 * terrD.w + 0.5), stp = int(terrStep[ri >> 2][ri & 3] + 0.5);
@@ -568,6 +571,7 @@ void main() {
         pos = E * (c * cm1 + t * st) + normalize(E * d) * h;
         nrm = vec3(d.x, d.y / terrB.w, d.z);
         fragObj = d;
+        fragDc = c * cm1 + t * st;
         fragShade = vertexShadow(d, sp);
     }
     fragWorld = vec3(matModel * vec4(pos, 1.0));
@@ -702,6 +706,21 @@ uniform vec3 thruMie;
 uniform vec3 thruOzone;
 uniform float thruDust;   // カメラのいる大気が火星の塵（1。AIR_SKY_GLSL）
 uniform float thruNight;  // 夜の目の慣れ（0: 昼の空, 1: 夜の空）。暗い空では月などを明るく見る
+in vec3 fragDc;      // 地形の格子の中心から見た点の位置（単位球）
+// 地形の格子で描く時の、地面の細かい起伏の格子（NEAR_*）。単精度では単位球の上の位置が月で約 10 cm 刻みになり、小さな
+// クレーターが四角く崩れるので、格子の中心のセルとその中の位置を CPU（倍精度）で求めておき、そこからの差（nearP）で計算する
+uniform int nearOn;
+uniform ivec3 nearI[39];
+uniform vec3 nearF[39];
+uniform vec4 nearSite;   // アポロの着陸地点: xyz 格子の中心から見た位置、w 1 m の長さ（0 なら近くに無い）
+vec3 g_dp = vec3(0.0);
+const int NEAR_CRATER = 0, NEAR_FBM = 16, NEAR_ROCK = 36;
+// k 番目の格子（細かさ F）のセル c と、その中の位置 f
+void nearCell(int k, float F, out ivec3 c, out vec3 f) {
+    vec3 q = nearF[k] + g_dp * F, fl = floor(q);
+    c = nearI[k] + ivec3(fl);
+    f = q - fl;
+}
 in float fragShade;  // 地形の影（頂点シェーダの vertexShadow）
 out vec4 finalColor;
 uniform float exposure;    // 明るさの自動調整の倍率（UpdateExposure）。0.75 までは掛けたまま、それより明るい所はなめらかに 1 へ寄せる（白く飛ばない）
@@ -770,9 +789,9 @@ vec4 ridgeD(vec3 p, float f, int oct, float gain, vec3 o) {
 }
 
 // クレーター 1 層 (x: 高さ[半径単位], yzw: 勾配)。お椀形の凹みと盛り上がった縁
-vec4 craterLayer(vec3 p, float F, float density, vec3 salt, float worn) {
+vec4 craterLayerAt(ivec3 c, vec3 f, float F, float density, float worn) {
     vec3 d; float r, rnd;
-    if (!cellSpot(p, F, density, salt, 0.08, 0.29, d, r, rnd)) return vec4(0.0);
+    if (!cellSpotAt(c, f, density, 0.08, 0.29, d, r, rnd)) return vec4(0.0);
     float dist = length(d);
     float x = dist / r;
     if (x >= 1.7) return vec4(0.0);
@@ -787,6 +806,11 @@ vec4 craterLayer(vec3 p, float F, float density, vec3 salt, float worn) {
     return w * vec4(h * depth / F, dh / r * depth * dir);
 }
 
+vec4 craterLayer(vec3 p, float F, float density, vec3 salt, float worn) {
+    vec3 q = p * F + salt, fl = floor(q);
+    return craterLayerAt(ivec3(fl), q - fl, F, density, worn);
+}
+
 vec4 craters(vec3 p, float density, float F0, vec3 salt, float worn) {
     vec4 s = vec4(0.0);
     float F = F0, dk = density;
@@ -795,6 +819,46 @@ vec4 craters(vec3 p, float density, float F0, vec3 salt, float worn) {
         s += craterLayer(p, F, dk, salt + float(i) * 31.7, worn);
         dk *= craterLayerK(worn);
         F *= 2.2;
+    }
+    return s;
+}
+
+// 地図より細かいクレーター（craters の F0 = 260）と起伏（fbmD の f = 600、20 オクターブ、0.48 倍ずつ）。地形の格子で描く時は nearCell で
+// アポロの着陸地点のまわりは、手続きのクレーターのうち大きいもの（セル 2.5 m より大きい層）と岩塊の陰影を付けない（本物の写真では、
+// 乗員が旗を立てたり歩いたりした所は小さな窪みと石のほかは平ら）。中心から 60〜150 m で元に戻す
+float siteFlat() { return nearOn != 0 && nearSite.w > 0.0 ? 1.0 - smoothstep(60.0, 150.0, length(g_dp - nearSite.xyz) / nearSite.w) : 0.0; }
+vec4 fineCraters(vec3 p, float density, vec3 o, float worn) {
+    if (nearOn == 0) return craters(p, density, 260.0, o * 0.37, worn);
+    float flatK = siteFlat();
+    vec4 s = vec4(0.0);
+    float F = 260.0, dk = density;
+    for (int i = 0; i < 16; i++) {
+        if (lodW(F * 1.7) <= 0.0) break;
+        float k = F * nearSite.w * 2.5 < 1.0 ? 1.0 - flatK : 1.0;
+        if (k > 0.0) {
+            ivec3 c; vec3 f;
+            nearCell(NEAR_CRATER + i, F, c, f);
+            float ray = g_ray, fl = g_floor;
+            s += k * craterLayerAt(c, f, F, dk, worn);
+            g_ray = mix(ray, g_ray, k); g_floor = mix(fl, g_floor, k);
+        }
+        dk *= craterLayerK(worn);
+        F *= 2.2;
+    }
+    return s;
+}
+vec4 fineBumps(vec3 p, vec3 o) {
+    if (nearOn == 0) return fbmD(p, 600.0, 20, 0.48, o);
+    vec4 s = vec4(0.0);
+    float a = 1.0, F = 600.0;
+    for (int i = 0; i < 20; i++) {
+        float w = lodW(F);
+        if (w <= 0.0) break;
+        ivec3 c; vec3 f;
+        nearCell(NEAR_FBM + i, F, c, f);
+        vec4 n = noisedAt(c, f);
+        s += a * w * vec4(n.x * 2.0 - 1.0, n.yzw * 2.0 * F);
+        a *= 0.48; F *= 2.03;
     }
     return s;
 }
@@ -809,7 +873,10 @@ vec4 boulders(vec3 p, float F, float cover, float tall, vec3 salt) {
         float w = lodW(f);
         if (w <= 0.0 || dens <= 0.0) break;
         vec3 d; float r, rnd;
-        if (cellSpot(p, f, min(dens, 1.0), salt + float(k) * 17.3, 0.12, 0.3, d, r, rnd)) {
+        ivec3 c; vec3 u;
+        if (nearOn != 0) nearCell(NEAR_ROCK + k, f, c, u);
+        else { vec3 q = p * f + salt + float(k) * 17.3, fl = floor(q); c = ivec3(fl); u = q - fl; }
+        if (cellSpotAt(c, u, min(dens, 1.0), 0.12, 0.3, d, r, rnd)) {
             float q = r * r - dot(d, d);
             if (q > 0.0) {
                 float z = sqrt(q);
@@ -1441,15 +1508,16 @@ vec4 moonTex(vec3 p, vec3 o, out vec3 base) {
 
     // 海（暗い所）はクレーターが少なく平ら
     float dark = moonDark(raw);
-    vec4 C = craters(p, mix(0.55, 0.2, dark), 260.0, o * 0.37, 0.0);
-    vec4 T = fbmD(p, 600.0, 20, 0.48, o) * (mix(0.004, 0.0015, dark) / 260.0);
+    vec4 C = fineCraters(p, mix(0.55, 0.2, dark), o, 0.0);
+    vec4 T = fineBumps(p, o) * (mix(0.004, 0.0015, dark) / 260.0);
     base = tc * (0.92 + 0.16 * (fbmL(p, 900.0, 16, 0.5, o + 5.0) * 0.5 + 0.5)) * (1.0 + g_ray * 0.35);
     // 岩塊: Diviner の岩の多さ（地表を 1 m ほどより大きな岩が覆う割合）だけ置く。直径 1〜12 m。新しい岩は砂より明るい
     vec4 Bk = vec4(0.0);
     if (mapInfo2.w > 0.5) {
         float ra = pow(textureGrad(texture2, uv, dx, dy).r, 2.0) * 0.5;
-        Bk = boulders(p, R / 20.0, ra, 0.6, o * 0.53);
-        base *= 1.0 + 0.2 * step(1e-10, Bk.x);
+        float k = 1.0 - siteFlat();
+        if (k > 0.0) Bk = boulders(p, R / 20.0, ra, 0.6, o * 0.53) * k;
+        base *= 1.0 + 0.2 * k * step(1e-10, Bk.x);
     }
     return vec4(hm / R, grad) + C + T + Bk;
 }
@@ -1528,8 +1596,8 @@ vec4 mapTex(vec3 p, vec3 o, out vec3 base) {
     int st = MAP_STYLE;
     float rel = dot(tc, vec3(0.333)) * mapInfo.x, kC0 = mapCraterK(st, p, o), kC = kC0;
     if (st == 6) kC *= 1.0 - 0.55 * smoothstep(0.95, 1.25, rel);
-    if (cov > 0.0) C = craters(p, 0.35 * kC, 260.0, o * 0.37, craterWorn(st)) * (1.0 - g_ice) * (1.0 - sand) * (1.0 - cliff);
-    vec4 Tn = fbmD(p, 600.0, 20, 0.48, o);
+    if (cov > 0.0) C = fineCraters(p, 0.35 * kC, o, craterWorn(st)) * (1.0 - g_ice) * (1.0 - sand) * (1.0 - cliff);
+    vec4 Tn = fineBumps(p, o);
     if (mars) {
         // 地図（1 画素 約 5 km）より細かい明るさのむら mot（値はどれも HiRISE などの画像の見た目からの目安）:
         //  - 暗い砂の吹きだまり: 低い所（手続きの起伏の谷）にたまる、境目のはっきりした斑（地表の 4 分の 1 ほど、周りの 0.85 倍）。
@@ -1860,6 +1928,8 @@ void main() {
 
     vec3 Ng = normalize(fragNormal);
     vec3 p = normalize(fragObj);
+    // 三角形の中では球の内側に入る分を戻す（normalize と同じ）
+    if (nearOn != 0) g_dp = fragDc - fragObj * (dot(fragObj - fragDc, fragDc) + 0.5 * dot(fragDc, fragDc));
     vec3 o = vec3(params.z, params.z * 1.37, params.z * 0.71);
     float mu = max(dot(Ng, V), 0.0);
     fw = max(length(fragWorld) * detail.y / max(mu, 0.25), 1e-8);

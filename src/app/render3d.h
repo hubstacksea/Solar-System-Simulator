@@ -1415,6 +1415,8 @@ static void TerrainOff(App& app) {
     PlanetUniform(app, app.locDetB, a, SHADER_UNIFORM_VEC4);
     PlanetUniform(app, app.locDetD, a, SHADER_UNIFORM_VEC4);
     PlanetUniform(app, app.locDetF, a, SHADER_UNIFORM_VEC4);
+    const int off = 0;
+    PlanetUniform(app, app.locNearOn, &off, SHADER_UNIFORM_INT);
     if (app.mat.maps)
         app.mat.maps[MATERIAL_MAP_OCCLUSION].texture = app.mat.maps[MATERIAL_MAP_EMISSION].texture = app.mat.maps[MATERIAL_MAP_HEIGHT].texture = Texture2D{};
 }
@@ -1423,6 +1425,44 @@ static void TerrainOff(App& app) {
 // 標高の分だけ持ち上げて描く（等倍）。範囲は、どこの地表も最低の高さより低くはないので、最高の地表がカメラから見て
 // 最低の高さの球の陰に入るまで。その先の球はいつも地平線の向こうで見えないので、地形を描く間は球を描かない
 // （球の見えない部分のシェーダを走らせないように）
+// 地面の細かい起伏の格子（シェーダの nearCell）: 格子の中心 c（倍精度）のセルと、その中の位置。細かさとずらす量は craters・fbmD・
+// boulders と同じ順に単精度で求める
+static void NearGround(App& app, const Body& b, V3 c, V3 X, V3 Z, double e) {
+    int cell[39][3];
+    float frac[39][3];
+    const float z = (float)((int)(&b - app.B.data()) * 7.31), o[3] = {z, z * 1.37f, z * 0.71f};
+    auto put = [&](int k, float F, float mul, float add) {
+        const double p[3] = {c.x, c.y, c.z};
+        for (int i = 0; i < 3; i++) {
+            const double q = p[i] * F + (double)(o[i] * mul + add), fl = std::floor(q);
+            cell[k][i] = (int)fl;
+            frac[k][i] = (float)(q - fl);
+        }
+    };
+    float F = 260;
+    for (int i = 0; i < 16; i++, F *= 2.2f) put(i, F, 0.37f, i * 31.7f);
+    F = 600;
+    for (int i = 0; i < 20; i++, F *= 2.03f) put(16 + i, F, 1, i * 7.13f);
+    F = (float)(b.d.radius * 1000) / 20;
+    for (int i = 0; i < 3; i++, F *= 2.3f) put(36 + i, F, 0.53f, i * 17.3f);
+    const int on = 1;
+    PlanetUniform(app, app.locNearI, cell, SHADER_UNIFORM_IVEC3, 39);
+    PlanetUniform(app, app.locNearF, frac, SHADER_UNIFORM_VEC3, 39);
+    PlanetUniform(app, app.locNearOn, &on, SHADER_UNIFORM_INT);
+    float site[4] = {0, 0, 0, 0};
+    if (&b == &app.B[B_MOON])
+        for (int m = 0; m < APOLLO_COUNT; m++) {
+            V3 f;
+            if (!ApolloSiteFixed(app, m, &f)) continue;
+            const V3 w = FixedToRender(b, b.spin, f);
+            const V3 d = Norm(V3(Dot(w, X), Dot(w, b.pole) / e, Dot(w, Z))) - c;
+            if (Len(d) * b.d.radius > 5) continue;
+            site[0] = (float)d.x; site[1] = (float)d.y; site[2] = (float)d.z;
+            site[3] = (float)(0.001 / b.d.radius);
+        }
+    PlanetUniform(app, app.locNearSite, site, SHADER_UNIFORM_VEC4);
+}
+
 static void DrawTerrain(App& app, const Body& b, V3 rel, double dist, double alt, double s, int texW, int texH) {
     const Terrain& T = g_terrain[b.terrain];
     const BodyDef& d = b.d;
@@ -1528,6 +1568,7 @@ static void DrawTerrain(App& app, const Body& b, V3 rel, double dist, double alt
     // 原点は真下の楕円体の上の点（カメラからの位置を倍精度で求める）、軸は本体の座標系、長さは赤道半径を 1 とする
     V3 o = rel + (X * c.x + b.pole * (c.y * e) + Z * c.z) * a;
     Matrix m = BodyMatrix(b, o * s, a * s, a * s, b.spin);
+    NearGround(app, b, c, X, Z, e);
     DrawPlanetMesh(app, app.terrainMesh, m);
     TerrainOff(app);
 }
