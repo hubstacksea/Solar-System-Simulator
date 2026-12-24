@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.21.0 (2026-12-24)
+
+- Added the US flags and instruments (seismometer, laser reflector, central station and power source) at the landing sites of Apollo 11, 12 and 14 to 17, and the lunar rovers of Apollo 15 to 17 where they were finally parked. They appear when the moonwalk that placed them ends and stay after liftoff. The positions of the landers, central stations, seismometers and rovers are published measurements from orbiter images (the bearings of the flags other than Apollo 15's and 17's, the exact spots of power sources and reflectors, and headings are rough)
+- Apollo 11's flag is blown over at liftoff, and Apollo 12's hangs limp because the latch of its crossbar broke
+- While the command and service module orbits the Moon alone, Apollo 15 and 16 extend two instrument booms and Apollo 17 extends antennas reaching 10.4 m to each side (times and directions are rough)
+- An umbilical now joins the astronaut to the craft during the spacewalks on the way back to Earth (its path is rough)
+- Retook the README picture of Apollo 15's spacewalk
+
 ## 3.20.0 (2026-12-24)
 
 - Rebuilt the scientific instrument bay of the Apollo 15 to 17 service modules from the layout drawing in NASA's press kit and photographs. Once the door is jettisoned, the cameras and spectrometers can be seen inside an open bay. Apollo 17 has different instruments from 15 and 16, and on 15 and 16 the subsatellite's box is empty after the release (the sizes and exact arrangement of the instruments are rough)

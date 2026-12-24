@@ -2281,6 +2281,40 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
         }
         best = std::max(best, w);
     }
+    // 科学機器室の腕（15・16 号の分光計）とアンテナ（17 号のレーダー探査）。司令・機械船だけで月を回って観測する間に伸ばし、軌道面を変える
+    // 噴射の前にしまう。伸ばす・しまう時刻（実際は観測ごとに何度も出し入れした）と、伸びる向き・かかる時間（3 分）は推定
+    if (out && m.simDoor) {
+        static const struct { const char *name, *from, *to; } OBS[] = {{"Apollo 15", "108:00:00", "164:30:00"}, {"Apollo 16", "108:00:00", "168:30:00"}, {"Apollo 17", "114:00:00", "179:00:00"}};
+        const int mc = ApolloModel(m, 0, t);
+        const bool j17 = std::strcmp(m.name, "Apollo 17") == 0;
+        double ext = 0;
+        for (const auto& o : OBS)
+            if (std::strcmp(o.name, m.name) == 0) ext = std::min(ApolloSmooth((t - ApolloT(m, o.from)) * 86400 / 180), 1 - ApolloSmooth((t - ApolloT(m, o.to)) * 86400 / 180 + 1));
+        const bool yagi = j17 && ApolloBayModel(mc) >= 0;
+        if (ApolloBayModel(mc) >= 0 && (ext > 0 || yagi)) {
+            const Quaternion qc = ApolloPose(app, c, mc, t);
+            const V3 cp = PosAt(app.B, c, t), nb(std::cos(SIM_ANG), std::sin(SIM_ANG), 0), rt(std::sin(SIM_ANG), -std::cos(SIM_ANG), 0);
+            auto add = [&](int pm, V3 p, V3 dir, double k) {
+                ApolloPiece a;
+                a.pm = pm;
+                a.pos = cp + FromF(Vector3RotateByQuaternion(ToF(p), qc)) * 0.001;
+                a.q = QuaternionMultiply(qc, QuatFromBasis(dir, V3(0, 0, -1)));
+                a.scale = {1, 1, (float)k};
+                out->parts.push_back(a);
+            };
+            const double z0 = SIM_ZC - SIM_LEN / 2;
+            if (yagi) out->parts.push_back({PM_SIM_YAGI, cp, qc});
+            if (ext > 0 && j17)
+                for (int e = -1; e <= 1; e += 2) add(PM_SIM_HF, nb * 1.93 + rt * (0.5 * e) + V3(0, 0, z0 + 2.86), rt * (double)e, ext);
+            if (ext > 0 && !j17) {
+                const V3 g = nb * 1.72 + rt * -0.22 + V3(0, 0, z0 + 2.42), ms = nb * 1.70 + rt * 0.39 + V3(0, 0, z0 + 2.40);
+                add(PM_SIM_BOOM, g, nb, ext);
+                add(PM_SIM_GAMMA, g + nb * (SIM_BOOM_L * ext), nb, 1);
+                add(PM_SIM_BOOM, ms, nb, ext * SIM_BOOM_MS / SIM_BOOM_L);
+                add(PM_SIM_MASS, ms + nb * (SIM_BOOM_MS * ext), nb, 1);
+            }
+        }
+    }
     // 地球へ戻る途中の船外活動: ハッチを開ける 1 分前から司令・機械船を横から見る見方へ移り、閉めた後 1 分で戻す。ハッチは 10 秒で
     // 90° 開く（開く角と速さは推定）。開いている間は、ハッチの口に 1 人立つ（外へ出る司令船操縦士がハッチを通る間を除く）。
     // 宇宙船の向きは巡航の向きのまま（船外活動の向きへ回したことと、16 号の微生物の実験の向きへ回したことは入れない）
@@ -2302,6 +2336,27 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
                 ApolloEvaPose p;
                 bool moving, outside = ApolloEvaCmp(m, t, &p, &moving);
                 if (outside) out->parts.push_back({m.eva == &APOLLO15_EVA ? PM_EVA_SUIT : PM_EVA_SUIT_RED, world(p.p), QuaternionMultiply(qc, p.q)});
+                if (outside) {   // 酸素と通信の管: ハッチの中から飛行士の胸まで、機体の外側をたるませて回す（通り道は推定）
+                    auto cyl = [](V3 v) { return V3(std::atan2(v.y, v.x), std::hypot(v.x, v.y), v.z); };
+                    const V3 chest = p.p + FromF(Vector3RotateByQuaternion({0, 0.17f, -0.36f}, p.q));
+                    V3 a = cyl(V3(std::cos(CSM_MINUS_Z), std::sin(CSM_MINUS_Z), 0) * (CmConeR(HATCH_ZC) - 0.05f) + V3(0, 0, HATCH_ZC + 0.15)), b = cyl(chest);
+                    a.x += std::floor((b.x - a.x) / (2 * PI) + 0.5) * 2 * PI;
+                    V3 prev;
+                    const int N = 24;
+                    for (int k = 0; k <= N; k++) {
+                        const double s = (double)k / N, bow = std::sin(PI * s), rr = a.y + (b.y - a.y) * s + 0.75 * bow, an = a.x + (b.x - a.x) * s + 0.10 * bow * std::sin(2 * PI * s);
+                        const V3 at(rr * std::cos(an), rr * std::sin(an), a.z + (b.z - a.z) * s);
+                        if (k > 0 && Len(at - prev) > 1e-6) {
+                            ApolloPiece h;
+                            h.pm = PM_EVA_HOSE;
+                            h.pos = world(prev);
+                            h.q = QuaternionMultiply(qc, QuatFromBasis(at - prev, V3(0.31, 0.77, 0.56)));
+                            h.scale = {1, 1, (float)Len(at - prev) * 1.03f};
+                            out->parts.push_back(h);
+                        }
+                        prev = at;
+                    }
+                }
                 if (!moving && ang > PI / 4) {
                     ApolloEvaPose h = ApolloEvaSpot(0);
                     out->parts.push_back({PM_EVA_HATCH_CREW, world(h.p), QuaternionMultiply(qc, h.q)});
@@ -2431,23 +2486,92 @@ static bool ApolloPiecesAt(const App& app, int mission, ApolloPieces* out) {
     return !out->parts.empty() || out->camW > 0;
 }
 
-// 月着陸船の下降段（月面を離れた後も着陸地点に残る）の位置。無ければ false
-static bool ApolloDescentStage(const App& app, int mission, V3* pos, V3* up) {
+// 月着陸船が降りた所（月固定、地形で持ち上げる前）。着陸する前や、着陸しなかった飛行は false
+static bool ApolloSite(const App& app, int mission, V3* f) {
     const ApolloMission& m = APOLLO_MISSIONS[mission];
-    if (!m.liftoff || !std::isfinite(m.siteLat) || app.tDays < ApolloT(m, m.liftoff)) return false;
+    if (!m.liftoff || !std::isfinite(m.siteLat)) return false;
     int lm = ApolloBody(app, mission, 1);
     if (lm < 0 || app.B[lm].d.apollo < 0) return false;
     // 着陸していた区間の位置（月固定）をそのまま使う
     double tl = ApolloT(m, m.liftoff) - 1.0 / 86400;
     for (const ApolloSeg& s : g_apollo[app.B[lm].d.apollo].segs)
         if (s.fixed && s.body == B_MOON && s.t.front() <= tl && tl <= s.t.back()) {
-            const Body& moon = app.B[B_MOON];
-            V3 f = HermiteAt(s.t, s.p, s.v, tl);
-            *pos = moon.pos + FixedToRender(moon, moon.spin, TerrainLift(moon, f));
-            *up = Norm(*pos - moon.pos);
+            if (app.tDays < s.t.front()) return false;
+            *f = HermiteAt(s.t, s.p, s.v, tl);
             return true;
         }
     return false;
+}
+
+// 月着陸船の下降段（月面を離れた後も着陸地点に残る）の位置。無ければ false
+static bool ApolloDescentStage(const App& app, int mission, V3* pos, V3* up) {
+    const ApolloMission& m = APOLLO_MISSIONS[mission];
+    V3 f;
+    if (!m.liftoff || app.tDays < ApolloT(m, m.liftoff) || !ApolloSite(app, mission, &f)) return false;
+    const Body& moon = app.B[B_MOON];
+    *pos = moon.pos + FixedToRender(moon, moon.spin, TerrainLift(moon, f));
+    *up = Norm(*pos - moon.pos);
+    return true;
+}
+
+// 月面に残した物。e・n: 月着陸船の中心から東・北へ m、az: 正面の方位（北から東回りの度）、get: 描き始める時刻（置いた船外活動の終わり。
+// 船外活動の時刻は Apollo by the Numbers）。
+// 位置: 月着陸船・中央局・地震計・月面車は LROC の座標の一覧（2016 年）の差、17 号の旗・月面車・中央局・電源は Haase ほか（2019 年）の測量、15 号の旗は
+// Preliminary Science Report の図（11 m、方位 30°）。11 号の旗の距離（8.2 m）は乗員の報告。11・12・14・16 号の旗の方位（12・14・16 号は距離も）、反射鏡の細かい
+// 位置、17 号のほかの電源の位置、すべての物の向きは推定
+struct ApolloSurfaceItem { const char* mission; int pm; double e, n, az; const char* get; };
+static const ApolloSurfaceItem APOLLO_SURFACE[] = {
+    {"Apollo 11", PM_LUNAR_FLAG, -7.1, 4.1, 0, "111:39:13"}, {"Apollo 11", PM_EASEP_PSE, 0.3, -28.5, 0, "111:39:13"}, {"Apollo 11", PM_LRRR, -6.4, -24.0, 0, "111:39:13"},
+    {"Apollo 12", PM_LUNAR_FLAG12, -11.3, -4.1, 0, "119:06:38"}, {"Apollo 12", PM_ALSEP_CS, -90.8, 91.0, 0, "119:06:38"},
+    {"Apollo 12", PM_ALSEP_RTG, -94.0, 93.5, 0, "119:06:38"}, {"Apollo 12", PM_ALSEP_PSE, -87.8, 88.0, 0, "119:06:38"},
+    {"Apollo 14", PM_LUNAR_FLAG, -9.4, 3.4, 0, "118:27:01"}, {"Apollo 14", PM_ALSEP_CS, -173.7, 51.5, 0, "118:27:01"},
+    {"Apollo 14", PM_ALSEP_RTG, -176.5, 49.0, 0, "118:27:01"}, {"Apollo 14", PM_ALSEP_PSE, -173.4, 54.9, 0, "118:27:01"}, {"Apollo 14", PM_LRRR, -207.6, 51.0, 0, "118:27:01"},
+    {"Apollo 15", PM_LUNAR_FLAG, 5.5, 9.5, 0, "149:27:02"}, {"Apollo 15", PM_ALSEP_CS, -92.3, 50.6, 0, "126:11:59"},
+    {"Apollo 15", PM_ALSEP_RTG, -89.5, 48.0, 0, "126:11:59"}, {"Apollo 15", PM_ALSEP_PSE, -95.3, 52.2, 0, "126:11:59"},
+    {"Apollo 15", PM_LRRR300, -134.0, 28.5, 0, "126:11:59"}, {"Apollo 15", PM_LRV, 128.8, -19.7, 270, "168:08:04"},
+    {"Apollo 16", PM_LUNAR_FLAG, -9.0, -5.0, 0, "126:04:40"}, {"Apollo 16", PM_ALSEP_CS, -74.9, -75.8, 0, "126:04:40"},
+    {"Apollo 16", PM_ALSEP_RTG, -78.0, -73.5, 0, "126:04:40"}, {"Apollo 16", PM_ALSEP_PSE, -72.5, -77.6, 0, "126:04:40"}, {"Apollo 16", PM_LRV, 77.9, 15.2, 270, "171:11:31"},
+    {"Apollo 17", PM_LUNAR_FLAG, -5.4, 18.2, 0, "121:33:42"}, {"Apollo 17", PM_ALSEP_CS, -192.4, 35.8, 0, "121:33:42"},
+    {"Apollo 17", PM_ALSEP_RTG, -189.3, 37.3, 0, "121:33:42"}, {"Apollo 17", PM_LRV, 132.6, -43.4, 270, "168:07:56"},
+};
+// 月面に残した物の位置と向き（カメラが着陸地点から 20 km より遠ければ空）
+static void ApolloSurfaceAt(const App& app, int mission, std::vector<ApolloPiece>* out) {
+    const ApolloMission& m = APOLLO_MISSIONS[mission];
+    V3 f;
+    if (!ApolloSite(app, mission, &f)) return;
+    const Body& moon = app.B[B_MOON];
+    if (Len(moon.pos + FixedToRender(moon, moon.spin, f) - app.cam.pos) > 20) return;
+    const double r = Len(f);
+    const V3 u = f * (1 / r), e = Norm(Cross(V3(0, 0, 1), u)), n = Cross(u, e);
+    for (const ApolloSurfaceItem& s : APOLLO_SURFACE) {
+        if (std::strcmp(s.mission, m.name) != 0 || app.tDays < ApolloT(m, s.get)) continue;
+        const V3 g = Norm(f + e * (s.e * 0.001) + n * (s.n * 0.001)) * r;
+        const V3 at = moon.pos + FixedToRender(moon, moon.spin, TerrainLift(moon, g)), up = Norm(at - moon.pos);
+        const V3 no = Norm(moon.pole - up * Dot(moon.pole, up)), ea = Cross(no, up), face = no * std::cos(s.az * PI / 180) + ea * std::sin(s.az * PI / 180);
+        const Quaternion q = QuatFromBasis(up, face);
+        const V3 earth = Norm(app.B[B_EARTH].pos - at);
+        auto add = [&](int pm, V3 p, Quaternion o) {
+            ApolloPiece pc;
+            pc.pm = pm;
+            pc.pos = p;
+            pc.q = o;
+            out->push_back(pc);
+        };
+        if (s.pm == PM_LRRR || s.pm == PM_LRRR300) {
+            add(s.pm == PM_LRRR ? PM_LRRR_STAND : PM_LRRR300_STAND, at, q);
+            add(s.pm, at + up * 0.00036, QuatFromBasis(earth, no));
+        } else if (s.pm == PM_LUNAR_FLAG && std::strcmp(m.name, "Apollo 11") == 0 && app.tDays >= ApolloT(m, m.liftoff)) {
+            add(s.pm, at + up * 0.00006, QuatFromBasis(Norm(ea * s.e + no * s.n), up));   // 離陸の噴流で倒れた（オルドリンの報告）
+        } else {
+            add(s.pm, at, q);
+            if (s.pm == PM_ALSEP_CS) add(PM_ALSEP_ANT, at + up * (ALSEP_ANT_H * 0.001), QuatFromBasis(earth, no));
+            if (s.pm == PM_LRV) {
+                const V3 x = Cross(up, face);
+                add(PM_LRV_HGA, at + (x * LRV_MAST_X + face * LRV_MAST_Y + up * LRV_MAST_H) * 0.001, QuatFromBasis(earth, up));
+            }
+        }
+        if (s.pm == PM_LUNAR_FLAG && std::strcmp(m.name, "Apollo 17") == 0) out->back().scale = {1.2f, 1.2f, 1.0f};   // 17 号の旗は少し大きい
+    }
 }
 
 // イベント一覧の「アポロ計画」のページ（年代順）。ev.t は打ち上げ、ev.moon は APOLLO_MISSIONS の番号

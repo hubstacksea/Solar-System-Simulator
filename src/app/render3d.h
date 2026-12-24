@@ -2892,14 +2892,40 @@ static int LanderModel(int li, double s, double* dsUp) {
 }
 static void DrawProbes(App& app) {
     const Cam& c = app.cam;
-    // アポロ計画: 月面に残った下降段（離陸した後）
+    auto meshAt = [&](int pm, V3 pos, Quaternion q, Vector3 sc, float rot) {
+        V3 rel = ViewRel(app, pos);
+        Matrix s = MatrixMultiply(MatrixMultiply(MatrixRotateZ(-rot), MatrixScale(0.001f * sc.x, 0.001f * sc.y, 0.001f * sc.z)), MatrixRotateZ(rot));
+        Matrix model = MatrixMultiply(MatrixMultiply(s, QuaternionToMatrix(q)),
+                                      MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
+        rlDisableBackfaceCulling();
+        DrawMesh(app.probeMesh[pm], app.shipMat, model);
+        rlEnableBackfaceCulling();
+    };
+    // いちばん手前の物までの距離の半分（奥行きの手前の限り。広い範囲の物を 1 つの奥行きで描く時に、奥行きの細かさを保つ）
+    auto nearOf = [&](const std::vector<ApolloPiece>& ps, double d) {
+        for (const ApolloPiece& p : ps) d = std::min(d, Len(ViewRel(app, p.pos)) - (double)app.probeOuter[p.pm] * 1.25);
+        return std::max(1e-5, d * 0.5);
+    };
+    // アポロ計画: 月面に残した物。月着陸船がいる間は月着陸船と、離陸した後は下降段と、同じ奥行きの描画の中で描く
+    std::vector<ApolloPiece> siteNear[APOLLO_COUNT];
     for (int m = 0; m < APOLLO_COUNT; m++) {
+        ApolloSurfaceAt(app, m, &siteNear[m]);
         V3 pos, up;
         if (!ApolloDescentStage(app, m, &pos, &up)) continue;
+        std::vector<ApolloPiece> ps;
+        ps.swap(siteNear[m]);
+        V3 east = Cross(app.B[B_MOON].pole, up);
+        ApolloPiece ds;
+        ds.pm = PM_LM_DESCENT;
+        ds.pos = pos;
+        ds.q = QuatFromBasis(up, Len(east) > 1e-9 ? Norm(east) : V3(1, 0, 0));
+        ps.push_back(ds);
         V3 rel = ViewRel(app, pos);
-        double dist = Len(rel);
-        if (0.01 / dist * c.focal < 0.5 || Dot(rel, c.fwd) < -0.02) continue;
-        SetPassProjection(c, std::max(1e-5, (dist - 0.01) * 0.5), dist + 0.01);
+        double dist = Len(rel), size = 0.01;
+        if (0.01 / dist * c.focal < 0.5) continue;
+        for (const ApolloPiece& p : ps) size = std::max(size, Len(p.pos - pos) + (double)app.probeOuter[p.pm] * 1.25);
+        if (Dot(rel, c.fwd) < -size) continue;
+        SetPassProjection(c, nearOf(ps, 1e9), dist + size);
         ClearDepth();
         SetShipLighting(app, pos);
         Vector3 fillDir = ToF(Norm(c.pos - pos)), fillColor = {0.3f, 0.3f, 0.32f}, zero = {0, 0, 0};
@@ -2909,13 +2935,7 @@ static void DrawProbes(App& app) {
         SetShaderValue(app.shipShader, app.locEngColor, &zero, SHADER_UNIFORM_VEC3);
         SetShaderValue(app.shipShader, app.locEngGlow, &off, SHADER_UNIFORM_FLOAT);
         SetShaderValue(app.shipShader, app.locNavBlink, &off, SHADER_UNIFORM_FLOAT);
-        V3 east = Cross(app.B[B_MOON].pole, up);
-        Quaternion q = QuatFromBasis(up, Len(east) > 1e-9 ? Norm(east) : V3(1, 0, 0));
-        Matrix model = MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)),
-                                      MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
-        rlDisableBackfaceCulling();
-        DrawMesh(app.probeMesh[PM_LM_DESCENT], app.shipMat, model);
-        rlEnableBackfaceCulling();
+        for (const ApolloPiece& p : ps) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
     }
     // アポロ計画: 機体から離れていく部品（月着陸船を引き出す手順の第3段とアダプターの板、切り離したサターンの段）。機体の
     // そば（60 m 以内）の物は機体と同じ奥行きの描画の中で描く（別々に描くと、後に描いた司令船につながった月着陸船が、手前の
@@ -2940,15 +2960,6 @@ static void DrawProbes(App& app) {
         LaunchPiecesAt(app, lnBody[k], app.tDays, &ps);
         for (const ApolloPiece& p : ps) (Len(p.pos - app.B[lnBody[k]].pos) < 0.3 ? lnNear[k] : tdeFar).push_back(p);
     }
-    auto meshAt = [&](int pm, V3 pos, Quaternion q, Vector3 sc, float rot) {
-        V3 rel = ViewRel(app, pos);
-        Matrix s = MatrixMultiply(MatrixMultiply(MatrixRotateZ(-rot), MatrixScale(0.001f * sc.x, 0.001f * sc.y, 0.001f * sc.z)), MatrixRotateZ(rot));
-        Matrix model = MatrixMultiply(MatrixMultiply(s, QuaternionToMatrix(q)),
-                                      MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
-        rlDisableBackfaceCulling();
-        DrawMesh(app.probeMesh[pm], app.shipMat, model);
-        rlEnableBackfaceCulling();
-    };
     for (const ApolloPiece& p : tdeFar) {
         V3 rel = ViewRel(app, p.pos);
         double dist = Len(rel), size = std::max(0.01, (double)app.probeOuter[p.pm] * 1.1);
@@ -2985,6 +2996,8 @@ static void DrawProbes(App& app) {
         const std::vector<ApolloPiece>* near = nullptr;   // 同じ描画で描く部品
         for (int m = 0; m < APOLLO_COUNT && apModel >= 0; m++)
             if (!tdeNear[m].empty() && ApolloBody(app, m, 0) == (int)i) near = &tdeNear[m];
+        const bool site = apModel >= 0 && mission >= 0 && ApolloBody(app, mission, 1) == (int)i && !siteNear[mission].empty();
+        if (site) near = &siteNear[mission];
         // 打ち上げ: ロケットの形（探査機が離れるまで）
         int lnK = LaunchOf(app, (int)i), lnModel = -1;
         double lnS = 0;
@@ -3002,7 +3015,7 @@ static void DrawProbes(App& app) {
         double dist = Len(rel);
         if (0.015 / dist * c.focal < 0.5 || Dot(rel, c.fwd) < -size) continue;
         if (Occluded(app, c.pos, b.pos, (int)i)) continue;
-        SetPassProjection(c, std::max(1e-5, (dist - size) * 0.5), dist + size);
+        SetPassProjection(c, site ? nearOf(siteNear[mission], dist - (double)app.probeOuter[apModel] * 1.1) : std::max(1e-5, (dist - size) * 0.5), dist + size);
         ClearDepth();
         SetShipLighting(app, b.pos);
         // 太陽の反対側から見ると真っ黒な影絵になるので、視点側から弱い補助光を当てる（雲・もやの下は空の光だけ）
