@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.22.0 (2026-12-24)
+
+- Rebuilt the Artemis program's Orion spacecraft, SLS rocket and parachutes in fine detail, from the dimensions in the SLS and Orion Reference Guides and NASA photos (the positions of the windows and hatch, and the layout of small parts and markings, are rough)
+- Added the solar arrays folded against the body, the crew module charred by reentry, and the uprighting balloons after splashdown (the times when charring starts and the balloons open are rough)
+- Corrected the color of the stage adapter (white to orange), the bottom of the solid rocket boosters, which reached about 1 m below the ground, and the position of the launch abort tower's nozzles
+- In normal flight Orion now keeps its tail to the Sun to light its solar arrays, as it really does (the time taken to turn is rough)
+- Retook the four README pictures of the Artemis program
+
 ## 3.21.0 (2026-12-24)
 
 - Added the US flags and instruments (seismometer, laser reflector, central station and power source) at the landing sites of Apollo 11, 12 and 14 to 17, and the lunar rovers of Apollo 15 to 17 where they were finally parked. They appear when the moonwalk that placed them ends and stay after liftoff. The positions of the landers, central stations, seismometers and rovers are published measurements from orbiter images (the bearings of the flags other than Apollo 15's and 17's, the exact spots of power sources and reflectors, and headings are rough)

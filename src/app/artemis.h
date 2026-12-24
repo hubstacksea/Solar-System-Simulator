@@ -57,7 +57,7 @@ static bool ArtemisFrame(const App& app, int model, double* mid, double* size) {
     switch (model) {
     case PM_SLS:
     case PM_SLS_CORE:
-    case PM_SLS_CORE_LAS: *mid = -0.0363; *size = 0.0994; return true;    // 脱出塔の先 -13.4 m から固体ロケットの噴射口 +86 m
+    case PM_SLS_CORE_LAS: *mid = -0.0363; *size = 0.0994; return true;    // 脱出塔の先 -13.4 m から噴射口 +84.9 m
     case PM_SLS_CORE_OPEN: *mid = -0.0408; *size = 0.0883; return true;   // 司令船の先 -3.4 m から RS-25 の噴射口 +84.9 m
     case PM_ICPS_ORION:
     case PM_ICPS_ORION_SA: *mid = -0.0083; *size = 0.0233; return true;   // 司令船の先から RL10 の噴射口 +19.9 m
@@ -88,15 +88,31 @@ static double ArtemisProxGap(double s) {
     return e.gap + (s - e.s) * 0.27;   // 終わりの後は秒速 0.27 m で離れ続ける（噴射までの漂い）
 }
 
-// オリオンの向き（ApolloPose から）: 手動操縦の試験の間は、離れた時の向きを保ち（上段も同じ向きのまま）、離れて 4 分後から 3 分で
+// 司令船だけの形の見た目: 大気に入って熱が強くなる頃（突入の約 2 分後。目安）から焦げた表面、着水の後は上下を直す風船を開いた形
+static int ArtemisCmLook(const ApolloMission& m, double t) {
+    const double td = ApolloShapeChange(m, PM_ORION_CM, PM_ORION_DROGUE);
+    if (!std::isfinite(td) || t < td - (ArtemisProx(m) ? 450 : 830) / 86400.0) return PM_ORION_CM;
+    return t < td ? PM_ORION_CHARRED : PM_ORION_SPLASH;
+}
+
+// オリオンの向き（ApolloPose から）: 普段は後ろを太陽へ（NASA の説明の「尾を太陽へ」の姿勢）。手動操縦の試験の間は、離れた時の向きを保ち（上段も同じ向きのまま）、離れて 4 分後から 3 分で
 // 180° 回って先端を上段へ向ける。手で離れ終わった後、4 分かけて普段の向きへ戻す（噴射の向きへは ApolloPose の噴射の前の回り方で）。
 // ほかは q のまま
 static Quaternion ArtemisPose(const App& app, int i, int model, double t, Quaternion q) {
     int mission, vehicle;
     if (model != PM_ORION || !ApolloVehicleOf(app, i, &mission, &vehicle)) return q;
     const ApolloMission& m = APOLLO_MISSIONS[mission];
-    if (!IsArtemis(m) || !ArtemisProx(m)) return q;
+    if (!IsArtemis(m)) return q;
     double ts = ArtemisIcpsSepT(m), s = (t - ts) * 86400;
+    const bool prox = ArtemisProx(m);
+    // 普段の飛行: 機械船の後ろ（太陽電池の受光面の側）を太陽へ向ける。上段から離れた後と、機械船を切り離す前に 10 分かけて移る（推定）
+    const double te = (ApolloShapeChange(m, PM_ORION, PM_ORION_CM) - t) * 86400;
+    const double w0 = ApolloSmooth((s - (prox ? PROX_END + 1200 : 900)) / 600) * ApolloSmooth((te - 900) / 600);
+    if (w0 > 0) {
+        V3 f = Norm(PosAt(app.B, i, t) - PosAt(app.B, B_SUN, t));
+        q = QuaternionSlerp(q, QuatFromBasis(f, Y_UP), (float)w0);
+    }
+    if (!prox) return q;
     if (!(s > 0 && s < PROX_END + 240)) return q;
     Quaternion q0 = ApolloPose(app, i, PM_ICPS_ORION_SA, ts);
     V3 up = FromF(Vector3RotateByQuaternion({0, 1, 0}, q0));
@@ -173,7 +189,7 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
             Quaternion qk = QuaternionMultiply(q0, QuaternionFromAxisAngle({0, 0, 1}, a));
             V3 out = FromF(Vector3RotateByQuaternion({cosf(PI / 3), sinf(PI / 3), 0}, qk));
             V3 p = ArtemisFree(app, c, tS, tS + s / 86400, out * 0.004);
-            V3 hinge(2.62 * std::cos(PI / 3), 2.62 * std::sin(PI / 3), ART_ESM_END);
+            V3 hinge(2.64 * std::cos(PI / 3), 2.64 * std::sin(PI / 3), ART_SAJ_END);
             V3 axis(-std::sin(PI / 3), std::cos(PI / 3), 0);   // 板の周りの向き。負の角で前の端が外へ開く
             o->parts.push_back(ArtemisPlace(PM_SAJ_PANEL, p, qk, hinge, QuaternionFromAxisAngle(ToF(axis), (float)(-25 * DEG * s))));
             mid = mid + p * (1.0 / 3);
@@ -220,8 +236,8 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
         o->parts.push_back(ArtemisPlace(PM_ESM_SPENT, p, q0, V3(0, 0, 2.5), QuaternionFromAxisAngle({1, 0, 0}, (float)(2 * DEG * s))));
         return p + aft * 0.0025;
     });
-    // 着水で切り離した主パラシュート（支点は司令船の上の端、傘の真ん中まで 51.5 m）
-    best = ApolloChuteRelease(app, c, smodel(PM_ORION_MAIN, PM_ORION_CM), PM_ORION_MAIN, PM_ORION_CM, PM_MAIN_CHUTES, -3.3, 51.5, t, best, out);
+    // 着水で切り離した主パラシュート（支点は司令船の上の端、傘の真ん中まで 70 m）
+    best = ApolloChuteRelease(app, c, smodel(PM_ORION_MAIN, PM_ORION_CM), PM_ORION_MAIN, PM_ORION_CM, PM_MAIN_CHUTES, ORION_CHUTE_TIP, 70, t, best, out);
     return best;
 }
 

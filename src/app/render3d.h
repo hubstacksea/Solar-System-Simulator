@@ -2642,23 +2642,23 @@ static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, fl
     // 上段 ICPS の RL10（1）、オリオンの主エンジン（2）、補助エンジン 8 基と姿勢制御の噴射口（3）
     if (model >= PM_SLS && model <= PM_ORION_MAIN) {
         auto rs25 = [&]() {
-            for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 4 + PI / 2 * k) * 1.75f, sinf(PI / 4 + PI / 2 * k) * 1.75f, ART_CORE_END, 1.2f, 1};
+            for (int k = 0; k < 4; k++) out[n++] = {k == 0 || k == 3 ? ART_RS25 : -ART_RS25, k < 2 ? ART_RS25 : -ART_RS25, ART_CORE_END, ART_RS25_R, 1};
         };
         if (engine == AP_ENG_RCS || engine == AP_ENG_AUX) {
             *kind = 3;
             if (model == PM_ORION_CM) {
                 for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 4 + PI / 2 * k) * 1.6f, sinf(PI / 4 + PI / 2 * k) * 1.6f, -1.6f, 0.06f};
             } else if (engine == AP_ENG_AUX) {
-                for (int k = 0; k < 8; k++) out[n++] = {cosf(2 * PI * k / 8 + PI / 8) * 1.55f, sinf(2 * PI * k / 8 + PI / 8) * 1.55f, 4.45f, 0.11f};
+                for (int k = 0; k < 8; k++) { const Vector3 e = ArtAux(k); out[n++] = {e.x, e.y, e.z, 0.148f}; }
             } else {
-                for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 2 * k) * 2.1f, sinf(PI / 2 * k) * 2.1f, 2.0f, 0.06f};
+                for (int k = 0; k < 6; k++) { const Vector3 e = ArtRcs(k); out[n++] = {e.x, e.y, e.z, 0.055f}; }
             }
             return n;
         }
         if (model == PM_SLS) {
             *kind = 0;
-            out[n++] = {ART_SRB_X, 0, 86.0f, 1.9f};
-            out[n++] = {-ART_SRB_X, 0, 86.0f, 1.9f};
+            out[n++] = {ART_SRB_X, 0, ART_CORE_END, 1.9f};
+            out[n++] = {-ART_SRB_X, 0, ART_CORE_END, 1.9f};
             rs25();
         } else if (model == PM_SLS_CORE || model == PM_SLS_CORE_LAS || model == PM_SLS_CORE_OPEN) {
             *kind = 1;
@@ -2668,7 +2668,7 @@ static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, fl
             out[n++] = {0, 0, 19.9f, 1.07f};
         } else if (model == PM_ORION) {
             *kind = 2;
-            out[n++] = {0, 0, 5.2f, 0.58f};
+            out[n++] = {0, 0, ART_OMSE_END, ART_OMSE_R};
         }
         return n;
     }
@@ -3225,6 +3225,7 @@ static void DrawProbes(App& app) {
         Matrix model = MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)),
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         if (pm == PM_APOLLO_CM && mission >= 0) pm = ApolloCmLook(APOLLO_MISSIONS[mission], app.tDays);
+        if (pm == PM_ORION_CM && mission >= 0) pm = ArtemisCmLook(APOLLO_MISSIONS[mission], app.tDays);
         rlDisableBackfaceCulling();
         // 15〜17 号: 科学機器室の扉を捨てた後は、口の開いた機械船と中の機器
         const int bay = mission >= 0 && app.tDays >= ApolloSimDoorT(APOLLO_MISSIONS[mission]) ? ApolloBayModel(pm) : -1;

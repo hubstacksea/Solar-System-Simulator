@@ -90,8 +90,10 @@ SHOTS = {
     # 月の裏を回るところ（地球から最も遠い時）、アルテミス I の月の裏側の上空（最接近）
     "artemis2_launch": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=2&scene=2"], None),
     "artemis2_prox": (lambda: ["--frames", "200", "--photo", "2", "--share", "?artemis=2&t=9587.6100"], None),
-    "artemis2_flyby": (lambda: ["--frames", "400", "--photo", "2", "--share", "?artemis=2&scene=16"], None),
-    "artemis1_flyby": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=1&scene=11"], None),
+    # 最接近の 2 時間前。機体の後ろと月の両方に日が当たる向き
+    "artemis2_flyby": (lambda: ["--frames", "260", "--photo", "2", "--share", "?t=9592.37166667&at=Artemis%20II%20Integrity,-0.0176310,-0.0058583,-0.0097891,0.8395737,0.2789664,0.4661479,-0.2438952,0.9603009,-0.1354155&p=1&fov=46"], None),
+    # 最接近の 35 分前。太陽を背に、奥に地球
+    "artemis1_flyby": (lambda: ["--frames", "260", "--photo", "2", "--share", "?t=8360.01578704&at=Artemis%20I%20Orion,0.0104966,-0.0072470,-0.0166824,-0.4998363,0.3450940,0.7944015,0.1837805,0.9385681,-0.2920867&p=1&fov=46"], None),
     # スカイクレーン: 着地の 8.5 秒前のパーシビアランス（中心から 3391.6015 km）の南 69 m・上 55.5 m から北へ 34.7° 見下ろす
     # （着陸機は地形の上に降ろすので、地表の高さが変わると合わせ直す）
     "perseverance_skycrane": (lambda: ["--frames", "200", "--zoom", "7.6", "--dpi", "2", *COCKPIT, "--share",

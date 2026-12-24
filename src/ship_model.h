@@ -420,6 +420,7 @@ enum ProbeModel {
     PM_LRV, PM_LRV_HGA, PM_ALSEP_CS, PM_ALSEP_ANT, PM_ALSEP_RTG, PM_ALSEP_PSE, PM_LRRR, PM_LRRR_STAND, PM_LRRR300, PM_LRRR300_STAND, PM_EASEP_PSE, PM_LUNAR_FLAG, PM_LUNAR_FLAG12,
     // 科学機器室から伸びる腕（15・16 号）とアンテナ（17 号）、船外活動の管（長さ 1 m の 1 節）
     PM_SIM_BOOM, PM_SIM_GAMMA, PM_SIM_MASS, PM_SIM_HF, PM_SIM_YAGI, PM_EVA_HOSE,
+    PM_ORION_CHARRED, PM_ORION_SPLASH,   // オリオンの司令船: 大気の熱で焦げた後と、着水して風船を開いた後
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -1442,121 +1443,529 @@ inline void SlaPanel(ShipMeshBuilder& mb) {
 
 // アルテミス計画の機体。原点はオリオンの司令船の底（耐熱シールドの面）で、-Z が前。打ち上げから着水までどの形も同じ原点なので、
 // 段を切り離しても残る機体の位置は跳ばない（切り離した部品も、切り離す前と同じ座標の形）。寸法は SLS Reference Guide（Artemis II）
-// と Orion Reference Guide: 中央の段 64.6 m（エンジンの噴射口まで、直径 8.41 m）、段間アダプター 8.38 m（直径 8.38 → 5.03 m）、
-// 上段 ICPS 14 m（直径 5.09 m）、オリオン用アダプター 1.5 m（直径 5.5 m）、固体ロケット 53.9 m（直径 3.7 m）、全高 98.27 m。
-// 司令船は高さ 3.35 m（11 ft）・直径 5.03 m（16.5 ft）、機械船は長さ 4.8 m（15.7 ft）、太陽電池は 4 枚で差し渡し約 19 m（62 ft）、
-// 脱出塔は 13.4 m（44 ft）。上段が段間アダプターから出ている長さ（5.6 m）は全高から逆算。細部の形と色は写真から（推定）
-const float ART_ESM_END = 4.8f;     // 機械船の後ろの端（ここからオリオン用アダプター）
+// と Orion Reference Guide: 中央の段 64.6 m（エンジンの噴射口まで、直径 8.41 m。前のスカート 3.17 m、段の間の部分 6.64 m、エンジン部
+// 6.86 m）、段間アダプター 8.38 m（直径 8.38 → 5.03 m）、上段 ICPS 14 m（直径 5.09 m）、オリオン用アダプター 1.5 m（直径 5.5 m）、
+// 固体ロケット 53.9 m（直径 3.7 m）、全高 98.27 m。司令船は高さ 3.35 m（11 ft）・直径 5.03 m（16.5 ft）、機械船は長さ 4.8 m
+// （15.7 ft）、太陽電池は 2 m 四方の板 3 枚の翼が 4 枚で差し渡し約 19 m（62 ft）、脱出塔は覆いまで 15.2 m（50 ft。覆いを除くと
+// 44 ft）・塔の直径 0.9 m、主パラシュートは直径 35.4 m（116 ft）・ひもまでの長さ 67 m（220 ft）。上段が段間アダプターから出て
+// いる長さ（5.6 m）は全高から逆算。配置と色は NASA の写真（39B 発射台、組み立て棟、飛行中の自撮り、着水）から。細部の寸法は目安
+const float ART_LAS_END = 1.84f;    // 脱出塔の覆いの後ろの端
+const float ART_SAJ_END = 4.2f;     // 機械船のフェアリングの板の後ろの端
+const float ART_ESM_END = 4.8f;     // 機械船のアダプターの後ろの端（ここからオリオン用アダプター）
 const float ART_OSA_END = 6.3f;     // オリオン用アダプターの後ろの端（ここから上段）
 const float ART_LVSA_TOP = 11.9f;   // 段間アダプターの上の端
 const float ART_CORE_TOP = 20.3f;   // 中央の段の上の端（段間アダプターの下の端）
-const float ART_CORE_END = 84.9f;   // 中央の段のエンジンの噴射口（発射台では、ここが地面）
+const float ART_CORE_END = 84.9f;   // 中央の段と固体ロケットの噴射口（発射台では、ここが地面）
 const float ART_SRB_X = 6.4f;       // 固体ロケットの中心の、機体の中心からの距離
-// 司令船（高さ 3.35 m。耐熱シールドが z 0、先端が -3.35）
-inline void OrionCM(ShipMeshBuilder& mb) {
-    const Color shell = {196, 198, 202, 255}, shield = {120, 98, 76, 255}, dark = {40, 42, 46, 255};
-    mb.Revolve(0, 0, {{0.22f, 0.0f}, {0.18f, 1.4f}, {0.08f, 2.3f}, {0.0f, 2.515f}}, 36, shield, SM_PAINT);
-    mb.Revolve(0, 0, {{0.0f, 2.515f}, {-0.12f, 2.47f}, {-2.75f, 0.82f}, {-2.9f, 0.78f}, {-3.0f, 0.62f}, {-3.35f, 0.6f}, {-3.36f, 0.0f}}, 36,
-               shell, SM_METAL);
-    for (int k = 0; k < 4; k++) {   // 窓（推定の位置）
-        float a = 0.35f + 0.42f * k, z = -1.15f, r = 2.515f - (0.12f + 1.03f) * 0.62f;
-        mb.OBox({cosf(a) * (r + 0.02f), sinf(a) * (r + 0.02f), z}, {cosf(a) * 0.01f, sinf(a) * 0.01f, 0.0f},
-                {-sinf(a) * 0.16f, cosf(a) * 0.16f, 0.0f}, {0, 0, 0.16f}, dark, SM_GLASS);
+const float ART_RS25 = 2.3f, ART_RS25_R = 1.15f;   // RS-25 の中心の x・y（±）と、噴射口の半径
+const float ART_OMSE_END = 5.0f, ART_OMSE_R = 0.58f;   // オリオンの主エンジンの噴射口の z と半径
+const float ART_CM_DECK = -1.95f;   // 前の覆いを外した時の、司令船の上の甲板
+inline Vector3 ArtAux(int k) { const float a = PI / 2 * (k / 2) + (k % 2 ? 0.24f : -0.24f); return {cosf(a) * 1.62f, sinf(a) * 1.62f, 4.32f}; }   // 補助エンジン 8 基の噴射口
+inline Vector3 ArtRcs(int k) { const float a = PI / 3 * k + PI / 6; return {cosf(a) * 2.22f, sinf(a) * 2.22f, 3.42f}; }                             // 姿勢制御エンジンの台 6 つ
+
+// 円筒（中心 cx, cy、半径 r）の側面に描く太い線。点は (周りの向き m, 軸の向き m)。角度 a0・z0 が (0, 0)、+w は flip なら +Z、ほかは -Z
+inline void WrapLine(ShipMeshBuilder& mb, float cx, float cy, float r, float a0, float z0, const std::vector<Vector2>& p, float hw, Color c, bool side = false, float k = 1) {
+    auto at = [&](Vector2 q) {
+        const float u = side ? q.y : -q.x, w = side ? q.x : -q.y, a = a0 + u * k / r;   // side: 字の並びが軸の向き（上から下へ読む）
+        return Vector3{cx + cosf(a) * r, cy + sinf(a) * r, z0 + w * k};
+    };
+    for (size_t i = 0; i + 1 < p.size(); i++) {
+        const Vector2 d = Vector2Normalize(Vector2Subtract(p[i + 1], p[i])), n = {-d.y * hw, d.x * hw}, e = Vector2Scale(d, hw * 0.98f);
+        const Vector2 a = Vector2Subtract(p[i], e), b = Vector2Add(p[i + 1], e);
+        const int seg = std::max(1, (int)ceilf(Vector2Distance(a, b) * k / (r * 0.12f)));
+        for (int s = 0; s < seg; s++) {
+            const Vector2 q0 = Vector2Lerp(a, b, (float)s / seg), q1 = Vector2Lerp(a, b, (float)(s + 1) / seg);
+            const Vector3 m = at(Vector2Scale(Vector2Add(q0, q1), 0.5f));
+            Face4(mb, at(Vector2Add(q0, n)), at(Vector2Add(q1, n)), at(Vector2Subtract(q1, n)), at(Vector2Subtract(q0, n)), {m.x - cx, m.y - cy, 0}, c, SM_PAINT);
+        }
     }
 }
-// 機械船（乗員モジュールアダプターと欧州の機械船、主エンジン）。arrays: 太陽電池を開いた形（false はたたんだ形で描かない）
+// NASA の赤い文字（高さ 1、幅 約 3.3）。真ん中が a0・z0
+inline void WormLogo(ShipMeshBuilder& mb, float cx, float cy, float r, float a0, float z0, float size, bool side) {
+    const Color red = {206, 34, 36, 255};
+    const std::vector<std::vector<Vector2>> L = {{{0, 0}, {0, 0.9f}, {0.1f, 1}, {0.2f, 0.9f}, {0.5f, 0.1f}, {0.6f, 0}, {0.7f, 0.1f}, {0.7f, 1}},
+                                                 {{0.9f, 0}, {1.18f, 0.9f}, {1.28f, 1}, {1.38f, 0.9f}, {1.66f, 0}},
+                                                 {{1.82f, 0}, {2.36f, 0}, {2.48f, 0.12f}, {2.48f, 0.38f}, {2.36f, 0.5f}, {1.98f, 0.5f}, {1.86f, 0.62f}, {1.86f, 0.88f}, {1.98f, 1}, {2.46f, 1}},
+                                                 {{2.62f, 0}, {2.9f, 0.9f}, {3.0f, 1}, {3.1f, 0.9f}, {3.38f, 0}}};
+    for (auto s : L) {
+        for (Vector2& q : s) q = {q.x - 1.69f, side ? 0.5f - q.y : q.y - 0.5f};
+        WrapLine(mb, cx, cy, r, a0, z0, s, 0.075f, red, side, size);
+    }
+}
+// 星条旗（幅 w、縦横比 1.9）
+inline void WrapFlag(ShipMeshBuilder& mb, float cx, float cy, float r, float a0, float z0, float w) {
+    const float h = w / 1.9f;
+    auto rect = [&](float u0, float u1, float v0, float v1, float lift, Color c) {
+        const size_t f = mb.Count();
+        CurvedPatch(mb, a0 + (u0 + u1) / 2 / r, (u1 - u0) / 2 / r, z0 - h / 2 + v0, r + lift, z0 - h / 2 + v1, r + lift, c, SM_PAINT, 14);
+        mb.Shift(f, {cx, cy, 0});
+    };
+    for (int i = 0; i < 13; i++) rect(-w / 2, w / 2, h * i / 13, h * (i + 1) / 13, 0, i % 2 ? Color{236, 236, 236, 255} : Color{178, 34, 52, 255});
+    rect(w * 0.1f, w / 2, 0, h * 7 / 13, 0.006f, {46, 54, 110, 255});
+}
+// 白黒の市松の目印（周りに nu、軸の向きに nv のます、1 ますの大きさ s）
+inline void Checker(ShipMeshBuilder& mb, float cx, float cy, float r0, float r1, float a0, float z0, float z1, int nu, int nv, float s, int odd = 0) {
+    for (int i = 0; i < nu; i++)
+        for (int j = 0; j < nv; j++) {
+            const bool blk = (i + j + odd) % 2 == 0;
+            const float u = (i - nu * 0.5f + 0.5f) * s, dz = (z1 - z0) / nv, za = z0 + dz * j, zb = za + dz;
+            const float ra = r0 + (r1 - r0) * j / nv, rb = r0 + (r1 - r0) * (j + 1) / nv;
+            const size_t f = mb.Count();
+            CurvedPatch(mb, a0 + u / ra, s / 2 / ra, za, ra, zb, rb, blk ? Color{26, 26, 28, 255} : Color{238, 238, 236, 255}, SM_PAINT, 1);
+            mb.Shift(f, {cx, cy, 0});
+        }
+}
+
+// 司令船（高さ 3.35 m。耐熱シールドが z 0、先端が -3.35）。charred: 大気の熱で焦げた後、cover: 前の覆いが付いている
+inline float OrionCone(float z) { return 2.47f + (z + 0.12f) * 0.6274f; }
+inline void OrionCM(ShipMeshBuilder& mb, bool charred = false, bool cover = true) {
+    const Color shell = charred ? Color{66, 62, 58, 255} : Color{188, 191, 197, 255}, seam = charred ? Color{38, 36, 34, 255} : Color{122, 125, 132, 255};
+    const Color shield = charred ? Color{58, 48, 40, 255} : Color{202, 201, 196, 255}, rim = charred ? Color{84, 74, 64, 255} : Color{212, 212, 208, 255};
+    const Color dark = {24, 26, 30, 255}, white = {226, 226, 222, 255};
+    const ShipMat sm = charred ? SM_PAINT : SM_METAL;
+    // 耐熱シールド: 浅い球面と丸い縁
+    mb.Revolve(0, 0, {{0.30f, 0.0f}, {0.285f, 0.6f}, {0.24f, 1.2f}, {0.16f, 1.75f}, {0.08f, 2.1f}, {0.0f, 2.36f}}, 72, shield, SM_PAINT);
+    mb.Revolve(0, 0, {{0.0f, 2.36f}, {-0.05f, 2.46f}, {-0.13f, 2.512f}, {-0.22f, 2.50f}, {-0.27f, 2.42f}}, 72, rim, SM_PAINT);
+    if (charred)   // 焦げた面の、ブロックの継ぎ目
+        for (int k = 0; k < 24; k++) {
+            const float a = 2 * PI * k / 24;
+            mb.Strut({cosf(a) * 0.62f, sinf(a) * 0.62f, 0.287f}, {cosf(a) * 1.75f, sinf(a) * 1.75f, 0.163f}, 0.008f, {34, 28, 24, 255}, SM_PAINT);
+        }
+    // 円錐の側面: 熱を防ぐタイル。1 枚ごとに色を少し変え、間に継ぎ目を残す
+    const float zTop = cover ? -2.75f : ART_CM_DECK;
+    mb.Revolve(0, 0, {{-0.27f, OrionCone(-0.27f) - 0.012f}, {zTop, OrionCone(zTop) - 0.012f}}, 72, seam, sm);
+    const int rows = 11;
+    for (int j = 0; j < rows; j++) {
+        const float z0 = -0.27f - 2.48f * j / rows, z1 = z0 - 2.48f / rows + 0.014f;
+        if (!cover && z1 < zTop) break;
+        const int n = std::max(20, (int)(OrionCone(z0) * 2 * PI / 0.33f));
+        for (int k = 0; k < n; k++) {
+            const int h = (k * 37 + j * 91 + (k * k) % 17) % 13;
+            const float f = charred ? 0.72f + 0.045f * h : 0.94f + 0.009f * h;
+            CurvedPatch(mb, 2 * PI * (k + 0.5f * (j % 2)) / n, PI / n - 0.006f / OrionCone(z1), z0, OrionCone(z0), z1, OrionCone(z1),
+                        {(unsigned char)(shell.r * f), (unsigned char)(shell.g * f), (unsigned char)(shell.b * f), 255}, sm, 1);
+        }
+    }
+    // 側面に付いた物: 角 a・高さ z の、面に沿った板
+    auto plate = [&](float a, float z, float hw, float hh, float lift, float cut, Color c, ShipMat m) {
+        const float s = 0.8471f, q = 0.5314f, r = OrionCone(z) + lift / s;   // 円錐の半頂角 32.1°
+        const Vector3 n = {cosf(a) * s, sinf(a) * s, -q}, u = {-sinf(a), cosf(a), 0}, v = {-cosf(a) * q, -sinf(a) * q, -s}, o = {cosf(a) * r, sinf(a) * r, z};
+        const float P[8][2] = {{-hw + cut, -hh}, {hw - cut, -hh}, {hw, -hh + cut}, {hw, hh - cut}, {hw - cut, hh}, {-hw + cut, hh}, {-hw, hh - cut}, {-hw, -hh + cut}};
+        auto at = [&](int i, float d) { return Vector3Add(o, Vector3Add(Vector3Scale(n, d), Vector3Add(Vector3Scale(u, P[i % 8][0]), Vector3Scale(v, P[i % 8][1])))); };
+        for (int i = 1; i < 7; i++) mb.Face(at(0, 0), at(i, 0), at(i + 1, 0), n, c, m);
+        for (int i = 0; i < 8; i++) {   // 縁の厚み
+            const Vector3 e = Vector3Subtract(Vector3Scale(Vector3Add(at(i, 0), at(i + 1, 0)), 0.5f), o);
+            Face4(mb, at(i, 0), at(i + 1, 0), at(i + 1, -lift - 0.03f), at(i, -lift - 0.03f), e, c, SM_PAINT);
+        }
+    };
+    // 窓 4 枚（まん中の 2 枚と、横の 2 枚）と、反対側のハッチ（窓付き）。位置は目安
+    const Color frame = charred ? Color{120, 114, 104, 255} : Color{160, 163, 170, 255};
+    for (int k = 0; k < 4; k++) {
+        const float a = PI / 2 + (k == 0 ? -0.72f : k == 1 ? -0.23f : k == 2 ? 0.23f : 0.72f), z = k == 0 || k == 3 ? -1.18f : -1.42f;
+        plate(a, z, 0.23f, 0.25f, 0.015f, 0.08f, frame, SM_PAINT);
+        plate(a, z, 0.17f, 0.19f, 0.022f, 0.06f, {30, 38, 50, 255}, SM_GLASS);
+    }
+    plate(-PI / 2, -1.16f, 0.50f, 0.62f, 0.010f, 0.14f, seam, sm);
+    plate(-PI / 2, -1.16f, 0.47f, 0.59f, 0.016f, 0.13f, shell, sm);
+    plate(-PI / 2, -1.36f, 0.15f, 0.15f, 0.024f, 0.05f, {30, 38, 50, 255}, SM_GLASS);
+    for (int k = 0; k < 6; k++) {   // 姿勢制御の噴射口 12 個（2 つずつ）
+        const float a = PI / 6 + PI / 3 * k, z = k % 2 ? -0.62f : -1.72f;
+        plate(a, z, 0.19f, 0.10f, 0.012f, 0.04f, frame, SM_PAINT);
+        for (int e = -1; e <= 1; e += 2) plate(a + e * 0.085f / OrionCone(z), z, 0.055f, 0.055f, 0.019f, 0.03f, dark, SM_PAINT);
+    }
+    for (int k = 0; k < 4; k++) plate(0.12f + PI / 2 * k, -0.92f, 0.12f, 0.12f, 0.010f, 0.03f, charred ? Color{96, 90, 82, 255} : white, SM_PAINT);   // アンテナの覆い
+    if (cover) {
+        // 前の覆いと、先端のドッキングの口
+        mb.Revolve(0, 0, {{-1.955f, OrionCone(-1.955f) + 0.012f}, {-1.99f, OrionCone(-1.99f) + 0.012f}}, 60, seam, sm);
+        mb.Revolve(0, 0, {{-2.75f, OrionCone(-2.75f)}, {-2.86f, 0.80f}, {-2.92f, 0.70f}}, 48, shell, sm);
+        mb.Revolve(0, 0, {{-2.90f, 0.72f}, {-3.22f, 0.70f}, {-3.30f, 0.66f}, {-3.30f, 0.56f}, {-3.18f, 0.52f}}, 48, white, SM_PAINT);
+        mb.Disc({0, 0, -3.19f}, {0, 0, -1}, 0.53f, 40, {150, 152, 158, 255}, SM_METAL);
+        mb.Disc({0, 0, -3.20f}, {0, 0, -1}, 0.13f, 20, {30, 38, 50, 255}, SM_GLASS);
+        for (int k = 0; k < 6; k++) mb.Tube({cosf(PI / 3 * k) * 0.44f, sinf(PI / 3 * k) * 0.44f, -3.18f}, {cosf(PI / 3 * k) * 0.44f, sinf(PI / 3 * k) * 0.44f, -3.35f}, 0.035f, 8, {120, 122, 128, 255}, SM_METAL);
+        return;
+    }
+    // 覆いを外した後: 甲板と、まん中の筒のまわりの箱（パラシュートの入っていた所）
+    const Color deck = {104, 100, 92, 255}, alu = {176, 170, 150, 255};
+    mb.Disc({0, 0, ART_CM_DECK}, {0, 0, -1}, OrionCone(ART_CM_DECK) - 0.012f, 56, deck, SM_PAINT);
+    mb.Revolve(0, 0, {{ART_CM_DECK, 0.60f}, {-3.0f, 0.60f}, {-3.06f, 0.66f}, {-3.22f, 0.66f}, {-3.22f, 0.54f}, {-3.12f, 0.52f}}, 40, alu, SM_PAINT);
+    mb.Disc({0, 0, -3.13f}, {0, 0, -1}, 0.53f, 32, {140, 142, 146, 255}, SM_METAL);
+    for (int k = 0; k < 6; k++) {
+        const float a = PI / 3 * k + PI / 6;
+        const Vector3 n = {cosf(a), sinf(a), 0}, t = {-sinf(a), cosf(a), 0};
+        mb.OBox({n.x * 0.84f, n.y * 0.84f, -2.22f}, Vector3Scale(n, 0.19f), Vector3Scale(t, 0.22f), {0, 0, 0.26f}, k % 2 ? Color{150, 140, 112, 255} : Color{122, 118, 110, 255}, SM_PAINT);
+        const float b = PI / 3 * k;
+        mb.Strut({cosf(b) * 1.2f, sinf(b) * 1.2f, ART_CM_DECK}, {cosf(b) * 0.60f, sinf(b) * 0.60f, -2.95f}, 0.045f, alu, SM_PAINT);
+    }
+}
+// 着水の後に開く、上下を直す 5 つの風船
+inline void OrionBalloons(ShipMeshBuilder& mb) {
+    for (int k = 0; k < 5; k++) {
+        const float a = 2 * PI * k / 5 + 0.3f, R = 0.78f;
+        const Vector3 d = Vector3Normalize({cosf(a) * 0.80f, sinf(a) * 0.80f, -0.60f}), o = {cosf(a) * 1.22f, sinf(a) * 1.22f, -3.05f};
+        std::vector<Vector2> p;
+        for (int i = 0; i <= 14; i++) p.push_back({-cosf(PI * i / 14) * R, sinf(PI * i / 14) * R + 0.001f});
+        std::vector<std::vector<Vector3>> P;
+        const Vector3 u = Vector3Normalize(Vector3CrossProduct(d, {0, 0, 1})), v = Vector3CrossProduct(d, u);
+        for (const Vector2& q : p) {
+            std::vector<Vector3> row;
+            for (int i = 0; i < 24; i++) row.push_back(Vector3Add(Vector3Add(o, Vector3Scale(d, q.x)), Vector3Add(Vector3Scale(u, cosf(2 * PI * i / 24) * q.y), Vector3Scale(v, sinf(2 * PI * i / 24) * q.y))));
+            P.push_back(row);
+        }
+        mb.Grid(P, true, std::vector<std::vector<Color>>(P.size(), std::vector<Color>(24, {232, 74, 40, 255})), SM_PAINT);
+        for (int i = 0; i < 4; i++)
+            mb.Strut({cosf(a) * 0.9f, sinf(a) * 0.9f, -2.2f}, Vector3Add(o, Vector3Add(Vector3Scale(d, -0.3f), Vector3Scale(i % 2 ? u : v, i < 2 ? 0.7f : -0.7f))), 0.012f, {226, 220, 206, 255}, SM_PAINT);
+    }
+}
+// 太陽電池の板 1 枚（真ん中 c、長さの向き ax、幅の向き ay、表の向き n。どれも長さ 1）。表は電池、裏は灰色に配線の筋
+inline void OrionPanel(ShipMeshBuilder& mb, Vector3 c, Vector3 ax, Vector3 ay, Vector3 n) {
+    const float hl = 1.0f, hw = 1.0f;
+    auto P = [&](float x, float y, float z) { return Vector3Add(c, Vector3Add(Vector3Scale(n, z), Vector3Add(Vector3Scale(ax, x), Vector3Scale(ay, y)))); };
+    mb.OBox(c, Vector3Scale(ax, hl), Vector3Scale(ay, hw), Vector3Scale(n, 0.014f), {84, 85, 88, 255}, SM_PAINT);
+    for (int i = 0; i < 6; i++)
+        for (int j = 0; j < 8; j++) {
+            const float x0 = -0.97f + 1.94f * i / 6, x1 = x0 + 1.94f / 6 - 0.018f, y0 = -0.97f + 1.94f * j / 8, y1 = y0 + 1.94f / 8 - 0.012f;
+            const int h = (i * 5 + j * 3) % 4;
+            Face4(mb, P(x0, y0, 0.017f), P(x1, y0, 0.017f), P(x1, y1, 0.017f), P(x0, y1, 0.017f), n, {(unsigned char)(20 + h * 2), (unsigned char)(22 + h * 2), (unsigned char)(40 + h * 4), 255}, SM_GLASS);
+        }
+    const Color wire = {196, 104, 62, 255}, pale = {176, 178, 180, 255};
+    auto line = [&](float x0, float y0, float x1, float y1, float w, Color col) {
+        const bool hz = fabsf(x1 - x0) > fabsf(y1 - y0);
+        const float dx = hz ? 0 : w, dy = hz ? w : 0;
+        Face4(mb, P(x0 - dx, y0 - dy, -0.017f), P(x1 - dx, y1 - dy, -0.017f), P(x1 + dx, y1 + dy, -0.017f), P(x0 + dx, y0 + dy, -0.017f), Vector3Negate(n), col, SM_PAINT);
+    };
+    line(-1.0f, 0.22f, 1.0f, 0.22f, 0.012f, pale);
+    line(-1.0f, -0.55f, 1.0f, -0.55f, 0.007f, wire);
+    for (int i = 0; i < 4; i++) line(-0.75f + 0.5f * i, -0.9f, -0.75f + 0.5f * i, 0.9f, 0.006f, wire);
+    for (int i = 0; i < 2; i++) line(-0.5f + 0.8f * i, 0.62f, -0.2f + 0.8f * i, 0.62f, 0.05f, wire);
+}
+// 機械船（乗員モジュールアダプターと欧州の機械船、主エンジン）。arrays: 太陽電池を開いた形（false は胴に沿ってたたんだ形）
 inline void OrionESM(ShipMeshBuilder& mb, bool arrays) {
-    const Color white = {228, 228, 224, 255}, metal = {150, 152, 158, 255}, dark = {38, 38, 42, 255}, panel = {30, 40, 84, 255};
-    mb.Revolve(0, 0, {{0.0f, 2.515f}, {0.55f, 2.1f}}, 36, white, SM_PAINT);                    // 乗員モジュールアダプター
-    mb.Tube({0, 0, 0.55f}, {0, 0, 4.0f}, 2.05f, 36, white, SM_PAINT);                          // 機械船
-    for (int k = 0; k < 6; k++) {   // 放熱板
-        float a = 2 * PI * k / 6 + 0.26f;
-        mb.OBox({cosf(a) * 2.06f, sinf(a) * 2.06f, 1.6f}, {cosf(a) * 0.01f, sinf(a) * 0.01f, 0}, {-sinf(a) * 0.5f, cosf(a) * 0.5f, 0},
-                {0, 0, 0.8f}, {205, 207, 212, 255}, SM_METAL);
+    const Color white = {232, 232, 228, 255}, rad = {214, 216, 220, 255}, metal = {150, 152, 158, 255}, blanket = {222, 220, 210, 255}, dark = {38, 38, 42, 255};
+    const float R = 2.05f;
+    // 乗員モジュールアダプター: 太い輪と、下のすぼまる面
+    mb.Disc({0, 0, 0.16f}, {0, 0, -1}, 2.49f, 64, metal, SM_METAL);
+    mb.Revolve(0, 0, {{-0.02f, 2.46f}, {-0.02f, 2.515f}, {0.86f, 2.515f}, {0.92f, 2.48f}, {1.18f, 2.16f}, {1.24f, R}}, 72, white, SM_PAINT);
+    for (float z : {0.05f, 0.44f, 0.84f}) mb.Revolve(0, 0, {{z - 0.012f, 2.523f}, {z + 0.012f, 2.523f}}, 72, {176, 174, 166, 255}, SM_PAINT);
+    for (int k = 0; k < 12; k++) {   // 点検口と、ところどころの窓のような開口
+        const float a = 2 * PI * k / 12 + 0.13f;
+        CurvedPatch(mb, a, 0.085f, 0.18f, 2.521f, 0.38f, 2.521f, k % 4 == 1 ? Color{70, 58, 44, 255} : Color{218, 218, 212, 255}, SM_PAINT);
+        CurvedPatch(mb, a + 0.26f, 0.05f, 0.52f, 2.521f, 0.74f, 2.521f, {220, 220, 216, 255}, SM_PAINT);
     }
-    mb.Revolve(0, 0, {{4.0f, 2.05f}, {4.25f, 1.6f}, {4.3f, 0.5f}}, 32, metal, SM_METAL);
-    mb.Revolve(0, 0, {{4.3f, 0.3f}, {4.7f, 0.45f}, {5.2f, 0.58f}}, 20, dark, SM_NOZZLE);       // 主エンジン（OMS-E）
+    WormLogo(mb, 0, 0, 2.526f, PI / 2, 0.64f, 0.20f, false);
+    // 胴: 放熱板を張った円筒。板の継ぎ目と鋲の列
+    mb.Revolve(0, 0, {{1.24f, R}, {3.46f, R}}, 72, {198, 200, 204, 255}, SM_PAINT);
+    for (int k = 0; k < 6; k++) {
+        const float a = 2 * PI * k / 6 + PI / 6;
+        CurvedPatch(mb, a, PI / 6 - 0.035f, 1.32f, R + 0.02f, 2.92f, R + 0.02f, rad, SM_PAINT);
+        CurvedPatch(mb, a, PI / 6 - 0.035f, 2.97f, R + 0.015f, 3.30f, R + 0.015f, white, SM_PAINT);
+        for (int j = 0; j < 5; j++) CurvedPatch(mb, a - 0.4f + 0.2f * j, 0.004f, 1.36f, R + 0.024f, 2.88f, R + 0.024f, {186, 188, 193, 255}, SM_PAINT, 1);
+        for (int j = 0; j < 9; j++) mb.OBox({cosf(a - 0.45f + 0.1125f * j) * (R + 0.03f), sinf(a - 0.45f + 0.1125f * j) * (R + 0.03f), 3.0f}, {0.015f, 0, 0}, {0, 0.015f, 0}, {0, 0, 0.015f}, metal, SM_METAL);
+    }
+    // 後ろの面: 白い覆い、縁の輪、つなぎの爪
+    mb.Revolve(0, 0, {{3.40f, 2.10f}, {3.62f, 2.10f}, {3.68f, 2.02f}, {3.74f, 1.2f}, {3.78f, 0.62f}}, 64, blanket, SM_PAINT);
+    for (int k = 0; k < 12; k++) {
+        const float a = 2 * PI * k / 12;
+        mb.OBox({cosf(a) * 2.13f, sinf(a) * 2.13f, 3.52f}, {cosf(a) * 0.04f, sinf(a) * 0.04f, 0}, {-sinf(a) * 0.10f, cosf(a) * 0.10f, 0}, {0, 0, 0.08f}, metal, SM_METAL);
+        for (int j = 0; j < 5; j++) {
+            const float r = 0.85f + 0.25f * j, b = a + 0.13f * (j % 2) + 0.13f;
+            mb.Disc({cosf(b) * r, sinf(b) * r, 3.782f - 0.07f * std::max(0.0f, (r - 0.62f) / 0.9f)}, {0, 0, 1}, 0.018f, 6, {60, 60, 62, 255}, SM_PAINT);
+        }
+    }
+    // 主エンジン（シャトルの軌道変換エンジン）: 首と、長い噴射口
+    mb.Tube({0, 0, 3.7f}, {0, 0, 3.95f}, 0.30f, 24, metal, SM_METAL);
+    OpenLathe(mb, {0, 0, 3.80f}, {0, 0, 1}, {{0.0f, 0.16f}, {0.10f, 0.21f}, {0.30f, 0.33f}, {0.60f, 0.45f}, {0.92f, 0.535f}, {1.20f, ART_OMSE_R}}, 48, {112, 113, 117, 255}, SM_METAL);
+    mb.Revolve(0, 0, {{4.955f, ART_OMSE_R + 0.012f}, {5.0f, ART_OMSE_R + 0.012f}}, 48, {150, 151, 154, 255}, SM_METAL);
     for (int k = 0; k < 8; k++) {   // 補助エンジン 8 基
-        float a = 2 * PI * k / 8 + PI / 8;
-        mb.Revolve(cosf(a) * 1.55f, sinf(a) * 1.55f, {{4.2f, 0.06f}, {4.45f, 0.11f}}, 8, dark, SM_NOZZLE);
+        const Vector3 e = ArtAux(k);
+        mb.Tube({e.x, e.y, 3.62f}, {e.x, e.y, 3.84f}, 0.075f, 12, metal, SM_METAL);
+        OpenLathe(mb, {e.x, e.y, 3.82f}, {0, 0, 1}, {{0.0f, 0.045f}, {0.10f, 0.082f}, {0.28f, 0.122f}, {0.50f, 0.148f}}, 20, {128, 129, 133, 255}, SM_METAL);
     }
-    if (!arrays) return;
-    for (int k = 0; k < 4; k++) {   // 太陽電池 4 枚（3 枚のパネルをつないだ翼。X 字に開く）
-        float a = PI / 4 + PI / 2 * k;
-        Vector3 rad = {cosf(a), sinf(a), 0}, tan = {-sinf(a), cosf(a), 0};
-        mb.Tube(Vector3Scale(rad, 2.05f), Vector3Add(Vector3Scale(rad, 2.75f), {0, 0, 0}), 0.05f, 6, metal, SM_METAL);
+    for (int k = 0; k < 6; k++) {   // 姿勢制御エンジンの台（4 基ずつ、計 24 基）
+        const Vector3 p = ArtRcs(k);
+        const float a = PI / 3 * k + PI / 6;
+        const Vector3 n = {cosf(a), sinf(a), 0}, t = {-sinf(a), cosf(a), 0};
+        mb.OBox({p.x, p.y, 3.30f}, Vector3Scale(n, 0.15f), Vector3Scale(t, 0.20f), {0, 0, 0.17f}, blanket, SM_PAINT);
+        for (int j = 0; j < 4; j++) {
+            const Vector3 d = Vector3Normalize(Vector3Add(Vector3Scale(t, j % 2 ? 1.0f : -1.0f), Vector3Add(Vector3Scale(n, 0.35f), {0, 0, j < 2 ? -0.15f : 0.75f})));
+            const Vector3 o = Vector3Add(Vector3Add({p.x, p.y, j < 2 ? 3.22f : 3.40f}, Vector3Scale(n, 0.08f)), Vector3Scale(t, j % 2 ? 0.17f : -0.17f));
+            OpenLathe(mb, o, d, {{0.0f, 0.022f}, {0.06f, 0.040f}, {0.14f, 0.054f}}, 12, {112, 114, 122, 255}, SM_METAL);
+        }
+    }
+    for (int w = 0; w < 4; w++) {   // 太陽電池の翼 4 枚（X 字）
+        const float a = PI / 4 + PI / 2 * w;
+        const Vector3 n = {cosf(a), sinf(a), 0}, t = {-sinf(a), cosf(a), 0};
+        mb.OBox(Vector3Add(Vector3Scale(n, R + 0.10f), {0, 0, 3.30f}), Vector3Scale(n, 0.10f), Vector3Scale(t, 0.13f), {0, 0, 0.12f}, metal, SM_METAL);
+        if (!arrays) {   // 3 枚を重ねて胴に沿わせる。外側が電池の面
+            for (int p = 0; p < 3; p++) {
+                const Vector3 c = Vector3Add(Vector3Scale(n, R + 0.09f + 0.06f * p), {0, 0, 2.32f});
+                if (p == 2) OrionPanel(mb, c, {0, 0, 1}, t, n);
+                else mb.OBox(c, {0, 0, 1.0f}, t, Vector3Scale(n, 0.014f), {84, 85, 88, 255}, SM_PAINT);
+            }
+            for (int e = -1; e <= 1; e += 2)
+                for (int j = 0; j < 2; j++) mb.OBox(Vector3Add(Vector3Add(Vector3Scale(n, R + 0.10f), Vector3Scale(t, 1.02f * e)), {0, 0, 1.7f + 1.2f * j}), Vector3Scale(n, 0.13f), Vector3Scale(t, 0.03f), {0, 0, 0.03f}, {214, 150, 60, 255}, SM_PAINT);
+            continue;
+        }
+        const Vector3 root = Vector3Add(Vector3Scale(n, R + 0.20f), {0, 0, 3.30f});
+        for (int e = -1; e <= 1; e += 2) {   // V 字の腕
+            const Vector3 q = Vector3Add(Vector3Add(Vector3Scale(n, 3.02f), Vector3Scale(t, 0.62f * e)), {0, 0, 3.30f});
+            mb.Tube(root, q, 0.035f, 10, white, SM_PAINT);
+            mb.OBox(q, Vector3Scale(n, 0.05f), Vector3Scale(t, 0.12f), {0, 0, 0.035f}, {214, 140, 50, 255}, SM_PAINT);
+        }
         for (int p = 0; p < 3; p++) {
-            Vector3 c = Vector3Add(Vector3Scale(rad, 2.75f + 1.2f + 2.35f * p), {0, 0, 3.0f});
-            c.z = 3.0f;
-            mb.OBox(c, Vector3Scale(rad, 1.15f), Vector3Scale(tan, 1.0f), {0, 0, 0.02f}, panel, SM_GLASS);
+            OrionPanel(mb, Vector3Add(Vector3Scale(n, 4.08f + 2.10f * p), {0, 0, 3.30f}), n, t, {0, 0, 1});
+            if (p < 2)
+                for (int e = -1; e <= 1; e++) mb.OBox(Vector3Add(Vector3Add(Vector3Scale(n, 5.13f + 2.10f * p), Vector3Scale(t, 0.72f * e)), {0, 0, 3.30f}), Vector3Scale(n, 0.07f), Vector3Scale(t, 0.05f), {0, 0, 0.026f}, {214, 140, 50, 255}, SM_PAINT);
         }
+        mb.OBox(Vector3Add(Vector3Scale(n, 9.31f), {0, 0, 3.30f}), Vector3Scale(n, 0.04f), Vector3Scale(t, 0.05f), {0, 0, 0.05f}, dark, SM_PAINT);   // 翼の先のカメラ
     }
 }
-// 機械船を覆うフェアリングの板（3 枚のうち、角度 a0 から 120°）
+// 機械船を覆うフェアリングの板（3 枚のうち、角度 a0 から 120°）。外の面と内の面、縁
 inline void OrionSaj(ShipMeshBuilder& mb, float a0) {
-    const Color white = {236, 236, 232, 255};
-    std::vector<std::vector<Vector3>> P;
-    std::vector<std::vector<Color>> C;
-    for (float z : {0.0f, 2.4f, ART_ESM_END}) {
-        std::vector<Vector3> row;
-        for (int s = 0; s <= 12; s++) {
-            float a = a0 + 2 * PI / 3 * s / 12;
-            row.push_back({cosf(a) * 2.62f, sinf(a) * 2.62f, z});
-        }
-        P.push_back(row);
-        C.push_back(std::vector<Color>(row.size(), white));
+    const Color white = {236, 236, 232, 255}, in = {196, 190, 160, 255};
+    const float mid = a0 + PI / 3, ha = PI / 3 - 0.004f, r = 2.64f, z0 = ART_LAS_END + 0.01f, z1 = ART_SAJ_END;
+    CurvedPatch(mb, mid, ha, z0, r, z1, r, white, SM_PAINT, 24);
+    for (int k = 0; k < 24; k++) {   // 内の面と前後の縁
+        const float a = mid - ha + 2 * ha * k / 24, b = mid - ha + 2 * ha * (k + 1) / 24, ri = r - 0.05f;
+        const Vector3 A = {cosf(a), sinf(a), 0}, B = {cosf(b), sinf(b), 0}, m = {-(A.x + B.x), -(A.y + B.y), 0};
+        auto p = [](Vector3 d, float q, float z) { return Vector3{d.x * q, d.y * q, z}; };
+        Face4(mb, p(A, ri, z0), p(B, ri, z0), p(B, ri, z1), p(A, ri, z1), m, in, SM_PAINT);
+        Face4(mb, p(A, ri, z0), p(B, ri, z0), p(B, r, z0), p(A, r, z0), {0, 0, -1}, white, SM_PAINT);
+        Face4(mb, p(A, ri, z1), p(B, ri, z1), p(B, r, z1), p(A, r, z1), {0, 0, 1}, white, SM_PAINT);
     }
-    mb.Grid(P, false, C, SM_PAINT);
+    for (float a : {mid - ha * 0.5f, mid + ha * 0.5f}) Checker(mb, 0, 0, r + 0.012f, r + 0.012f, a, 3.62f, 4.02f, 2, 2, 0.20f);
+    CurvedPatch(mb, mid - ha + 0.02f, 0.012f, z0, r + 0.01f, z1, r + 0.01f, {190, 190, 186, 255}, SM_PAINT);
+    CurvedPatch(mb, mid + ha - 0.02f, 0.012f, z0, r + 0.01f, z1, r + 0.01f, {190, 190, 186, 255}, SM_PAINT);
 }
-// 脱出塔（司令船を覆うフェアリングと、上の塔）
+// 脱出塔（司令船を覆う覆いと、上の塔）
+inline float LasOgive(float z) {
+    const float P[][2] = {{-3.45f, 0.86f}, {-3.0f, 1.16f}, {-2.4f, 1.52f}, {-1.8f, 1.83f}, {-1.2f, 2.09f}, {-0.6f, 2.30f}, {0.0f, 2.46f}, {0.5f, 2.555f}, {1.0f, 2.615f}, {1.4f, 2.64f}, {1.84f, 2.64f}};
+    for (int i = 0; i < 10; i++) if (z <= P[i + 1][0]) return P[i][1] + (P[i + 1][1] - P[i][1]) * (z - P[i][0]) / (P[i + 1][0] - P[i][0]);
+    return 2.64f;
+}
 inline void OrionLas(ShipMeshBuilder& mb) {
-    const Color white = {236, 236, 232, 255}, grey = {150, 152, 158, 255}, dark = {40, 40, 44, 255}, red = {176, 54, 40, 255};
-    mb.Revolve(0, 0, {{0.1f, 2.63f}, {-1.0f, 2.45f}, {-2.6f, 1.45f}, {-3.7f, 0.62f}, {-4.1f, 0.46f}}, 36, white, SM_PAINT);
-    mb.Tube({0, 0, -4.1f}, {0, 0, -9.8f}, 0.457f, 16, grey, SM_METAL);
-    for (int k = 0; k < 4; k++) {   // 脱出用モーターの噴射口（斜め後ろへ）
-        float a = PI / 4 + PI / 2 * k;
-        mb.Tube({cosf(a) * 0.4f, sinf(a) * 0.4f, -4.9f}, {cosf(a) * 0.85f, sinf(a) * 0.85f, -4.4f}, 0.16f, 8, dark, SM_METAL);
+    const Color white = {238, 238, 235, 255}, grey = {196, 198, 200, 255}, dark = {30, 30, 33, 255};
+    std::vector<Vector2> og;
+    for (int i = 0; i <= 22; i++) { const float z = 1.84f - 5.29f * i / 22; og.push_back({z, LasOgive(z)}); }
+    mb.Revolve(0, 0, og, 72, white, SM_PAINT);
+    mb.Revolve(0, 0, {{-3.40f, 0.90f}, {-3.46f, 0.85f}, {-4.4f, 0.66f}, {-5.3f, 0.52f}, {-5.7f, 0.457f}}, 48, white, SM_PAINT);
+    // 塔: 脱出用モーター、噴射口の管、投棄用モーター、姿勢制御モーター、先端
+    mb.Tube({0, 0, -5.68f}, {0, 0, -11.95f}, 0.457f, 40, white, SM_PAINT);
+    for (float z : {-5.72f, -6.95f, -8.15f, -9.1f, -11.1f}) mb.Revolve(0, 0, {{z - 0.03f, 0.468f}, {z + 0.03f, 0.468f}}, 40, grey, SM_PAINT);
+    mb.Revolve(0, 0, {{-11.94f, 0.457f}, {-12.5f, 0.40f}, {-13.1f, 0.22f}, {-13.34f, 0.10f}, {-13.4f, 0.0f}}, 40, white, SM_PAINT);
+    mb.Revolve(0, 0, {{-7.05f, 0.457f}, {-7.18f, 0.54f}, {-7.95f, 0.54f}, {-8.08f, 0.457f}}, 40, white, SM_PAINT);
+    for (int k = 0; k < 4; k++) {   // 脱出用モーターの、後ろ外向きの噴射口（根元で折り返す）
+        const float a = PI / 4 + PI / 2 * k;
+        const Vector3 n = {cosf(a), sinf(a), 0}, d = Vector3Normalize({n.x * 0.42f, n.y * 0.42f, 1});
+        const Vector3 o = {n.x * 0.60f, n.y * 0.60f, -7.75f};
+        mb.Tube({n.x * 0.42f, n.y * 0.42f, -7.86f}, o, 0.17f, 16, white, SM_PAINT);
+        OpenLathe(mb, o, d, {{-0.12f, 0.12f}, {0.0f, 0.17f}, {0.30f, 0.21f}, {0.62f, 0.275f}}, 28, white, SM_PAINT);
+        mb.Disc(Vector3Add(o, Vector3Scale(d, 0.35f)), d, 0.215f, 24, dark, SM_PAINT);
+        const float b = PI / 2 * k + 0.2f;   // 投棄用モーターの口
+        mb.Disc({cosf(b) * 0.462f, sinf(b) * 0.462f, -8.55f}, {cosf(b), sinf(b), 0}, 0.11f, 20, dark, SM_PAINT);
     }
-    mb.Tube({0, 0, -9.0f}, {0, 0, -9.6f}, 0.5f, 16, red, SM_PAINT);   // 姿勢制御モーター
-    mb.Revolve(0, 0, {{-9.8f, 0.457f}, {-12.4f, 0.26f}, {-13.4f, 0.0f}}, 16, white, SM_PAINT);
+    for (int k = 0; k < 8; k++) {   // 姿勢制御モーターの口 8 個
+        const float a = 2 * PI * k / 8;
+        mb.Disc({cosf(a) * 0.462f, sinf(a) * 0.462f, -11.55f}, {cosf(a), sinf(a), 0}, 0.065f, 16, dark, SM_PAINT);
+    }
+    // 覆いの継ぎ目、窓の所の四角い口、下の端の輪と目印
+    for (int k = 0; k < 4; k++) {
+        const float a = PI / 2 * k + 0.12f;
+        for (int i = 0; i < 12; i++) {
+            const float z = 1.7f - 5.0f * i / 12, y = z - 5.0f / 12;
+            CurvedPatch(mb, a, 0.0045f, z, LasOgive(z) + 0.008f, y, LasOgive(y) + 0.008f, {188, 188, 186, 255}, SM_PAINT, 1);
+        }
+    }
+    auto patch = [&](float a, float ha, float z0, float z1, float lift, Color c) { CurvedPatch(mb, a, ha, z0, LasOgive(z0) + lift, z1, LasOgive(z1) + lift, c, SM_PAINT); };
+    patch(-PI / 2, 0.25f, 1.25f, 0.15f, 0.018f, {206, 207, 206, 255});
+    patch(-PI / 2, 0.235f, 1.20f, 0.20f, 0.024f, {230, 230, 227, 255});
+    mb.Revolve(0, 0, {{1.78f, 2.655f}, {1.86f, 2.655f}}, 72, {120, 120, 122, 255}, SM_PAINT);
+    WrapFlag(mb, 0, 0, LasOgive(-1.35f) + 0.05f, -PI / 2, -1.35f, 0.62f);
+    for (int e = -1; e <= 1; e += 2) WormLogo(mb, 0, 0, 2.655f, e * PI / 2 + 0.75f, 1.50f, 0.42f, false);
 }
-// オリオン用アダプター、上段 ICPS（液体水素のタンク、液体酸素のタンク、RL10。extended: 噴射口を伸ばした形）
+// 機械船の後ろのアダプター（上段に残る）、オリオン用アダプター、上段 ICPS（液体水素のタンク、液体酸素のタンク、RL10。
+// extended: 噴射口を伸ばした形）
 inline void SlsIcps(ShipMeshBuilder& mb, bool extended) {
-    const Color white = {226, 226, 222, 255}, foil = {180, 150, 90, 255}, metal = {140, 142, 148, 255}, dark = {40, 40, 44, 255};
-    mb.Tube({0, 0, ART_ESM_END}, {0, 0, ART_OSA_END}, 2.75f, 36, {214, 214, 210, 255}, SM_METAL);
-    mb.Tube({0, 0, ART_OSA_END}, {0, 0, 12.6f}, 2.545f, 36, white, SM_PAINT);
-    mb.Revolve(0, 0, {{12.6f, 2.545f}, {13.3f, 2.0f}, {13.6f, 1.0f}}, 32, white, SM_PAINT);
-    mb.Revolve(0, 0, {{13.4f, 0.0f}, {13.6f, 1.1f}, {14.4f, 1.6f}, {15.2f, 1.1f}, {15.4f, 0.0f}}, 24, foil, SM_METAL);
-    for (int k = 0; k < 6; k++) {   // タンクをつなぐ骨組み
-        float a = 2 * PI * k / 6;
-        mb.Tube({cosf(a) * 2.3f, sinf(a) * 2.3f, 12.7f}, {cosf(a) * 1.2f, sinf(a) * 1.2f, 15.6f}, 0.05f, 4, metal, SM_METAL);
+    const Color white = {232, 232, 229, 255}, metal = {146, 148, 154, 255}, dark = {52, 50, 50, 255}, foil = {188, 188, 190, 255}, rib = {206, 206, 202, 255};
+    // アダプター: 機械船の後ろの輪から広がる
+    OpenLathe(mb, {0, 0, 3.52f}, {0, 0, 1}, {{0.0f, 2.16f}, {0.20f, 2.24f}, {ART_SAJ_END - 3.52f, 2.62f}, {ART_ESM_END - 3.52f, 2.70f}}, 64, white, SM_PAINT);
+    mb.Tube({0, 0, ART_ESM_END}, {0, 0, ART_OSA_END - 0.18f}, 2.72f, 64, white, SM_PAINT);
+    mb.Revolve(0, 0, {{ART_OSA_END - 0.18f, 2.72f}, {ART_OSA_END, 2.545f}}, 64, white, SM_PAINT);
+    for (float z : {ART_SAJ_END + 0.03f, ART_ESM_END, ART_OSA_END - 0.22f}) mb.Revolve(0, 0, {{z - 0.03f, 2.735f}, {z + 0.03f, 2.735f}}, 64, {170, 172, 174, 255}, SM_PAINT);
+    for (int k = 0; k < 3; k++) Checker(mb, 0, 0, 2.732f, 2.732f, 2 * PI / 3 * k + 0.5f, 5.15f, 5.75f, 2, 2, 0.30f);
+    // 液体水素のタンク: 白い断熱材の円筒。上下の端は格子の骨、下はひだ
+    mb.Tube({0, 0, ART_OSA_END}, {0, 0, 12.0f}, 2.545f, 72, white, SM_PAINT);
+    for (int j = 0; j < 5; j++) mb.Revolve(0, 0, {{6.42f + 0.13f * j, 2.556f}, {6.45f + 0.13f * j, 2.556f}}, 72, rib, SM_PAINT);
+    for (int k = 0; k < 72; k++) {
+        const float a = 2 * PI * k / 72;
+        CurvedPatch(mb, a, 0.006f, 6.40f, 2.555f, 6.98f, 2.555f, rib, SM_PAINT, 1);
+        CurvedPatch(mb, a, 0.014f, 11.45f, 2.560f, 11.98f, 2.560f, rib, SM_PAINT, 1);
     }
-    mb.Revolve(0, 0, {{15.4f, 0.35f}, {16.0f, 0.45f}}, 12, metal, SM_METAL);
-    if (extended) mb.Revolve(0, 0, {{16.0f, 0.42f}, {17.5f, 0.75f}, {19.9f, 1.07f}}, 24, dark, SM_NOZZLE);
-    else mb.Revolve(0, 0, {{16.0f, 0.42f}, {17.4f, 0.72f}}, 24, dark, SM_NOZZLE);
+    WrapFlag(mb, 0, 0, 2.558f, -PI / 2, 8.7f, 2.3f);
+    CurvedPatch(mb, -PI / 2 + 0.72f, 0.05f, 7.3f, 2.60f, 11.2f, 2.60f, white, SM_PAINT);   // 配管と電線の覆い
+    for (int e = -1; e <= 1; e += 2) mb.OBox({cosf(-PI / 2 + 0.72f + 0.05f * e) * 2.57f, sinf(-PI / 2 + 0.72f + 0.05f * e) * 2.57f, 9.25f}, {0.012f, 0, 0}, {0, 0.03f, 0}, {0, 0, 1.95f}, rib, SM_PAINT);
+    mb.Revolve(0, 0, {{12.0f, 2.545f}, {12.12f, 2.36f}, {12.28f, 2.2f}, {12.6f, 1.80f}, {12.85f, 1.1f}, {12.95f, 0.0f}}, 56, dark, SM_PAINT);
+    // 液体酸素のタンク: 銀色の断熱膜
+    std::vector<Vector2> lox;
+    for (int i = 0; i <= 6; i++) lox.push_back({13.5f - cosf(PI / 2 * i / 6) * 0.42f, 1.62f * sinf(PI / 2 * i / 6)});
+    for (int i = 1; i <= 6; i++) lox.push_back({15.05f + sinf(PI / 2 * i / 6) * 0.45f, 1.62f * std::max(0.0f, cosf(PI / 2 * i / 6))});
+    mb.Revolve(0, 0, lox, 48, foil, SM_PAINT);
+    for (int k = 0; k < 12; k++) {   // 断熱膜の合わせ目と、タンクをつなぐ骨組み
+        const float a = 2 * PI * k / 12, b = a + PI / 12, c = a - PI / 12;
+        CurvedPatch(mb, a, 0.012f, 13.5f, 1.632f, 15.05f, 1.632f, {150, 151, 154, 255}, SM_PAINT, 1);
+        mb.Strut({cosf(a) * 2.42f, sinf(a) * 2.42f, 12.05f}, {cosf(b) * 1.66f, sinf(b) * 1.66f, 13.55f}, 0.035f, metal, SM_METAL);
+        mb.Strut({cosf(a) * 2.42f, sinf(a) * 2.42f, 12.05f}, {cosf(c) * 1.66f, sinf(c) * 1.66f, 13.55f}, 0.035f, metal, SM_METAL);
+        mb.Strut({cosf(a) * 1.64f, sinf(a) * 1.64f, 15.0f}, {cosf(b) * 1.42f, sinf(b) * 1.42f, 15.72f}, 0.025f, metal, SM_METAL);
+    }
+    // 機器の棚と、丸いタンク・箱
+    mb.Revolve(0, 0, {{15.70f, 1.0f}, {15.70f, 1.46f}, {15.82f, 1.46f}, {15.82f, 0.9f}}, 40, metal, SM_METAL);
+    for (int k = 0; k < 8; k++) {
+        const float a = 2 * PI * k / 8 + 0.2f;
+        const Vector3 n = {cosf(a), sinf(a), 0}, t = {-sinf(a), cosf(a), 0};
+        if (k % 2) mb.OBox({n.x * 1.52f, n.y * 1.52f, 15.62f}, Vector3Scale(n, 0.14f), Vector3Scale(t, 0.24f), {0, 0, 0.20f}, k % 4 == 1 ? Color{210, 210, 206, 255} : Color{74, 74, 78, 255}, SM_PAINT);
+        else {
+            std::vector<Vector2> s;
+            for (int i = 0; i <= 8; i++) s.push_back({-cosf(PI * i / 8) * 0.30f, 0.30f * std::max(0.0f, sinf(PI * i / 8))});
+            mb.Lathe({n.x * 1.42f, n.y * 1.42f, 15.98f}, {0, 0, 1}, s, 18, {176, 160, 118, 255}, SM_PAINT);
+        }
+    }
+    // RL10: 機械の部分と噴射口。伸ばすと、黒い炭素の継ぎ足しが下りる
+    mb.Tube({0, 0, 15.4f}, {0, 0, 16.0f}, 0.30f, 20, metal, SM_METAL);
+    for (int k = 0; k < 3; k++) {
+        const float a = 2 * PI * k / 3 + 0.5f;
+        mb.Tube({cosf(a) * 0.36f, sinf(a) * 0.36f, 15.75f}, {cosf(a) * 0.40f, sinf(a) * 0.40f, 16.35f}, 0.13f, 14, k ? metal : Color{190, 186, 176, 255}, SM_METAL);
+        mb.Tube({cosf(a + 0.5f) * 0.25f, sinf(a + 0.5f) * 0.25f, 15.8f}, {cosf(a + 0.8f) * 0.50f, sinf(a + 0.8f) * 0.50f, 16.8f}, 0.04f, 8, metal, SM_METAL);
+    }
+    OpenLathe(mb, {0, 0, 16.0f}, {0, 0, 1}, {{0.0f, 0.14f}, {0.15f, 0.20f}, {0.5f, 0.42f}, {1.0f, 0.61f}, {1.4f, 0.71f}}, 48, {138, 128, 118, 255}, SM_METAL);
+    for (int j = 0; j < 4; j++) mb.Revolve(0, 0, {{16.55f + 0.24f * j, 0.47f + 0.075f * j}, {16.59f + 0.24f * j, 0.48f + 0.075f * j}}, 40, metal, SM_METAL);
+    if (extended) {
+        OpenLathe(mb, {0, 0, 17.38f}, {0, 0, 1}, {{0.0f, 0.715f}, {0.7f, 0.85f}, {1.5f, 0.97f}, {2.52f, 1.07f}}, 56, {58, 58, 61, 255}, SM_PAINT);
+        for (int k = 0; k < 3; k++) mb.Strut({cosf(2.1f * k) * 0.80f, sinf(2.1f * k) * 0.80f, 15.9f}, {cosf(2.1f * k) * 0.80f, sinf(2.1f * k) * 0.80f, 17.6f}, 0.025f, metal, SM_METAL);
+    }
 }
 // 段間アダプターと中央の段（オレンジの断熱材、4 基の RS-25）
 inline void SlsCore(ShipMeshBuilder& mb) {
-    const Color white = {236, 236, 232, 255}, orange = {196, 112, 46, 255}, dark = {40, 40, 44, 255};
-    mb.Revolve(0, 0, {{ART_LVSA_TOP, 2.52f}, {ART_CORE_TOP, 4.205f}}, 40, white, SM_PAINT);
-    mb.Tube({0, 0, ART_CORE_TOP}, {0, 0, 79.4f}, 4.205f, 40, orange, SM_PAINT);
-    mb.Tube({0, 0, ART_CORE_TOP}, {0, 0, 23.0f}, 4.215f, 40, {210, 120, 52, 255}, SM_PAINT);   // 前のスカート
-    mb.Revolve(0, 0, {{79.4f, 4.205f}, {80.4f, 4.0f}, {80.6f, 3.0f}}, 40, white, SM_PAINT);  // エンジン部の覆い
+    const Color white = {236, 236, 232, 255}, orange = {190, 102, 40, 255}, band = {218, 150, 70, 255}, dark = {40, 40, 44, 255}, rib = {176, 92, 36, 255};
+    const float R = 4.205f, zF = 23.47f, zI = 34.45f, zL = 41.09f, zE = 74.1f, zB = 79.4f;   // 前のスカート、酸素のタンク、段の間、水素のタンク、エンジン部の境
+    // 段間アダプター: 円錐。縦の継ぎ目、点検口、下の端の輪
+    mb.Revolve(0, 0, {{ART_LVSA_TOP, 2.56f}, {ART_LVSA_TOP + 0.35f, 2.60f}, {ART_CORE_TOP - 0.5f, R - 0.03f}, {ART_CORE_TOP, R}}, 80, {204, 120, 48, 255}, SM_PAINT);
+    auto cone = [&](float z) { return 2.60f + (R - 0.03f - 2.60f) * (z - 12.25f) / 7.55f; };
+    for (int k = 0; k < 8; k++) CurvedPatch(mb, 2 * PI * k / 8 + 0.2f, 0.012f, 12.3f, cone(12.3f) + 0.012f, 19.75f, cone(19.75f) + 0.012f, band, SM_PAINT, 1);
+    mb.Revolve(0, 0, {{ART_LVSA_TOP - 0.02f, 2.58f}, {ART_LVSA_TOP + 0.16f, 2.60f}}, 80, white, SM_PAINT);
+    for (int k = 0; k < 2; k++)
+        for (int j = 0; j < 2; j++) {
+            const float a = PI * k - 1.15f + 0.5f * j, z = j ? 17.9f : 13.8f, r = cone(z) + 0.035f;
+            const Vector3 n = Vector3Normalize({cosf(a), sinf(a), -0.21f});
+            mb.Disc({cosf(a) * r, sinf(a) * r, z}, n, 0.47f, 28, band, SM_PAINT);
+            mb.Disc({cosf(a) * (r + 0.012f), sinf(a) * (r + 0.012f), z}, n, 0.36f, 28, {120, 122, 124, 255}, SM_PAINT);
+        }
+    // タンクの部分と、境の明るい帯（吹き付け直した断熱材）
+    mb.Tube({0, 0, ART_CORE_TOP}, {0, 0, zE}, R, 96, orange, SM_PAINT);
+    auto ring = [&](float z0, float z1, float lift, Color c) { mb.Revolve(0, 0, {{z0, R + 0.002f}, {z0 + 0.03f, R + lift}, {z1 - 0.03f, R + lift}, {z1, R + 0.002f}}, 96, c, SM_PAINT); };
+    ring(ART_CORE_TOP - 0.35f, ART_CORE_TOP + 0.35f, 0.05f, band);
+    ring(zF - 0.35f, zF + 0.35f, 0.04f, band);
+    ring(zI - 0.4f, zI + 0.4f, 0.04f, band);
+    ring(zL - 0.4f, zL + 0.4f, 0.04f, band);
+    ring(zE - 0.5f, zE + 0.35f, 0.04f, band);
+    for (int k = 0; k < 96; k++) CurvedPatch(mb, 2 * PI * (k + 0.5f) / 96, 0.012f, zI + 0.45f, R + 0.02f, zL - 0.45f, R + 0.02f, rib, SM_PAINT, 1);   // 段の間の部分のひだ
+    for (int j = 1; j < 5; j++) mb.Revolve(0, 0, {{zL + 6.6f * j - 0.04f, R + 0.006f}, {zL + 6.6f * j + 0.04f, R + 0.006f}}, 96, {182, 96, 38, 255}, SM_PAINT);   // 筒の継ぎ目
+    // 目印: 前のスカートの市松と白い四角、通気口の丸、段の間の白い板
     for (int k = 0; k < 4; k++) {
-        float a = PI / 4 + PI / 2 * k;
-        mb.Revolve(cosf(a) * 1.75f, sinf(a) * 1.75f, {{80.6f, 0.45f}, {82.2f, 0.85f}, {ART_CORE_END, 1.2f}}, 20, dark, SM_NOZZLE);
+        const float a = PI / 4 + PI / 2 * k;
+        Checker(mb, 0, 0, R + 0.02f, R + 0.02f, a - 0.22f, 21.35f, 22.25f, 2, 2, 0.45f);
+        CurvedPatch(mb, a + 0.05f, 0.10f, 21.35f, R + 0.03f, 22.2f, R + 0.03f, white, SM_PAINT);
+        CurvedPatch(mb, a + 0.1f, 0.08f, 39.2f, R + 0.03f, 39.9f, R + 0.03f, white, SM_PAINT);
+        Checker(mb, 0, 0, R + 0.02f, R + 0.02f, a + 0.05f, 57.6f, 58.5f, 2, 2, 0.45f);
+    }
+    for (int k = 0; k < 2; k++)
+        for (int j = -1; j <= 1; j++) {
+            const float a = PI * k - PI / 2 + 0.17f * j - 0.55f;
+            mb.Disc({cosf(a) * (R + 0.02f), sinf(a) * (R + 0.02f), 33.0f}, {cosf(a), sinf(a), 0}, 0.27f, 24, band, SM_PAINT);
+            mb.Disc({cosf(a) * (R + 0.03f), sinf(a) * (R + 0.03f), 33.0f}, {cosf(a), sinf(a), 0}, 0.19f, 24, {238, 226, 200, 255}, SM_PAINT);
+        }
+    // 液体酸素の管 2 本（前の端は白い覆い）と、電線の覆い
+    for (int e = -1; e <= 1; e += 2) {
+        const float x = 0, y = (R + 0.34f) * e;
+        mb.Tube({x, y, 38.9f}, {x, y, 77.6f}, 0.235f, 24, band, SM_PAINT);
+        mb.Revolve(x, y, {{37.0f, 0.0f}, {37.15f, 0.16f}, {37.6f, 0.31f}, {38.3f, 0.38f}, {39.0f, 0.36f}, {39.15f, 0.24f}}, 28, white, SM_PAINT);
+        mb.OBox({x, (R + 0.12f) * e, 38.3f}, {0.30f, 0, 0}, {0, 0.16f, 0}, {0, 0, 0.75f}, white, SM_PAINT);
+        for (int j = 0; j < 12; j++) mb.OBox({x, (R + 0.14f) * e, 42.6f + 2.9f * j}, {0.30f, 0, 0}, {0, 0.20f, 0}, {0, 0, 0.09f}, orange, SM_PAINT);
+        mb.Tube({x, y, 77.55f}, {x, (R - 0.35f) * e, 78.6f}, 0.235f, 20, white, SM_PAINT);
+        const float a = PI / 2 * e + 0.33f;
+        CurvedPatch(mb, a, 0.045f, ART_CORE_TOP + 1.0f, R + 0.09f, zE + 1, R + 0.09f, rib, SM_PAINT);
+        for (int s = -1; s <= 1; s += 2) mb.OBox({cosf(a + 0.045f * s) * (R + 0.04f), sinf(a + 0.045f * s) * (R + 0.04f), (ART_CORE_TOP + zE) / 2 + 1}, {0.03f, 0, 0}, {0, 0.05f, 0}, {0, 0, (zE - ART_CORE_TOP) / 2}, rib, SM_PAINT);
+    }
+    // エンジン部: 白い円筒と、4 つのエンジンの覆い、底の板
+    mb.Revolve(0, 0, {{zE + 0.3f, R + 0.02f}, {zB, R + 0.02f}, {zB + 0.75f, R - 0.12f}, {zB + 1.45f, R - 0.55f}}, 96, white, SM_PAINT);
+    mb.Revolve(0, 0, {{zE + 0.3f, R + 0.03f}, {zE + 1.6f, R + 0.03f}}, 96, {226, 196, 140, 255}, SM_PAINT);
+    mb.Disc({0, 0, zB + 1.44f}, {0, 0, 1}, R - 0.55f, 72, {172, 170, 148, 255}, SM_PAINT);
+    for (int k = 0; k < 4; k++) {
+        const float x = k == 0 || k == 3 ? ART_RS25 : -ART_RS25, y = k < 2 ? ART_RS25 : -ART_RS25, a = atan2f(y, x);
+        mb.Revolve(x, y, {{zB - 0.2f, 1.02f}, {zB + 0.5f, 1.30f}, {zB + 1.6f, 1.32f}, {zB + 1.7f, 1.24f}, {zB + 1.7f, 0.7f}}, 40, white, SM_PAINT);
+        Checker(mb, 0, 0, R + 0.035f, R + 0.035f, a + 0.45f, 76.6f, 77.5f, 2, 2, 0.45f);
+        // RS-25: 機械の部分、噴射口（輪の補強と、黒い断熱の覆い）
+        mb.Tube({x, y, zB + 1.5f}, {x, y, zB + 2.25f}, 0.62f, 28, dark, SM_PAINT);
+        const std::vector<Vector2> bell = {{0.0f, 0.34f}, {0.25f, 0.50f}, {0.7f, 0.70f}, {1.3f, 0.88f}, {2.1f, 1.04f}, {2.9f, 1.12f}, {ART_CORE_END - zB - 2.0f, ART_RS25_R}};
+        OpenLathe(mb, {x, y, zB + 2.0f}, {0, 0, 1}, bell, 48, {74, 74, 78, 255}, SM_METAL);
+        auto rb = [&](float d) { for (size_t i = 0; i + 1 < bell.size(); i++) if (d <= bell[i + 1].x) return bell[i].y + (bell[i + 1].y - bell[i].y) * (d - bell[i].x) / (bell[i + 1].x - bell[i].x); return ART_RS25_R; };
+        for (int j = 0; j < 9; j++) {
+            const float d = 0.45f + 0.36f * j;
+            mb.Revolve(x, y, {{zB + 2.0f + d, rb(d) + 0.005f}, {zB + 2.02f + d, rb(d) + 0.035f}, {zB + 2.08f + d, rb(d) + 0.035f}, {zB + 2.10f + d, rb(d) + 0.005f}}, 40, {112, 112, 116, 255}, SM_METAL);
+        }
     }
 }
 // 固体ロケット 1 本（x の正の側。sx = -1 で反対側）
 inline void SlsSrb(ShipMeshBuilder& mb, float sx) {
-    const Color white = {236, 236, 232, 255}, dark = {40, 40, 44, 255}, black = {28, 28, 30, 255};
-    float x = ART_SRB_X * sx;
-    mb.Revolve(x, 0, {{31.0f, 0.0f}, {32.0f, 0.55f}, {35.8f, 1.83f}}, 24, white, SM_PAINT);
-    mb.Tube({x, 0, 35.8f}, {x, 0, 81.6f}, 1.83f, 24, white, SM_PAINT);
-    mb.Tube({x, 0, 37.0f}, {x, 0, 38.2f}, 1.845f, 24, black, SM_PAINT);
-    mb.Revolve(x, 0, {{81.6f, 1.83f}, {84.2f, 2.6f}}, 24, white, SM_PAINT);   // 後ろのスカート
-    mb.Revolve(x, 0, {{83.6f, 0.8f}, {84.8f, 1.3f}, {86.0f, 1.9f}}, 20, dark, SM_NOZZLE);
-    mb.Tube({x - 1.83f * sx, 0, 40.0f}, {x - 1.83f * sx - 0.4f * sx, 0, 40.0f}, 0.15f, 6, white, SM_PAINT);   // 前の取り付け
+    const Color white = {238, 238, 234, 255}, black = {34, 34, 36, 255}, grey = {200, 200, 197, 255}, bell = {70, 68, 66, 255};
+    const float x = ART_SRB_X * sx, R = 1.855f, in = sx > 0 ? PI : 0;   // in: 中央の段の側
+    auto ring = [&](float z, float h, float lift, Color c) { mb.Revolve(x, 0, {{z - h, R + 0.002f}, {z - h, R + lift}, {z + h, R + lift}, {z + h, R + 0.002f}}, 56, c, SM_PAINT); };
+    // 先端の覆い、円錐、前のスカート
+    mb.Revolve(x, 0, {{31.0f, 0.0f}, {31.06f, 0.16f}, {31.25f, 0.33f}, {31.75f, 0.60f}, {32.7f, 0.95f}, {35.75f, R}}, 56, white, SM_PAINT);
+    mb.Revolve(x, 0, {{32.68f, 0.955f}, {32.76f, 0.985f}}, 48, grey, SM_PAINT);
+    mb.Tube({x, 0, 35.75f}, {x, 0, 80.6f}, R, 56, white, SM_PAINT);
+    ring(35.82f, 0.07f, 0.02f, black);
+    ring(39.0f, 0.05f, 0.02f, grey);
+    // モーターの 5 つの筒と、その間のつなぎ（黒い線）、後ろの筒の補強の輪
+    for (int s = 0; s < 5; s++) {
+        const float z = 39.0f + 8.25f * s;
+        if (s) { ring(z, 0.13f, 0.03f, white); ring(z + 0.17f, 0.045f, 0.022f, black); }
+        ring(z + 4.1f, 0.045f, 0.02f, black);
+    }
+    for (int j = 0; j < 3; j++) ring(77.4f + 0.85f * j, 0.07f, 0.09f, white);
+    ring(75.7f, 0.22f, 0.13f, white);   // 後ろの支柱の付く輪
+    // 後ろのスカートと、発射台の支えの 4 つの足、噴射口
+    OpenLathe(mb, {x, 0, 80.55f}, {0, 0, 1}, {{0.0f, R}, {0.35f, R + 0.05f}, {3.0f, 2.62f}, {3.3f, 2.69f}}, 56, white, SM_PAINT);
+    for (int j = 0; j < 2; j++) mb.Revolve(x, 0, {{81.6f + j, 2.10f + 0.215f * j}, {81.68f + j, 2.16f + 0.215f * j}, {81.76f + j, 2.13f + 0.215f * j}}, 56, white, SM_PAINT);
+    for (int k = 0; k < 4; k++) {
+        const float a = PI / 4 + PI / 2 * k;
+        const Vector3 n = {cosf(a), sinf(a), 0}, t = {-sinf(a), cosf(a), 0};
+        mb.OBox({x + n.x * 2.62f, n.y * 2.62f, 83.2f}, Vector3Scale(n, 0.17f), Vector3Scale(t, 0.30f), {0, 0, 0.65f}, white, SM_PAINT);
+        // 切り離し用モーター（前の円錐と、後ろのスカートに 4 つずつ）
+        const float b = PI + in + 0.12f * (k - 1.5f);
+        const Vector3 m = {cosf(b), sinf(b), 0};
+        mb.Disc({x + m.x * 1.62f, m.y * 1.62f, 34.9f}, Vector3Normalize({m.x, m.y, -0.3f}), 0.085f, 14, black, SM_PAINT);
+        mb.Tube({x + m.x * 2.38f, m.y * 2.38f, 81.9f}, {x + m.x * 2.45f, m.y * 2.45f, 82.9f}, 0.13f, 14, grey, SM_PAINT);
+    }
+    OpenLathe(mb, {x, 0, 82.6f}, {0, 0, 1}, {{0.0f, 1.05f}, {0.6f, 1.38f}, {1.4f, 1.68f}, {ART_CORE_END - 82.6f, 1.90f}}, 56, {214, 213, 206, 255}, SM_PAINT);
+    mb.Disc({x, 0, 82.9f}, {0, 0, 1}, 1.2f, 40, bell, SM_PAINT);
+    // 電線の覆い（外側）、前と後ろの支え
+    const float t0 = in + PI * 0.62f;
+    const size_t f = mb.Count();
+    CurvedPatch(mb, t0, 0.075f, 36.6f, R + 0.09f, 80.4f, R + 0.09f, white, SM_PAINT);
+    mb.Shift(f, {x, 0, 0});
+    for (int e = -1; e <= 1; e += 2) mb.OBox({x + cosf(t0 + 0.075f * e) * (R + 0.04f), sinf(t0 + 0.075f * e) * (R + 0.04f), 58.5f}, {0.03f, 0, 0}, {0, 0.05f, 0}, {0, 0, 21.9f}, grey, SM_PAINT);
+    mb.OBox({x - (R + 0.14f) * sx, 0, 37.9f}, {0.20f, 0, 0}, {0, 0.24f, 0}, {0, 0, 0.32f}, grey, SM_PAINT);
+    for (int e = -1; e <= 1; e += 2) {
+        mb.Tube({x - 1.45f * sx, 1.28f * e, 75.7f}, {x - 2.9f * sx, 2.35f * e, 75.7f}, 0.11f, 12, white, SM_PAINT);
+        mb.Tube({x - 1.1f * sx, 1.62f * e, 75.7f}, {x - 2.75f * sx, 2.45f * e, 74.9f}, 0.08f, 12, white, SM_PAINT);
+    }
+    // 目印: 市松の帯、四角、赤い NASA の文字（外側に縦書き）
+    for (int k = 0; k < 2; k++) {
+        const float a = in + PI + (k ? -1.15f : 1.15f);
+        for (float z : {41.0f, 57.5f, 73.6f}) Checker(mb, x, 0, R + 0.03f, R + 0.03f, a, z, z + 0.62f, 8, 2, 0.31f, k);
+        Checker(mb, x, 0, 2.30f, 2.53f, a, 82.15f, 83.05f, 2, 2, 0.5f, k);
+        Checker(mb, x, 0, R + 0.03f, R + 0.03f, a, 37.0f, 37.9f, 2, 2, 0.45f, k);
+    }
+    WormLogo(mb, x, 0, R + 0.03f, in + PI, 63.0f, 2.1f, true);
 }
 // アポロの司令船のパラシュート: ドローグ 2 つ（直径 16.5 ft = 5.0 m の円錐形リボン）か、主パラシュート 3 つ（直径 83.3 ft = 25.4 m、68 枚の布）。
 // tip はドッキングの輪の z。開いた形の半径 9.3 m・傾き、吊りひもの長さは写真からの目安。skip の番号は描かず、only があればその番号だけ描く。
@@ -1604,23 +2013,43 @@ inline void ApolloChutes(ShipMeshBuilder& mb, float tip, bool mains, int skip = 
     }
     if (squeeze < 1) mb.ScaleXY(first, squeeze);
 }
-// パラシュート（オリオン: ドローグ 2 つ直径 7.0 m（23 ft）、主パラシュート 3 つ直径 35.4 m（116 ft）。Orion Reference Guide）
+// オリオンのパラシュート: ドローグ 2 つ（直径 7.0 m = 23 ft）、主パラシュート 3 つ（直径 35.4 m = 116 ft、布 80 枚）。Orion Reference Guide。
+// 開いた形の直径（約 26 m）、ひものまとまる所（司令船の上 約 21 m）、赤と白の並びは着水の写真から
+const float ORION_CHUTE_TIP = -3.05f;
 inline void OrionChutes(ShipMeshBuilder& mb, bool mains) {
-    const Color canopy = {232, 112, 48, 255}, white2 = {236, 236, 232, 255}, line = {200, 200, 196, 255};
-    int n = mains ? 3 : 2;
-    float R = mains ? 17.7f : 3.5f, L = mains ? 48.0f : 25.0f, tip = -3.3f;
+    const Color red = {214, 50, 38, 255}, wh = {228, 228, 232, 255}, line = {206, 204, 196, 255};
+    const int n = mains ? 3 : 2, N = mains ? 80 : 24, M = mains ? 13 : 7;
+    const float R = mains ? 13.0f : 2.7f, H = mains ? 8.6f : 2.0f, L = mains ? 67.0f : 27.0f, tilt = mains ? 0.215f : 0.13f, C = mains ? 21.0f : 9.0f;
     for (int i = 0; i < n; i++) {
-        float a = 2 * PI * i / n + 0.3f, off = mains ? R * 1.05f : R * 1.1f;
-        float cx = cosf(a) * off, cy = sinf(a) * off, cz = tip - L;
-        std::vector<Vector2> dome;
-        for (int k = 0; k <= 6; k++) {
-            float u = PI / 2 * k / 6;
-            dome.push_back({cz - sinf(u) * R * 0.45f, cosf(u) * R + 0.001f});
+        const float az = 2 * PI * i / n + 0.3f;
+        const Vector3 ax = {cosf(az) * sinf(tilt), sinf(az) * sinf(tilt), -cosf(tilt)}, u = {-sinf(az), cosf(az), 0}, v = Vector3CrossProduct(ax, u), o = {0, 0, ORION_CHUTE_TIP};
+        auto pt = [&](float a, float r, float h) { return Vector3Add(o, Vector3Add(Vector3Scale(ax, h), Vector3Add(Vector3Scale(u, cosf(a) * r), Vector3Scale(v, sinf(a) * r)))); };
+        auto prof = [&](float s) { const float w = s * PI / 2 * 1.12f; return Vector2{R * sinf(w), L + H * (cosf(w) + 0.187f) / 1.187f}; };
+        for (int g = 0; g < N; g++) {
+            const int sec = g * 20 / N;
+            for (int k = 0; k < M; k++) {
+                const float s0 = 0.04f + 0.96f * k / M, s1 = 0.04f + 0.96f * (k + (mains ? 0.97f : 0.75f)) / M;
+                if (mains && k == M - 3 && g % 8 == 3) continue;    // 布の無い窓
+                if (mains && k == 3 && g % 2) { if (g % 4 == 1) continue; }
+                const bool swap = i > 0 && k > 6 && (sec * 7 + k * 3 + i * 5) % 6 == 0;   // 布を入れ替えた所（並びは目安）
+                const Color c = !mains ? (g % 2 ? wh : Color{216, 214, 206, 255}) : ((sec % 2 == 0) != swap ? red : wh);
+                const Vector2 p = prof(s0), q = prof(s1);
+                std::vector<std::vector<Vector3>> P(2);
+                for (int j = 0; j < 3; j++) {
+                    const float a = 2 * PI * (g + 0.5f * j) / N, b = j == 1 ? 1.018f : 1;
+                    P[0].push_back(pt(a, p.x * b, p.y));
+                    P[1].push_back(pt(a, q.x * b * 1.004f, q.y));
+                }
+                mb.Grid(P, false, std::vector<std::vector<Color>>(2, std::vector<Color>(3, c)), SM_PAINT);
+            }
+            if (mains && g % 2) continue;   // ひもは 1 本おきに描く
+            const float a = 2 * PI * g / N;
+            const Vector2 r0 = prof(1);
+            mb.Strut(pt(a, r0.x, r0.y), pt(a, 0.12f, C), mains ? 0.014f : 0.010f, line, SM_PAINT);
         }
-        mb.Revolve(cx, cy, dome, 28, (i & 1) ? white2 : canopy, SM_PAINT);
-        for (int k = 0; k < 6; k++) {   // 吊りひも
-            float b = 2 * PI * k / 6;
-            mb.Tube({0, 0, tip}, {cx + cosf(b) * R, cy + sinf(b) * R, cz}, 0.04f, 3, line, SM_PAINT);
+        for (int j = 0; j < 4; j++) {   // まとまったひも
+            const float b = PI / 2 * j;
+            mb.Strut(pt(b, 0.10f, C), {cosf(az) * 0.5f + cosf(b) * 0.06f, sinf(az) * 0.5f + sinf(b) * 0.06f, ORION_CHUTE_TIP + 0.05f}, mains ? 0.03f : 0.02f, line, SM_PAINT);
         }
     }
 }
@@ -7154,8 +7583,15 @@ inline Mesh GenProbeMesh(int model) {
     case PM_ORION_CM:
     case PM_ORION_DROGUE:
     case PM_ORION_MAIN:
-        OrionCM(mb);
+        OrionCM(mb, model != PM_ORION_CM, model == PM_ORION_CM);
         if (model != PM_ORION_CM) OrionChutes(mb, model == PM_ORION_MAIN);
+        break;
+    case PM_ORION_CHARRED:
+        OrionCM(mb, true, true);
+        break;
+    case PM_ORION_SPLASH:
+        OrionCM(mb, true, false);
+        OrionBalloons(mb);
         break;
     case PM_SRB_SPENT:
         SlsSrb(mb, 1);
