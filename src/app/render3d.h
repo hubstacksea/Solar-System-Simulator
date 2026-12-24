@@ -3213,10 +3213,10 @@ static void DrawProbes(App& app) {
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         if (pm == PM_APOLLO_CM && mission >= 0) pm = ApolloCmLook(APOLLO_MISSIONS[mission], app.tDays);
         rlDisableBackfaceCulling();
-        DrawMesh(app.probeMesh[pm], app.shipMat, model);
-        // 15〜17 号: 科学機器室の扉を捨てた後は、機械船に開いた所を重ねる
-        bool withSm = pm == PM_APOLLO_CSM || pm == PM_APOLLO_CSM_LM || pm == PM_APOLLO_CSM_LMG || pm == PM_APOLLO_CSM_LMA;
-        if (withSm && mission >= 0 && app.tDays >= ApolloSimDoorT(APOLLO_MISSIONS[mission])) DrawMesh(app.probeMesh[PM_SIM_BAY], app.shipMat, model);
+        // 15〜17 号: 科学機器室の扉を捨てた後は、口の開いた機械船と中の機器
+        const int bay = mission >= 0 && app.tDays >= ApolloSimDoorT(APOLLO_MISSIONS[mission]) ? ApolloBayModel(pm) : -1;
+        DrawMesh(app.probeMesh[bay >= 0 ? bay : pm], app.shipMat, model);
+        if (bay >= 0) DrawMesh(app.probeMesh[ApolloSimModel(APOLLO_MISSIONS[mission], app.tDays)], app.shipMat, model);
         if (dsUp >= 0) {   // 降下段（ローバーの上面の上）と、吊り下げている間の吊りひも
             V3 at = rel + ldUp * ((ROVER_DECK + dsUp) * 0.001);
             DrawMesh(app.probeMesh[PM_DESCENT_STAGE], app.shipMat,

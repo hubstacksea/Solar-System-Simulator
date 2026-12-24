@@ -1241,6 +1241,11 @@ static double ApolloSubsatTurn(const ApolloMission& m, double t) {
 static const Vector3 SS_BAY = {-0.70710678f, 0.70710678f, 0};
 // 科学機器室の扉を捨てた時刻（無ければ NaN）
 static double ApolloSimDoorT(const ApolloMission& m) { return m.simDoor ? ApolloT(m, m.simDoor) : NAN; }
+// 科学機器室の中身の形（15・16 号は子衛星を放つ前と後、17 号は別の機器）
+static int ApolloSimModel(const ApolloMission& m, double t) {
+    const double ts = ApolloSubsatT(m);
+    return !std::isfinite(ts) ? PM_SIM_BAY17 : t < ts ? PM_SIM_BAY : PM_SIM_BAY_EMPTY;
+}
 // 子衛星を放つ向き: 軌道面に垂直（NASA の写真 S71-39481 の説明「軌道面の外へ」）で、黄道の北の側（15 号の Mission Report「回転の軸は
 // 黄道面にほぼ垂直」。どちらの側かの記録は見つからない）。rel, v は月に対する位置と速度
 static V3 ApolloSubsatDir(V3 rel, V3 v) {
@@ -2037,13 +2042,13 @@ static ApolloEvaPose ApolloEvaSpot(int k) {
     auto N = [&](float a) { return Norm(n(a) + V3(0, 0, -CM_CONE_K)); };          // 円錐の側面の外向き
     auto g = [&](float a) { return Norm(n(a) * -CM_CONE_K + V3(0, 0, -1)); };      // 円錐の母線の、先端の向き
     const V3 fwd(0, 0, -1);
-    float side = SIM_ANG + 0.5f, beside = CSM_MINUS_Z - 0.42f, bay = SIM_ANG + 0.12f;
+    float side = SIM_ANG + 0.5f, beside = CSM_MINUS_Z - 0.42f, bay = SIM_ANG + 0.255f;
     switch (k) {
     case 0: return {n(CSM_MINUS_Z) * CmConeR(HATCH_ZC) + V3(0, 0, HATCH_ZC) - N(CSM_MINUS_Z) * 0.3, QuatFromBasis(N(CSM_MINUS_Z), g(CSM_MINUS_Z) * -1.0)};
     case 1: return {n(beside) * CmConeR(-4.6f) + V3(0, 0, -4.6) + N(beside) * 0.3, QuatFromBasis(g(beside), N(beside) * -1.0)};
     case 2: return {n(side) * 2.3 + V3(0, 0, -3.4), QuatFromBasis(fwd, n(side) * -1.0)};
     case 3: return {n(side) * 2.3 + V3(0, 0, SIM_ZC - 0.8), QuatFromBasis(fwd, n(side) * -1.0)};
-    default: return {n(bay) * 2.9 + V3(0, 0, SIM_ZC + 0.3), QuatFromBasis(n(bay), fwd)};
+    default: return {n(bay) * 2.56 + V3(0, 0, SIM_ZC - 0.25), QuatFromBasis(n(bay), fwd)};
     }
 }
 // 道筋（ApolloEvaSpot の番号の列）の u（0〜1、長さの割合）の所
@@ -2174,8 +2179,8 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
         double w = s < 0 ? ApolloSmooth((t - (ts - lead)) / lead) : (1 - ApolloSmooth((gap - 0.3) / 0.3)) * (1 - ApolloSmooth((s - (show - 60)) / 60));
         if (out && s >= 0) {
             Quaternion qs = QuaternionMultiply(q0, QuaternionFromAxisAngle({0, 0, 1}, (float)ApolloSmSpin(m, s)));
-            out->parts.push_back({PM_APOLLO_SM, sm, qs});
-            if (m.simDoor) out->parts.push_back({PM_SIM_BAY, sm, qs});
+            out->parts.push_back({m.simDoor ? PM_SM_BAY : PM_APOLLO_SM, sm, qs});
+            if (m.simDoor) out->parts.push_back({ApolloSimModel(m, t), sm, qs});
         }
         if (out && w > 0) {
             out->axis = q0;
@@ -2296,7 +2301,7 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
                 out->parts.push_back({PM_CM_HATCH, world(n * r + V3(0, 0, HATCH_ZC)), QuaternionMultiply(qc, qd)});
                 ApolloEvaPose p;
                 bool moving, outside = ApolloEvaCmp(m, t, &p, &moving);
-                if (outside) out->parts.push_back({PM_EVA_SUIT, world(p.p), QuaternionMultiply(qc, p.q)});
+                if (outside) out->parts.push_back({m.eva == &APOLLO15_EVA ? PM_EVA_SUIT : PM_EVA_SUIT_RED, world(p.p), QuaternionMultiply(qc, p.q)});
                 if (!moving && ang > PI / 4) {
                     ApolloEvaPose h = ApolloEvaSpot(0);
                     out->parts.push_back({PM_EVA_HATCH_CREW, world(h.p), QuaternionMultiply(qc, h.q)});

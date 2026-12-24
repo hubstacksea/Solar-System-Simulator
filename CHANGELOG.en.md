@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.20.0 (2026-12-24)
+
+- Rebuilt the scientific instrument bay of the Apollo 15 to 17 service modules from the layout drawing in NASA's press kit and photographs. Once the door is jettisoned, the cameras and spectrometers can be seen inside an open bay. Apollo 17 has different instruments from 15 and 16, and on 15 and 16 the subsatellite's box is empty after the release (the sizes and exact arrangement of the instruments are rough)
+- The subsatellite, the bay door, the spacewalk suits and the command module's hatch are rebuilt in finer detail too. On Apollo 16 and 17 the astronaut outside has a red stripe on the helmet, as photographed
+- The astronaut working at the bay no longer floats outside the craft but stands in the foot restraint inside
+- The service module's main engine nozzle is now copper and grey, its aft end is covered in silver insulation, and the antennas on its sides are half discs
+- Retook two README pictures of Apollo 15
+
 ## 3.19.0 (2026-12-24)
 
 - Rebuilt the Apollo command and service module, lunar module and parachutes in much finer detail, using the dimensions in NASA's press kit and reports, a study guide to the lunar module's structure and photographs from the flights (the shapes and positions of small parts, the tilt of the open parachutes and the charring are rough)

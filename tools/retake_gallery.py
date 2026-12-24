@@ -84,8 +84,8 @@ SHOTS = {
     "galileo_1610": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "12"], None),
     "apollo15_undock": (lambda: ["--frames", "400", "--photo", "2", "--share", "?apollo=15&scene=10"], None),
     "apollo15_landing": (lambda: ["--frames", "600", "--photo", "2", "--share", "?apollo=15&scene=12"], None),
-    # 深宇宙での船外活動（飛行士がハッチの外に出たところ）
-    "apollo15_eva": (lambda: ["--frames", "4200", "--photo", "2", "--share", "?apollo=15&scene=24"], None),
+    # 深宇宙での船外活動（飛行士が科学機器室に立っているところ。打ち上げから 242:11:30）
+    "apollo15_eva": (lambda: ["--frames", "30", "--photo", "2", "--share", "?apollo=15&t=-10375.84340278"], None),
     # アルテミス計画: アルテミス II の固体ロケットの切り離しの直前、手動操縦の試験で上段に近づいたところ（離れて 40 分後）、
     # 月の裏を回るところ（地球から最も遠い時）、アルテミス I の月の裏側の上空（最接近）
     "artemis2_launch": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=2&scene=2"], None),
