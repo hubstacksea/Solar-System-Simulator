@@ -181,7 +181,7 @@ static void DrawOrbits(App& app) {
             }
             bool hit = false;
             for (const Body& b : app.B)
-                if (b.d.probe < 0 && Len(rb.pos + r - b.pos) < b.d.radius) hit = true;
+                if (b.d.probe < 0 && b.d.apollo < 0 && Len(rb.pos + r - b.pos) < b.d.radius) hit = true;
             V3 pnt = rb.pos + r;
             unsigned char al = (unsigned char)(200 * (1.0 - 0.7 * k / N));
             front.Line(ToF(prev - c.pos), ToF(pnt - c.pos), {120, 230, 255, al});
@@ -1817,7 +1817,7 @@ static double SunCover(const App& app, V3 from) {
     double best = 0;
     for (size_t i = 1; i < app.B.size(); i++) {
         const Body& b = app.B[i];
-        if (b.d.probe >= 0 || b.d.lander >= 0 || !b.active) continue;
+        if (b.d.probe >= 0 || b.d.lander >= 0 || b.d.apollo >= 0 || !b.active) continue;
         V3 db = b.pos - from;
         double Lb = Len(db);
         if (Lb >= Ls || Lb < b.d.radius) continue;
@@ -2197,7 +2197,7 @@ static void DrawBodies(App& app) {
         const Body& b = app.B[i];
         V3 rel = CamRel(c, b.pos);
         double dist = Len(rel);
-        if (b.d.probe >= 0 || b.d.lander >= 0) continue;  // 探査機と着陸機は DrawProbes で描く
+        if (b.d.probe >= 0 || b.d.lander >= 0 || b.d.apollo >= 0) continue;  // 探査機・着陸機・アポロの機体は DrawProbes で描く
         if (!rv.on && Dot(rel, c.fwd) < -std::max(b.outer, PlumeReach((int)i))) continue;   // 光速に近いと後ろの天体も前方に見えるので省かない
         if (b.outer / dist * c.focal < 0.8) continue;  // サブピクセルは 2D の点で描く
         items.push_back({(int)i, dist});
@@ -2519,7 +2519,7 @@ static void SetShipLighting(App& app, V3 shipWorld) {
     int best = -1;
     double bestK = 0;
     for (size_t i = 1; i < app.B.size(); i++) {
-        if (app.B[i].d.probe >= 0 || app.B[i].d.lander >= 0) continue;
+        if (app.B[i].d.probe >= 0 || app.B[i].d.lander >= 0 || app.B[i].d.apollo >= 0) continue;
         double d = Len(app.B[i].pos - shipWorld);
         double k = app.B[i].d.radius / d;
         if (k > bestK) { bestK = k; best = (int)i; }
@@ -2677,18 +2677,18 @@ static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, fl
     };
     bool csm = model == PM_APOLLO_CSM || model == PM_APOLLO_CSM_LM || model == PM_APOLLO_CSM_LMG || model == PM_APOLLO_CSM_LMA;
     // ドッキングした形の月着陸船の接地点の高さ（ship_model.h の組み立てと同じ）
-    float lmBase = model == PM_APOLLO_CSM_LM || model == PM_APOLLO_CSM_LMG ? -12.75f : model == PM_APOLLO_CM_LM ? -7.5f : 0;
+    float lmBase = model == PM_APOLLO_CSM_LM || model == PM_APOLLO_CSM_LMG ? -CSM_PORT - LM_PORT_H : model == PM_APOLLO_CM_LM ? APOLLO_CM_TIP - LM_PORT_H : 0;
     if (engine == AP_ENG_RCS || engine == AP_ENG_LM_RCS) {
         *kind = 3;
-        if (engine == AP_ENG_LM_RCS && lmBase != 0) quads(2.0f, lmBase + 4.2f);
-        else if (csm) quads(2.05f, -1.85f);
-        else if (model == PM_APOLLO_LM || model == PM_LM_STOWED || model == PM_LM_ASCENT) quads(2.0f, -4.2f);
+        if (engine == AP_ENG_LM_RCS && lmBase != 0) quads(2.35f, lmBase + 4.65f);
+        else if (csm) for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 2 * k) * 2.12f, sinf(PI / 2 * k) * 2.12f, -2.35f, 0.08f};
+        else if (model == PM_APOLLO_LM || model == PM_LM_JETT || model == PM_LM_ASCENT) quads(2.35f, -4.65f);
         return n;
     }
     if (engine == AP_ENG_LM_DPS) {
         *kind = 2;
         *axis = -1;
-        if (lmBase != 0) out[n++] = {0, 0, lmBase + 0.4f, 0.75f};
+        if (lmBase != 0) out[n++] = {0, 0, lmBase + 0.45f, 0.75f};
         return n;
     }
     auto five = [&](float rad, float z, float r) {
@@ -2698,9 +2698,9 @@ static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, fl
     if (model == PM_SATURN_V) { *kind = 0; five(3.0f, -0.1f, 1.85f); }
     else if (model == PM_SATURN_SII_RING || model == PM_SATURN_SII_LES || model == PM_SATURN_SII) { *kind = 1; five(2.6f, 3.4f - SATURN_RING_LEN, 1.0f); }
     else if (model == PM_SATURN_SIVB) { *kind = 1; out[n++] = {0, 0, 3.4f, 1.0f}; }
-    else if (csm) { *kind = 2; out[n++] = {0, 0, 6.65f, 1.25f}; }
-    else if (model == PM_APOLLO_LM || model == PM_LM_STOWED) { *kind = 2; out[n++] = {0, 0, -0.4f, 0.75f}; }
-    else if (model == PM_LM_ASCENT) { *kind = 2; out[n++] = {0, 0, -2.6f, 0.5f}; }
+    else if (csm) { *kind = 2; out[n++] = {0, 0, 3.72f, 1.25f}; }
+    else if (model == PM_APOLLO_LM || model == PM_LM_JETT) { *kind = 2; out[n++] = {0, 0, -0.45f, 0.75f}; }
+    else if (model == PM_LM_ASCENT) { *kind = 2; out[n++] = {0, 0, -3.1f, 0.39f}; }
     return n;
 }
 
@@ -3211,6 +3211,7 @@ static void DrawProbes(App& app) {
         }
         Matrix model = MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)),
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
+        if (pm == PM_APOLLO_CM && mission >= 0) pm = ApolloCmLook(APOLLO_MISSIONS[mission], app.tDays);
         rlDisableBackfaceCulling();
         DrawMesh(app.probeMesh[pm], app.shipMat, model);
         // 15〜17 号: 科学機器室の扉を捨てた後は、機械船に開いた所を重ねる

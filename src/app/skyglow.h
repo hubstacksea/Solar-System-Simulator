@@ -108,7 +108,7 @@ static double DarkAdapted(const App& app) {
     V3 sun = Norm(app.B[B_SUN].pos - c.pos);
     for (size_t i = 1; i < app.B.size(); i++) {   // 地表の近くでは、太陽が地平線の下にあるか（窪地では基準の球の中に入るので）
         const Body& b = app.B[i];
-        if (b.d.probe >= 0 || b.d.lander >= 0 || !b.active) continue;
+        if (b.d.probe >= 0 || b.d.lander >= 0 || b.d.apollo >= 0 || !b.active) continue;
         V3 rel = c.pos - b.pos;
         double r = Len(rel), R = b.d.radius;
         if (r > R * 1.02) continue;

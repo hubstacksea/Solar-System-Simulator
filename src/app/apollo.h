@@ -452,12 +452,13 @@ static const ApolloEvent APOLLO13_EVENTS[] = {
      "サモアの南東の太平洋（南緯 21.63°・西経 165.37°）に着水し、強襲揚陸艦イオー・ジマが回収した。打ち上げから 5 日 22 時間 55 分の飛行",
      "Splashdown in the Pacific southeast of Samoa (21.63° S, 165.37° W); the USS Iwo Jima recovered the crew.\nThe flight lasted 5 days 22 hours 55 minutes"},
 };
+// 月着陸船の脚は、帰る軌道へ移す噴射（61:29:42）の前に開いたとする（時刻は目安。切り離した後の写真 AS13-59-8562 では開いている）
 static const ApolloShape APOLLO13_SHAPES[] = {
     {"-3:00:00", 0, PM_SATURN_V}, {"0:02:44.3", 0, PM_SATURN_SII_RING}, {"0:03:14.30", 0, PM_SATURN_SII_LES}, {"0:03:21", 0, PM_SATURN_SII},
     {"0:09:53.50", 0, PM_SATURN_SIVB}, {"3:06:38.9", 0, PM_APOLLO_CSM}, {"3:19:08.8", 0, PM_APOLLO_CSM_LM},
-    {"138:01:48.0", 0, PM_APOLLO_CM_LM}, {"141:30:00.2", 0, PM_APOLLO_CM},
+    {"61:20:00", 0, PM_APOLLO_CSM_LMG}, {"138:01:48.0", 0, PM_APOLLO_CM_LM}, {"141:30:00.2", 0, PM_APOLLO_CM},
     {"142:48:41", 0, PM_CM_DROGUE}, {"142:49:31", 0, PM_CM_MAIN}, {"142:54:41", 0, PM_APOLLO_CM},
-    {"141:30:00.2", 1, PM_LM_STOWED},
+    {"141:30:00.2", 1, PM_LM_JETT},
 };
 
 static const ApolloEvent APOLLO14_EVENTS[] = {
@@ -1184,7 +1185,7 @@ static double ApolloShapeChange(const ApolloMission& m, int from, int to) {
 static double ApolloSmSepT(const ApolloMission& m, bool* stack = nullptr) {
     double t = ApolloShapeChange(m, PM_APOLLO_CSM, PM_APOLLO_CM);
     if (stack) *stack = !std::isfinite(t);
-    return std::isfinite(t) ? t : ApolloShapeChange(m, PM_APOLLO_CSM_LM, PM_APOLLO_CM_LM);
+    return std::isfinite(t) ? t : ApolloShapeChange(m, PM_APOLLO_CSM_LMG, PM_APOLLO_CM_LM);
 }
 // 13 号の月着陸船を切り離した時刻。無ければ NaN
 static double ApolloLmJettT(const ApolloMission& m) { return ApolloShapeChange(m, PM_APOLLO_CM_LM, PM_APOLLO_CM); }
@@ -1195,6 +1196,13 @@ static double ApolloLmJettT(const ApolloMission& m) { return ApolloShapeChange(m
 // （10 号の Flight Journal では 6 分 18 秒前に切り離しの向きに着いた）、切り離した後 7 分かけて振った分を戻す（10 号は切り離して
 // 7 分 42 秒後に「大気に入る向きに近づいている」）
 static const double SMSEP_TURN0 = 600, SMSEP_TURN = 240, SMSEP_BACK = 420, SMSEP_YAW = 45 * DEG;
+
+// 司令船だけの形の見た目: ドローグを開く 7 分半前（大気の熱がいちばん強い頃。目安）から焦げた表面、着水の後は先端の覆いも無い
+static int ApolloCmLook(const ApolloMission& m, double t) {
+    const double td = ApolloShapeChange(m, PM_APOLLO_CM, PM_CM_DROGUE);
+    if (!std::isfinite(td) || t < td - 450.0 / 86400) return PM_APOLLO_CM;
+    return t < td ? PM_CM_CHARRED : PM_CM_SPLASH;
+}
 
 // 月を回る軌道で上昇段を切り離した時刻（無ければ NaN）
 static double ApolloAscJettT(const ApolloMission& m) { return ApolloShapeChange(m, PM_APOLLO_CSM_LMA, PM_APOLLO_CSM); }
@@ -1356,7 +1364,7 @@ static Quaternion ApolloCoastPose(const App& app, int i, int model, double t) {
         east = Len(east) > 1e-9 ? Norm(east) : V3(1, 0, 0);
         double s = ApolloSmooth(std::acos(std::max(-1.0, std::min(1.0, Dot(fwd, up)))) / (10 * DEG));
         hint = blend(east * -1.0, hint, s);
-    } else if (model == PM_APOLLO_LM || model == PM_LM_STOWED || model == PM_LM_ASCENT) {
+    } else if (model == PM_APOLLO_LM || model == PM_LM_JETT || model == PM_LM_ASCENT) {
         // 月着陸船は天頂の側（-Z）を噴射の反対へ
         if (fixedBody >= 0) {
             double w = std::min(1.0, speed / 0.15);
@@ -1439,9 +1447,9 @@ static const ApolloBurn* ApolloBurnAt(const BodyDef& d, double t) {
 }
 
 // 月着陸船を引き出す手順（ApolloTde）の、第3段に対する司令船の動き。第3段の座標（第3段の機体の座標。原点は底、-Z が前）で、
-// 司令船の原点は離れる前は -30.95 m（アダプターの上 27.2 m に機械船の底）、ドッキングした形では -31.55 m（第3段の中の
-// 月着陸船の上の口 24.2 m に、向きを変えた司令船の先端）
-static const double TDE_CSM_Z0 = -30.95, TDE_CSM_ZDOCK = -31.55;
+// 司令船の原点は離れる前は -27.95 m（アダプターの上 27.2 m に機械船の筒の後ろの端）、ドッキングした形では -30.45 m（第3段の中の
+// 月着陸船の上の口 24.0 m に、向きを変えた司令船の先端）
+static const double TDE_CSM_Z0 = -27.95, TDE_CSM_ZDOCK = -30.45;
 static const double TDE_UNDO_DELAY = 60, TDE_UNDO_SEC = 240;   // 引き出した後、1 分たってから 4 分かけて普段の向きへ戻す
 
 static double ApolloHermite(double t0, double p0, double m0, double t1, double p1, double m1, double t) {
@@ -1523,7 +1531,7 @@ static Quaternion ApolloTdePose(const App& app, int i, int model, double t, Quat
 // 月を回る軌道での切り離しとドッキング（ApolloLunarDock）。手順書の値: 待つ距離 m（40 ft）、近づく速さ m/s（0.1 ft/s）、
 // 切り離した後に待つ距離まで離れる秒、月着陸船が回る秒。RDV_PORT: ドッキングした時の月着陸船の原点（接地点）の、司令船の
 // 原点からの距離 km（ship_model.h のドッキングした形と同じ）
-static const double RDV_HOLD = 12.2, RDV_VC = 0.03, RDV_OUT = 60, RDV_TURN = 120, RDV_PORT = 0.01275;
+static const double RDV_HOLD = 12.2, RDV_VC = 0.03, RDV_OUT = 60, RDV_TURN = 120, RDV_PORT = (CSM_PORT + LM_PORT_H) * 0.001;
 static const double RDV_BLEND = 600;   // ドッキングの前、記録の軌跡から組み立てた距離へ移す秒（最初の記録の距離まで）
 
 // ドッキングの前の 2 機の間（ドッキングした位置からの距離 m）の時刻と距離。最後は接触で 0
@@ -1561,7 +1569,7 @@ static double ApolloUndockTurnSec(const ApolloMission& m) {
 // 前の窓を後ろの司令船へ）へ回り、ドッキングの前は回り始めてから 2 分かけてその逆に回る。それ以外は q のまま
 static Quaternion ApolloRdvPose(const App& app, int i, int model, double t, Quaternion q) {
     int mission, vehicle;
-    if (model == PM_LM_STOWED && ApolloVehicleOf(app, i, &mission, &vehicle) && vehicle == 1) {
+    if (model == PM_LM_JETT && ApolloVehicleOf(app, i, &mission, &vehicle) && vehicle == 1) {
         // 13 号: 切り離した時のつながっていた向きのまま（AGS の姿勢保持にしてから切り離した。Apollo Flight Journal）
         const ApolloMission& m = APOLLO_MISSIONS[mission];
         double tj = ApolloLmJettT(m);
@@ -1658,19 +1666,19 @@ static bool ApolloRdvPos(const ApolloMission& m, V3 cp, V3 nose, V3 lp, double t
 
 // 司令船のすぐそば（100 m 以内）にいる月着陸船を、ドッキングの口の位置へ寄せる。同じ道をたどる間（切り離した直後）は
 // 2 機の軌跡が同じ点で、中心どうしが重なって機体がめり込み、ドッキングの直前も上昇段が司令船の中心へ入っていくため。
-// 記録には数 m の位置の情報はないので、つながっていた時の位置（月着陸船の接地点が司令船の先端の先 12.75 m、
-// 機械船を切り離した 13 号は司令船の先 7.5 m）から離れ始め、20〜100 m で軌跡の位置に戻す
+// 記録には数 m の位置の情報はないので、つながっていた時の位置（月着陸船の接地点が司令船の先端の向きへ 12.54 m、
+// 機械船を切り離した 13 号は司令船の先 7.29 m）から離れ始め、20〜100 m で軌跡の位置に戻す
 // 13 号の月着陸船は、つながっていた位置から、切り離した時の司令船の先端の向きへ秒速 0.67 m で離れる（Mission Report の
 // 切り離しの速度の変化: 司令船 -1.54 ft/s、月着陸船 -0.65 ft/s、それぞれの X 軸の向き）。記録の軌跡の 2 機が 50〜500 m 離れる
 // 間に軌跡の位置へ移す
-static const double LMJ_V = 0.000667, LMJ_SHOW = 1200;
+static const double LMJ_V = 0.000667, LMJ_PORT = (LM_PORT_H - APOLLO_CM_TIP) * 0.001, LMJ_SHOW = 1200;
 static V3 ApolloLmJettPos(V3 cp, V3 nose, V3 lp, double s) {
     V3 rel = lp - cp;
     double b = ApolloSmooth((Len(rel) - 0.05) / 0.45);
-    return cp + nose * ((0.0075 + LMJ_V * s) * (1 - b)) + rel * b;
+    return cp + nose * ((LMJ_PORT + LMJ_V * s) * (1 - b)) + rel * b;
 }
 // 上昇段を切り離した後の上昇段を描く位置（記録の軌跡の位置 lp から）。記録の軌跡は、司令船が離れる噴射までは司令船と同じ道で、
-// 切り離した時の 2 機が離れる動きは入っていない。つながっていた位置（司令船の先端の先 12.75 m）から、切り離した時の司令船の
+// 切り離した時の 2 機が離れる動きは入っていない。つながっていた位置（司令船の先端の向きへ 12.54 m）から、切り離した時の司令船の
 // 先端の向きへ jettV で離れる動きを足す。2 機の間の動きは月の重力で曲がる（円軌道のまわりの相対運動の式、Clohessy-Wiltshire。
 // 軌道の高さ 100 km ほどでは 1 周 2 時間で、数十分で曲がり方が大きい）。2 機が見えなくなった後、15 分から 10 分かけて足した分を
 // 外す（10 号は切り離して 27 分後に上昇段のエンジンを噴射。12・14〜17 号は 1 時間あまり後に月面へ落とす噴射。噴射は記録の軌跡の通り）
@@ -1727,7 +1735,7 @@ static void ApolloDockPort(App& app) {
         if (ApolloRdvPos(APOLLO_MISSIONS[k], app.B[c].pos, nose, app.B[l].pos, app.tDays, &app.B[l].pos)) continue;
         double w = ApolloSmooth((0.1 - Len(app.B[l].pos - app.B[c].pos)) / 0.08);
         if (w <= 0) continue;
-        app.B[l].pos = app.B[l].pos + nose * ((mc == PM_APOLLO_CSM ? 0.01275 : 0.0075) * w);
+        app.B[l].pos = app.B[l].pos + nose * ((mc == PM_APOLLO_CSM ? RDV_PORT : LMJ_PORT) * w);
     }
 }
 
@@ -2029,9 +2037,9 @@ static ApolloEvaPose ApolloEvaSpot(int k) {
     auto N = [&](float a) { return Norm(n(a) + V3(0, 0, -CM_CONE_K)); };          // 円錐の側面の外向き
     auto g = [&](float a) { return Norm(n(a) * -CM_CONE_K + V3(0, 0, -1)); };      // 円錐の母線の、先端の向き
     const V3 fwd(0, 0, -1);
-    float side = SIM_ANG + 0.5f, beside = SIM_ANG + 0.42f, bay = SIM_ANG + 0.12f;
+    float side = SIM_ANG + 0.5f, beside = CSM_MINUS_Z - 0.42f, bay = SIM_ANG + 0.12f;
     switch (k) {
-    case 0: return {n(SIM_ANG) * CmConeR(HATCH_ZC) + V3(0, 0, HATCH_ZC) - N(SIM_ANG) * 0.3, QuatFromBasis(N(SIM_ANG), g(SIM_ANG) * -1.0)};
+    case 0: return {n(CSM_MINUS_Z) * CmConeR(HATCH_ZC) + V3(0, 0, HATCH_ZC) - N(CSM_MINUS_Z) * 0.3, QuatFromBasis(N(CSM_MINUS_Z), g(CSM_MINUS_Z) * -1.0)};
     case 1: return {n(beside) * CmConeR(-4.6f) + V3(0, 0, -4.6) + N(beside) * 0.3, QuatFromBasis(g(beside), N(beside) * -1.0)};
     case 2: return {n(side) * 2.3 + V3(0, 0, -3.4), QuatFromBasis(fwd, n(side) * -1.0)};
     case 3: return {n(side) * 2.3 + V3(0, 0, SIM_ZC - 0.8), QuatFromBasis(fwd, n(side) * -1.0)};
@@ -2180,10 +2188,10 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
     double tj = ApolloLmJettT(m);
     int l = ApolloBody(app, mission, 1);
     if (std::isfinite(tj) && l >= 0 && t >= tj - lead && t <= tj + LMJ_SHOW / 86400) {
-        // 司令船の真ん中と月着陸船の真ん中（接地点から天頂の側、司令船の側へ 2.7 m）
+        // 司令船の真ん中と月着陸船の真ん中（接地点から天頂の側、司令船の側へ 3.1 m）
         V3 nose = FromF(Vector3RotateByQuaternion({0, 0, -1}, ApolloPose(app, c, PM_APOLLO_CM_LM, tj))), cp = PosAt(app.B, c, t);
-        V3 lp = t < tj ? cp + nose * 0.0075 : ApolloLmJettPos(cp, nose, PosAt(app.B, l, t), (t - tj) * 86400);
-        V3 cL = lp - nose * 0.0027;
+        V3 lp = t < tj ? cp + nose * LMJ_PORT : ApolloLmJettPos(cp, nose, PosAt(app.B, l, t), (t - tj) * 86400);
+        V3 cL = lp - nose * 0.0031;
         double gap = Len(cL - cp), w = 1 - ApolloSmooth((gap - 0.15) / 0.25);
         if (t < tj) w *= ApolloSmooth((t - (tj - lead)) / lead);
         if (out && w > best) {
@@ -2195,13 +2203,13 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
         }
         best = std::max(best, w);
     }
-    // 月を回る軌道での上昇段の切り離し: 司令船の真ん中と上昇段の真ん中（接地点から司令船の側へ 3.9 m）。0.15〜0.4 km 離れる間に戻す
+    // 月を回る軌道での上昇段の切り離し: 司令船の真ん中と上昇段の真ん中（接地点から司令船の側へ 4.7 m）。0.15〜0.4 km 離れる間に戻す
     double ta = ApolloAscJettT(m);
     if (m.lunar && std::isfinite(ta) && l >= 0 && t >= ta - lead && t <= ta + AJ_SHOW / 86400) {
         Quaternion q0 = ApolloPose(app, c, PM_APOLLO_CSM, ta);
         V3 nose = FromF(Vector3RotateByQuaternion({0, 0, -1}, q0)), cp = PosAt(app.B, c, t);
         V3 lp = t < ta ? cp + nose * RDV_PORT : ApolloAscJettPos(app, mission, PosAt(app.B, l, t), t);
-        V3 cC = cp + nose * 0.0018, cL = lp - nose * 0.0039;
+        V3 cC = cp + nose * 0.0018, cL = lp - nose * 0.0047;
         double gap = Len(cL - cC), w = 1 - ApolloSmooth((gap - 0.15) / 0.25);
         if (t < ta) w *= ApolloSmooth((t - (ta - lead)) / lead);
         if (out && w > best) {
@@ -2213,7 +2221,7 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
         }
         best = std::max(best, w);
     }
-    // 子衛星: 科学機器室の外（機械船の側面の外 0.4 m、機械船の真ん中から 1.5 m 後ろ。推定）から、放つ向きへ 4 ft/s（1.22 m/s）で
+    // 子衛星: 科学機器室の外（機械船の側面の外 0.4 m、機器室の後ろの方。推定）から、放つ向きへ 4 ft/s（1.22 m/s）で
     // 離れる（15 号の Mission Report、NASA の写真 S71-39481 の説明）。軌道面に垂直に離れるので、2 機の間は月を回る軌道の相対運動の式
     // （Clohessy-Wiltshire）の軌道面に垂直な振動になる。放った時は毎分 140 回転で、ブームが開くと毎分 12 回転（S71-39481 の説明）。
     // ブームが開くのは放った 3 秒後とする（推定）。10 分描く（約 700 m 離れる）
@@ -2222,7 +2230,7 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
         Quaternion q0 = ApolloPose(app, c, PM_APOLLO_CSM, tss);
         V3 nose = FromF(Vector3RotateByQuaternion({0, 0, -1}, q0)), cp = PosAt(app.B, c, t);
         V3 r0 = PosAt(app.B, c, tss) - PosAt(app.B, B_MOON, tss), d = ApolloSubsatDir(r0, ApolloVel(app, c, tss));
-        V3 start = FromF(Vector3RotateByQuaternion(Vector3Add(Vector3Scale(SS_BAY, 2.36f), {0, 0, 1.5f}), q0)) * 0.001;
+        V3 start = FromF(Vector3RotateByQuaternion(Vector3Add(Vector3Scale(SS_BAY, 2.36f), {0, 0, 0.2f}), q0)) * 0.001;
         double s = (t - tss) * 86400, n = std::sqrt(AJ_GM_MOON / std::pow(Len(r0), 3));
         V3 sp = cp + start + d * (SS_V * 0.001 / n * std::sin(n * std::max(0.0, s)));
         V3 cC = cp + nose * 0.004;   // 司令・機械船の真ん中
@@ -2281,8 +2289,8 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
             double ang = PI / 2 * ApolloSmooth((t - t0) * 86400 / EVA_HATCH_SEC) * (1 - ApolloSmooth((t - t1) * 86400 / EVA_HATCH_SEC + 1));
             if (out && ang > 0) {
                 out->parts.push_back({PM_CM_HATCHWAY, cp, qc});
-                // 扉: ちょうつがいは口の SIM_ANG の小さい側の縁（推定）
-                float r = CmConeR(HATCH_ZC), a = SIM_ANG - HATCH_W * 0.5f / r;
+                // 扉: ちょうつがいは口の角度の小さい側の縁（推定）
+                float r = CmConeR(HATCH_ZC), a = CSM_MINUS_Z - HATCH_W * 0.5f / r;
                 V3 n(std::cos(a), std::sin(a), 0), tg(-std::sin(a), std::cos(a), 0), g = Norm(n * -CM_CONE_K + V3(0, 0, -1));
                 Quaternion qd = QuaternionMultiply(QuatFromBasis(g, tg), QuaternionFromAxisAngle({0, 0, 1}, (float)-ang));
                 out->parts.push_back({PM_CM_HATCH, world(n * r + V3(0, 0, HATCH_ZC)), QuaternionMultiply(qc, qd)});

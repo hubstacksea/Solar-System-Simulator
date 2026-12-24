@@ -1369,7 +1369,7 @@ static void ApolloCamFit(const App& app, double* k, double* mid) {
     int mission, vehicle;
     int model = ApolloVehicleOf(app, app.voyProbe, &mission, &vehicle) ? ApolloModel(APOLLO_MISSIONS[mission], vehicle, app.tDays) : PM_APOLLO_CSM;
     double outer = model >= 0 ? app.probeOuter[model] : 0.006;
-    *mid = model == PM_SATURN_V || model == PM_APOLLO_LM || model == PM_LM_STOWED || model == PM_LM_ASCENT ? outer * 0.45 : 0.0;
+    *mid = model == PM_SATURN_V || model == PM_APOLLO_LM || model == PM_LM_JETT || model == PM_LM_ASCENT ? outer * 0.45 : 0.0;
     ArtemisFrame(app, model, mid, &outer);   // アルテミスの形は原点が上の端（司令船の底）なので、真ん中は後ろ（負）
     *k = std::max(1.0, outer / 0.008);
 }

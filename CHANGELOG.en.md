@@ -4,6 +4,16 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.19.0 (2026-12-24)
+
+- Rebuilt the Apollo command and service module, lunar module and parachutes in much finer detail, using the dimensions in NASA's press kit and reports, a study guide to the lunar module's structure and photographs from the flights (the shapes and positions of small parts, the tilt of the open parachutes and the charring are rough)
+- Service module: the body, about 3 m too long, now has its published length, and the attitude thrusters, 45° out of place, are where they belong
+- Command module: the hatch moved from directly above the instrument bay to 38° beside it, and the spacewalks follow. The surface is charred after entry, and the apex cover is dropped before the parachutes come out
+- Lunar module: the docking port, which sat too low, is at its real height; the legs point fore, aft, left and right, with the ladder on the front leg. The way the legs fold for launch is corrected too
+- Apollo 13's lunar module is now jettisoned with its legs extended, as photographed (the time they were extended is an estimate)
+- Fixed an extra sphere of about 2 m radius drawn at the position of Apollo and Artemis craft, which were also treated as bodies able to hide the Sun
+- Retook the four README pictures of Apollo 15
+
 ## 3.18.0 (2026-12-24)
 
 - Rebuilt Spirit, Opportunity, Phoenix and InSight in much finer detail, from entry capsule to landed craft, using the dimensions in NASA's press kits, NAIF's frame definitions, assembly and test photographs and the landers' own pictures from Mars (the airbag size, the open parachute sizes and the shapes and positions of small parts are rough)
