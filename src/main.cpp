@@ -138,6 +138,7 @@ static void LoadStep(double) {}
 #include "app/menus.h"
 #include "app/flight.h"
 #include "app/render3d.h"
+#include "app/eclipse_limb.h"
 #include "app/hud.h"
 
 // ---------------------------------------------------------------- main
@@ -749,6 +750,7 @@ int main(int argc, char** argv) {
     app.locSkyDust = GetShaderLocation(app.skyShader, "dust");
     LoadPlumes(app);
     LoadSkyGlow(app);
+    LoadEclipseLimb();
     LoadAurora(app);
     if (app.showClouds) LoadClouds();
     app.mat.shader = app.shader;
@@ -1291,6 +1293,7 @@ int main(int argc, char** argv) {
     UnloadShader(app.shader);
     UnloadShader(app.skyShader);
     UnloadSkyGlow(app);
+    UnloadEclipseLimb();
     UnloadClouds();
     UnloadAurora(app);
     UnloadShader(app.plumeShader);

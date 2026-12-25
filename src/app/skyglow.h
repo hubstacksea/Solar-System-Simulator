@@ -135,6 +135,15 @@ static void EarthLight(const App& app, float out[4]) {
     double x = std::log(std::max(1.0, Len(app.cam.pos - app.B[B_MOON].pos)) / 2.5e4) / std::log(4.0);
     x = std::max(0.0, std::min(1.0, x));
     double k = 0.9 + 1.1 * x * x * (3 - 2 * x) * (1 - InAir(app));
+    // 月が太陽を隠し、月のまわりにコロナが見える時（皆既日食）: 地球照はコロナの内側よりずっと暗いので、月は暗い円盤に見える。
+    // 月がコロナ（太陽の半径の 4 倍ほどまで）もすっかり隠す時（月のすぐそばの夜側）は、いつもの明るさ
+    double cover = SunCover(app, app.cam.pos);
+    if (cover > 0) {
+        V3 ds = app.B[B_SUN].pos - app.cam.pos, dm = app.B[B_MOON].pos - app.cam.pos;
+        double rs = std::asin(std::min(1.0, app.B[B_SUN].d.radius / Len(ds))), rm = std::asin(std::min(1.0, app.B[B_MOON].d.radius / Len(dm)));
+        double out4 = (AngleBetween(ds, dm) + 4 * rs - rm) / rs;   // コロナの外の端が月の縁から出ている量（太陽の半径 = 1）
+        k *= 1 - std::min(1.0, cover / 0.3) * std::max(0.0, std::min(1.0, out4));
+    }
     out[3] = (float)(k * phase * sunlit * app.faintSky);
 }
 

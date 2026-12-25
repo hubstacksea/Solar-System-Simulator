@@ -252,38 +252,6 @@ static void DrawSkyLabels(const App& app) {
         }
 }
 
-// 皆既日食のコロナ: 太陽の縁から放射状に伸びる淡い光の筋（赤道方向に長い流線、極の方向に短い羽毛状の筋）
-static void DrawCorona(Vector2 c, float rs, float k) {
-    rs = std::max(rs, 3.0f);
-    BeginBlendMode(BLEND_ADDITIVE);
-    DrawCircleGradient((int)c.x, (int)c.y, rs * 2.6f, {235, 238, 255, (unsigned char)(110 * k)}, {200, 210, 255, 0});
-    const int N = 240;
-    rlDrawRenderBatchActive();
-    rlDisableBackfaceCulling();
-    rlBegin(RL_TRIANGLES);
-    for (int i = 0; i < N; i++) {
-        double a0 = 2 * PI * i / N, a1 = 2 * PI * (i + 1) / N;
-        // 角度ごとの筋の長さ: 赤道（画面の左右）方向に長く、いくつかの流線が特に長い
-        auto len = [&](double a) {
-            double eq = 0.55 + 0.45 * std::pow(std::fabs(std::cos(a)), 1.5);
-            double h = std::sin(a * 7.0 + 1.3) * 0.25 + std::sin(a * 13.0 + 0.4) * 0.15 + std::sin(a * 29.0 + 2.1) * 0.08;
-            return rs * (1.4 + 2.6 * eq * (0.75 + h));
-        };
-        float l0 = (float)len(a0), l1 = (float)len(a1);
-        unsigned char al = (unsigned char)(150 * k);
-        rlColor4ub(240, 242, 255, al); rlVertex2f(c.x + (float)std::cos(a0) * rs, c.y + (float)std::sin(a0) * rs);
-        rlColor4ub(200, 210, 255, 0); rlVertex2f(c.x + (float)std::cos(a0) * l0, c.y + (float)std::sin(a0) * l0);
-        rlColor4ub(240, 242, 255, al); rlVertex2f(c.x + (float)std::cos(a1) * rs, c.y + (float)std::sin(a1) * rs);
-        rlColor4ub(240, 242, 255, al); rlVertex2f(c.x + (float)std::cos(a1) * rs, c.y + (float)std::sin(a1) * rs);
-        rlColor4ub(200, 210, 255, 0); rlVertex2f(c.x + (float)std::cos(a0) * l0, c.y + (float)std::sin(a0) * l0);
-        rlColor4ub(200, 210, 255, 0); rlVertex2f(c.x + (float)std::cos(a1) * l1, c.y + (float)std::sin(a1) * l1);
-    }
-    rlEnd();
-    rlDrawRenderBatchActive();
-    rlEnableBackfaceCulling();
-    EndBlendMode();
-}
-
 // 見え方（明るさ・満ち欠け・見かけの大きさ・月齢。SeenFrom・SeenFromPoint）
 struct Appearance {
     bool ok = false, here = false;
@@ -436,7 +404,10 @@ static void DrawSunGlowAndDots(const App& app) {
                 // 日食: 欠けた分だけまぶしさを弱め、皆既の直前からコロナを描く（月の円盤は後で 3D に重なって中央を隠す）
                 cover = SunCover(app, c.pos);
                 double k = std::max(0.0, std::min(1.0, (cover - 0.985) / 0.015));
-                if (k > 0) DrawCorona(p, (float)px, (float)k);
+                if (k > 0) {
+                    DrawCorona(app, p, (float)px, (float)k);
+                    DrawEclipseLimb(app, p, (float)px, (float)k);   // 赤い彩層と紅炎
+                }
                 // 月にすっかり隠れた時（一部が隠れている時は隠れた割合で弱める）と、地球などに中心が隠れた時（地平線の下）は描かない
                 if (cover > 0.9999 || Occluded(app, c.pos, b.pos, (int)i, B_MOON)) continue;
             } else if (Occluded(app, c.pos, b.pos, (int)i)) continue;

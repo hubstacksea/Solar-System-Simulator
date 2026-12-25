@@ -101,6 +101,8 @@ SHOTS = {
     # 自機と計器の写る場面
     "earth_night": (lambda: ["--frames", "150", "--hours", hours("2026-11-16 22:00"), "--target", "3", "--at", "48", "10", "1500"], None),
     "solar_eclipse": (lambda: ["--frames", "400", "--hours", hours("2026-11-28 00:00"), "--goto-event", "18"], None),   # 2027 年 8 月 2 日
+    "eclipse_ground": (lambda: ["--frames", "400", "--hours", hours("2026-11-28 00:00"), "--goto-event", "17", "--photo", "2"], None),   # 地上から
+    "historic_eclipse": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "16"], None),   # 1919 年（エディントン）
     "shoemaker_levy9": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "17"], None),
     "saturn": (lambda: ["--frames", "200", "--hours", hours("2026-11-16 03:49:30"), "--target", "6", "--warp"], None),
     "halley": (lambda: ["--frames", "400", "--events-page", "1", "--goto-event", "8"], None),

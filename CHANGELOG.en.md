@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.29.0 (2026-12-26)
+
+- Total solar eclipses now show the red chromosphere and prominences on the edge of the Sun. The chromosphere glows as a thin arc on one side as totality begins and ends, and prominences that reach beyond the Moon's edge stay visible during totality (they are small, so zoom in to see their shapes). Their latitudes, heights and widths follow observed statistics, and their number follows the sunspot cycle. The place and shape of each one are estimates and do not match photographs of real eclipses
+- The corona now lines up with the Sun's equator instead of the sides of the screen, and its shape follows the sunspot cycle (nearly round in years with many sunspots, longer along the equator in quiet years)
+- Fixed the Moon sometimes looking as bright as a full moon in total eclipses with a low Sun or seen from high altitude
+- Replaced the two pictures of total eclipses in the introduction
+
 ## 3.28.1 (2026-12-26)
 
 - Fixed mountain ridges and crater rims that seemed to ripple while you flew at low altitude. The terrain mesh used to move with your ship; it is now fixed to the ground (on Earth, the Moon, Mars and every other body with relief). Distant ridges are also more accurate. Drawing is slightly heavier at low altitude over mountains
