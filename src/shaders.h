@@ -800,11 +800,12 @@ vec4 craterLayerAt(ivec3 c, vec3 f, float F, float density, float worn) {
     if (x >= 1.7) return vec4(0.0);
     float fr = craterFresh(rnd, worn), dh, h = craterShape(x, fr, dh);
     float w = lodW(F / (2.0 * r));
-    if (x * x < (1.0 - fr) * 0.55) g_floor += w * (1.0 - fr);
+    // 埋まった底の砂は縁へ向かって薄れる（平均の量は、縁で切った時とほぼ同じ）
+    if (fr < 1.0) g_floor += w * (1.0 - fr) * (1.0 - smoothstep(0.6, 1.4, x * x / ((1.0 - fr) * 0.55)));
     float depth = 0.4 * r;
     // 若いクレーターほど明るい（内部と周囲の噴出物）
     if (rnd > 0.75) g_ray += w * (x < 1.0 ? 0.5 : 0.8 * exp(-(x - 1.0) * 3.0)) * (rnd - 0.75) * 4.0;
-    else if (x < 1.0) g_ray -= w * 0.08;
+    else g_ray -= w * 0.08 * (worn > 0.0 ? 1.0 - smoothstep(0.8, 1.2, x) : step(x, 1.0));   // 崩れたものは縁もなだらか
     vec3 dir = dist > 1e-6 ? d / dist : vec3(0.0);
     return w * vec4(h * depth / F, dh / r * depth * dir);
 }
@@ -1230,12 +1231,24 @@ vec3 gas(vec3 p, int style, vec3 o) {
         base = mix(base, vec3(0.55, 0.60, 0.62), (1.0 - smoothstep(hexR - 0.01, hexR + 0.01, colat)) * 0.6);
     } else if (style == 22) { // 天王星: ほぼ一様
         base = mix(color1, color2, (b1 * 0.75 + b2 * 0.25) * 0.25) * (1.0 + fine * 0.02);
-    } else if (style == 23) { // 海王星: 大暗斑と白い筋雲
-        float la = -20.0 * PI / 180.0;
-        float e = length(vec2(lonDiff(lon, -0.8) * cos(la) / 0.11, (lat - la) / 0.06));
-        base = mix(base, vec3(0.10, 0.17, 0.48), (1.0 - smoothstep(0.8, 1.0, e)) * 0.8);
-        float streak = smoothstep(0.35, 0.6, fbmL(p * vec3(0.6, 6.0, 0.6), 4.0, 6, 0.5, o + 11.0));
-        base = mix(base, vec3(0.92, 0.95, 1.0), streak * 0.6 * smoothstep(0.1, 0.4, abs(p.y)));
+    } else if (style == 23) { // 海王星: 淡い縞と、まばらな白い筋雲
+        // 見た目の色と濃淡は、ボイジャー 2 号の画像を本当の色に戻した研究（Irwin et al. 2024, MNRAS 527, 11521）の像に合わせる
+        // （有名な濃い青は、模様を見せるために強調した画像）
+        base = mix(color1, color2, b1 * 0.35 + b2 * 0.15 + 0.5 * smoothstep(0.55, 0.95, abs(p.y))) * (1.0 + fine * 0.02);
+        // 大暗斑: 1989 年にボイジャー 2 号が見つけ、1994 年のハッブルの観測では消えていた。見つかる前はいつからあったか不明（1986 年からとする）
+        float dsk = smoothstep(-5100.0, -4800.0, detail.z) * (1.0 - smoothstep(-2700.0, -2200.0, detail.z));
+        if (dsk > 0.0) {
+            float la = -20.0 * PI / 180.0;
+            vec2 q = vec2(lonDiff(lon, -0.8) * cos(la) / 0.26, (lat - la) / 0.11);
+            float e = length(q) + warp * 0.12;
+            base = mix(base, base * vec3(0.84, 0.90, 0.96), (1.0 - smoothstep(0.6, 1.05, e)) * dsk);
+            float rim = exp(-pow((length(q - vec2(0.0, 0.1)) - 1.15) / 0.12, 2.0)) * smoothstep(0.2, 0.9, -q.y);   // 南の縁の明るい雲
+            base = mix(base, vec3(0.90, 0.96, 0.98), rim * 0.5 * smoothstep(-0.3, 0.5, warp + fine) * dsk);
+        }
+        // 筋雲: 東西に細く伸びた白い雲が、中緯度にまばらに集まる
+        float where = smoothstep(0.5, 0.75, vnoise(p * 2.6 + o + 21.0)) * smoothstep(0.2, 0.4, abs(p.y)) * (1.0 - smoothstep(0.6, 0.75, abs(p.y)));
+        float streak = smoothstep(0.25, 0.9, fbmL(p * vec3(1.0, 11.0, 1.0) + warp * 0.05, 5.0, 8, 0.55, o + 11.0));
+        base = mix(base, vec3(0.92, 0.97, 0.98), streak * where * 0.8);
     } else if (style == 24) { // 金星: 雲の V 字模様
         float wave = sin(lon * 2.0 - abs(lat) * 5.0 + warp * 3.0);
         base = mix(color2, color1, clamp(0.55 + wave * 0.18 + fine * 0.6, 0.0, 1.0));
@@ -1603,7 +1616,7 @@ vec4 mapTex(vec3 p, vec3 o, out vec3 base) {
     vec4 Tn = fineBumps(p, o);
     if (mars) {
         // 地図（1 画素 約 5 km）より細かい明るさのむら mot（値はどれも HiRISE などの画像の見た目からの目安）:
-        //  - 暗い砂の吹きだまり: 低い所（手続きの起伏の谷）にたまる、境目のはっきりした斑（地表の 4 分の 1 ほど、周りの 0.85 倍）。
+        //  - 暗い砂の吹きだまり: 低い所（手続きの起伏の谷）にたまる、風下へ伸びた斑（濃い所で周りの 0.8 倍）。
         //    塵の積もった所には無い
         //  - 崩れたクレーターの埋まった底: 暗い砂がたまる（0.75 倍。平均では 0.2% ほど）
         //  - 岩塊: 玄武岩で周りより暗い（0.82 倍。岩の多い所で地表の 9% ほどを覆い、平均では 1.6% ほど）
@@ -1615,8 +1628,10 @@ vec4 mapTex(vec3 p, vec3 o, out vec3 base) {
         float bc = 0.12 * rock * (1.0 - g_ice);
         if (rock > 0.0) mat = boulders(p, Rm / 20.0, bc, 0.6, o * 0.53);
         float bare = (1.0 - dust) * (1.0 - g_ice);
-        float drift = smoothstep(0.25, 0.45, fbmL(p, 9000.0, 12, 0.5, o + 71.0) * 0.6 - Tn.x * 0.5) * bare;
-        float mot = (1.0 - 0.15 * drift) / (1.0 - 0.15 * 0.25 * bare * lodW(9000.0));
+        // 風の向き wd に約 4 倍伸びた形で、縁はなだらかに薄れる。平均の割合 0.152 は同じ式を乱数で 20 万点数えた値
+        vec3 wd = normalize(mix(vec3(0.8, 0.15, 0.58), vec3(0.45, 0.3, 0.84), vnoise(p * 9.0 + o)));
+        float drift = smoothstep(0.05, 0.7, fbmL(p - wd * (0.75 * dot(p, wd)), 9000.0, 12, 0.5, o + 71.0) * 0.6 - Tn.x * 0.5) * bare;
+        float mot = (1.0 - 0.2 * drift) / (1.0 - 0.2 * 0.152 * bare * lodW(9000.0));
         float fm = cov > 0.0 ? 0.25 * (1.0 - g_ice) * craterFloorMean(0.35 * kC, 260.0, craterWorn(st)) : 0.0;
         mot *= (1.0 - 0.25 * clamp(g_floor, 0.0, 1.0) * (1.0 - g_ice)) / (1.0 - fm);
         mot *= (1.0 - 0.18 * step(1e-10, mat.x)) / (1.0 - 0.18 * (rock > 0.0 ? bouldersArea(Rm / 20.0, bc) : 0.0));
@@ -1754,7 +1769,9 @@ float granulation(vec3 p, vec3 o) {
     float w = lodW(F);
     if (w <= 0.0) return 0.0;
     vec3 q = p * F + o;
-    q += (vec3(vnoise(q * 0.6), vnoise(q * 0.6 + 17.0), vnoise(q * 0.6 + 31.0)) - 0.5) * 0.5;   // 境目を少し曲げる（直線の多角形にしない）
+    // 境目を曲げる（直線の多角形にしない）。ノイズの勾配の向きへずらす
+    q += noised(q * 0.6).yzw * 0.24;
+    q += noised(q * 2.3 + 3.0).yzw * 0.09 * lodW(F * 2.5);
     vec3 fl = floor(q);
     ivec3 c = ivec3(fl);
     vec3 f = q - fl;
@@ -1771,13 +1788,30 @@ float granulation(vec3 p, vec3 o) {
                     id = hash1(cc + ivec3(3, 31, 7));
                 } else if (d < d2) d2 = d;
             }
-    // 粒は中心ほど明るく、明るさは粒ごとに違う。間の暗い筋は細い（粒の 1 割ほどの幅）
-    // 筋は粒より細かいので、画素より細くなったら先に消す（ちらつかない）
-    float wl = lodW(F * 8.0);
-    float lane = (1.0 - smoothstep(0.0, 0.1, d2 - d1)) * wl;
-    float g = (0.85 + 0.3 * id - 0.25 * d1) * (1.0 - 0.55 * lane);
-    // 平均（筋なし 0.869、筋あり 0.785）と標準偏差（筋あり 0.188）は、同じ式を乱数で 20 万点数えた値。平均 0・標準偏差 0.1 に
-    return w * (g - mix(0.869, 0.785, wl)) * 0.531;
+    // 粒は中心ほど明るく、明るさは粒ごとに違う。粒の縁はなだらかに暗い筋へ落ちる（DKIST・ひのでの画像の見た目からの目安）。
+    // 筋は画素より細くならないように遠くほど太く淡くする（k）。粒の中の細かいむらは、見分けられる時だけ
+    float W = clamp(1.2 * F * fw, 0.18, 0.6), k = (W - 0.18) / 0.42;
+    float dark = 0.6 + 0.22 * k, cell = 0.9 + 0.25 * id - 0.15 * d1;
+    cell += 0.10 * lodW(F * 6.0) * (vnoise(q * 4.0 + 5.0) * 2.0 - 1.0);
+    float g = mix(dark, cell, smoothstep(0.0, W, d2 - d1));
+    // 平均（k の 2 次式）と標準偏差（k = 0 で 0.149）は、同じ式を乱数で 6 万点数えた値。平均 0・標準偏差 0.1 に
+    return w * (g - (0.8458 + k * (0.1335 * k - 0.1183))) * 0.67;
+}
+// 黒点の形（セルの中の位置 d、半影の半径の目安 r、amp: 縁のいびつさ）。pen: 半影の割合、umb: 本影の割合、fil: 半影の筋 -1..1。
+// 半影は中心から外へ向かう細い筋の集まりで、縁はほつれる。本影は半影と別のいびつな形で、中心から少しずれる。F: セルの細かさ
+// 縁のゆがみは、向きごとの波の重ね合わせ（ノイズより式が軽く、シェーダの準備が短い）
+float spotWave(vec3 u, vec3 sd) {
+    vec3 a = sin(u * 3.1 + sd + 1.7 * sin(u.yzx * 2.3 + sd.zxy)), b = sin(u.zxy * 7.3 + sd.yzx + 1.3 * a);
+    return (a.x + a.y + a.z) * 0.33 + (b.x + b.y + b.z) * 0.13;
+}
+void spotShape(vec3 d, float r, float rnd, float amp, float F, out float pen, out float umb, out float fil) {
+    vec3 sd = vec3(rnd * 50.0, rnd * 83.0, rnd * 31.0), dir = normalize(d + vec3(1e-6));
+    float x = length(d) / r;
+    fil = (vnoise(dir * 26.0 + sd + x * 2.5) - 0.5) * 2.2 * lodW(26.0 * F / r);
+    pen = 1.0 - smoothstep(0.86, 1.0, x / (1.0 + amp * spotWave(dir, sd)) + 0.12 * fil);
+    vec3 du = d / r - (fract(sd * 7.31) - 0.5) * 0.4 * amp;
+    float eu = 0.42 * (1.0 + 1.2 * amp * spotWave(normalize(du + vec3(1e-6)), sd + 20.0));
+    umb = pen * (1.0 - smoothstep(eu - 0.04, eu + 0.04, length(du) + 0.035 * fil));
 }
 // 恒星の表面。surf: 0 太陽型, 1 赤色矮星, 2 高温の星, 3 白色矮星, 4 褐色矮星, 5 速く自転する高温の星。flare: 整数部がフレアの通し番号、小数部が明るさ
 vec3 sun(vec3 p, float mu, vec3 o, int surf, float flare) {
@@ -1807,41 +1841,46 @@ vec3 sun(vec3 p, float mu, vec3 o, int surf, float flare) {
     }
     // 太陽型・赤色矮星（対流のある星）: 一様な色に粒状斑（周辺ほど弱い）。超粒状斑は普通の光では見えない
     vec3 c = color1 * (1.0 + granulation(p, o) * (0.4 + 0.6 * mu));
-    if (surf == 1) {
-        // 赤色矮星: 表面の数割を覆う大きな黒点が高緯度まで広がり、極のまわりにも黒点の帽子がある
-        for (int k = 0; k < 2; k++) {
-            vec3 d; float r, rnd;
-            if (cellSpot(p, 2.2 + 2.0 * float(k), 0.4, o + float(k) * 4.1, 0.18, 0.4, d, r, rnd)) {
-                float x = length(d) / r;
-                c = mix(c, c * 0.5, 1.0 - smoothstep(0.7, 1.0, x));
-                c = mix(c, c * 0.25, 1.0 - smoothstep(0.3, 0.55, x));
+    // 黒点: 大きさの違う 2 段の格子のうち、一番近い黒点を描く。形（spotShape）は太陽型と赤色矮星で共通（式を 1 か所だけにして、
+    // シェーダの準備の時間を延ばさない）
+    bool cyc = sunInfo.x >= 0.0, dwarf = surf == 1;
+    float dens = dwarf ? 0.4 : cyc ? 0.5 * sunInfo.x : 0.35, best = 9.0, r = 1.0, rnd = 0.0, F = 1.0;
+    vec3 d = vec3(0.0);
+    for (int k = 0; k < 2 && dens >= 0.003; k++) {
+        vec3 dk; float rk, sk, Fk = dwarf ? 2.2 + 2.0 * float(k) : 9.0 * float(k + 1);
+        if (cellSpot(p, Fk, dens, o + float(k) * (dwarf ? 4.1 : 5.3), dwarf ? 0.18 : 0.06, dwarf ? 0.4 : 0.2, dk, rk, sk) && length(dk) / rk < best) {
+            best = length(dk) / rk; d = dk; r = rk; rnd = sk; F = Fk;
+        }
+    }
+    float lat = degrees(atan(abs(p.y), length(p.xz)));
+    if (best < 1.7) {
+        float pen, umb, fil, belt = 1.0;
+        spotShape(d, r, rnd, dwarf ? 0.45 : 0.3, F, pen, umb, fil);
+        // 温度と明るさ（黒体の比）: 太陽は表面 5,772 K、半影 約 5,450 K、本影 約 4,000 K。赤色矮星の黒点は表面より 100〜250 K 低い（目安）
+        vec3 pc = dwarf ? planckRatio(2900.0, 3000.0) : planckRatio(5450.0, 5772.0);
+        vec3 uc = dwarf ? planckRatio(2750.0, 3000.0) : planckRatio(4000.0, 5772.0);
+        if (!dwarf) {
+            // 太陽は低緯度帯だけ。活動周期に合わせて数と緯度が変わる（周期の初めは高い緯度、終わりは赤道近く）
+            belt = cyc ? exp(-pow((lat - sunInfo.y) / sunInfo.z, 2.0))
+                       : smoothstep(0.08, 0.15, abs(p.y)) * (1.0 - smoothstep(0.45, 0.55, abs(p.y)));
+            // 群れの小さな黒点（半影の無い小黒点）: 大きな黒点の東か西の側に並ぶ
+            vec3 east = normalize(vec3(p.z, 0.0, -p.x) + vec3(1e-6)), north = cross(p, east);
+            float wob = 1.0 + 0.4 * spotWave(d / r * 4.0, vec3(rnd * 40.0));
+            for (int j = 0; j < 5; j++) {
+                vec4 h = fract(rnd * vec4(61.7, 137.3, 211.9, 0.0) + float(j) * vec4(0.618, 0.755, 0.570, 0.0));
+                float an = (h.x - 0.5) * 1.6 + (rnd < 0.5 ? 0.0 : PI);
+                vec3 q = d / r - (east * cos(an) + north * sin(an)) * (1.15 + 0.3 * h.y);
+                umb = max(umb, 1.0 - smoothstep(0.75, 1.0, length(q) / ((0.06 + 0.14 * h.z * h.z) * wob)));
             }
         }
-        float cap = smoothstep(0.78, 0.9, abs(p.y) + 0.06 * fbmL(p, 8.0, 3, 0.5, o + 9.0));
-        c = mix(c, c * 0.45, cap);
+        c = mix(c, color1 * pc * (1.0 + (dwarf ? 0.12 : 0.3) * fil), pen * belt);
+        c = mix(c, color1 * uc, umb * belt);
     }
-    // 黒点（低緯度帯）。太陽は活動周期に合わせて数と緯度が変わる（周期の初めは高い緯度、終わりは赤道近く）
-    bool cyc = sunInfo.x >= 0.0;
-    float dens = cyc ? 0.5 * sunInfo.x : 0.35;
-    for (int k = 0; k < (surf == 1 || dens < 0.003 ? 0 : 2); k++) {
-        vec3 d; float r, rnd;
-        float F = 9.0 * float(k + 1);
-        if (cellSpot(p, F, dens, o + float(k) * 5.3, 0.06, 0.2, d, r, rnd)) {
-            float x = length(d) / r;
-            float lat = degrees(atan(abs(p.y), length(p.xz)));
-            float belt = cyc ? exp(-pow((lat - sunInfo.y) / sunInfo.z, 2.0))
-                             : smoothstep(0.08, 0.15, abs(p.y)) * (1.0 - smoothstep(0.45, 0.55, abs(p.y)));
-            // 半影（約 5,450 K。半径は本影の約 2.4 倍）と本影（約 4,000 K）の明るさは、その温度と表面（5,772 K）の黒体の比。
-            // 半影には放射状の細い筋（間隔は半影の半径の 1/20 ほど。見分けられる時だけ）
-            vec3 dir = normalize(d + vec3(1e-6));
-            float fil = vnoise(dir * 20.0 + rnd * 50.0) * 2.0 - 1.0;
-            vec3 pen = planckRatio(5450.0, 5772.0) * (1.0 + 0.15 * fil * lodW(20.0 * F / r));
-            c = mix(c, c * pen, (1.0 - smoothstep(0.8, 1.0, x)) * belt);
-            c = mix(c, c * planckRatio(4000.0, 5772.0), (1.0 - smoothstep(0.35, 0.45, x)) * belt);
-        }
+    if (dwarf) {   // 赤色矮星: 極のまわりにも黒点の帽子がある
+        float cap = smoothstep(0.78, 0.9, abs(p.y) + 0.06 * (vnoise(p * 8.0 + o + 9.0) * 2.0 + vnoise(p * 21.0 + o + 9.0) - 1.5));
+        c = mix(c, color1 * planckRatio(2800.0, 3000.0), cap);
     }
     // 白斑: 黒点の帯に多く、周辺部でだけ見える（普通の光での明るさの差は縁の近くで 1〜2 割）
-    float lat = degrees(atan(abs(p.y), length(p.xz)));
     float facBelt = cyc ? exp(-pow((lat - sunInfo.y) / (sunInfo.z * 1.5), 2.0)) : 1.0 - smoothstep(25.0, 40.0, lat);
     float fac = smoothstep(0.2, 0.55, fbmL(p, 18.0, 5, 0.5, o + 7.0)) * pow(1.0 - mu, 2.0) * facBelt * (cyc ? 0.3 + 0.7 * min(1.0, sunInfo.x) : 1.0);
     c *= 1.0 + fac * 0.2;
@@ -1856,7 +1895,7 @@ vec3 sun(vec3 p, float mu, vec3 o, int surf, float flare) {
         vec3 q = p - fc * dot(p, fc);
         float u = dot(q, side), v = length(q - side * u);
         float core = exp(-dot(p - fc, p - fc) / 0.004);
-        float ribbon = exp(-pow((v - 0.035) / 0.012, 2.0)) * exp(-u * u / 0.006) * (0.6 + 0.4 * fbmL(p, 60.0, 3, 0.5, o + float(n)));
+        float ribbon = exp(-pow((v - 0.035) / 0.012, 2.0)) * exp(-u * u / 0.006) * (0.6 + 0.6 * (vnoise(p * 80.0 + o + float(n)) * 2.0 - 1.0));
         c += vec3(1.3, 1.4, 1.7) * a * (core * 2.5 + ribbon * 1.2) * step(0.0, dot(p, fc));
     }
     return c;

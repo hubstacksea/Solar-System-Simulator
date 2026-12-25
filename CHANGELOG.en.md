@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.26.0 (2026-12-25)
+
+- Neptune and Uranus are closer to their true colors. Neptune changes from the deep blue of enhanced images to a pale blue, with sparse, thin white clouds, and its Great Dark Spot appears faintly only around 1989
+- Rebuilt the surfaces of the Sun and stars: rounder granules, and sunspots with an irregular umbra ringed by a filamentary penumbra. Small spots line up beside the spots on the Sun
+- Softened the camouflage-like edges of the dark sand on Mars and stretched it downwind
+
 ## 3.25.2 (2026-12-25)
 
 - Fixed the Apollo command module drifting to the edge of the view, sometimes behind the orbit map, after the service module is jettisoned (on Apollo 13 the departing service module is easier to see too)

@@ -88,7 +88,10 @@ SHOTS = {
     "lunar_eclipse": (lambda: ["--frames", "200", "--hours", hours("2028-12-31 16:52"), "--target", "10", "--warp", "--face",
                                    "--photo", "1"], None),   # 2028 年 12 月 31 日の皆既月食の最大（天体の名前が月に重なるので表示を隠す）
     # プロキシマ・ケンタウリのフレア（明るさが最大の 13:50:12 に撮る）と、プロキシマ・ケンタウリ b の地上（都市 39）
-    "red_dwarf_flare": (lambda: ["--frames", "200", "--hours", hours("2026-10-31 13:50:08.667"), "--target", body("Proxima Centauri"), "--warp"], None),
+    "red_dwarf_flare": (lambda: ["--frames", "200", "--photo", "2", "--hours", hours("2026-10-31 19:47:50"), "--target", body("Proxima Centauri"),
+                               "--warp"], None),   # フレアが手前の面で光っている時
+    "voyager2_neptune": (lambda: ["--frames", "260", "--photo", "2", "--share", "?voyage=Voyager%202&t=-3781.345"], None),   # 最接近の直前
+    "uranus_rings": (lambda: ["--frames", "200", "--photo", "2", "--hours", hours("2026-12-20 00:00"), "--target", body("Uranus"), "--warp"], None),
     # 速い自転でつぶれたアルタイル。光は楕円の縁から広がる
     "altair": (lambda: ["--frames", "200", "--hours", hours("2026-11-28 20:40"), "--target", body("Altair"), "--warp"], None),
     "proxima_b_ground":(lambda: ["--frames", "200", "--hours", hours("2026-11-05 22:23:09"), "--city", "39"], None),
