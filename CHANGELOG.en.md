@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.28.1 (2026-12-26)
+
+- Fixed mountain ridges and crater rims that seemed to ripple while you flew at low altitude. The terrain mesh used to move with your ship; it is now fixed to the ground (on Earth, the Moon, Mars and every other body with relief). Distant ridges are also more accurate. Drawing is slightly heavier at low altitude over mountains
+- Reshot the Earth scene of the introduction video (no more rippling ridges, and no frames where your ship changes shape for an instant). The picture of the Apollo 15 landing now shows the current ground as well
+
 ## 3.28.0 (2026-12-25)
 
 - Added volumetric clouds at low altitude on Earth. You can fly above, through and below them; they cast shadows on land and sea and hide the Sun. Where clouds are common comes from NASA's cloud image, while the shape and height of each cloud are estimates (they are not the actual weather of the day and do not drift with the wind)

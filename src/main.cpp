@@ -688,6 +688,7 @@ int main(int argc, char** argv) {
     app.locThruDust = PlanetLoc(app, "thruDust");
     app.locTerrA = PlanetLoc(app, "terrA");
     app.locTerrB = PlanetLoc(app, "terrB");
+    app.locClipA = PlanetLoc(app, "clipA"), app.locClipP = PlanetLoc(app, "clipP"), app.locClipU = PlanetLoc(app, "clipU"), app.locClipV = PlanetLoc(app, "clipV");
     app.locTerrC = PlanetLoc(app, "terrC");
     app.locTerrD = PlanetLoc(app, "terrD");
     app.locTerrRing = PlanetLoc(app, "terrRing");
@@ -1295,6 +1296,8 @@ int main(int argc, char** argv) {
     UnloadShader(app.plumeShader);
     UnloadShader(app.geyserMat.shader);
     UnloadMesh(app.geyserGrid);
+    UnloadMesh(app.terrainMesh);
+    if (g_clip.m.vaoId) UnloadMesh(g_clip.m);
     UnloadShader(app.miniShader);
     UnloadShader(app.beltShader);
     if (app.beltVao) rlUnloadVertexArray(app.beltVao);

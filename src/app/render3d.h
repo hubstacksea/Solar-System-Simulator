@@ -1421,6 +1421,8 @@ static void TerrainOff(App& app) {
         app.mat.maps[MATERIAL_MAP_OCCLUSION].texture = app.mat.maps[MATERIAL_MAP_EMISSION].texture = app.mat.maps[MATERIAL_MAP_HEIGHT].texture = Texture2D{};
 }
 
+// 地表近くの地形。地平線までが 50° より近い高さでは地面に固定した格子（DrawClip）で描く。それより上は次の、カメラと一緒に動く
+// 輪の格子（自機が動くと頂点が地表の上を滑るが、起伏が画面で小さい高さ）。
 // 標高データのある天体（地球・月・火星）の地表近く: カメラの真下を中心に、近くほど細かい格子を地平線の先まで敷き、
 // 標高の分だけ持ち上げて描く（等倍）。範囲は、どこの地表も最低の高さより低くはないので、最高の地表がカメラから見て
 // 最低の高さの球の陰に入るまで。その先の球はいつも地平線の向こうで見えないので、地形を描く間は球を描かない
@@ -1463,6 +1465,156 @@ static void NearGround(App& app, const Body& b, V3 c, V3 X, V3 Z, double e) {
     PlanetUniform(app, app.locNearSite, site, SHADER_UNIFORM_VEC4);
 }
 
+// 地面に固定した格子（シェーダの clipA の説明）。1 段は CLIP_N × CLIP_N の升。内側は細かい段が描くので、その範囲（位置は段の間の
+// 端数で 3 × 3 通り）を抜いた番号の並びを用意し、8 × 8 升のかたまりごとに、画面に入るものだけを描く
+// 段の広さ（中心から縁までの升）は、近くの段は CLIP_NEAR、稜線の見える遠くの段（広さが高度の 6 倍を超える段）は CLIP_FAR。
+// 近くまで細かくすると、斜めに見える細い三角形の縁の画素を何度も塗って重くなる（静岡の低空で 1 コマ数 ms）
+static const int CLIP_NEAR = 32, CLIP_FAR = 48, CLIP_N = 2 * CLIP_FAR, CLIP_B = 8, CLIP_NB = CLIP_N / CLIP_B, CLIP_HOLES = 18;
+struct ClipMesh {
+    Mesh m{};
+    int start[CLIP_HOLES + 1][CLIP_NB * CLIP_NB + 1];   // 抜き方（0〜17 は穴の大きさ 2 通り × 位置 9 通り、18 は穴なし）とかたまりごとの、番号の始まり
+};
+static ClipMesh g_clip;
+static void LoadClipMesh() {
+    const int n = CLIP_N + 1;
+    std::vector<float> v;
+    for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) v.insert(v.end(), {(float)(i - CLIP_N / 2), (float)(j - CLIP_N / 2), 0});
+    std::vector<unsigned short> ix;
+    for (int h = 0; h <= CLIP_HOLES; h++)
+        for (int k = 0; k <= CLIP_NB * CLIP_NB; k++) {
+            g_clip.start[h][k] = (int)ix.size();
+            if (k == CLIP_NB * CLIP_NB) break;
+            for (int y = 0; y < CLIP_B; y++) for (int x = 0; x < CLIP_B; x++) {
+                int i = k % CLIP_NB * CLIP_B + x, j = k / CLIP_NB * CLIP_B + y;
+                if (h < CLIP_HOLES) {
+                    const int H = (h < 9 ? CLIP_NEAR : CLIP_FAR) / 2;   // 穴の半分の大きさ
+                    int hi = i - (CLIP_N / 2 - H + h % 3 - 1), hj = j - (CLIP_N / 2 - H + h / 3 % 3 - 1);
+                    if (hi >= 0 && hi < 2 * H && hj >= 0 && hj < 2 * H) continue;
+                }
+                unsigned short a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+                ix.insert(ix.end(), {a, b, d, a, d, c});
+            }
+        }
+    Mesh& m = g_clip.m;
+    m.vertexCount = n * n;
+    m.triangleCount = (int)ix.size() / 3;
+    m.vertices = (float*)MemAlloc(v.size() * 4);
+    memcpy(m.vertices, v.data(), v.size() * 4);
+    m.indices = (unsigned short*)MemAlloc(ix.size() * 2);
+    memcpy(m.indices, ix.data(), ix.size() * 2);
+    UploadMesh(&m, false);
+}
+// raylib の DrawMesh と同じ用意をして、番号の並びの一部だけを描く。draw の中で段ごとの uniform を替えて rlDrawVertexArrayElements を呼ぶ
+template <class F> static void DrawMeshParts(App& app, const Mesh& mesh, Matrix tr, F draw) {
+    const Shader& sh = app.shader;
+    rlEnableShader(sh.id);
+    Matrix view = rlGetMatrixModelview(), proj = rlGetMatrixProjection();
+    Matrix model = MatrixMultiply(tr, rlGetMatrixTransform());
+    if (sh.locs[SHADER_LOC_MATRIX_VIEW] >= 0) rlSetUniformMatrix(sh.locs[SHADER_LOC_MATRIX_VIEW], view);
+    if (sh.locs[SHADER_LOC_MATRIX_PROJECTION] >= 0) rlSetUniformMatrix(sh.locs[SHADER_LOC_MATRIX_PROJECTION], proj);
+    if (sh.locs[SHADER_LOC_MATRIX_MODEL] >= 0) rlSetUniformMatrix(sh.locs[SHADER_LOC_MATRIX_MODEL], tr);
+    if (sh.locs[SHADER_LOC_MATRIX_NORMAL] >= 0) rlSetUniformMatrix(sh.locs[SHADER_LOC_MATRIX_NORMAL], MatrixTranspose(MatrixInvert(model)));
+    rlSetUniformMatrix(sh.locs[SHADER_LOC_MATRIX_MVP], MatrixMultiply(MatrixMultiply(model, view), proj));
+    const Color c = app.mat.maps[MATERIAL_MAP_DIFFUSE].color;
+    float cv[4] = {c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f};
+    if (sh.locs[SHADER_LOC_COLOR_DIFFUSE] >= 0) rlSetUniform(sh.locs[SHADER_LOC_COLOR_DIFFUSE], cv, SHADER_UNIFORM_VEC4, 1);
+    const auto cube = [](int i) { return i == MATERIAL_MAP_IRRADIANCE || i == MATERIAL_MAP_PREFILTER || i == MATERIAL_MAP_CUBEMAP; };
+    for (int i = 0; i < 12; i++)
+        if (app.mat.maps[i].texture.id > 0) {
+            rlActiveTextureSlot(i);
+            if (cube(i)) rlEnableTextureCubemap(app.mat.maps[i].texture.id);
+            else rlEnableTexture(app.mat.maps[i].texture.id);
+            rlSetUniform(sh.locs[SHADER_LOC_MAP_DIFFUSE + i], &i, SHADER_UNIFORM_INT, 1);
+        }
+    rlEnableVertexArray(mesh.vaoId);
+    draw();
+    for (int i = 0; i < 12; i++)
+        if (app.mat.maps[i].texture.id > 0) {
+            rlActiveTextureSlot(i);
+            if (cube(i)) rlDisableTextureCubemap();
+            else rlDisableTexture();
+        }
+    rlActiveTextureSlot(0);
+    rlDisableVertexArray();
+    rlDisableVertexBuffer();
+    rlDisableVertexBufferElement();
+    rlDisableShader();
+}
+static bool RelativityOn(const App& app);
+// c: 真下の向き（球面の点）、X・Z: 本体の軸、thMax: 描く範囲。altU: 高度 / 半径
+static void DrawClip(App& app, const Body& b, const Terrain& T, V3 rel, V3 c, V3 X, V3 Z, double e, double altU, double thMax, const float* td, Matrix mtx) {
+    if (!g_clip.m.vaoId) LoadClipMesh();
+    // 面: 立方体の面・辺・角の 26 の向きのうち近いもの（中心から遠くても約 27°）。境では今の面を 3° まで使い続ける
+    static std::map<const Body*, int> face;
+    const auto dir = [](int k) { return Norm(V3(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1)); };
+    int best = -1;
+    double bd = -2;
+    for (int k = 0; k < 27; k++) if (k != 13 && Dot(dir(k), c) > bd) bd = Dot(dir(k), c), best = k;
+    if (auto it = face.find(&b); it != face.end() && std::acos(std::min(1.0, Dot(dir(it->second), c))) < std::acos(std::min(1.0, bd)) + 3 * DEG) best = it->second;
+    face[&b] = best;
+    const V3 F = dir(best), U = Norm(Cross(std::fabs(F.y) < 0.9 ? V3(0, 1, 0) : V3(1, 0, 0), F)), V = Cross(F, U);
+    const V3 p0 = c * (1.0 / Dot(c, F));
+    const double u0 = Dot(p0, U), v0 = Dot(p0, V), a = b.d.radius;
+    const bool warped = RelativityOn(app);
+    const Vector3 fp = ToF(p0), fu = ToF(U), fv = ToF(V);
+    const double reach = std::tan(std::min(1.35, std::acos(std::min(1.0, Dot(c, F))) + thMax)) + std::tan(std::acos(std::min(1.0, Dot(c, F))));
+    // 画面の 4 つの面（カメラを通る。内向き）
+    const Cam& cam = app.cam;
+    const double tx = cam.W * 0.5 / cam.focal * 1.02, ty = cam.H * 0.5 / cam.focal * 1.02;
+    const V3 pl[4] = {cam.fwd * tx + cam.right, cam.fwd * tx - cam.right, cam.fwd * ty + cam.up, cam.fwd * ty - cam.up};
+    int lv0 = (int)std::ceil(std::log2(std::max(altU * 2 / CLIP_NEAR, 4.0 / (a * 1000))));   // 一番細かい段: 高度の 1/24〜1/12（4 m まで）
+    DrawMeshParts(app, g_clip.m, mtx, [&] {
+        PlanetUniform(app, app.locClipP, &fp, SHADER_UNIFORM_VEC3);
+        PlanetUniform(app, app.locClipU, &fu, SHADER_UNIFORM_VEC3);
+        PlanetUniform(app, app.locClipV, &fv, SHADER_UNIFORM_VEC3);
+        rlEnableShader(app.shader.id);
+        int pe = 0;   // 1 つ細かい段の広さ
+        long long ps = 0, pt = 0;   // 1 つ細かい段の中心
+        for (int lv = lv0; lv <= 0; lv++) {
+            const double g = std::ldexp(1.0, lv);
+            const long long s = 2 * std::llround(u0 / (2 * g)), t = 2 * std::llround(v0 / (2 * g));
+            const int ext = 2 * CLIP_NEAR * g < 6 * altU ? CLIP_NEAR : CLIP_FAR;
+            const int hole = lv == lv0 ? CLIP_HOLES : (int)(ps / 2 - s + 1) + 3 * (int)(pt / 2 - t + 1) + (pe == CLIP_FAR ? 9 : 0);
+            pe = ext;
+            const float te[4] = {td[0], td[1], 2.0f * ext, td[3]};
+            rlSetUniform(app.locTerrD, te, SHADER_UNIFORM_VEC4, 1);
+            ps = s, pt = t;
+            const double fade = lv == lv0 && lv0 > std::log2(4.0 / (a * 1000)) + 1 ? std::max(0.0, std::min(1.0, (altU / g * 64.0 / CLIP_NEAR - 18) / 12)) : 0;
+            float ca[4] = {(float)g, (float)fade, (float)(s - u0 / g), (float)(t - v0 / g)};
+            rlSetUniform(app.locClipA, ca, SHADER_UNIFORM_VEC4, 1);
+            // かたまりの 4 隅と中心の、最低と最高の高さの点が、どれか 1 つの面の外にそろっていれば描かない
+            const auto seen = [&](int k) {
+                bool out[4] = {true, true, true, true};
+                double near = 1e9;
+                const double w = CLIP_B * g;
+                const double sag = a * w * w;
+                for (int q = 0; q < 5; q++) {
+                    double i = k % CLIP_NB * CLIP_B - CLIP_N / 2 + (q == 4 ? 0.5 : q & 1) * CLIP_B, j = k / CLIP_NB * CLIP_B - CLIP_N / 2 + (q == 4 ? 0.5 : q >> 1) * CLIP_B;
+                    V3 d = Norm(F + U * ((s + i) * g) + V * ((t + j) * g));
+                    near = std::min(near, std::acos(std::min(1.0, Dot(d, c))));
+                    V3 w0 = X * d.x + b.pole * d.y + Z * d.z, wp = X * d.x + b.pole * (d.y * e) + Z * d.z;
+                    for (int h = 0; h < 2; h++) {
+                        V3 p = rel + wp * a + w0 * ((h ? T.hi : T.lo));
+                        for (int f = 0; f < 4; f++) if (Dot(pl[f], p) > -(sag + 2 * g * a)) out[f] = false;
+                    }
+                }
+                return near - w < thMax && (warped || !(out[0] || out[1] || out[2] || out[3]));
+            };
+            const int* st = g_clip.start[hole];
+            const int b0 = CLIP_NB / 2 - ext / CLIP_B, b1 = CLIP_NB - b0;
+            for (int row = b0; row < b1; row++)
+                for (int k = row * CLIP_NB + b0, e1 = row * CLIP_NB + b1; k < e1;) {
+                    if (st[k] == st[k + 1] || !seen(k)) { k++; continue; }
+                    int k1 = k + 1;
+                    while (k1 < e1 && st[k1] != st[k1 + 1] && seen(k1)) k1++;
+                    rlDrawVertexArrayElements(st[k], st[k1] - st[k], 0);
+                    k = k1;
+                }
+            if ((ext - 3) * g > reach) break;
+        }
+    });
+}
+
 static void DrawTerrain(App& app, const Body& b, V3 rel, double dist, double alt, double s, int texW, int texH) {
     const Terrain& T = g_terrain[b.terrain];
     const BodyDef& d = b.d;
@@ -1491,7 +1643,8 @@ static void DrawTerrain(App& app, const Body& b, V3 rel, double dist, double alt
     bool det = dk >= 0 && g_detail[dk].active, det2 = det && g_detail[dk + 3].active;
     const double TERRAIN_PX = 32, texel = PI / (det ? g_detail[dk].H : texH) * 0.5;
     static float ring[4 * 61], step[4 * 61];
-    {
+    const bool clip = thMax < 50 * DEG;   // 低い所は地面に固定した格子（DrawClip）で描き、輪は使わない
+    if (!clip) {
         const int NS = 2048;
         static double cum[NS + 1];
         auto dens = [&](int k) {   // u あたりの輪の本数（基本は輪の数）
@@ -1534,8 +1687,10 @@ static void DrawTerrain(App& app, const Body& b, V3 rel, double dist, double alt
     PlanetUniform(app, app.locTerrB, tb, SHADER_UNIFORM_VEC4);
     PlanetUniform(app, app.locTerrC, tc, SHADER_UNIFORM_VEC4);
     PlanetUniform(app, app.locTerrD, td, SHADER_UNIFORM_VEC4);
-    PlanetUniform(app, app.locTerrRing, ring, SHADER_UNIFORM_VEC4, 61);
-    PlanetUniform(app, app.locTerrStep, step, SHADER_UNIFORM_VEC4, 61);
+    if (!clip) {
+        PlanetUniform(app, app.locTerrRing, ring, SHADER_UNIFORM_VEC4, 61);
+        PlanetUniform(app, app.locTerrStep, step, SHADER_UNIFORM_VEC4, 61);
+    }
     if (det) {
         const DetailMap& D = g_detail[dk];
         float da[4] = {(float)D.x0, (float)D.y0, (float)DetailMap::N, (float)DetailMap::MARGIN};
@@ -1569,7 +1724,14 @@ static void DrawTerrain(App& app, const Body& b, V3 rel, double dist, double alt
     V3 o = rel + (X * c.x + b.pole * (c.y * e) + Z * c.z) * a;
     Matrix m = BodyMatrix(b, o * s, a * s, a * s, b.spin);
     NearGround(app, b, c, X, Z, e);
-    DrawPlanetMesh(app, app.terrainMesh, m);
+    if (clip) {
+        ta[0] = 2;
+        td[2] = (float)CLIP_N;
+        PlanetUniform(app, app.locTerrD, td, SHADER_UNIFORM_VEC4);
+        PlanetUniform(app, app.locTerrA, ta, SHADER_UNIFORM_VEC4);
+        DrawClip(app, b, T, rel, c, X, Z, e, std::max(alt, 0.001) / a, thMax, td, m);
+    } else
+        DrawPlanetMesh(app, app.terrainMesh, m);
     TerrainOff(app);
 }
 
@@ -1779,6 +1941,7 @@ static Relativity GetRelativity(const App& app) {
     r.gamma = 1 / std::sqrt(1 - r.beta * r.beta);
     return r;
 }
+static bool RelativityOn(const App& app) { return GetRelativity(app).on; }
 static V3 Aberrate(const Relativity& r, V3 dir, double* D) {
     double ct = Dot(dir, r.v), ct2 = (ct + r.beta) / (1 + r.beta * ct);
     V3 perp = dir - r.v * ct;

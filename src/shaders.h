@@ -357,6 +357,10 @@ uniform vec4 terrA;      // x: 1 で格子, y: θa, z: lnK（輪の θ の基本
                          // w: 高さの形式（1 地球の高さコード, 2 上位・下位バイト 0.5 m 単位, 3 上位・下位バイト 1 m 単位）
 uniform vec4 terrRing[61];   // 輪 i の θ（4 つずつ詰める）
 uniform vec4 terrStep[61];   // 輪 i の 1 周の頂点の間引き（2 の累乗。その数ずつの頂点を同じ位置に重ねる）
+// 地面に固定した格子（terrA.x が 2 の時）: 面 p = F + u A + v B の上の正方形の格子を、カメラを中心に、段ごとに 2 倍ずつ粗く並べる。
+// 頂点は (i, j)（段の中心からの番号）。格子点は地面に固定なので、カメラが動いても山の頂を拾ったり外したりしない
+uniform vec4 clipA;      // x: 間隔 g, y: 段の全体を隣の段へ寄せる割合, zw: カメラから見た段の中心（間隔を 1 とする）
+uniform vec3 clipP, clipU, clipV;   // カメラの真下の点の p、u と v の向き
 uniform vec4 terrB;      // xyz: 真下の向き c（本体の座標系の球面の点）, w: 極半径 / 赤道半径
 uniform vec4 terrC;      // xyz: c に垂直な向き, w: 1 m あたりの長さ（1 / 赤道半径 m）
 uniform vec4 terrD;      // x, y: 標高の画像の幅と高さ, z: 輪の数, w: 1 周の頂点の数
@@ -553,28 +557,44 @@ void main() {
     fragShade = 1.0;
     fragDc = vec3(0.0);
     if (terrA.x > 0.5) {
+        vec3 c = terrB.xyz, d, dc;
+        float sp;
+        if (terrA.x > 1.5) {
+            // 段の外の縁に近い頂点は、隣の（2 倍粗い）段の格子点へ少しずつ寄せる（縁では粗い段と同じ形になり、すき間が出ない）
+            vec2 ij = vertexPosition.xy, a = abs(ij + clipA.zw);
+            float m = max(clipA.y, clamp((max(a.x, a.y) - terrD.z * 0.32) / (terrD.z * 0.18 - 3.0), 0.0, 1.0));
+            ij -= fract(ij * 0.5) * 2.0 * m;
+            vec2 q2 = (ij + clipA.zw) * clipA.x;
+            vec3 q = q2.x * clipU + q2.y * clipV, p = clipP + q;
+            float l0 = length(clipP), l1 = length(p);
+            d = p / l1;
+            dc = q / l1 - clipP * (dot(2.0 * clipP + q, q) / ((l0 + l1) * l0 * l1));   // d − c を桁落ちなしで
+            sp = clipA.x * (1.0 + m) / l1;
+        } else {
         int ri = int(vertexPosition.x * terrD.z + 0.5);
         int si = int(vertexPosition.y / 6.2831853 * terrD.w + 0.5), stp = int(terrStep[ri >> 2][ri & 3] + 0.5);
         float th = terrRing[ri >> 2][ri & 3], ph = float(si / stp * stp) * 6.2831853 / terrD.w;
-        vec3 c = terrB.xyz, e1 = terrC.xyz, e2 = cross(e1, c);
+        vec3 e1 = terrC.xyz, e2 = cross(e1, c);
         vec3 t = cos(ph) * e1 + sin(ph) * e2;
         float st = sin(th), s2 = sin(0.5 * th), cm1 = -2.0 * s2 * s2;   // cos θ − 1
-        vec3 d = c * (1.0 + cm1) + t * st;
+        d = c * (1.0 + cm1) + t * st;
+        dc = c * cm1 + t * st;
         // 頂点の間隔（間引いた後の、隣の輪との間と 1 周の向きの大きい方）が標高の 1 画素の何倍か。間隔より細かい起伏まで
         // 引くと、カメラが動いて頂点が地表の上を滑る時に遠くの起伏が波打つので、間隔に合わせて縮小した画像から引く
         int rp = max(ri - 1, 0), rn = min(ri + 1, int(terrD.z + 0.5));
         float dth = max(terrRing[rn >> 2][rn & 3] - th, th - terrRing[rp >> 2][rp & 3]);
-        float sp = max(dth, st * 6.2831853 * float(stp) / terrD.w);
+        sp = max(dth, st * 6.2831853 * float(stp) / terrD.w);
+        }
         float lod = log2(max(sp * terrD.y / 3.1415927, 1.0));
         vec3 E = vec3(1.0, terrB.w, 1.0);
         float hm = terrHeight(d, lod);
         hm = terrA.w < 1.5 ? earthDetailHeight(d, sp, hm) : bodyHeight(d, sp, hm);
         float h = hm * terrC.w;
         fragAlt = hm * 0.001;
-        pos = E * (c * cm1 + t * st) + normalize(E * d) * h;
+        pos = E * dc + normalize(E * d) * h;
         nrm = vec3(d.x, d.y / terrB.w, d.z);
         fragObj = d;
-        fragDc = c * cm1 + t * st;
+        fragDc = dc;
         fragShade = vertexShadow(d, sp);
     }
     fragWorld = vec3(matModel * vec4(pos, 1.0));
