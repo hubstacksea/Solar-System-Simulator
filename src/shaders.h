@@ -1324,7 +1324,64 @@ float earthHeightM(float c) {
     return v >= 127.5 ? t * t * 8900.0 : -t * t * 11000.0;
 }
 
+// 0〜1 の乱数 u で選ぶ畑の色の倍率（緑の作物・実った作物・土・牧草。4 つの平均は 1）
+vec3 cropTint(float u) {
+    return u < 0.25 ? vec3(0.86, 1.00, 0.84) : u < 0.5 ? vec3(1.15, 1.08, 1.02) : u < 0.75 ? vec3(1.06, 0.95, 1.00) : vec3(0.93, 0.97, 1.14);
+}
+// 街（city）と畑の区画の、色の倍率（平均 1）。lo: p の経度。配置は手続きで、実際の道路・建物・畑とは一致しない。px: 1 画素の長さ m。
+// 約 2〜6 km の地域ごとに向きと大きさの違う四角い区画を並べる。地域の境は wob（m）だけずらして曲げる
+vec3 landPattern(vec3 p, float lo, vec2 wob, float px, bool city) {
+    const float R = 6378137.0;
+    // 北米の中部・西部（西経 83° より西）の畑は、1 マイル四方の区画に沿った南北・東西の大きな畑。ほかは地域ごとに違う（目安）
+    bool grid = !city && p.y > 0.42 && p.x < 0.122 * p.z && p.z > 0.0;
+    float S = city ? 1900.0 : grid ? 6437.0 : 3500.0;
+    if (grid) wob = vec2(0.0);
+    // 地域の番号 id と、その中心を原点にした平らな座標 q（m）
+    float la = asin(clamp(p.y, -1.0, 1.0));
+    float j = floor((la * R + wob.x) / S), lc = (j + 0.5) * S / R, cl = max(cos(lc), 0.02);
+    float dl = 6.2831853 / max(1.0, floor(6.2831853 * R * cl / S));
+    float i = floor((lo + wob.y / (R * cl)) / dl), oc = (i + 0.5) * dl;
+    ivec3 id = ivec3(int(i), int(j), city ? 21 : 5);
+    vec2 sc = sin(vec2(lc, oc)), cc = cos(vec2(lc, oc));
+    vec3 d = (p - vec3(cc.x * cc.y, sc.x, -cc.x * sc.y)) * R;
+    vec2 q = vec2(dot(d, vec3(-sc.y, 0.0, -cc.y)), dot(d, vec3(-sc.x * cc.y, cc.x, sc.x * sc.y)));
+    float a = grid ? 0.0 : hash1(id + ivec3(0, 0, 1)) * 1.5707963, u = hash1(id), v = hash1(id + ivec3(0, 0, 2));
+    vec2 r = vec2(cos(a), sin(a));
+    q = vec2(dot(q, r), q.y * r.x - q.x * r.y);
+    vec2 sz = city ? vec2(70.0 + 60.0 * u, 45.0 + 35.0 * v) : grid ? vec2(402.3, 804.7) : vec2(1.0, 1.4 + 1.6 * v) * (70.0 + 210.0 * u * u);
+    float w = 1.0 - smoothstep(0.2, 0.9, px / min(sz.x, sz.y));
+    // 区画 c と、その中の位置 f。区画の乱数 h0 と h1
+    float row = floor(q.y / sz.y);
+    if (!city && !grid) q.x += fract(row * 0.618 + u) * sz.x;
+    vec2 c = vec2(floor(q.x / sz.x), row), f = q - c * sz;
+    ivec3 k = ivec3(int(c.x) + id.x * 977, int(c.y) + id.y * 991, 27);
+    float h0 = hash1(k), h1 = hash1(k + ivec3(0, 0, 1)), ap = max(px, 0.3);
+    if (!city) {   // 畑: 区画ごとに作物の色が違い、畝の筋があり、境に細い道か畦がある
+        vec3 t = cropTint(h0) * (0.90 + 0.20 * h1) * (1.0 + 0.07 * sin(f.x * 6.2831853 / 5.0) * (1.0 - smoothstep(0.15, 0.4, px / 5.0)));
+        float hw = grid ? 5.0 : 2.5, e = min(min(f.x, sz.x - f.x), min(f.y, sz.y - f.y));
+        float line = clamp((hw - e) / ap + 0.5, 0.0, 1.0) * min(1.0, 2.0 * hw / px);
+        return mix(vec3(1.0), mix(t, vec3(0.80, 0.84, 0.80), line), w);
+    }
+    // 街: 道路（幅の半分 4 m、5 本ごとの大通りは 12 m）が街区を囲む
+    vec2 m5 = mod(c, 5.0), rl = 4.0 + 8.0 * step(m5, vec2(0.5)), rh = 4.0 + 8.0 * step(vec2(3.5), m5);
+    vec2 e2 = min(f - rl, sz - rh - f);
+    float in0 = clamp(min(e2.x, e2.y) / ap + 0.5, 0.0, 1.0);
+    // 街区を 2 列に分け、間口 12〜30 m の敷地ごとに屋根の色と明るさを変える（大きな建物は街区を 1〜2 棟で占める）
+    vec3 t = vec3(0.80 + 0.40 * h1);
+    vec2 ls = sz / (h0 > 0.85 ? vec2(2.0, 1.0) : vec2(3.0 + floor(4.0 * h1), 2.0)), lt = floor(f / ls), g = f - lt * ls;
+    float wl = 1.0 - smoothstep(0.15, 0.5, px / min(ls.x, ls.y));
+    float b = hash1(k + ivec3(int(lt.x) * 131, int(lt.y) * 137, 40)), h = fract(b * 61.7);
+    vec3 roof = (h < 0.2 ? vec3(1.24, 0.95, 0.90) : h < 0.35 ? vec3(0.90, 1.02, 1.20) : vec3(1.0)) * (0.55 + 0.95 * b);
+    vec2 g2 = min(g, ls - g);
+    float bd = clamp((min(g2.x, g2.y) - 1.5 - 2.0 * h) / ap + 0.5, 0.0, 1.0);
+    t = mix(t, mix(vec3(0.62, 0.70, 0.62), roof, bd), wl);
+    if (h0 < 0.07) t = vec3(0.62, 0.95, 0.60);   // 公園
+    vec2 ra = 1.0 - 11.2 / sz;   // 街区の割合（道路の幅の平均は (8 × 4 + 24) / 5 = 11.2 m）
+    return mix(vec3(1.0), mix(vec3(0.70), t, in0) / mix(0.70, 0.96, ra.x * ra.y), w);
+}
+
 // 実データの地球。大陸・標高・夜景は NASA のデータ、テクスチャより細かい部分は手続きで補う
+// base: 地表の色, specMask: 海の反射, lights: 夜景, 戻り値: 高さと勾配
 vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out float lights, out float cloud) {
     // 本体座標: X 軸がグリニッジ子午線、Y 軸が北極、東経は -Z 方向
     float lat = mapLat(p);
@@ -1347,23 +1404,25 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
         tc = clamp(tc + mix(ca, cb, f) - apr, 0.0, 1.0);
     }
 
-    // 標高の勾配（中心差分。間隔は 1 テクセルか 1 画素の大きい方）
-    vec2 texel = 1.0 / vec2(textureSize(texture1, 0));
-    vec2 st = max(texel, vec2(fw / (2.0 * PI * max(cos(lat), 0.05)), fw / PI));
-    float hE = earthHeightM(textureGrad(texture1, uv + vec2(st.x, 0.0), dx, dy).r);
-    float hW = earthHeightM(textureGrad(texture1, uv - vec2(st.x, 0.0), dx, dy).r);
-    float hN = earthHeightM(textureGrad(texture1, uv - vec2(0.0, st.y), dx, dy).r);
-    float hS = earthHeightM(textureGrad(texture1, uv + vec2(0.0, st.y), dx, dy).r);
-    float hm = earthHeightM(td.r);
     const float R = 6378137.0;   // 起伏の陰影は実際の傾きのまま（強調しない）
-    float dhdLon = (hE - hW) / (2.0 * st.x) / (2.0 * PI) / R;
-    float dhdLat = (hN - hS) / (2.0 * st.y) / PI / R;
     vec3 east = vec3(-sin(lon), 0.0, -cos(lon));
     vec3 north = vec3(-sin(lat) * cos(lon), cos(lat), sin(lat) * sin(lon));
-    vec3 grad = east * dhdLon / max(cos(lat), 0.05) + north * dhdLat;
+    float hm = earthHeightM(td.r);
     // カメラの周り（1 分角の窓の中）: 細かい標高の勾配。傾き s は細かい山肌の振幅に使う
     vec2 sl;
     float dm, dw = detGradient(p, uv, dx, dy, lat, R, sl, dm), s = length(sl);
+    vec3 grad = vec3(0.0);
+    if (dw < 1.0) {   // 標高の勾配（中心差分。間隔は 1 テクセルか 1 画素の大きい方）。窓の中では使わないので読まない
+        vec2 texel = 1.0 / vec2(textureSize(texture1, 0));
+        vec2 st = max(texel, vec2(fw / (2.0 * PI * max(cos(lat), 0.05)), fw / PI));
+        float hE = earthHeightM(textureGrad(texture1, uv + vec2(st.x, 0.0), dx, dy).r);
+        float hW = earthHeightM(textureGrad(texture1, uv - vec2(st.x, 0.0), dx, dy).r);
+        float hN = earthHeightM(textureGrad(texture1, uv - vec2(0.0, st.y), dx, dy).r);
+        float hS = earthHeightM(textureGrad(texture1, uv + vec2(0.0, st.y), dx, dy).r);
+        float dhdLon = (hE - hW) / (2.0 * st.x) / (2.0 * PI) / R;
+        float dhdLat = (hN - hS) / (2.0 * st.y) / PI / R;
+        grad = east * dhdLon / max(cos(lat), 0.05) + north * dhdLat;
+    }
     if (dw > 0.0) {
         grad = mix(grad, east * sl.x + north * sl.y, dw);
         if (hm > 0.0 || dm > 0.0) hm = mix(hm, dm, dw);
@@ -1377,7 +1436,7 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
     float land = smoothstep(0.5 - aa, 0.5 + aa, m);
 
     // 陸の色: テクスチャ（海の部分は周囲の陸の色で埋めてあるので、海岸でも青が混ざらない）
-    vec3 lc = land > 0.0 ? tc * (0.88 + 0.24 * (fbmL(p, 700.0, 20, 0.5, o + 5.0) * 0.5 + 0.5)) : tc;
+    vec3 lc = land > 0.0 ? tc * (0.88 + 0.24 * (fbmL(p, 700.0, 9, 0.5, o + 5.0) * 0.5 + 0.5)) : tc;
     // 海の色: 水深で浅瀬を明るく。海氷はデータの A
     float depth = clamp(-hm / 3000.0, 0.0, 1.0);
     vec3 oc = mix(vec3(0.08, 0.24, 0.34), vec3(0.03, 0.07, 0.20), smoothstep(0.0, 0.4, depth));
@@ -1398,20 +1457,41 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
         cloud = earthClouds(p, o, 0.12);   // 実データの地表が見えるよう少なめ
     }
 
+    // 陸の土地の使われ方（データの色と明かりからの推定）
+    float lum = dot(tc, vec3(0.333)), px = fw * R, city = 0.0, farm = 0.0;
+    if (land > 0.0 && px < 200.0) {
+        // 街は夜の明かりの強い所。畑は、まわり約 300 km に明かりがあり（人の住む地方）、暗い森でも砂・氷でも急な斜面でもない所
+        float flat_ = 1.0 - smoothstep(0.06, 0.18, dw * s);
+        city = smoothstep(0.45, 0.8, td.g) * flat_ * (1.0 - g_ice);
+        farm = smoothstep(0.5, 3.0, textureLod(texture1, uv, 6.0).g * 255.0) * smoothstep(0.11, 0.17, lum)
+                                  * (1.0 - smoothstep(0.44, 0.52, lum)) * flat_ * (1.0 - g_ice) * (1.0 - city);
+        farm *= smoothstep(0.06, 0.10, tc.r - tc.b) * (1.0 - smoothstep(2500.0, 3500.0, hm));   // 色みの薄い所（雪・岩）と高山を除く
+        farm *= smoothstep(25000.0, 40000.0, length(p - vec3(0.142255, 0.477925, 0.866805)) * R);   // ケネディ宇宙センターの周りは湿地の保護区
+    }
     // 起伏: データの勾配 + テクセルより細かい山肌（標高が高いほど険しい）
     float rough = (0.03 + 0.3 * clamp(hm / 4000.0, 0.0, 1.0)) / 1400.0;
     vec4 h = vec4(hm / R, grad) * land;
-    // 窓の中は 1 分角より細かい山肌（地形の格子の高さと同じ。陰影は画素まで細かく）
+    // 窓の中は 1 分角より細かい山肌（地形の格子の高さと同じ。陰影は画素まで細かく。平らな街と畑は約 100 m・25 m まで）
     vec2 l2;
     float fLo = dw > 0.0 ? mix(detB.y, detD.y, det2Weight(uv, l2)) / (2.0 * PI) : 0.0;
     if (land > 0.0) h += mix(dw < 1.0 ? fbmD(p, 700.0, 18, 0.5, o) * rough : vec4(0.0),
-                             dw > 0.0 ? earthBumps(p, s, max(hm, 0.0), fw, fLo, 16, o) : vec4(0.0), dw) * land;
+                             dw > 0.0 ? earthBumps(p, s, max(hm, 0.0), fw, fLo, city > 0.5 ? 5 : farm > 0.5 ? 7 : 16, o) : vec4(0.0), dw) * land;
     // 地表の色から素材を推定して細かい起伏を足す（土地被覆の実測ではなく色からの推定）: 明るい黄褐色は砂（砂丘 波長 120 m・800 m）、
     // 暗い緑は森（樹冠 約 8 m と 4 m の凹凸。くぼみは暗い）、白い所は雪と氷（風に沿って伸びた風紋 約 20 m と 5 m）
     if (land > 0.0) {
-        float lum = dot(tc, vec3(0.333));
         float sand = smoothstep(0.38, 0.5, lum) * smoothstep(0.1, 0.2, tc.r - tc.b) * (1.0 - g_ice);
         float forest = (1.0 - smoothstep(0.16, 0.26, lum)) * smoothstep(-0.03, 0.02, tc.g - tc.r);
+        forest *= (1.0 - farm) * (1.0 - city);
+        if (city + farm > 0.0) {
+            vec4 n = noised(p * (R / 700.0) + o);   // x: 明るさのむら, yz: 地域の境のずれ（1 回の計算で両方に使う）
+            n.x -= 0.5;
+            // 近くの街は灰色に寄せる（明るさはそのまま。地図の色は粗く、街も周りの緑や土の色が混ざっている）
+            float nk = 1.0 - smoothstep(25.0, 200.0, px);
+            base = mix(base, dot(base, vec3(0.333)) * vec3(1.03, 1.0, 0.97), 0.65 * nk * city * land);
+            bool town = city > 0.5 + 0.8 * n.x;
+            base *= mix(vec3(1.0), landPattern(p, lon, n.yz * 250.0, px, town) * (1.0 + nk * 0.26 * n.x * lodW(R / 700.0)),
+                        (town ? 1.0 : farm / max(1.0 - city, 0.3)) * land * (1.0 - smoothstep(100.0, 200.0, px)));
+        }
         vec4 m = vec4(0.0);
         if (sand > 0.0)
             m += sandWaves(p, 6.2832 * R / 120.0, 0.12, 6.2832 * R / 800.0, 0.35, o + 61.0) * sand;
@@ -1421,7 +1501,9 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
             // くぼみを暗く、冠の上を明るく。地図の色は樹冠の陰も含めた平均なので、平均の明るさは変えない
             // （canopy の値の平均は 1 段目 0.5、2 段目 0.5 / 2.1 に、遠くで画素より細かくなって消える割合を掛けたもの）
             float w1 = lodW(R / 8.0), cm = 0.5 * w1 + (w1 > 0.0 ? 0.5 * 0.5 / 2.1 * lodW(R / 8.0 * 2.1) : 0.0);
-            base *= mix(1.0, 1.0 + 0.35 * (cr.x * (R / 8.0) - cm), forest * land);
+            // 木の種類と林の若さのむら（約 400 m・90 m。値の平均は 0）
+            float cl = (vnoise(p * (R / 400.0) + o) - 0.5) * lodW(R / 400.0) + 0.7 * (vnoise(p * (R / 90.0) + o + 3.0) - 0.5) * lodW(R / 90.0);
+            base *= mix(vec3(1.0), (1.0 + 0.7 * (cr.x * (R / 8.0) - cm)) * (1.0 + cl * vec3(0.8, 0.55, 0.3)), forest * land);
         }
         if (g_ice > 0.0) {
             vec3 e = cross(vec3(0.0, 1.0, 0.0), p);
@@ -1708,48 +1790,6 @@ vec3 gasMap(vec3 p, vec3 o) {
     return mix(pb, tc * dot(color1, vec3(0.333)) * mapInfo.x, cov);
 }
 
-// base: 地表の色, specMask: 海の反射, lights: 夜景, 戻り値: 高さと勾配
-vec4 earth(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out float lights, out float cloud) {
-    vec4 e = fbmD(p, 1.6, 28, 0.5, o);
-    float el = e.x + 0.04;                       // 海面からの高さ（ノイズ単位）
-    float aa = length(e.yzw) * fw + 1e-6;        // 海岸線を画素幅でなめらかに
-    float land = smoothstep(-aa, aa, el);
-    float lat = abs(p.y);
-    float moist = fbmL(p, 2.5, 6, 0.5, o + 40.0);
-    float temp = 1.0 - pow(lat, 1.5) * 1.25 - max(el, 0.0) * 1.6;
-    float arid = smoothstep(0.12, 0.25, lat) * (1.0 - smoothstep(0.42, 0.55, lat));
-    float dry = clamp(arid * 0.9 - moist * 1.4 + 0.1, 0.0, 1.0);
-
-    vec3 forest = vec3(0.09, 0.24, 0.08), grass = vec3(0.30, 0.40, 0.17), desert = vec3(0.80, 0.67, 0.46);
-    vec3 tundra = vec3(0.42, 0.40, 0.34), rock = vec3(0.42, 0.38, 0.34), snow = vec3(0.94);
-    vec3 lc = mix(forest, grass, smoothstep(-0.15, 0.2, -moist));
-    lc = mix(lc, desert, smoothstep(0.35, 0.6, dry));
-    lc = mix(lc, rock, smoothstep(0.35, 0.6, el) * 0.7);
-    lc = mix(lc, tundra, (1.0 - smoothstep(0.25, 0.45, temp)));
-    lc = mix(lc, snow, (1.0 - smoothstep(0.06, 0.18, temp)));
-    lc *= 0.88 + 0.24 * (fbmL(p, 70.0, 20, 0.5, o + 5.0) * 0.5 + 0.5);   // 細かい地表の模様
-
-    float depth = clamp(-el * 5.0, 0.0, 1.0);
-    vec3 oc = mix(vec3(0.07, 0.36, 0.45), color1 * 0.75, smoothstep(0.0, 0.35, depth));
-    float seaIce = smoothstep(0.90, 0.93, lat + fbmL(p, 12.0, 4, 0.5, o + 8.0) * 0.02);
-    oc = mix(oc, vec3(0.90, 0.93, 0.96), seaIce);
-    base = mix(oc, lc, land);
-    specMask = (1.0 - land) * (1.0 - seaIce);
-
-    // 夜景: 温暖で乾燥していない陸地に集まる
-    lights = 0.0;
-    float pop = land * (1.0 - dry) * smoothstep(0.15, 0.45, temp) * smoothstep(0.0, 0.3, fbmL(p, 5.0, 4, 0.5, o + 11.0) + 0.1);
-    if (pop > 0.0 && ndlG < 0.02) lights = pop * smoothstep(0.05, 0.5, fbmL(p, 40.0, 16, 0.6, o + 13.0));
-
-    cloud = earthClouds(p, o, 0.0);
-
-    float hk = 0.035 * land * (0.3 + 3.0 * max(el, 0.0));
-    // 海面の波（近づいた時だけ現れる細かいうねり）
-    vec4 h = vec4(e.x * hk, e.yzw * hk);
-    if (land < 1.0) h += fbmD(p, 20000.0, 14, 0.55, o + 31.0) * (1.5e-6 * (1.0 - land));
-    return h;
-}
-
 // ---------------------------------------------------------------- 太陽
 // 温度 T の黒体の明るさと、温度 Tref の黒体の明るさの比（R・G・B の代表の波長 610・550・465 nm）
 vec3 planckRatio(float T, float Tref) {
@@ -2009,7 +2049,9 @@ void main() {
         }
     }
     else if (style == 31) hgt = earthTex(p, o, ndlG, base, specMask, lights, cloud);
-    else hgt = earth(p, o, ndlG, base, specMask, lights, cloud);
+    else {   // 地球の地図を読めなかった時（埋め込んであるので普段は起きない）: 天体の色だけ
+        hgt = vec4(0.0); base = color1; specMask = 0.0; lights = 0.0; cloud = 0.0;
+    }
 
     // 高さの勾配で法線を揺らす（球面の接線成分だけ使う）
     vec3 gt = hgt.yzw - p * dot(hgt.yzw, p);

@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.27.0 (2026-12-25)
+
+- The ground on Earth, which looked like a flat single color from low altitude, now has patterns: city blocks, streets and buildings where the night lights are strong, field plots on the flat land of inhabited regions, and mottling in forests and grassland (the layout is an estimate and does not match the real places; colors seen from afar are unchanged)
+
 ## 3.26.0 (2026-12-25)
 
 - Neptune and Uranus are closer to their true colors. Neptune changes from the deep blue of enhanced images to a pale blue, with sparse, thin white clouds, and its Great Dark Spot appears faintly only around 1989

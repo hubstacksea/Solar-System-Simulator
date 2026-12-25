@@ -1636,7 +1636,7 @@ static void LoadEarthTextures(App& app) {
     app.earthMonths = LoadEmbeddedTexture(EarthMonthsJpg(), ".jpg");
     app.earthClouds = LoadEmbeddedTexture(EarthCloudsJpg(), ".jpg");
     if (!app.earthTex) {
-        TraceLog(LOG_WARNING, "Earth textures unavailable, using procedural surface");
+        TraceLog(LOG_WARNING, "Earth textures unavailable, using a plain color");
         return;
     }
     LoadDetail(app, 0, EarthDetailBin());
