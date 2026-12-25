@@ -46,6 +46,9 @@ struct App {
     Sky sky;
     int skyMode = 0;  // 0: 星のみ, 1: 星座線, 2: 星座線と名前
     AsteroidBelt belt;
+    bool showClouds = true;     // 地球の低空の立体の雲（clouds.h）
+    bool clearSkyOn = false;    // 空を見るために地上へ移った時（ClearSkyHere）、その場所のまわりの空を晴れにする
+    V3 clearSky;                // その場所（地球と一緒に回る座標 km）
     bool showAsteroids = true;  // 小惑星帯などの粒（軌道表示 O が有効な時に表示）
     bool showMilkyWay = true;   // 天の川の光
     Ship ship;
@@ -233,7 +236,7 @@ struct App {
     int quality = 2;                      // 画質 0: 低, 1: 中, 2: 高
     float autoRes = 1;                    // ブラウザ版: 描くのが重い時に 3D の解像度に掛ける倍率（UpdateAutoRes）
     float exposure = 1;                   // 明るさの自動調整の倍率（UpdateExposure）
-    int locExposure = -1, locShipExposure = -1;
+    int locCloudVol = -1, locCloudClear = -1, locCloudImg = -1, locExposure = -1, locShipExposure = -1;
     RenderTexture2D lowRes{};             // 画質「低」で 3D を描く縮小バッファ
     int locRelBeta = -1, locRelDir = -1, locSunInfo = -1;
     int locLight = -1, locLightObj = -1, locC1 = -1, locC2 = -1, locAtm = -1, locParams = -1, locDetail = -1;
@@ -388,6 +391,16 @@ static void WarpTo(App& app, int ti, bool land) {
     else Toast(app, std::string(land ? T(UI_LAND) : T(UI_WARP)) + ": " + TR(b.d.jp, b.d.en));
 }
 
+// 日食・超新星・都市の夜空などを見に地球の地上へ移ったら、見どころが雲に隠れないよう、その場所のまわりを晴れにする（clouds.h）
+static void ClearSkyHere(App& app) {
+    const Body& b = app.B[B_EARTH];
+    app.clearSkyOn = app.ship.ref == B_EARTH && SurfaceDist(b, ShipWorld(app)) < 0.5;
+    if (!app.clearSkyOn) return;
+    double cs = std::cos(b.spin), sn = std::sin(b.spin);
+    const V3& l = app.ship.local;
+    app.clearSky = V3(Dot(l, b.ex * cs - b.ez * sn), Dot(l, b.pole), Dot(l, b.ex * sn + b.ez * cs));
+}
+
 // 天体の緯度（地図の緯度。MapLatScale）・経度（東経が正）・高度に置き、北の地平線のやや手前を見下ろす
 static void PlaceAt(App& app, int ti, double lat, double lon, double altKm) {
     const Body& b = app.B[ti];
@@ -406,4 +419,5 @@ static void PlaceAt(App& app, int ti, double lat, double lon, double altKm) {
     V3 fwd = north * std::cos(dip) - dir * std::sin(dip);
     app.ship.q = QuatFromBasis(fwd, north * std::sin(dip) + dir * std::cos(dip));
     UpdateReferenceFrame(app);
+    ClearSkyHere(app);
 }

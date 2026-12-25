@@ -107,6 +107,7 @@ static void ApplyBookmark(App& app, const Bookmark& bm) {
     app.ship.q = QuatFromBasis(toWorld(bm.fwd), toWorld(bm.up));
     app.target = bm.body;
     UpdateReferenceFrame(app);
+    ClearSkyHere(app);
 }
 
 // ---------------------------------------------------------------- 共有リンク

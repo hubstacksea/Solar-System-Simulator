@@ -2223,8 +2223,10 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 #include "plumes.h"   // エンケラドゥスの噴水とイオの噴煙
 #include "skyglow.h"
 #include "aurora.h"
+#include "clouds.h"
 
 static void DrawBodies(App& app) {
+    g_cl.drawn = false;   // 前のコマの立体の雲を、地球を描かないコマで使わないように
     const Cam& c = app.cam;
     // 光速に近い時は、天体の頂点ごとに光行差を掛ける（シェーダ）。天体全体を動かさないので、近くの大きな天体も正しく歪む
     Relativity rv = GetRelativity(app);
@@ -2261,6 +2263,7 @@ static void DrawBodies(App& app) {
         if (under)   // 層の下からは、すぐ上の層の殻も切り取らない
             nearKm = std::min(nearKm, std::max(0.05, (std::max(d.radius + hw->top, dist + 1) * 0.9998 - dist) * nearK));
         nearKm = std::max(nearKm, dist * 1e-7);
+        if (it.i == B_EARTH) MarchClouds(app);
         SetPassProjection(c, nearKm * s, (dist + b.outer) * s * 1.01);
         ClearDepth();
 
@@ -2354,6 +2357,19 @@ static void DrawBodies(App& app) {
         // 模様の細かさは 1 画素の大きさで決める。地球の雲は高度 10〜35 km で消える（地表付近で地面が白く覆われないように）
         float cloudK = (float)std::min(1.0, std::max(0.0, (alt - d.radius * 0.0015) / (d.radius * 0.004)));
         int style = d.style;
+        float cv[4] = {0, 0, (float)d.radius, 0};   // 立体の雲（clouds.h）
+        if (it.i == B_EARTH && g_cl.drawn) {
+            cv[0] = 2, cv[1] = g_cl.base;
+            cv[3] = (float)std::min(1.0, std::max(0.0, (g_cl.base + 1.9 - alt) / 0.8));   // 雲底（1.1 km）から層の中ほどまで
+            PlanetUniform(app, app.locCloudClear, g_cl.clear, SHADER_UNIFORM_VEC4);
+            app.mat.maps[MATERIAL_MAP_BRDF].texture = g_cl.noise;
+            const int slot = 11;   // 材質の画像の枠（0〜10）の次に、直接つなぐ
+            PlanetUniform(app, app.locCloudImg, &slot, SHADER_UNIFORM_INT);
+            rlActiveTextureSlot(slot);
+            rlEnableTexture(g_cl.rt.texture.id);
+            rlActiveTextureSlot(0);
+        }
+        PlanetUniform(app, app.locCloudVol, cv, SHADER_UNIFORM_VEC4);
         // 実データのある天体はシェーダの texture0 / texture1 に割り当てる
         if (d.style == S_EARTH && app.earthTex) {
             style = S_EARTH_TEX;
@@ -2519,6 +2535,7 @@ static void DrawBodies(App& app) {
             rlEnableBackfaceCulling();
         }
         if (!rv.on) DrawPlumes(app, it.i);
+        if (it.i == B_EARTH) DrawClouds(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
         if (it.i == B_EARTH) DrawAirglow(app, true), DrawAurora(app, true);
     }
 }

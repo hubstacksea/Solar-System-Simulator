@@ -576,6 +576,12 @@ int main(int argc, char** argv) {
     }
     app.showAsteroids = GetSetting("asteroids") != "0";
     app.showMilkyWay = GetSetting("milkyway") != "0";
+#if defined(__EMSCRIPTEN__)
+    app.showClouds = GetSetting("clouds") == "1";   // ブラウザ版は重くならないよう、最初は切っておく
+#else
+    app.showClouds = GetSetting("clouds") != "0";
+#endif
+    if (opt.clouds >= 0) app.showClouds = opt.clouds != 0;
     if (std::string rm = GetSetting("resume_mode"); !rm.empty()) app.resumeMode = std::max(0, std::min(2, atoi(rm.c_str())));
     g_uiScaleIdx = std::max(0, std::min(2, atoi(GetSetting("textsize").c_str())));
     app.showOrbits = GetSetting("orbits") != "0";
@@ -721,6 +727,10 @@ int main(int argc, char** argv) {
     app.locOppB0 = PlanetLoc(app, "oppB0");
     app.locEarthLit = PlanetLoc(app, "earthLit");
     app.locExposure = PlanetLoc(app, "exposure");
+    app.locCloudVol = PlanetLoc(app, "cloudVol");
+    app.locCloudClear = PlanetLoc(app, "cloudClear");
+    app.shader.locs[SHADER_LOC_MAP_BRDF] = GetShaderLocation(app.shader, "texture7");   // 立体の雲のむら
+    app.locCloudImg = PlanetLoc(app, "texture8");
     app.skyShader = LoadShaderFromMemory(GlslForPlatform(SKY_VS).c_str(), GlslForPlatform(SKY_FS).c_str());
     app.beltShader = LoadShaderFromMemory(GlslForPlatform(BELT_VS).c_str(), GlslForPlatform(BELT_FS).c_str());
     app.miniShader = LoadShaderFromMemory(GlslForPlatform(MINIGLOBE_VS).c_str(), GlslForPlatform(MINIGLOBE_FS).c_str());
@@ -739,6 +749,7 @@ int main(int argc, char** argv) {
     LoadPlumes(app);
     LoadSkyGlow(app);
     LoadAurora(app);
+    if (app.showClouds) LoadClouds();
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
     app.terrainMesh = GenTerrainGrid(TERRAIN_RINGS, TERRAIN_SLICES);
@@ -830,7 +841,7 @@ int main(int argc, char** argv) {
     if (opt.target >= 0 && opt.target < (int)app.B.size()) app.target = opt.target;
     if ((opt.warp || opt.land) && opt.warpAnimAt < 0) WarpTo(app, app.target, opt.land);
     if (opt.gotoTarget >= 0 && opt.gotoTarget < (int)app.B.size()) app.target = opt.gotoTarget;
-    if (!std::isnan(opt.atLat)) PlaceAt(app, app.target, opt.atLat, opt.atLon, opt.atAlt);
+    if (!std::isnan(opt.atLat)) PlaceAt(app, app.target, opt.atLat, opt.atLon, opt.atAlt), app.clearSkyOn = false;
     if (opt.face) FaceTarget(app);
     if (opt.faceBody >= 0 && opt.faceBody < (int)app.B.size()) {
         V3 up = Norm(ShipWorld(app) - app.B[app.ship.ref].pos);
@@ -1279,6 +1290,7 @@ int main(int argc, char** argv) {
     UnloadShader(app.shader);
     UnloadShader(app.skyShader);
     UnloadSkyGlow(app);
+    UnloadClouds();
     UnloadAurora(app);
     UnloadShader(app.plumeShader);
     UnloadShader(app.geyserMat.shader);

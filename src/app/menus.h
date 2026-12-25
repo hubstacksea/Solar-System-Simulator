@@ -4,9 +4,9 @@
 // main.cpp の一部で、main.cpp が決まった順に読み込む（単体ではコンパイルしない）
 
 // ---------------------------------------------------------------- 設定（F10 キー。それぞれのキー操作も同じ関数を使う）
-enum SettingItem { SET_LANG, SET_TEXTSIZE, SET_QUALITY, SET_SOUND, SET_MUSIC, SET_SKY, SET_MILKYWAY, SET_SKYEPOCH, SET_ORBITS, SET_ASTEROIDS,
+enum SettingItem { SET_LANG, SET_TEXTSIZE, SET_QUALITY, SET_SOUND, SET_MUSIC, SET_SKY, SET_MILKYWAY, SET_SKYEPOCH, SET_CLOUDS, SET_ORBITS, SET_ASTEROIDS,
                    SET_MARKERS, SET_INVERT, SET_PHYSICS, SET_FRAME, SET_RESUME, SET_FULLSCREEN, SET_COUNT };
-static const float SET_ROW_H = 26;   // 設定画面の 1 行の高さ
+static const float SET_ROW_H = 24;   // 設定画面の 1 行の高さ
 
 static void SetFrameLock(App& app, bool on, bool toast);
 
@@ -39,6 +39,10 @@ static void ChangeSetting(App& app, int item, int dir, bool toast) {
         case SET_MILKYWAY:
             app.showMilkyWay = !app.showMilkyWay;
             SetSetting("milkyway", onoff(app.showMilkyWay));
+            break;
+        case SET_CLOUDS:
+            app.showClouds = !app.showClouds;
+            SetSetting("clouds", onoff(app.showClouds));
             break;
         case SET_QUALITY:
             app.quality = (app.quality + dir + 3) % 3;
@@ -113,6 +117,7 @@ static std::string SettingValue(const App& app, int item) {
         case SET_LANG: return g_jp ? "日本語" : "English";
         case SET_TEXTSIZE: return T((UiId)(UI_SET_TS0 + g_uiScaleIdx));
         case SET_MILKYWAY: return onoff(app.showMilkyWay);
+        case SET_CLOUDS: return onoff(app.showClouds);
         case SET_QUALITY: return T((UiId)(UI_SET_Q0 + app.quality));
         case SET_SOUND: return onoff(!sfx::g.muted);
         case SET_MUSIC: return onoff(!sfx::gm.off);
@@ -1200,7 +1205,7 @@ static void DrawModalPanels(const App& app) {
     if (app.searchOpen) DrawSearch(app);
     if (app.settingsOpen) {
         static const UiId NAME[SET_COUNT] = {UI_SET_LANG, UI_SET_TEXTSIZE, UI_SET_QUALITY, UI_SET_SOUND, UI_SET_MUSIC, UI_SET_SKY,
-                                             UI_SET_MILKYWAY, UI_SET_SKYEPOCH, UI_SET_ORBITS, UI_SET_ASTEROIDS, UI_SET_MARKERS, UI_SET_INVERT,
+                                             UI_SET_MILKYWAY, UI_SET_SKYEPOCH, UI_SET_CLOUDS, UI_SET_ORBITS, UI_SET_ASTEROIDS, UI_SET_MARKERS, UI_SET_INVERT,
                                              UI_SET_PHYSICS, UI_SET_FRAME, UI_SET_RESUME, UI_SET_FULLSCREEN};
         float w = std::min(c.W - 20, 760.0f), h = 120 + SET_COUNT * SET_ROW_H, x = (c.W - w) / 2, y = (c.H - h) / 2;
         DrawRectangleRounded({x, y, w, h}, 0.04f, 6, {0, 8, 20, 230});

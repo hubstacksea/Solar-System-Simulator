@@ -221,7 +221,7 @@ struct Options {
     int eventsPage = 0;                         // 一覧のページ 0: 天文, 1: 彗星・連星, 2: 探査機, 3: 歴史（確認用）
     double timeScale = 1;
     const char* lang = nullptr;  // "ja" / "en"
-    int quality = -1;            // 0〜2（確認用）
+    int quality = -1, clouds = -1;            // 0〜2（確認用）
     int sky = -1;                // 星座の表示 0〜2（確認用）
     std::string share;           // 共有リンク（URL か ? 以降）の場面で始める。ブラウザ版はページの URL から
     float dpi = 0;               // 画面の表示倍率を指定（確認用）
@@ -291,6 +291,7 @@ static Options ParseArgs(int argc, char** argv) {
         else if (a == "--timescale") o.timeScale = atof(next());
         else if (a == "--lang") o.lang = next();
         else if (a == "--quality") o.quality = atoi(next());
+        else if (a == "--clouds") o.clouds = atoi(next());
         else if (a == "--sky") o.sky = atoi(next());
         else if (a == "--share") o.share = next();
         else if (a == "--dpi") o.dpi = (float)atof(next());

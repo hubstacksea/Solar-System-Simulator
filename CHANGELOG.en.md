@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.28.0 (2026-12-25)
+
+- Added volumetric clouds at low altitude on Earth. You can fly above, through and below them; they cast shadows on land and sea and hide the Sun. Where clouds are common comes from NASA's cloud image, while the shape and height of each cloud are estimates (they are not the actual weather of the day and do not drift with the wind)
+- Added a setting for the volumetric clouds (F10). They are on by default in the desktop version and off by default in the browser version. They are not drawn during spacecraft and Apollo voyages, and the sky is kept clear around the place when you go to the ground to watch an eclipse, a supernova or the night sky of a city
+- Replaced the introduction video and three pictures with ones that show the clouds
+
 ## 3.27.0 (2026-12-25)
 
 - The ground on Earth, which looked like a flat single color from low altitude, now has patterns: city blocks, streets and buildings where the night lights are strong, field plots on the flat land of inhabited regions, and mottling in forests and grassland (the layout is an estimate and does not match the real places; colors seen from afar are unchanged)

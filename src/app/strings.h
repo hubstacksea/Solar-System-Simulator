@@ -209,6 +209,7 @@
     X(SET_SOUND, "効果音", "Sound effects") \
     X(SET_MUSIC, "音楽", "Music") \
     X(SET_SKY, "星座", "Constellations") \
+    X(SET_CLOUDS, "地球の低空の立体の雲（重くなります）", "Volumetric clouds near Earth (slower)") \
     X(SET_ORBITS, "軌道表示", "Orbit lines") \
     X(SET_ASTEROIDS, "小惑星帯・トロヤ群・外縁天体の粒", "Asteroids, Trojans and TNOs") \
     X(SET_MARKERS, "衛星・探査機のマーカー", "Moon and spacecraft markers") \

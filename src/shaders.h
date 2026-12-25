@@ -651,6 +651,40 @@ vec3 airSky(vec3 v, vec3 up, vec3 L, float dens, vec3 beta, vec3 mieT, vec3 oz, 
 }
 )"
 
+// 地球の立体の雲（clouds.h）の濃さ。雲の多い所は NASA の雲の分布の画像から、形と高さは推定。b: 地球と一緒に回る座標 km
+// （楕円体を球に直したもの）、base: 辺りの地面の平均の高さ km、R: 地球の半径 km
+#define CLOUD_GLSL R"(
+const float CLOUD_LO = 1.1, CLOUD_HI = 2.9, CLOUD_NEAR = 45.0, CLOUD_MID = 66.0, CLOUD_FAR = 90.0;   // 雲底と雲の頂の高さ km、平らな雲へ移る距離 km（MID まで両方が重なる）
+// むらの立体の絵（64³ を 8×8 に並べた 1 枚。r,g: 大きな形の隣り合う 2 層, b,a: 細かい形）。x: 大きな形, y: 細かい形
+vec2 cloudNoise(sampler2D tex, vec3 q) {
+    q = fract(q) * 64.0;
+    float z = floor(q.z);
+    vec4 t = textureLod(tex, (vec2(mod(z, 8.0), floor(z / 8.0)) * 66.0 + 1.0 + q.xy) / 528.0, 0.0);
+    return mix(t.rb, t.ga, q.z - z);
+}
+float cloudCover(sampler2D map, vec3 b) {
+    vec3 u = normalize(b);
+    return textureLod(map, vec2(atan(-u.z, u.x) / 6.2831853 + 0.5, 0.5 - asin(u.y) / 3.14159265), 0.0).r;
+}
+uniform vec4 cloudClear;   // 空を見るために移った地上の場所 km（w 1 で有効）。まわり約 70 km は晴れにする
+// 辺りの雲の多さ 0〜0.92（画像の値 cov に、数十 km のむらを足す）
+float cloudAmount(sampler2D tex, vec3 b, float cov) {
+    // 空を覆う割合が、平らな雲の濃さ（PLANET_FS の smoothstep(0.12, 0.8, cv)）と同じになる量（真下を見て測った覆う割合の逆の式）
+    float x = smoothstep(0.12, 0.8, cov) * 2.0 - 1.0, x2 = x * x, big = cloudNoise(tex, b / 41.0).x;
+    return smoothstep(0.0, 0.06, cov) * clamp(0.52 + 0.15 * x + 0.2 * x * x2 * x2 + (big - 0.5) * 0.5, 0.0, 0.92) * (cloudClear.w > 0.5 ? smoothstep(70.0, 110.0, distance(b, cloudClear.xyz)) : 1.0);
+}
+float cloudDens(sampler2D tex, vec3 b, float c, float smoothK, float base, float R) {   // 0〜1。c: cloudAmount、smoothK 1 で細かい形を省く
+    float h = (length(b) - R - base - CLOUD_LO) / (CLOUD_HI - CLOUD_LO);
+    if (c <= 0.02 || h <= 0.0 || h >= 1.0) return 0.0;
+    float top = 0.35 + 0.65 * c, g = smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(top * 0.35, top, h));   // 平らな底と丸い頂
+    float d = cloudNoise(tex, b / 7.3).x * g - (1.0 - c);
+    if (d <= 0.0) return 0.0;
+    d /= c;
+    if (smoothK < 1.0) d -= (1.0 - cloudNoise(tex, b / 1.35).y) * 0.55 * (1.0 - smoothK) * (1.0 - d);
+    return clamp(d * 1.8, 0.0, 1.0);
+}
+)"
+
 static const char* PLANET_FS = R"(
 #version 330
 in vec3 fragObj;
@@ -738,6 +772,7 @@ const float PI = 3.14159265;
 float fw;      // 1 画素の大きさ（単位球の長さ）
 float g_ray;   // 新しいクレーターの明るさ（光条）
 float g_liquid = 0.0;   // 液体の湖・海の割合（タイタン）
+float g_cloudSh = 0.0;  // 立体の雲の影の濃さ
 float g_ice = 0.0;      // 氷と雪の割合（地球の氷床・海氷、火星の極冠）
 float g_floor = 0.0;    // 崩れたクレーターの埋まった平らな底の割合（火星。暗い砂がたまる）
 
@@ -747,7 +782,10 @@ float whiteness(vec3 c) {
     return smoothstep(0.55, 0.75, mn) * (1.0 - smoothstep(0.12, 0.25, (mx - mn) / max(mx, 1e-3)));
 }
 
-)" MAPDIR_GLSL NOISE_GLSL BUMPS_GLSL DETAIL_GLSL R"(
+)" MAPDIR_GLSL NOISE_GLSL BUMPS_GLSL DETAIL_GLSL CLOUD_GLSL R"(
+uniform sampler2D texture7;   // 立体の雲のむら（CLOUD_GLSL）
+uniform vec4 cloudVol;        // 立体の雲: x 1 で描く（2 なら texture8 も使う）, y 辺りの地面の平均の高さ km, z 地球の半径 km, w カメラが雲の下にいる割合
+uniform sampler2D texture8;   // 先に描いた立体の雲の小さい画像（CLOUD_FS）
 // 周波数 f の模様の重み: 画素より細かくなったら消す
 float lodW(float f) { return 1.0 - smoothstep(0.15, 0.5, f * fw); }
 
@@ -1450,9 +1488,11 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
     lights = td.g * land > 0.0 ? td.g * land * clamp(1.0 + 1.2 * fbmL(p, 900.0, 12, 0.6, o + 13.0), 0.0, 2.0) : 0.0;
     if (mapInfo2.w > 0.5) {
         // 雲: NASA Blue Marble の雲の分布（texture2）に、画像より細かい筋を手続きで足す
+        // 立体の雲（clouds.h）を描く時は、近くの雲をそちらに任せて、遠いほどこの平らな雲に移す
         float cv = textureGrad(texture2, uv, dx, dy).r;
-        float wisp = cv > 0.0 && detail.w > 0.0 ? fbmL(p, 300.0, 12, 0.55, o + 29.0) : 0.0;
-        cloud = smoothstep(0.12, 0.8, cv + wisp * 0.1 * cv) * detail.w;
+        float ck = cloudVol.x > 0.5 ? smoothstep(CLOUD_NEAR, CLOUD_MID, length(fragWorld) * atmHaze.y) : detail.w;
+        float wisp = cv > 0.0 && ck > 0.0 ? fbmL(p, 300.0, 12, 0.55, o + 29.0) : 0.0;
+        cloud = smoothstep(0.12, 0.8, cv + wisp * 0.1 * cv) * ck;
     } else {
         cloud = earthClouds(p, o, 0.12);   // 実データの地表が見えるよう少なめ
     }
@@ -1956,6 +1996,18 @@ void main() {
     int style = int(detail.x + 0.5);
     vec3 V = normalize(-fragWorld);
 
+    if (cloudVol.x > 1.5) {   // 手前の厚い雲に完全に隠れる地面は計算しない（重ねる時に使う 3×3 画素がどれも不透明で、雲が十分手前の時）
+        vec2 sz = vec2(textureSize(texture8, 0)), q = gl_FragCoord.xy * 0.5;
+        if (textureLod(texture8, (q - 0.75) / sz, 0.0).g + textureLod(texture8, (q + 0.75) / sz, 0.0).g
+          + textureLod(texture8, (q + vec2(0.75, -0.75)) / sz, 0.0).g + textureLod(texture8, (q + vec2(-0.75, 0.75)) / sz, 0.0).g > 3.9999) {
+            vec4 c = texelFetch(texture8, ivec2(q), 0);
+            if (0.02 * exp2((c.b * 255.0 + c.a) / 255.0 * 13.0) * 1.2 + 0.3 < length(fragWorld) * atmHaze.y) {
+                finalColor = vec4(0.8, 0.8, 0.8, 1.0);
+                return;
+            }
+        }
+    }
+
     if (kind == 6) {   // 金星の雲・タイタンのもやの層を下から見た空（一様に明るい曇り空）
         finalColor = vec4(doppler(hazeSky), 1.0);
         return;
@@ -2032,6 +2084,19 @@ void main() {
             sh *= 1.0 - 0.85 * clamp(ringDensity(length(q.xz) * 60268.0), 0.0, 1.0);
         }
     }
+    if (cloudVol.x > 0.5 && ndlG > 0.0) {   // 立体の雲の影: 太陽の方へたどって、雲の低い所と中ほどを通る 2 点の濃さから
+        float ck = 1.0 - smoothstep(CLOUD_NEAR, CLOUD_FAR, length(fragWorld) * atmHaze.y);
+        if (ck > 0.0) {
+            vec3 Lo = normalize(lightDirObj), g = p * (cloudVol.z + fragAlt);
+            float up = max(dot(p, Lo), 0.08), cov = cloudCover(texture2, p), h = cloudVol.y + CLOUD_LO - fragAlt;
+            vec3 g1 = g + Lo * (max(h + 0.3, 0.0) / up);
+            float c = cloudAmount(texture7, g1, cov), od = 0.0;
+            if (c > 0.02) od = cloudDens(texture7, g1, c, 1.0, cloudVol.y, cloudVol.z)
+                             + cloudDens(texture7, g + Lo * (max(h + 0.75, 0.0) / up), c, 1.0, cloudVol.y, cloudVol.z);
+            g_cloudSh = (1.0 - exp(-od * 5.0)) * ck;
+            sh *= 1.0 - 0.6 * g_cloudSh;
+        }
+    }
     vec3 base;
     vec4 hgt = vec4(0.0);
     float specMask = 0.0, lights = 0.0, cloud = 0.0;
@@ -2090,6 +2155,8 @@ void main() {
     } else {
         col = base * ((ndl * 1.05 * sunTint + skyL) * gnorm + 0.012);
     }
+    // 雲の下から見る雲の影の中: 雲で散らされた光が空全体から届き、目もその暗さに慣れる分（明るさは推定）
+    if (g_cloudSh > 0.0) col += base * g_cloudSh * cloudVol.w * 0.75 * max(ndlG, 0.0) * (0.35 + 0.65 * max(dot(N, n0), 0.0) * max(dot(N, n0), 0.0));
 
     if (g_ice > 0.0) {
         // 氷と雪: 太陽の方を（逆光で）浅く見るほど明るい前方散乱（雪の反射の強い向き）と、なめらかな面の照り返し
@@ -2401,6 +2468,137 @@ void main() {
         ground = pow(l / max(m, 1e-6), vec3(1.0 / 1.5)) * 0.6 * (1.0 - exp(-pow(m / 820.0, 1.0 / 1.5) * 0.667 / 0.6));
     }
     finalColor = vec4(clamp(mix(ground, space, level.w) * level.x + grain(), 0.0, 1.0), 1.0);
+}
+)";
+
+// 地球の立体の雲（clouds.h）。1: 小さい画像に、雲の層を通る視線を刻んで明るさ・濃さ・奥行きを求める
+static const char* CLOUD_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform sampler2D texture0;   // むらの立体の絵
+uniform sampler2D covMap;     // 雲の分布
+uniform vec3 axX;
+uniform vec3 axZ;
+uniform vec3 camP;    // 地球の中心から見たカメラ km（楕円体を球に直した座標）
+uniform vec4 pole;    // 極の向きと、その向きに伸ばす割合
+uniform vec3 sunP;
+uniform vec4 level;   // x: 地球の半径 km, y: 辺りの地面の平均の高さ km
+out vec4 finalColor;          // r: 明るさ, g: 濃さ, b・a: 奥行き（対数）
+)" CLOUD_GLSL R"(
+float dens(vec3 b, float c, float k) { return cloudDens(texture0, b, c, k, level.y, level.x); }
+void main() {
+    vec3 v = normalize(fragDir);
+    vec3 d = normalize(v + pole.xyz * dot(v, pole.xyz) * pole.w);
+    float B = -dot(camP, d), P2 = dot(camP, camP) - B * B, r = length(camP), R0 = level.x + level.y + CLOUD_LO, R1 = level.x + level.y + CLOUD_HI;
+    finalColor = vec4(0.0);
+    float q1 = R1 * R1 - P2, q0 = R0 * R0 - P2, qg = level.x * level.x - P2, t0, t1;
+    if (q1 <= 0.0) return;
+    if (r > R1) { if (B <= 0.0) return; t0 = B - sqrt(q1); t1 = q0 > 0.0 ? B - sqrt(q0) : B + sqrt(q1); }
+    else if (r > R0) { t0 = 0.0; t1 = q0 > 0.0 && B > 0.0 ? B - sqrt(q0) : B + sqrt(q1); }
+    else { if (qg > 0.0 && B > 0.0) return; t0 = B + sqrt(q0); t1 = B + sqrt(q1); }
+    if (t0 > CLOUD_FAR) return;
+    t1 = min(t1, CLOUD_FAR);
+    mat3 M = mat3(vec3(axX.x, pole.x, axZ.x), vec3(axX.y, pole.y, axZ.y), vec3(axX.z, pole.z, axZ.z));   // 地球と一緒に回る座標へ
+    vec3 o = M * camP, e = M * d, L = M * sunP;
+    float c0 = cloudCover(covMap, o + e * t0), c1 = cloudCover(covMap, o + e * t1);
+    // 2×2 画素で 4 通りにずらし、重ねる時にならす
+    float jit = (mod(gl_FragCoord.x, 2.0) < 1.0 ? 0.0 : 0.5) + (mod(gl_FragCoord.y, 2.0) < 1.0 ? 0.125 : 0.375);
+    float ph = 0.55 + 0.9 * pow(max(dot(d, sunP), 0.0), 8.0);
+    float T = 1.0, sum = 0.0, tw = 0.0, ws = 0.0;
+    // 遠いほど粗く刻む（(t + 1) が等比）。雲に入ったら 1 つ戻って細かく進み、抜けたら元の幅に戻す
+    float k = log((t1 + 1.0) / (t0 + 1.0)) / 28.0, u = k * jit;
+    float span = log((t1 + 1.0) / (t0 + 1.0));
+    int fine = 0;
+    for (int i = 0; i < 180; i++) {
+        if (u >= span) break;
+        float t = (t0 + 1.0) * exp(u) - 1.0;
+        vec3 p = o + e * t;
+        float c = cloudAmount(texture0, p, mix(c0, c1, (t - t0) / max(t1 - t0, 1e-3))), de = dens(p, c, smoothstep(6.0, 22.0, t));
+        // 粗い刻み kc は、小さな雲しかない所（c が小さい）では、飛び越えて切れ目ができないように狭く。細かい刻み kf は雲が不透明になる厚さほど
+        float kc = min(k, (c > 0.02 && c < 0.5 ? 0.14 + 0.014 * t : 0.9) / (min(t, 40.0) + 1.0)), kf = min(kc, (0.05 + 0.007 * t) / (t + 1.0)), st = fine > 0 ? kf : kc;
+        if (de > 0.0 && fine == 0) {
+            fine = int(kc / kf) + 2;
+            u = max(u - kc + kf, 0.0);
+            continue;
+        }
+        u += st;
+        if (de <= 0.0) { fine = max(fine - 1, 0); continue; }
+        fine = max(fine, 3);
+        float ds = (t + 1.0) * st;
+        float od = (dens(p + L * 0.12, c, 1.0) * 0.28 + dens(p + L * 0.55, c, 1.0) * 0.66) * 22.0;
+        float h = (length(p) - R0) / (CLOUD_HI - CLOUD_LO);
+        // 日光（何度も散らされる分をゆるい減り方で足す）と、空の光（上ほど明るい）
+        float lit = (0.65 * exp(-od) + 0.35 * exp(-od * 0.22)) * (0.75 + 0.45 * ph) * 0.85 + 0.16 + 0.22 * h;
+        float w = T * (1.0 - exp(-de * 28.0 * ds));
+        sum += w * lit; tw += w * t; ws += w;
+        T -= w;
+        if (T < 0.02) { ws += T; sum += T * lit; tw += T * t; break; }
+    }
+    if (ws < 0.004) return;
+    float A = ws * (1.0 - smoothstep(CLOUD_MID - 6.0, CLOUD_FAR, tw / ws)), z = clamp(log2(tw / ws / 0.02) / 13.0, 0.0, 1.0) * 255.0;
+    finalColor = vec4(clamp(sum / ws * 0.8, 0.0, 1.0), A, floor(z) / 255.0, fract(z));
+}
+)";
+
+// 2: 小さい画像を 3×3 でならして引き伸ばし、日光と空の色・手前の空気のかすみを付けて重ねる。奥行きを書くので、手前の山には隠れる
+static const char* CLOUD_MIX_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform sampler2D texture0;
+uniform vec4 proj;    // x: near, y: far, z: 1 km の長さ, w: 小さい画像の倍率
+uniform vec3 fwd;
+uniform vec3 camUp;
+uniform vec4 air;     // x: 空気の濃さ, y: 高さの目盛り km, z: 見えている太陽の割合, w: 露出（PLANET_FS の exposure）
+uniform vec3 beta;
+uniform vec3 mie;
+uniform vec3 ozone;
+uniform vec3 sunP;
+out vec4 finalColor;
+)" AIR_SKY_GLSL R"(
+void main() {
+    vec2 q = gl_FragCoord.xy * proj.w - 1.0, f = fract(q);
+    ivec2 i = ivec2(floor(q)), mx = textureSize(texture0, 0) - 1;
+    float A = 0.0, S = 0.0, Z = 0.0;
+    for (int k = 0; k < 9; k++) {
+        ivec2 u = ivec2(k % 3, k / 3);
+        vec4 c = texelFetch(texture0, clamp(i + u, ivec2(0), mx), 0);
+        float w = 0.25 * (u.x == 1 ? 1.0 : u.x == 0 ? 1.0 - f.x : f.x) * (u.y == 1 ? 1.0 : u.y == 0 ? 1.0 - f.y : f.y) * c.g;
+        A += w; S += w * c.r; Z += w * (c.b * 255.0 + c.a) / 255.0;
+    }
+    if (A < 0.004) discard;
+    float t = 0.02 * exp2(Z / A * 13.0), z = t * proj.z * dot(normalize(fragDir), fwd);
+    gl_FragDepth = clamp(proj.y / (proj.y - proj.x) * (1.0 - proj.x / max(z, 1e-9)), 0.0, 1.0);
+    float el = dot(sunP, camUp), as = min(1.0 / (max(el, 0.0) + 0.06), 7.0) * 0.6;
+    vec3 sun = exp(-beta * as - ozone * min(1.0 / (max(el, 0.0) + 0.03), 25.0) * 0.7) * 1.35 * twilightLight(el, air.z);
+    sun = mix(sun, vec3(dot(sun, vec3(0.3, 0.5, 0.2))) * vec3(0.98, 1.0, 1.04), 0.6 * smoothstep(0.1, 0.5, el));
+    vec3 c = 1.0 - exp(-S / A * sun * 2.8), v = normalize(fragDir);
+    // 遠い雲ほど、地面に貼った平らな雲（PLANET_FS の cl と expo）と同じ明るさに寄せる（移り変わる所で段差ができないように）
+    vec3 fl = (max(el, 0.0) * air.z * exp(-beta * max(as / 0.6 - 1.0, 0.0) * 0.6) + 0.01) * (0.35 + 0.65 * S / A / 0.75);
+    if (air.w > 1.0) {
+        fl *= air.w;
+        fl = mix(fl, 0.75 + 0.25 * (1.0 - exp(-(fl - 0.75) / 0.25)), step(0.75, fl));
+    }
+    c = mix(c, min(fl, 1.0), smoothstep(12.0, 45.0, t));
+    vec3 T = exp(-(beta + 0.02) * air.x * t / air.y);
+    c = c * T + airSky(v, camUp, sunP, air.x, beta, mie, ozone, air.z, 0.0) * (1.0 - T);
+    finalColor = vec4(c, A);
+}
+)";
+// 太陽のまぶしさ（2D）を、太陽の前の雲の濃さだけ弱める
+static const char* CLOUD_GLARE_FS = R"(
+#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+uniform sampler2D texture0;
+uniform sampler2D covMap;   // 立体の雲の小さい画像
+uniform vec2 sunPx;         // 太陽の位置（小さい画像の画素）
+out vec4 finalColor;
+void main() {
+    float a = 0.0;
+    ivec2 mx = textureSize(covMap, 0) - 1;
+    for (int k = 0; k < 9; k++) a += texelFetch(covMap, clamp(ivec2(sunPx) + ivec2(k % 3, k / 3) - 1, ivec2(0), mx), 0).g / 9.0;
+    finalColor = texture(texture0, fragTexCoord) * fragColor;
+    finalColor.a *= 1.0 - a;
 }
 )";
 

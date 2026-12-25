@@ -550,7 +550,10 @@ static void DrawSunGlareOver(const App& app) {
     double cover = 1 - (1 - SunCover(app, c.pos)) * above, dist = Len(rel);
     if (cover > 0.9999) return;
     float mag;
-    if (StarGlare(app, B_SUN, dist, &mag) > 0) DrawStarGlare(app, B_SUN, p, b.d.radius / dist * c.focal, dist, cover);
+    if (StarGlare(app, B_SUN, dist, &mag) <= 0) return;
+    bool cl = BeginCloudGlare(app, p);
+    DrawStarGlare(app, B_SUN, p, b.d.radius / dist * c.focal, dist, cover);
+    if (cl) EndShaderMode();
 }
 
 // ラベルの重なり回避: 既に置いた矩形（HUD パネル含む）と重ならない位置まで縦にずらす
