@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.25.2 (2026-12-25)
+
+- Fixed the Apollo command module drifting to the edge of the view, sometimes behind the orbit map, after the service module is jettisoned (on Apollo 13 the departing service module is easier to see too)
+
 ## 3.25.1 (2026-12-25)
 
 - Fixed the service module turning into the Voyager probe when it was jettisoned on the way back to Earth on Apollo 15 to 17

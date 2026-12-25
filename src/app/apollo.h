@@ -1948,6 +1948,7 @@ struct ApolloPieces {
     double camW = 0;    // カメラを機体と部品が入る見方へ移す割合
     V3 camTarget;       // その見方で見る点
     double camSize = 0; // 入れる大きさ km
+    V3 camShift;        // 部品が画面の右へ離れる時に camTarget に足すずれ（右上の図に隠れないように。向きは PrepareVoyageLocal で見る）
     bool pair = false;  // 司令船と月着陸船の見方（どちらを追っている時も使う）
     V3 look;            // その見方で見る向き（長さ 0 なら、日の当たる側から横に見る）
 };
@@ -2207,7 +2208,12 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
         if (out && w > 0) {
             out->axis = q0;
             out->camW = w;
-            out->camTarget = cm + (sm - cm) * (0.5 * near);
+            // 見る点は 2 機の真ん中から始め、機械船が画面の左へ離れる時は司令船の側へ寄せる（司令船が右上の図に、機械船が下の説明に
+            // 隠れない所）。右へ離れる時は camShift を足す。寄っていく間は入れる大きさより早く司令船へ移す（真ん中を見た
+            // まま寄ると、司令船が画面の端へ外れる）
+            double lean = 0.25 * ApolloSmooth((gap - 0.006) / 0.01);
+            out->camTarget = cm + (sm - cm) * ((0.5 - lean) * near * near);
+            out->camShift = (sm - cm) * (lean * near * near);
             out->camSize = oC + (gap + oS * 0.5) * near;
         }
         best = w;

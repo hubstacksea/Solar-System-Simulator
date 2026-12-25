@@ -1573,6 +1573,11 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         }
         ApolloPieces tv;   // 離れていく部品（第3段・切り離した段）: 機体と部品の間を、両方が入る距離から見る
         if (ApolloPiecesAt(app, app.apolloMission, &tv) && tv.camW > 0 && (tv.pair || app.voyProbe == ApolloBody(app, app.apolloMission, 0))) {
+            if (Len(tv.camShift) > 0) {
+                // 右下へ離れる時は 2 機の真ん中、ほぼ真横へ離れる時（13 号）は、部品が右上の図に隠れないように部品の側を見る
+                V3 n = Norm(tv.camShift);
+                tv.camTarget = tv.camTarget + tv.camShift * (ApolloSmooth((Dot(n, ShipRight(s)) + 0.3) / 0.6) * (1 + ApolloSmooth((Dot(n, ShipUp(s)) + 0.5) / 0.4)));
+            }
             mid = mid * (1 - tv.camW) + (tv.camTarget - b.pos) * tv.camW;
             k = k * (1 - tv.camW) + tv.camSize * 1.3 / 0.034 * tv.camW;
         }
