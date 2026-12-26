@@ -1643,6 +1643,8 @@ static void DrawClip(App& app, const Body& b, const Terrain& T, V3 rel, V3 c, V3
     });
 }
 
+#include "waves.h"
+
 static void DrawTerrain(App& app, const Body& b, V3 rel, double dist, double alt, double s, int texW, int texH) {
     const Terrain& T = g_terrain[b.terrain];
     const BodyDef& d = b.d;
@@ -1752,6 +1754,7 @@ static void DrawTerrain(App& app, const Body& b, V3 rel, double dist, double alt
     V3 o = rel + (X * c.x + b.pole * (c.y * e) + Z * c.z) * a;
     Matrix m = BodyMatrix(b, o * s, a * s, a * s, b.spin);
     NearGround(app, b, c, X, Z, e);
+    SetWaves(app, b, c, alt);
     if (clip) {
         ta[0] = 2;
         td[2] = (float)CLIP_N;

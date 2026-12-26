@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.32.0 (2026-12-27)
+
+- Swell and wind waves now move across the Earth's oceans when seen from below about 20 km. The speed of the waves, the spread of the Sun's glitter and the amount of whitecaps follow reality, the distant sea reflects the sky, and the waves are calmer near the shore. A 7 m/s wind and swell about 2 m high are assumed for every ocean, and the directions and arrangement of the waves are estimates
+- The height of the sea surface does not change, so a capsule that has splashed down does not bob on the waves
+
 ## 3.31.0 (2026-12-27)
 
 - Lightning now flashes inside the clouds on the Earth's night side as seen from space. How often each place flashes follows NASA satellite observations (the eastern Congo is the most active), the worldwide total follows published figures (from about 34 per second in February to about 58 in August), and the active regions shift with the month. Each flash lasts about half a second and flickers several times. The time and place of each individual flash are estimates

@@ -805,6 +805,16 @@ float fw;      // 1 画素の大きさ（単位球の長さ）
 float g_ray;   // 新しいクレーターの明るさ（光条）
 float g_liquid = 0.0;   // 液体の湖・海の割合（タイタン）
 float g_cloudSh = 0.0;  // 立体の雲の影の濃さ
+// 海の波（waves.h）
+uniform vec4 waveK[9];      // 長い波ごと: xy 波数 rad/m（東・北）, z 振幅 m, w カメラの真下での位相
+uniform vec4 waveInfo;      // x: 描く割合（0 なら波なし）, z: 海面の傾きの分散（さざ波まで全部）
+uniform vec3 waveE, waveN;  // カメラの真下での東と北
+uniform vec4 waveL[10];     // むらの層ごと: xy・zw 模様の 2 つの軸（東・北の 1 m あたり）。0〜2 波の群れ, 3〜6 短い波, 7〜9 白波
+uniform ivec2 waveI[10];    // 層ごとの、真下での格子のセルと、その中の位置（海面に固定するため CPU で倍精度で求める）
+uniform vec2 waveF[10];
+float g_shore = 0.0;        // 岸の近さ（0 沖 〜 1 岸）。波を小さくする
+bool seaWaves() { return waveInfo.x > 0.0 && nearOn != 0; }
+float seaRange() { return length(fragWorld) * atmHaze.y; }   // カメラからの距離 km
 float g_ice = 0.0;      // 氷と雪の割合（地球の氷床・海氷、火星の極冠）
 float g_floor = 0.0;    // 崩れたクレーターの埋まった平らな底の割合（火星。暗い砂がたまる）
 
@@ -1596,7 +1606,9 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
         }
         h += m * land;
     }
-    if (land < 1.0) h += fbmD(p, 20000.0, 14, 0.55, o + 31.0) * (1.5e-6 * (1.0 - land));
+    if (seaWaves() && land < 1.0) g_shore = smoothstep(0.02, 0.35, textureLod(texture1, uv, 1.5).b);
+    // 波（main の seaK）を描く所では、遠くから見る時の細かい凹凸は使わない
+    if (land < 1.0 && !(waveInfo.x >= 1.0 && nearOn != 0 && land <= 0.0 && ice <= 0.0 && seaRange() < 25.0)) h += fbmD(p, 20000.0, 14, 0.55, o + 31.0) * (1.5e-6 * (1.0 - land));
     return h;
 }
 
@@ -2034,6 +2046,20 @@ vec3 doppler(vec3 c) {
     return mix(blue, vec3(1.0, 0.35, 0.24) * dot(c, vec3(0.333)), kr) * min(1.0, D * D * D);
 }
 
+// 波のむらの層 i の値と、模様の 2 つの軸での勾配
+// 平面の値ノイズ（短い波は 1 画素で何層も求めるので、立体のものの半分以下の計算で済ませる）
+vec3 waveNoise(int i, vec2 x) {
+    vec2 q = vec2(dot(waveL[i].xy, x), dot(waveL[i].zw, x)) + waveF[i], fl = floor(q), w = q - fl;
+    uvec2 c = uvec2(ivec2(fl) + waveI[i]) * uvec2(1597334677u, 3812015801u), d = c + uvec2(1597334677u, 3812015801u);
+    uvec4 h = uvec4(c.x ^ c.y, d.x ^ c.y, c.x ^ d.y, d.x ^ d.y);
+    h = (h ^ (h >> 15u)) * 2246822519u;
+    h ^= h >> 13u;
+    vec4 v = vec4(h & 0xffffu) / 65535.0;
+    vec2 u = w * w * (3.0 - 2.0 * w), du = 6.0 * w * (1.0 - w);
+    float k1 = v.y - v.x, k2 = v.z - v.x, k3 = v.x - v.y - v.z + v.w;
+    return vec3(v.x + k1 * u.x + k2 * u.y + k3 * u.x * u.y, du * vec2(k1 + k3 * u.y, k2 + k3 * u.x));
+}
+
 void main() {
     int kind = int(params.x + 0.5);
     int style = int(detail.x + 0.5);
@@ -2161,6 +2187,54 @@ void main() {
         hgt = vec4(0.0); base = color1; specMask = 0.0; lights = 0.0; cloud = 0.0;
     }
 
+    // 海の波: 傾きの和。1 画素より細かい波は、傾きの散らばり（mss）に回す
+    float seaK = 0.0, mss = waveInfo.z, foam = 0.0;
+    vec3 seaN = p;
+    vec2 wx = vec2(dot(fragDc, waveE), dot(fragDc, waveN)) * 6378137.0, wax = dFdx(wx), way = dFdy(wx);   // 真下からの東・北 m
+    if (style == 31 && seaWaves()) seaK = waveInfo.x * (1.0 - smoothstep(25.0, 60.0, seaRange()));
+    if (seaK * specMask > 0.0) {
+        float crest = 0.0, px2 = dot(wax, wax) + dot(way, way), calm = mix(1.0, 0.3, g_shore);
+        vec2 slope = vec2(0.0);
+        // 長い波（波長 183〜10 m）: 位相と振幅を場所でずらし、同じ間隔の波が並ばず、群れになって峰が途切れるようにする
+        vec3 jt = vec3(waveNoise(0, wx).x, waveNoise(1, wx).x, px2 < 700.0 ? waveNoise(2, wx).x : 0.5) - 0.5;
+        for (int i = 0; i < 9; i++) {
+            vec2 k = waveK[i].xy;
+            float a = dot(k, wax), b = dot(k, way), w = 1.0 - 0.14 * (a * a + b * b);   // 1 画素より細かくなる波は消す
+            if (w <= 0.0) break;   // 後の波ほど短い
+            w *= w;
+            float s = i % 2 == 0 ? 1.0 : -1.0, ph = dot(k, wx) + waveK[i].w + (i < 3 ? -9.0 * jt.x * s : 11.0 * jt.y * s + 5.0 * jt.z + 3.6 * jt.x);
+            float h = waveK[i].z * w * calm * (1.0 + 1.4 * (i < 3 ? jt.y : jt.z) * s);
+            slope += k * h * cos(ph);
+            crest += h * length(k) * sin(ph);
+            mss -= 0.5 * dot(k, k) * h * h;
+        }
+        // 短い波（約 9 m から 1 m 足らず）: 風の向きに直角に伸びた、形のそろわない波
+        float cs = mix(1.0, 0.6, g_shore);
+        for (int i = 3; i < 7; i++) {
+            float w = 1.0 - 0.5 * px2 * dot(waveL[i].xy, waveL[i].xy);
+            if (w <= 0.0) break;
+            w *= w * cs;
+            vec3 n = waveNoise(i, wx);
+            slope += (n.y * normalize(waveL[i].xy) + n.z * 0.6 * normalize(waveL[i].zw)) * 0.115 * w;
+            crest += (n.x - 0.5) * 0.12 * w;
+            mss -= 0.0032 * w * w;
+        }
+        mss = max(mss, 0.004);
+        // 白波: 砕けうる峰の一部だけ。遠くでは平均の割合（風速 7 m/s で海面の約 0.3%）
+        float nf = 1.0 - smoothstep(0.6, 4.0, sqrt(px2));
+        if (nf > 0.0 && crest > 0.01) {
+            float c0 = crest + (waveNoise(7, wx).x - 0.5) * 0.55 - 0.44;
+            if (c0 > -0.15) {
+                float det = waveNoise(8, wx).x * 0.6 + waveNoise(9, wx).x * 0.4;
+                foam = smoothstep(0.0, 0.10, c0 + (det - 0.5) * 0.3) * smoothstep(0.35, 0.6, det);
+            }
+        }
+        foam = mix(0.003 * calm, foam, nf);
+        vec3 sg = waveE * slope.x + waveN * slope.y;
+        seaN = normalize(p - sg);
+        hgt.yzw = mix(hgt.yzw, sg, seaK * specMask);
+    } else seaK = 0.0;
+
     // 高さの勾配で法線を揺らす（球面の接線成分だけ使う）
     vec3 gt = hgt.yzw - p * dot(hgt.yzw, p);
     vec3 n0 = normalize(mat3(matNormal) * p);
@@ -2211,7 +2285,7 @@ void main() {
     if (kind == 3) {
         vec3 H = normalize(L + V);
         float nh = max(dot(N, H), 0.0);
-        col += vec3(1.0, 0.96, 0.88) * sunTint * specMask * (pow(nh, 90.0) * 0.6 + pow(nh, 12.0) * 0.04) * step(0.0, ndlG) * sh;
+        col += vec3(1.0, 0.96, 0.88) * sunTint * specMask * (1.0 - seaK) * (pow(nh, 90.0) * 0.6 + pow(nh, 12.0) * 0.04) * step(0.0, ndlG) * sh;
         // 夜景の画像は 1 画素が数 km なので、地上近く（1 画素が数百 m より細かい）では引き伸ばされた光の塊になる。そこでは弱める
         lights *= mix(0.04, 1.0, smoothstep(1e-5, 8e-5, fw));
         col += vec3(1.0, 0.72, 0.38) * lights * 1.4 * (1.0 - smoothstep(-0.18, 0.02, ndlG)) * (1.0 - cloud);
@@ -2244,6 +2318,21 @@ void main() {
 
     // 露出は地面の照り返しだけに掛ける（かすみは空と同じ明るさのまま重ね、地平線で空とつながるように）
     col = expo(col);
+    if (seaK > 0.0) {   // 海面: 空の映り込み（フレネル反射）と、傾きの散らばりで広がる太陽の照り返し（Cox & Munk）
+        vec3 Ns = normalize(mat3(matNormal) * seaN);
+        float nv = max(dot(Ns, V), 0.02), sg = sqrt(mss);
+        float F = 0.02 + 0.98 * pow(1.0 - nv, 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5));   // 荒い面での平均の反射率
+        vec3 Rv = reflect(-V, Ns);
+        Rv = normalize(Rv + n0 * (max(-dot(Rv, n0), 0.0) * 2.0 + 0.6 * sg));   // 下を向く映り込みは隣の波に当たるので、空へ向ける
+        vec3 sky = airSky(Rv, n0, L, 1.0, atmBeta, atmMie, atmOzone, atmHaze.w, atmDust);
+        vec3 H = normalize(L + V);
+        float ch = max(dot(H, Ns), 0.05), fh = 0.02 + 0.98 * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+        // 浅い角度では手前の波が後ろを隠す分、弱める（分母の sg）
+        float gl = fh * exp((1.0 - 1.0 / (ch * ch)) / mss) / (4.0 * (max(dot(n0, V), 0.0) + 0.6 * sg) * mss * ch * ch * ch * ch) * smoothstep(-0.01, 0.02, ndlG) * sh;
+        vec3 w = mix(col * (1.0 - F) + sky * F, vec3(0.75) * (ndl * sunTint + skyL * 0.8 + 0.01), clamp(foam, 0.0, 1.0));
+        w += (1.0 - exp(-gl / (1.0 + 0.6 * gl) * sunTint)) * (1.0 - 0.6 * w);
+        col = mix(col, w, seaK * specMask * (1.0 - cloud));
+    }
     // 大気の中から見た地面のかすみ: 遠いほど地面の色が薄れ、その方向の空の色（AIR_SKY_GLSL。地面の向こうまで空気が
     // 続く時の明るさ）に近づく。地面の光が通り抜ける割合 T で、地面の色と空の色を混ぜる（空の光を足すだけだと、空の光は
     // 空気が少なくても頭打ちに近づくので、遠くの山肌に地面の光と空の光が両方乗り、地平線の空より明るく白く飛んでいた）
