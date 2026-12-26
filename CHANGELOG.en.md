@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.30.0 (2026-12-26)
+
+- Earth's sea ice now changes with the seasons. The ice of the Arctic, the Southern Ocean, the Sea of Okhotsk and so on grows and shrinks with the monthly extent measured by satellites (the 2016–2025 average of the NSIDC Sea Ice Index). It used to be the same all year, with hardly any ice in the Arctic Ocean
+- From nearby, sea ice breaks up into floes and cracks with open water between them (their shapes are estimated). The small globe at the upper left shows the same ice
+
 ## 3.29.0 (2026-12-26)
 
 - Total solar eclipses now show the red chromosphere and prominences on the edge of the Sun. The chromosphere glows as a thin arc on one side as totality begins and ends, and prominences that reach beyond the Moon's edge stay visible during totality (they are small, so zoom in to see their shapes). Their latitudes, heights and widths follow observed statistics, and their number follows the sunspot cycle. The place and shape of each one are estimates and do not match photographs of real eclipses

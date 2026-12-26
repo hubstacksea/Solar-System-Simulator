@@ -1574,7 +1574,8 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
     V3 X, Z;
     BodyFixedAxes(b, &X, &Z);
     V3 r = ShipWorld(app) - b.pos, o(Dot(r, X), Dot(r, b.pole), Dot(r, Z));
-    float ctr[4] = {(float)(MapLatDeg(d, o) * DEG), (float)std::atan2(-o.z, o.x), 0, earth ? 1.0f : 0.0f};
+    float ctr[4] = {(float)(MapLatDeg(d, o) * DEG), (float)std::atan2(-o.z, o.x), 0,
+                    !earth ? 0.0f : app.earthMonths.id ? 2.0f + EarthMonth(app.tDays) : 1.0f};
     const Cam& c = app.cam;
     float D = std::min(150.0f, c.H * 0.24f), x = 10, y = top;
     if (app.touchUI) {   // 指で操作する時は、左のボタンの列とパネルの下のボタンの段を避ける
@@ -1590,6 +1591,7 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
     SetShaderValue(app.miniShader, app.locMiniTint, &tint, SHADER_UNIFORM_VEC3);
     SetShaderValue(app.miniShader, app.locMiniSun, sun, SHADER_UNIFORM_VEC4);
     if (earth) SetShaderValueTexture(app.miniShader, app.locMiniData, app.earthData);
+    if (earth && app.earthMonths.id) SetShaderValueTexture(app.miniShader, app.locMiniMonths, app.earthMonths);
     DrawTexturePro(tex, {0, 0, (float)tex.width, (float)tex.height}, {x, y, D, D}, {0, 0}, 0, WHITE);
     EndShaderMode();
     Vector2 m = {x + D * 0.5f, y + D * 0.5f};
@@ -1817,7 +1819,7 @@ static void RefreshDeferredAssets(App& app) {
         surface = true;
     }
     if (surface) RefreshVoyageSurface(app);
-    if (!app.earthMonths.id && EarthMonthsJpg().data) app.earthMonths = LoadEmbeddedTexture(EarthMonthsJpg(), ".jpg");
+    if (!app.earthMonths.id) app.earthMonths = LoadEarthMonths();   // 地表の色と海氷の両方が届いてから
     if (!app.earthClouds.id && EarthCloudsJpg().data) app.earthClouds = LoadEmbeddedTexture(EarthCloudsJpg(), ".jpg");
     if (!g_detail[0].file && app.earthTex) LoadDetail(app, 0, EarthDetailBin());
     if (!g_detail[1].file && app.moonTex) LoadDetail(app, 1, MoonDetailBin());

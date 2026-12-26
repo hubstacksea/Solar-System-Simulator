@@ -489,6 +489,23 @@ static void LowpassLonRows(std::vector<unsigned short>& v, int w, int h) {
     }
 }
 
+// 段階的な縮小画像と、横に繰り返す設定を付ける
+static Texture2D MapTexture(const Image& img) {
+    Texture2D t = LoadTextureFromImage(img);
+    if (!t.id) return t;
+    GenTextureMipmaps(&t);
+    SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR);
+    rlTextureParameters(t.id, RL_TEXTURE_FILTER_ANISOTROPIC, 8);
+    rlTextureParameters(t.id, RL_TEXTURE_WRAP_S, RL_TEXTURE_WRAP_REPEAT);
+    rlTextureParameters(t.id, RL_TEXTURE_WRAP_T, RL_TEXTURE_WRAP_CLAMP);
+    return t;
+}
+
+// 今の月（0 が 1 月の中ごろ。各月の画像はその月の中ごろ）: 1 年の中の位置から
+static float EarthMonth(double tDays) {
+    double year = 2000.0 + (tDays + 0.5) / 365.2425;
+    return (float)std::fmod((year - std::floor(year)) * 12.0 - 0.5 + 12.0, 12.0);
+}
 static Texture2D LoadEmbeddedTexture(EmbeddedFile f, const char* ext, int terrainBody = -1, App* app = nullptr, bool wide = false) {
     Image img = LoadImageFromMemory(ext, f.data, (int)f.size);
     if (!img.data) return Texture2D{};
@@ -525,14 +542,24 @@ static Texture2D LoadEmbeddedTexture(EmbeddedFile f, const char* ext, int terrai
         g_terrain.push_back(std::move(T));
         if (terrainBody == B_EARTH) BakeProbeFixed(b);   // 打ち上げの道を地表の高さで持ち上げ直す
     }
-    Texture2D t = LoadTextureFromImage(img);
+    Texture2D t = MapTexture(img);
     UnloadImage(img);
-    if (!t.id) return t;
-    GenTextureMipmaps(&t);
-    SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR);
-    rlTextureParameters(t.id, RL_TEXTURE_FILTER_ANISOTROPIC, 8);
-    rlTextureParameters(t.id, RL_TEXTURE_WRAP_S, RL_TEXTURE_WRAP_REPEAT);
-    rlTextureParameters(t.id, RL_TEXTURE_WRAP_T, RL_TEXTURE_WRAP_CLAMP);
+    return t;
+}
+// 地球の 12 か月の地表の色に、同じ並びの海氷の密接度を A として付けた画像
+static Texture2D LoadEarthMonths() {
+    EmbeddedFile fc = EarthMonthsJpg(), fi = EarthIcePng();
+    if (!fc.data || !fi.data) return Texture2D{};
+    Image c = LoadImageFromMemory(".jpg", fc.data, (int)fc.size), ice = LoadImageFromMemory(".png", fi.data, (int)fi.size);
+    Texture2D t{};
+    if (c.data && ice.data && ice.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) {
+        if (ice.width != c.width || ice.height != c.height) ImageResize(&ice, c.width, c.height);   // --hq の地表の色は 2 倍
+        ImageFormat(&c, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        for (size_t k = 0, n = (size_t)c.width * c.height; k < n; k++) ((unsigned char*)c.data)[k * 4 + 3] = ((unsigned char*)ice.data)[k];
+        t = MapTexture(c);
+    }
+    UnloadImage(c);
+    UnloadImage(ice);
     return t;
 }
 
@@ -1795,7 +1822,7 @@ static void LoadEarthTextures(App& app) {
     app.earthColor = LoadEmbeddedTexture(EarthColorJpg(), ".jpg");
     app.earthData = LoadEmbeddedTexture(EarthDataPng(), ".png", B_EARTH, &app);
     app.earthTex = app.earthColor.id && app.earthData.id;
-    app.earthMonths = LoadEmbeddedTexture(EarthMonthsJpg(), ".jpg");
+    app.earthMonths = LoadEarthMonths();
     app.earthClouds = LoadEmbeddedTexture(EarthCloudsJpg(), ".jpg");
     if (!app.earthTex) {
         TraceLog(LOG_WARNING, "Earth textures unavailable, using a plain color");
@@ -2543,10 +2570,7 @@ static void DrawBodies(App& app) {
                 app.mat.maps[MATERIAL_MAP_NORMAL].texture = app.earthClouds;
                 app.mat.maps[MATERIAL_MAP_ROUGHNESS].texture = app.earthMonths;
             }
-            // 今の月（各月の画像はその月の中ごろ）: 1 年の中の位置から
-            double year = 2000.0 + (app.tDays + 0.5) / 365.2425;
-            double month = std::fmod((year - std::floor(year)) * 12.0 - 0.5 + 12.0, 12.0);
-            float info2[4] = {0, 0, (float)month, season ? 1.0f : 0.0f};
+            float info2[4] = {0, 0, EarthMonth(app.tDays), season ? 1.0f : 0.0f};
             PlanetUniform(app, app.locMapInfo2, info2, SHADER_UNIFORM_VEC4);
         } else if (d.style == S_MOON && app.moonTex) {
             style = S_MOON_TEX;

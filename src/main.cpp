@@ -234,7 +234,7 @@ int main(int argc, char** argv) {
     Options opt = ParseArgs(argc, argv);
     if (opt.checkAssets) {   // データの大きさを出し、足りないものがあれば 1 で終わる
         struct { const char* name; EmbeddedFile f; } files[] = {
-            {"earth_color.jpg", EarthColorJpg()}, {"earth_data.png", EarthDataPng()}, {"earth_months.jpg", EarthMonthsJpg()},
+            {"earth_color.jpg", EarthColorJpg()}, {"earth_data.png", EarthDataPng()}, {"earth_months.jpg", EarthMonthsJpg()}, {"earth_ice.png", EarthIcePng()},
             {"earth_clouds.jpg", EarthCloudsJpg()}, {"earth_detail.bin", EarthDetailBin()}, {"moon_detail.bin", MoonDetailBin()}, {"mars_detail.bin", MarsDetailBin()}, {"mars_detail2.bin", MarsDetail2Bin()}, {"mars_patches.bin", MarsPatchesBin()}, {"earth_patches.bin", EarthPatchesBin()}, {"moon_patches.bin", MoonPatchesBin()}, {"moon_south.bin", MoonSouthBin()}, {"moon_north.bin", MoonNorthBin()}, {"mars_south.bin", MarsSouthBin()}, {"mars_north.bin", MarsNorthBin()}, {"moon_color.jpg", MoonColorJpg()}, {"moon_data.png", MoonDataPng()},
             {"moon_rock.png", MoonRockPng()}, {"mars_ti.png", MarsTiPng()}, {"place_names.txt", PlaceNamesTxt()},
             {"icon.png", IconPng()}, {"stars.bin", StarsBin()}, {"probes.bin", ProbesBin()}, {"apollo.bin", ApolloBin()}, {"artemis.bin", ArtemisBin()}, {"landers.bin", LandersBin()}, {"sky.txt", SkyTxt()},
@@ -740,6 +740,7 @@ int main(int argc, char** argv) {
     app.locMiniTint = GetShaderLocation(app.miniShader, "miniTint");
     app.locMiniSun = GetShaderLocation(app.miniShader, "miniSun");
     app.locMiniData = GetShaderLocation(app.miniShader, "texture1");
+    app.locMiniMonths = GetShaderLocation(app.miniShader, "texture2");
     app.locSkyUp = GetShaderLocation(app.skyShader, "up");
     app.locSkySun = GetShaderLocation(app.skyShader, "sunDir");
     app.locSkyBeta = GetShaderLocation(app.skyShader, "beta");

@@ -339,6 +339,18 @@ vec4 earthBumps(vec3 p, float s, float h, float sp, float fLo, int oct, vec3 o) 
 }
 )"
 
+// 海氷の密接度: 12 か月の地表の色の画像（4 列 × 3 行）の A から、今の月 month（0 が 1 月の中ごろ）の値。px: 1 画素の大きさ（天体の半径 = 1）
+// 極では経度方向の微分が大きく、textureGrad だと隣の月まで混ざるので、段は緯度方向の大きさで決める
+#define MONTHLY_ICE_GLSL R"(
+float monthlyIce(sampler2D t, vec2 uv, float month, float px) {
+    float lod = clamp(log2(px * 162.97), 0.0, 6.0), m = floor(month);   // 1 テクセルは π / 512
+    vec2 e = 0.5 * exp2(ceil(lod)) / vec2(1024.0, 512.0), q = clamp(uv, e, 1.0 - e);
+    int a = int(m) % 12, b = (a + 1) % 12;
+    return mix(textureLod(t, (vec2(float(a % 4), float(a / 4)) + q) / vec2(4.0, 3.0), lod).a,
+               textureLod(t, (vec2(float(b % 4), float(b / 4)) + q) / vec2(4.0, 3.0), lod).a, month - m);
+}
+)"
+
 static const char* PLANET_VS = R"(
 #version 330
 in vec3 vertexPosition;
@@ -734,7 +746,7 @@ uniform mat4 matNormal;
 uniform sampler2D texture0;  // 地球・月: 地表の色 (Blue Marble / LROC)
 uniform sampler2D texture1;  // 地球: R 標高・水深, G 夜景, B 海陸マスク, A 海氷 / 月・火星: R 標高上位, A 下位
 uniform sampler2D texture2;  // 地図のある天体: 撮影された範囲（1: あり）
-uniform sampler2D texture3;  // 土星と環: 環の不透明度（半径 72,000〜142,500 km） / 地球: 12 か月の地表の色
+uniform sampler2D texture3;  // 土星と環: 環の不透明度（半径 72,000〜142,500 km） / 地球: 12 か月の地表の色と、A に海氷
 uniform vec4 mapInfo;        // 地図: x 1 / 平均の明るさ, y 種類（0 カラー, 1 白黒, 2 模様だけ）, z 標高（0 なし, 1 0.5 m 単位, 2 1 m 単位）, w 半径 km
 uniform vec4 mapInfo2;       // 地図: x 撮影されていない所に使う表面模様の種類, y 地図を東へずらす角度 rad（木星の大赤斑）,
                              // z 1 なら撮影範囲の画像のアルファが液体の湖・海の割合（タイタン）
@@ -1438,6 +1450,7 @@ vec3 landPattern(vec3 p, float lo, vec2 wob, float px, bool city) {
     return mix(vec3(1.0), mix(vec3(0.70), t, in0) / mix(0.70, 0.96, ra.x * ra.y), w);
 }
 
+)" MONTHLY_ICE_GLSL R"(
 // 実データの地球。大陸・標高・夜景は NASA のデータ、テクスチャより細かい部分は手続きで補う
 // base: 地表の色, specMask: 海の反射, lights: 夜景, 戻り値: 高さと勾配
 vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out float lights, out float cloud) {
@@ -1450,6 +1463,7 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
     dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
     vec3 tc = textureGrad(texture0, uv, dx, dy).rgb;
     vec4 td = textureGrad(texture1, uv, dx, dy);
+    float ice = td.a;   // 海氷の密接度（海面のうち氷に覆われた割合）
     if (mapInfo2.w > 0.5) {
         // 季節: 12 か月の地表の色（texture3 に 4 列 × 3 行）から今の月の色と 4 月の色の差を足す（雪・緑・乾季）
         vec2 tuv = clamp(uv, vec2(0.001, 0.002), vec2(0.999, 0.998));
@@ -1460,6 +1474,7 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
         vec3 cb = textureGrad(texture3, (vec2(float(b % 4), float(b / 4)) + tuv) / vec2(4.0, 3.0), gx, gy).rgb;
         vec3 apr = textureGrad(texture3, (vec2(3.0, 0.0) + tuv) / vec2(4.0, 3.0), gx, gy).rgb;
         tc = clamp(tc + mix(ca, cb, f) - apr, 0.0, 1.0);
+        ice = monthlyIce(texture3, uv, mapInfo2.z, fw);
     }
 
     const float R = 6378137.0;   // 起伏の陰影は実際の傾きのまま（強調しない）
@@ -1495,14 +1510,22 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
 
     // 陸の色: テクスチャ（海の部分は周囲の陸の色で埋めてあるので、海岸でも青が混ざらない）
     vec3 lc = land > 0.0 ? tc * (0.88 + 0.24 * (fbmL(p, 700.0, 9, 0.5, o + 5.0) * 0.5 + 0.5)) : tc;
-    // 海の色: 水深で浅瀬を明るく。海氷はデータの A
+    // 海の色: 水深で浅瀬を明るく
     float depth = clamp(-hm / 3000.0, 0.0, 1.0);
     vec3 oc = mix(vec3(0.08, 0.24, 0.34), vec3(0.03, 0.07, 0.20), smoothstep(0.0, 0.4, depth));
-    float ice = td.a > 0.0 ? td.a * (0.85 + 0.3 * fbmL(p, 900.0, 10, 0.5, o + 47.0)) : 0.0;
-    oc = mix(oc, vec3(0.88, 0.91, 0.95), clamp(ice, 0.0, 1.0));
+    if (ice > 0.0 && land < 1.0) {   // 近づくと、密接度の割合だけを氷盤が覆い、残りが水面になる（氷盤の形は手続き）
+        // 密な氷には曲がった細い割れ目（リード）、まばらな氷には離れた氷盤。c = 氷盤の割合 × 割れ目を除いた割合
+        float k = lodW(900.0), l = max(ice, 0.9), c = clamp(ice / l, 0.002, 0.995);
+        if (k > 0.0) {
+            float w = 0.44 * (1.0 - l), n = fbmL(p, 900.0, 10, 0.5, o + 47.0) + 0.21 * log(c / (1.0 - c));
+            float r = abs(fbmL(p, 420.0, 10, 0.5, o + 53.0));
+            ice = mix(ice, smoothstep(-0.06, 0.06, n) * smoothstep(0.6 * w, 1.4 * w + 1e-4, r), k);
+        }
+    }
+    oc = mix(oc, vec3(0.88, 0.91, 0.95), ice);
     base = mix(oc, lc, land);
     specMask = (1.0 - land) * (1.0 - ice);
-    g_ice = max(clamp(ice, 0.0, 1.0) * (1.0 - land), whiteness(tc) * land);   // 海氷と、白い陸（氷床・積雪）
+    g_ice = max(ice * (1.0 - land), whiteness(tc) * land);   // 海氷と、白い陸（氷床・積雪）
 
     // 夜景: 実データ。近づくと街の明かりの粒に分かれる
     lights = td.g * land > 0.0 ? td.g * land * clamp(1.0 + 1.2 * fbmL(p, 900.0, 12, 0.6, o + 13.0), 0.0, 2.0) : 0.0;
@@ -2888,10 +2911,12 @@ static const char* MINIGLOBE_FS = R"(
 in vec2 fragTexCoord;
 uniform sampler2D texture0;
 uniform sampler2D texture1;   // 地球: 陸と海（地表のシェーダの earthData。b が陸、r が標高、a が海氷）
-uniform vec4 miniCenter;   // x: 中心の緯度, y: 中心の経度（東経が正、rad）, z: 球の直径（画素）, w: 1 なら地球
+uniform sampler2D texture2;   // 地球: 12 か月の地表の色と海氷（A）
+uniform vec4 miniCenter;   // x: 中心の緯度, y: 中心の経度（東経が正、rad）, z: 球の直径（画素）, w: 1 なら地球、2 以上なら海氷も今の月（w - 2）で描く
 uniform vec3 miniTint;     // 白黒の地図は天体の色で着色
 uniform vec4 miniSun;      // xyz: 天体の座標系での太陽の向き, w: 薄明の幅（太陽高度の sin）
 out vec4 finalColor;
+)" MONTHLY_ICE_GLSL R"(
 void main() {
     vec2 q = vec2(fragTexCoord.x * 2.0 - 1.0, 1.0 - fragTexCoord.y * 2.0);   // 右が東、上が北
     float r = length(q), aa = 2.0 / miniCenter.z;
@@ -2908,7 +2933,7 @@ void main() {
     if (miniCenter.w > 0.5) {   // 地球の色の画像は海を周りの陸の色で埋めてあるので、海は陸と海のデータで塗る
         vec4 td = textureGrad(texture1, uv, dx, dy);
         float depth = clamp((127.0 - td.r * 255.0) / 60.0, 0.0, 1.0);
-        vec3 oc = mix(mix(vec3(0.08, 0.24, 0.34), vec3(0.03, 0.07, 0.20), depth), vec3(0.88, 0.91, 0.95), td.a);
+        vec3 oc = mix(mix(vec3(0.08, 0.24, 0.34), vec3(0.03, 0.07, 0.20), depth), vec3(0.88, 0.91, 0.95), miniCenter.w > 1.5 ? monthlyIce(texture2, uv, miniCenter.w - 2.0, 2.0 * aa) : td.a);
         c = mix(oc, c, smoothstep(0.45, 0.55, td.b));
     }
     // 昼と夜: 地図の緯度は面の向き（地球は測地緯度）なので、その向きと太陽の向きで太陽高度が決まる

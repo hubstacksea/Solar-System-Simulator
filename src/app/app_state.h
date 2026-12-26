@@ -202,7 +202,7 @@ struct App {
     Texture2D earthColor{}, earthData{};  // 地球の実データ（読めなければ手続き生成で描く）
     Texture2D polarTex[4]{};   // 月と火星の極の細かい標高（g_polar。texture6）
     Texture2D detailTex[6]{};  // 地球・月・火星の細かい標高と、その地域だけのもっと細かい標高のカメラの周りの窓（g_detail）
-    Texture2D earthMonths{}, earthClouds{};  // 地球の 12 か月の地表の色と雲（読めなければ 4 月の色と手続きの雲）
+    Texture2D earthMonths{}, earthClouds{};  // 地球の 12 か月の地表の色（A は海氷）と雲（読めなければ 4 月の色と手続きの雲）
     bool earthTex = false;
     Texture2D moonColor{}, moonData{};    // 月の実データ
     Texture2D moonRock{}, marsTi{};       // 地表の素材: 月の岩の多さ、火星の熱慣性と砂丘地帯（tools/make_surface_props.py）
@@ -213,7 +213,7 @@ struct App {
     int locRingInfo = -1;
     Shader beltShader{};                  // 小惑星などの粒を GPU で計算して描く
     Shader miniShader{};                  // 地表の近くの球のミニマップ
-    int locMiniCenter = -1, locMiniTint = -1, locMiniData = -1, locMiniSun = -1;
+    int locMiniCenter = -1, locMiniTint = -1, locMiniData = -1, locMiniMonths = -1, locMiniSun = -1;
     unsigned int beltVao = 0, beltVbo = 0;
     int beltCount = 0;
     struct BodyMap { std::string name; int kind = 0; bool height = false, wide = false, liquid = false; float mean = 0.5f; Texture2D color{}, mask{}, data{}; };

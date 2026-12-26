@@ -52,7 +52,7 @@ static EmbeddedFile Load(const char* name) {
 #if defined(__EMSCRIPTEN__)
 // 後から取得するファイル（CMakeLists.txt の WEB_DEFERRED と同じ）
 static const char* const DEFERRED[] = {"maps.bin", "shapes.bin", "moon_data.png", "moon_color.jpg", "earth_clouds.jpg",
-                                       "asteroids.bin", "earth_months.jpg", "earth_detail.bin", "earth_patches.bin",
+                                       "asteroids.bin", "earth_months.jpg", "earth_ice.png", "earth_detail.bin", "earth_patches.bin",
                                        "moon_rock.png", "mars_ti.png", "place_names.txt"};
 static int g_pending = -1, g_deferredLeft = 0, g_deferredFailed = 0;
 
@@ -93,6 +93,7 @@ void RequestAsset(const char*) {}   // macOS 版: 初めから .app の中にあ
 
 EmbeddedFile EarthColorJpg() { return Load("earth_color.jpg"); }
 EmbeddedFile EarthDataPng() { return Load("earth_data.png"); }
+EmbeddedFile EarthIcePng() { return Load("earth_ice.png"); }
 EmbeddedFile EarthMonthsJpg() { return Load("earth_months.jpg"); }
 EmbeddedFile EarthCloudsJpg() { return Load("earth_clouds.jpg"); }
 EmbeddedFile EarthDetailBin() { return Load("earth_detail.bin"); }
