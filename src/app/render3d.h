@@ -546,6 +546,7 @@ static Texture2D LoadEmbeddedTexture(EmbeddedFile f, const char* ext, int terrai
     UnloadImage(img);
     return t;
 }
+static Texture2D LoadEarthClouds();   // lightning.h
 // 地球の 12 か月の地表の色に、同じ並びの海氷の密接度を A として付けた画像
 static Texture2D LoadEarthMonths() {
     EmbeddedFile fc = EarthMonthsJpg(), fi = EarthIcePng();
@@ -1823,7 +1824,7 @@ static void LoadEarthTextures(App& app) {
     app.earthData = LoadEmbeddedTexture(EarthDataPng(), ".png", B_EARTH, &app);
     app.earthTex = app.earthColor.id && app.earthData.id;
     app.earthMonths = LoadEarthMonths();
-    app.earthClouds = LoadEmbeddedTexture(EarthCloudsJpg(), ".jpg");
+    app.earthClouds = LoadEarthClouds();
     if (!app.earthTex) {
         TraceLog(LOG_WARNING, "Earth textures unavailable, using a plain color");
         return;
@@ -2414,6 +2415,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 #include "skyglow.h"
 #include "aurora.h"
 #include "clouds.h"
+#include "lightning.h"
 
 static void DrawBodies(App& app) {
     g_cl.drawn = false;   // 前のコマの立体の雲を、地球を描かないコマで使わないように
@@ -2723,6 +2725,7 @@ static void DrawBodies(App& app) {
         }
         if (!rv.on) DrawPlumes(app, it.i);
         if (it.i == B_EARTH) DrawClouds(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
+        if (it.i == B_EARTH) DrawLightning(app, s);
         if (it.i == B_EARTH) DrawAirglow(app, true), DrawAurora(app, true);
     }
 }

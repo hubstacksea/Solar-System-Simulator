@@ -13,6 +13,7 @@ EmbeddedFile EarthColorJpg();  // 地球の地表の色 (NASA Blue Marble)
 EmbeddedFile EarthDataPng();   // R: 標高・水深, G: 夜景, B: 海陸マスク (NOAA ETOPO 2022 / NASA Black Marble)
 EmbeddedFile EarthIcePng();     // 地球の月ごとの海氷の密接度 (NSIDC Sea Ice Index)。形式は tools/make_sea_ice_asset.py
 EmbeddedFile EarthMonthsJpg();  // 地球の 12 か月の地表の色 (NASA Blue Marble NG)。形式は tools/make_earth_season_assets.py
+EmbeddedFile EarthLightningPng();   // 地球の場所と月ごとの雷の多さ (NASA LIS/OTD, WGLC)。形式は tools/make_lightning_asset.py
 EmbeddedFile EarthCloudsJpg();  // 地球の雲 (NASA Blue Marble)
 EmbeddedFile EarthDetailBin();  // 地球の陸の細かい標高 1 分角 (NOAA ETOPO 2022)。形式は tools/make_earth_detail.py
 EmbeddedFile MoonDetailBin();   // 月の細かい標高 (NASA SVS / LOLA)。形式は tools/make_body_detail.py

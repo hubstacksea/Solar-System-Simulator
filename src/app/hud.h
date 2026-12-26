@@ -1820,7 +1820,7 @@ static void RefreshDeferredAssets(App& app) {
     }
     if (surface) RefreshVoyageSurface(app);
     if (!app.earthMonths.id) app.earthMonths = LoadEarthMonths();   // 地表の色と海氷の両方が届いてから
-    if (!app.earthClouds.id && EarthCloudsJpg().data) app.earthClouds = LoadEmbeddedTexture(EarthCloudsJpg(), ".jpg");
+    if (!app.earthClouds.id) app.earthClouds = LoadEarthClouds();
     if (!g_detail[0].file && app.earthTex) LoadDetail(app, 0, EarthDetailBin());
     if (!g_detail[1].file && app.moonTex) LoadDetail(app, 1, MoonDetailBin());
     if (!g_detail[3].file && app.earthTex) LoadPatches(app, 0, EarthPatchesBin());

@@ -2645,6 +2645,55 @@ void main() {
 }
 )";
 
+// 宇宙から見た雷（lightning.h）: 雲の中で光り、雲の厚い所を通して見える
+static const char* LIGHTNING_VS = R"(
+#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec4 vertexColor;
+uniform mat4 mvp;
+out vec3 fragPos;
+out vec2 fragUV;
+out float fragA;
+void main() {
+    fragPos = vertexPosition; fragUV = vertexTexCoord; fragA = vertexColor.r * 4.0;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+)";
+static const char* LIGHTNING_FS = R"(
+#version 330
+in vec3 fragPos;
+in vec2 fragUV;       // 光の半径を 1 とした位置
+in float fragA;       // 明るさ
+uniform sampler2D texture0;   // 雲の分布
+uniform vec3 camP;    // 地球の中心（描画座標）
+uniform vec3 axX;     // 地球と一緒に回る座標の軸
+uniform vec3 axY;
+uniform vec3 axZ;
+out vec4 finalColor;
+float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn(vec3 x) {
+    vec3 i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void main() {
+    float r2 = dot(fragUV, fragUV);
+    if (r2 > 9.0) discard;
+    vec3 q = fragPos - camP, u = normalize(vec3(dot(q, axX), dot(q, axY), dot(q, axZ)));
+    vec2 uv = vec2(atan(-u.z, u.x) / 6.2831853 + 0.5, 0.5 - asin(clamp(u.y, -1.0, 1.0)) / 3.14159265);
+    float cov = smoothstep(0.08, 0.6, textureLod(texture0, uv, 0.0).r);
+    // 雲のこぶ（約 7 km と 3 km）で光の通り方がむらになる
+    float px = fwidth(fragUV.x) + fwidth(fragUV.y), k = 1.0 - smoothstep(0.3, 0.9, px);
+    float lump = mix(1.0, 0.45 + 0.75 * vn(u * 900.0) + 0.35 * (vn(u * 2100.0) - 0.5), k);
+    float g = exp(-r2) + 0.18 * exp(-r2 * 0.42);
+    g *= smoothstep(9.0, 5.0, r2);
+    float a = fragA * g * lump * (0.6 + 0.4 * cov);   // 雲の画像は 1 日の姿なので、薄い所でも雷雲はあるとする
+    finalColor = vec4((1.0 - exp(-a * vec3(1.25, 1.42, 1.75))), 1.0);
+}
+)";
+
 // 衛星の噴水・噴煙（plumes.h）。天体を中心に天体と一緒に回る座標（半径 1）で、視線に沿って明るさを足す。天体に隠れる所と、
 // 天体の影の中は計算で除く
 #define PLUME_GLSL R"(

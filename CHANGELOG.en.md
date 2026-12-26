@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.31.0 (2026-12-27)
+
+- Lightning now flashes inside the clouds on the Earth's night side as seen from space. How often each place flashes follows NASA satellite observations (the eastern Congo is the most active), the worldwide total follows published figures (from about 34 per second in February to about 58 in August), and the active regions shift with the month. Each flash lasts about half a second and flickers several times. The time and place of each individual flash are estimates
+- Lightning is not drawn on the day side or below about 50 km altitude
+
 ## 3.30.0 (2026-12-26)
 
 - Earth's sea ice now changes with the seasons. The ice of the Arctic, the Southern Ocean, the Sea of Okhotsk and so on grows and shrinks with the monthly extent measured by satellites (the 2016–2025 average of the NSIDC Sea Ice Index). It used to be the same all year, with hardly any ice in the Arctic Ocean
