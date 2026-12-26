@@ -230,6 +230,8 @@ struct App {
     int locAurora[8]{};
     Shader plumeShader{};                 // イオの噴煙（plumes.h）
     int locPlume[8] = {};
+    Shader entryShader{};                 // 大気圏突入の光（reentry.h）
+    int locEntry[10] = {};
     Material geyserMat{};                 // エンケラドゥスの噴水（plumes.h）と、画面に張る格子
     Mesh geyserGrid{};
     int locGeyser[11] = {};

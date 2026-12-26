@@ -131,6 +131,8 @@ SHOTS = {
     # アルテミス計画: アルテミス II の固体ロケットの切り離しの直前、手動操縦の試験で上段に近づいたところ（離れて 40 分後）、
     # 月の裏を回るところ（地球から最も遠い時）、アルテミス I の月の裏側の上空（最接近）
     "artemis2_launch": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=2&scene=2"], None),
+    # 大気圏突入の 80 秒ほど後（光が最も強い頃）
+    "artemis2_entry": (lambda: ["--frames", "20", "--photo", "2", "--share", "?artemis=2&t=9596.496400"], None),
     "artemis2_prox": (lambda: ["--frames", "200", "--photo", "2", "--share", "?artemis=2&t=9587.6100"], None),
     # 最接近の 2 時間前。機体の後ろと月の両方に日が当たる向き
     "artemis2_flyby": (lambda: ["--frames", "260", "--photo", "2", "--share", "?t=9592.37166667&at=Artemis%20II%20Integrity,-0.0176310,-0.0058583,-0.0097891,0.8395737,0.2789664,0.4661479,-0.2438952,0.9603009,-0.1354155&p=1&fov=46"], None),

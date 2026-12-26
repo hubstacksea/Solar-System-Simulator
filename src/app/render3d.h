@@ -2415,6 +2415,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 }
 
 #include "plumes.h"   // エンケラドゥスの噴水とイオの噴煙
+#include "reentry.h"  // 大気圏突入の光
 #include "skyglow.h"
 #include "aurora.h"
 #include "clouds.h"
@@ -3500,6 +3501,15 @@ static void DrawProbes(App& app) {
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         if (pm == PM_APOLLO_CM && mission >= 0) pm = ApolloCmLook(APOLLO_MISSIONS[mission], app.tDays);
         if (pm == PM_ORION_CM && mission >= 0) pm = ArtemisCmLook(APOLLO_MISSIONS[mission], app.tDays);
+        // 大気圏突入: まわりの光で機体を照らし、機体を描いた後に光を重ねる
+        EntryShape entryS;
+        EntryHeat entryQ;
+        const bool entry = EntryHeatOf(app, (int)i, pm, &entryS, &entryQ);
+        if (entry) {
+            const float g = (float)std::min(1.0, 0.4 * EntryGlow(entryS, entryQ));
+            const Vector3 lit = {0.3f + g, 0.3f + 0.55f * g, 0.32f + 0.36f * g};
+            SetShaderValue(app.shipShader, app.locFillColor, &lit, SHADER_UNIFORM_VEC3);
+        }
         rlDisableBackfaceCulling();
         // 15〜17 号: 科学機器室の扉を捨てた後は、口の開いた機械船と中の機器
         const int bay = mission >= 0 && app.tDays >= ApolloSimDoorT(APOLLO_MISSIONS[mission]) ? ApolloBayModel(pm) : -1;
@@ -3651,6 +3661,7 @@ static void DrawProbes(App& app) {
             for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
         if (apModel >= 0) DrawApolloPlume(app, (int)i, pm, q, rel);
         if (lnModel >= 0) DrawLaunchPlume(app, (int)i, LAUNCHES[lnK], q, rel);
+        if (entry) DrawReentry(app, entryS, entryQ, rel, q);
     }
     rlDrawRenderBatchActive();
 }

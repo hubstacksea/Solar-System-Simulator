@@ -2914,6 +2914,117 @@ void main() {
 }
 )";
 
+// 大気圏突入の光（app/reentry.h）。機体の前で押し縮められた空気の層、縁から後ろへ流れて細くくびれてから広がる尾、赤熱したシールドを、
+// 視線に沿って足し合わせる。長さは機体の半径を 1 とし、原点はシールドの先、+Z が後ろ
+static const char* ENTRY_VS = R"(
+#version 330
+in vec3 vertexPosition;
+uniform mat4 mvp;
+out vec3 fragDir;
+void main() {
+    fragDir = vertexPosition;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+)";
+static const char* ENTRY_FS = R"(
+#version 330
+in vec3 fragDir;           // カメラから見た向き（描画座標）
+uniform vec3 camP;         // カメラの位置（突入の座標, m）
+uniform vec4 shape;        // x 半径 m, y シールドの奥行き, z 後ろの端, w 後ろの端の半径（半径 1）
+uniform vec3 glow;         // x 明るさ, y 尾の明るさが 1/e になる長さ, z 尾の終わり（半径 1）
+uniform vec3 wall;         // シールドの表面の赤熱
+uniform vec3 capCol;       // 前の空気の色
+uniform vec3 wakeCol;      // 尾の色
+uniform float clock;       // 秒
+uniform vec3 axX;
+uniform vec3 axY;
+uniform vec3 axZ;
+out vec4 finalColor;
+float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float noise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// 機体の中か
+bool inside(vec3 p) {
+    float r = length(p.xy), z0 = shape.y;
+    if (p.z < shape.y * r * r || p.z > shape.z) return false;
+    return p.z < z0 ? r < 1.0 : r < mix(1.0, shape.w, (p.z - z0) / (shape.z - z0));
+}
+// 尾の光る所の半径: 縁から後ろの端の少し後ろまで細くくびれ、その後ゆっくり広がる
+float wakeR(float z) {
+    float n = shape.z + 1.0, k = clamp((z - shape.y) / (n - shape.y), 0.0, 1.0);
+    return z < n ? mix(1.08, 0.50, k * k * (3.0 - 2.0 * k)) : 0.50 * pow(z / n, 0.42);
+}
+vec3 emit(vec3 p) {
+    float r = length(p.xy), z = p.z;
+    vec3 e = vec3(0.0);
+    // 前の空気の層: 衝撃波（シールドの少し前。縁の外では後ろへ曲がる）と機体の間
+    float q = max(r - 1.0, 0.0), zs = shape.y * min(r * r, 1.0) - 0.07 * (1.0 + 0.8 * r * r) + q * (1.1 + 1.4 * q);
+    float layer = smoothstep(0.0, 0.05, z - zs) * exp(-max(z - shape.y, 0.0) / 0.45) * (1.0 - smoothstep(0.02, 0.42, q));
+    e += capCol * layer * 3.6 / (1.0 + 0.12 * glow.x);
+    // 縁から後ろへ流れる光の筋と尾
+    if (z > shape.y - 0.1) {
+        float R = wakeR(z), back = smoothstep(shape.z - 0.3, shape.z + 2.0, z);
+        float w = mix(0.13, 0.55 * R, back), d = (r - mix(R, 0.0, back)) / w;
+        float body = exp(-d * d);
+        body *= smoothstep(shape.y - 0.1, shape.y + 0.15, z) * pow(1.0 - smoothstep(0.25, 1.0, z / glow.z), 1.5);
+        if (body > 0.004) {
+            float flow = clock * 9.0;
+            vec2 u = p.xy / max(R, 0.2);
+            float s = noise3(vec3(u * 3.4, z * 0.30 - flow)) * 0.6 + noise3(vec3(u * 7.5 + 11.0, z * 0.55 - flow * 1.7)) * 0.4;
+            float puff = 0.5 + 0.35 * sin(z * 0.9 - flow * 2.3 + 2.0 * u.x) * sin(z * 0.37 - flow * 1.1 + 1.6 * u.y);
+            float near = exp(-(z - shape.y) / 2.2), far = exp(-z / glow.y);
+            e += mix(wakeCol, capCol, 0.65 * near) * body * (0.12 + 1.75 * s * s * (0.5 + puff)) * (0.9 * near / (1.0 + 0.45 * glow.x) + 0.42 * far);
+        }
+    }
+    return e;
+}
+void main() {
+    vec3 rd = normalize(vec3(dot(fragDir, axX), dot(fragDir, axY), dot(fragDir, axZ)));
+    vec3 ro = camP / shape.x, col = vec3(0.0);
+    // まぶしさ: 前の空気の層のまわりのにじみ
+    vec3 c0 = vec3(0.0, 0.0, 0.15) - ro;
+    float tc = max(dot(c0, rd), 0.0), d2 = dot(c0 - rd * tc, c0 - rd * tc);
+    col += capCol * glow.x * 0.035 / (1.0 + 2.2 * d2) * max(0.0, 1.0 - d2 / 5.5);
+    // 光のある円錐台の範囲を、軸に近い所を細かく刻んで進む
+    float rm = max(1.6, wakeR(glow.z) * 1.7), a = dot(rd.xy, rd.xy), b = dot(ro.xy, rd.xy), c = dot(ro.xy, ro.xy) - rm * rm, dd = b * b - a * c;
+    if (dd > 0.0 && a > 1e-9) {
+        dd = sqrt(dd);
+        float t0 = max((-b - dd) / a, 0.0), t1 = (-b + dd) / a;
+        float za = (-0.35 - ro.z) / rd.z, zb = (glow.z - ro.z) / rd.z;
+        t0 = max(t0, min(za, zb));
+        t1 = min(t1, max(za, zb));
+        float t = t0, k0 = 0.4 + 0.6 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // 縞が出ないよう、最初の刻みをずらす
+        for (int i = 0; i < 72 && t < t1; i++) {
+            vec3 p = ro + rd * t;
+            float r = length(p.xy);
+            // 機体のまわりは細かく、尾の中は太さに合わせて、光の無い所は光の縁の近くまで一度に進む
+            float back = max(p.z - shape.z - 0.5, 0.0), R = max(1.75 * wakeR(max(p.z, 0.0)), 1.75 - 0.30 * back);
+            float h = clamp(0.065 + 0.03 * back, 0.065, 0.09 * R + 0.02), gap = max(r - R - 0.02 * back, -p.z - 0.3);
+            h = min(max(h, 0.75 * gap) * k0, t1 - t);
+            k0 = 1.0;
+            bool hit = inside(ro + rd * (t + h));
+            if (hit) {   // 機体の表面まで
+                float lo = 0.0, hi = h;
+                for (int k = 0; k < 6; k++) { float m = 0.5 * (lo + hi); if (inside(ro + rd * (t + m))) hi = m; else lo = m; }
+                h = hi;
+            }
+            col += emit(ro + rd * (t + 0.5 * h)) * glow.x * h;
+            t += h;
+            if (hit) {   // 前の面は赤熱している
+                p = ro + rd * t;
+                col += wall * (0.65 + 0.45 * exp(-2.0 * dot(p.xy, p.xy))) * (1.0 - smoothstep(shape.y - 0.02, shape.y + 0.10, p.z));
+                break;
+            }
+        }
+    }
+    finalColor = vec4(1.0 - exp(-col), 1.0);
+}
+)";
+
 // イオ: 噴出口から仰角 35° 以上へ一様に飛び出した粒が弾道で落ちる時の濃さ（傘の形は、粒の道が折り返す所に集まるため）。噴煙を囲む
 // 箱の裏の面だけを描くので、カメラが中にいても外にいても 1 画素に 1 回で済む
 static const char* PLUME_VS = R"(

@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.33.0 (2026-12-27)
+
+- Added the glow of atmospheric entry. The Apollo and Orion command modules returning to Earth, the six Mars landers and Huygens at Titan are now wrapped in glowing gas with a wake streaming behind, and their heat shields turn red-hot. The strength comes from published heating formulas, using the speed of the trajectory and the air density. The colors, the shape and length of the wake and the conversion to visible brightness are estimates
+- Added a picture of the Artemis II entry to the README
+
 ## 3.32.0 (2026-12-27)
 
 - Swell and wind waves now move across the Earth's oceans when seen from below about 20 km. The speed of the waves, the spread of the Sun's glitter and the amount of whitecaps follow reality, the distant sea reflects the sky, and the waves are calmer near the shore. A 7 m/s wind and swell about 2 m high are assumed for every ocean, and the directions and arrangement of the waves are estimates

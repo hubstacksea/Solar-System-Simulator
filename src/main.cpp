@@ -750,6 +750,7 @@ int main(int argc, char** argv) {
     app.locSkySunVis = GetShaderLocation(app.skyShader, "sunVis");
     app.locSkyDust = GetShaderLocation(app.skyShader, "dust");
     LoadPlumes(app);
+    LoadReentry(app);
     LoadSkyGlow(app);
     LoadEclipseLimb();
     LoadAurora(app);
@@ -1299,6 +1300,7 @@ int main(int argc, char** argv) {
     UnloadAurora(app);
     UnloadLightning();
     UnloadShader(app.plumeShader);
+    UnloadShader(app.entryShader);
     UnloadShader(app.geyserMat.shader);
     UnloadMesh(app.geyserGrid);
     UnloadMesh(app.terrainMesh);
