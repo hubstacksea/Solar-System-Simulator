@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.35.0 (2026-12-27)
+
+- Launch scenes now take place at modelled launch sites: Kennedy Space Center pads 39A and 39B with the red tower and mobile launcher for the nine Apollo flights, today's pad 39B with its mobile launcher and lightning towers for Artemis I and II, and Yoshinobu Launch Pad 2 at Tanegashima for MMX. The main dimensions are published values; fine framework, piping, and the shape and place of buildings are estimates from photos and other references.
+- A voyage now begins with the camera low beside the pad, looking up at the rocket and following it as it climbs. The tower arms swing away at liftoff.
+- Smoke now bursts from the pad and the flame lights up the structures. The SLS and H3 leave a column of smoke from their solid boosters. At night, floodlights light the pad and the rocket. The spread of smoke and flame and the timing and speed of the arms are estimates.
+- Rockets now stand on top of the launcher (the position is raised only just after liftoff and returns to the recorded path by 6 km altitude).
+- The launch scene in the introduction video has been replaced with the new one, and a picture of the Apollo 11 launch has been added.
+
 ## 3.34.0 (2026-12-27)
 
 - The polar caps of Mars now change with the seasons. Carbon dioxide frost spreads in winter, and only the permanent ice remains in summer. The size while shrinking comes from Mars Reconnaissance Orbiter images; the size while spreading, the ragged edge and the colour are estimates.

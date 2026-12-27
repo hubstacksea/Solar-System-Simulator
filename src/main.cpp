@@ -41,6 +41,7 @@
 #include "platform_paths.h"
 #include "shaders.h"
 #include "ship_model.h"
+#include "launch_site.h"
 #include "own_ship.h"
 #include "solar_data.h"
 #include "vsop87_data.h"
@@ -134,6 +135,7 @@ static void LoadStep(double) {}
 #include "app/places.h"
 #include "app/events.h"
 #include "app/launch.h"
+#include "app/launchpad.h"
 #include "app/voyage.h"
 #include "app/menus.h"
 #include "app/flight.h"
@@ -757,6 +759,7 @@ int main(int argc, char** argv) {
     LoadEclipseLimb();
     LoadAurora(app);
     LoadGiantAurora(app);
+    LoadLaunchPad();
     if (app.showClouds) LoadClouds();
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
@@ -1302,6 +1305,7 @@ int main(int argc, char** argv) {
     UnloadClouds();
     UnloadAurora(app);
     UnloadGiantAurora(app);
+    UnloadLaunchPad();
     UnloadLightning();
     UnloadShader(app.plumeShader);
     UnloadShader(app.entryShader);

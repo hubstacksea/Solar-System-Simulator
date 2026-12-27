@@ -1736,8 +1736,30 @@ struct ApolloTrack {
     std::string flight, name;   // 飛行の名前（"Apollo 11"）と機体の名前（"Columbia"）
     std::vector<ApolloSeg> segs;
     std::vector<ApolloBurn> burns;
+    int pad = -1;               // 始まりの発射場（PadKind。無ければ -1。PadLift・launchpad.h）
+    double padLift = 0;         // 発射台の高さに合わせて持ち上げる分 km
 };
 static std::vector<ApolloTrack> g_apollo;
+// 地球の本体の座標の点の、楕円体からの高さ km（地心の向きで）
+static double EarthHeight(V3 f) {
+    const double r = Len(f), z = f.z / r, a = 6378.137, c = a * (1 - 1 / 298.257223563);
+    return r - 1.0 / std::sqrt((1 - z * z) / (a * a) + z * z / (c * c));
+}
+// ロケットは移動発射台の上（ケネディでは盛り土と台の上で、噴射口がまわりの地面から 28 m）に立つ。記録の道は発射台の地面から
+// なので、噴射口が発射台の形の高さになるように発射場のそばで持ち上げ、高さ 6 km までになめらかに記録の道へ戻す。
+// f は地形で持ち上げる前の点、pad は道の始まりの点
+static double PadLiftKm(V3 pad, int kind) { return (PAD_DIM[kind].nozzle + PAD_DIM[kind].noz) * 0.001 - EarthHeight(pad); }
+static V3 PadLift(V3 f, V3 pad, double km) {
+    const V3 d = f - pad, u = Norm(pad);
+    const double h = Dot(d, u), x = 1 - std::max(0.0, h) / 6.0;
+    if (x <= 0 || Len(d - u * h) > 20) return V3();
+    return u * (km * x * x * (3 - 2 * x));
+}
+// 探査機の打ち上げの道の始まり f の発射場（吉信第2射点 北緯 30.401° 東経 130.976° から 1 km 以内。無ければ -1）
+static int PadProbeKind(V3 f) {
+    const double lat = 30.400938 * DEG, lon = 130.97564 * DEG, latc = std::atan(std::tan(lat) * 0.99330562);
+    return Len(Norm(f) - V3(std::cos(latc) * std::cos(lon), std::cos(latc) * std::sin(lon), std::sin(latc))) * 6378 < 1 ? PAD_TNSC : -1;
+}
 static const double APOLLO_BLEND_DAYS = 0.25, APOLLO_FRAME_BLEND_DAYS = 120.0 / 86400;
 
 // アルテミス計画のオリオンの軌跡 assets/artemis.bin（tools/make_artemis_assets.py）も同じ形式で、続けて読む
@@ -1793,6 +1815,13 @@ static void LoadApolloTracks(EmbeddedFile f) {
                     }
                 }
                 if (sg.t.size() >= 2) tr.segs.push_back(sg);
+            }
+            if (!tr.segs.empty() && tr.segs.front().fixed && tr.segs.front().body == B_EARTH && EarthHeight(tr.segs.front().p.front()) < 0.5) {   // 地上から始まる道だけ
+                const V3 p0 = tr.segs.front().p.front();
+                // 地心緯度で 39A（28.447°）と 39B（28.466°）を分ける
+                if (tr.flight.rfind("Apollo", 0) == 0) tr.pad = std::asin(Norm(p0).z) / DEG > 28.455 ? PAD_39B : PAD_39A;
+                if (tr.flight.rfind("Artemis", 0) == 0) tr.pad = PAD_SLS;
+                if (tr.pad >= 0) tr.padLift = PadLiftKm(p0, tr.pad);
             }
             g_apollo.push_back(tr);
         }
@@ -1850,9 +1879,12 @@ static void BakeProbeFixed(const Body& E) {
             ProbeSeg& s = tr.segs[k];
             if (!s.fixed) continue;
             const double h = 0.5 / 86400;
+            const int pad = k == 0 && s.body == B_EARTH ? PadProbeKind(s.fp.front()) : -1;
+            const double km = pad >= 0 ? PadLiftKm(s.fp.front(), pad) : 0;
+            auto up = [&](V3 f) { return pad >= 0 ? f + PadLift(f, s.fp.front(), km) : f; };
             for (size_t i = 0; i < s.t.size(); i++) {
-                s.p[i] = at(s.fp[i], s.t[i]);
-                s.v[i] = (at(s.fp[i] + s.fv[i] * h, s.t[i] + h) - at(s.fp[i] - s.fv[i] * h, s.t[i] - h)) * (0.5 / h);
+                s.p[i] = at(up(s.fp[i]), s.t[i]);
+                s.v[i] = (at(up(s.fp[i] + s.fv[i] * h), s.t[i] + h) - at(up(s.fp[i] - s.fv[i] * h), s.t[i] - h)) * (0.5 / h);
             }
             if (k + 1 >= tr.segs.size() || tr.segs[k + 1].fixed || tr.segs[k + 1].body != s.body) continue;
             V3 gap = tr.segs[k + 1].p.front() - s.p.back();
@@ -1887,7 +1919,11 @@ static V3 ApolloPosAt(const std::vector<Body>& B, int track, double t, F bodyAt,
     auto raw = [&](size_t j, double tt) {
         const ApolloSeg& s = S[j];
         V3 p = HermiteAt(s.t, s.p, s.v, tt);
-        if (s.fixed) return bodyAt(s.body) + FixedToRender(B[s.body], tt == t ? spinAt(s.body) : SpinAt(B, s.body, tt), lift ? TerrainLift(B[s.body], p) : p);
+        if (s.fixed) {
+            V3 q = lift ? TerrainLift(B[s.body], p) : p;
+            if (lift && g_apollo[track].pad >= 0 && s.body == B_EARTH) q = q + PadLift(p, S.front().p.front(), g_apollo[track].padLift);
+            return bodyAt(s.body) + FixedToRender(B[s.body], tt == t ? spinAt(s.body) : SpinAt(B, s.body, tt), q);
+        }
         return bodyAt(s.body) + p;
     };
     const ApolloSeg& s = S[k];

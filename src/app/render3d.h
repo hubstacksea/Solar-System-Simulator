@@ -2008,6 +2008,7 @@ static void DrawMilkyWay(const App& app) {
         double sunEl = std::asin(Dot(Norm(c.pos - e.pos), Norm(app.B[B_SUN].pos - c.pos)));
         double day = std::max(0.0, std::min(1.0, (sunEl / DEG + 6.0) / 8.0));
         k *= 1.0 - day * std::min(1.0, (100 - alt) / 50);
+        k *= std::max(0.0, 1 - PadGlareMag(app) / 5.0);   // 夜の発射場の投光器のそば
     }
     if (k <= 0) return;
     unsigned char br = (unsigned char)(170 * k);
@@ -2187,7 +2188,7 @@ static double LimitingMag(const App& app) {
         m = M[i] + (M[i + 1] - M[i]) * (logL - LL[i]) / (LL[i + 1] - LL[i]);
     }
     double k = std::min(1.0, density * 2.0);   // 上空ほど空が暗い
-    return k > 0 ? m + (1 - k) * (12 - m) : 99;
+    return k > 0 ? std::max(-4.0, m + (1 - k) * (12 - m) - PadGlareMag(app)) : 99;
 }
 // 等級 mag の点が見える割合（限界より 1 等明るければすべて）
 static double StarVisibility(double mag, double limit) { return std::max(0.0, std::min(1.0, limit - mag)); }
@@ -3035,6 +3036,7 @@ static void DrawPlumeNozzles(V3 rel, Quaternion q, const ApolloNozzle* nz, int n
 }
 
 // アポロの機体の噴射を描く（機体のモデル行列の中で）。噴射していなければ何もしない
+static double PadFlameW(double altKm) { return 1 - ApolloSmooth((altKm - 1.6) / 2.4); }
 static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 rel) {
     const Body& b = app.B[i];
     const ApolloBurn* bn = ApolloBurnAt(b.d, app.tDays);
@@ -3048,6 +3050,7 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
     double e = std::min(1.0, std::min(app.tDays - bn->t0, bn->t1 - app.tDays) * 86400 / 0.4);
     e = std::max(0.25, e);
     double alt = SurfaceDist(app.B[B_EARTH], b.pos);
+    if (model == PM_SATURN_V || model == PM_SLS) e *= 1 - PadFlameW(alt);   // 低い所の炎は launchpad_draw.h で描く
     V3 jet = V3(0, 0, axis);
     if (kind == 3 && !bn->dir.empty()) {   // 小さな噴射口: 推力の反対へ（モデル座標で）
         Vector3 d = Vector3RotateByQuaternion(ToF(ApolloThrustDir(*bn, app.tDays)), QuaternionInvert(q));
@@ -3082,7 +3085,8 @@ static void DrawLaunchPlume(const App& app, int i, const LaunchDef& l, Quaternio
     ApolloNozzle nz[8];
     int n = LaunchNozzles(l, s, nz);
     if (n == 0) return;
-    DrawPlumeNozzles(rel, q, nz, n, 1, V3(0, 0, 1), LaunchPlumeFade(l, s), SurfaceDist(app.B[B_EARTH], app.B[i].pos));
+    const double alt = SurfaceDist(app.B[B_EARTH], app.B[i].pos);
+    DrawPlumeNozzles(rel, q, nz, n, 1, V3(0, 0, 1), LaunchPlumeFade(l, s) * (s < l.srb1 ? 1 - PadFlameW(alt) : 1), alt);
 }
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない
@@ -3173,8 +3177,11 @@ static int LanderModel(int li, double s, double* dsUp) {
         return s < 77.2 * 86400 ? PM_INSIGHT_LANDED : PM_INSIGHT_WORK;
     }
 }
+#include "launchpad_draw.h"
 static void DrawProbes(App& app) {
     const Cam& c = app.cam;
+    PadScene pads;   // 発射場は機体より先に描き、そばにいる機体と奥行きを共有する。煙はその後
+    DrawLaunchPads(app, &pads);
     auto meshAt = [&](int pm, V3 pos, Quaternion q, Vector3 sc, float rot) {
         V3 rel = ViewRel(app, pos);
         Matrix s = MatrixMultiply(MatrixMultiply(MatrixRotateZ(-rot), MatrixScale(0.001f * sc.x, 0.001f * sc.y, 0.001f * sc.z)), MatrixRotateZ(rot));
@@ -3298,12 +3305,15 @@ static void DrawProbes(App& app) {
         double dist = Len(rel);
         if (0.015 / dist * c.focal < 0.5 || Dot(rel, c.fwd) < -size) continue;
         if (Occluded(app, c.pos, b.pos, (int)i)) continue;
-        SetPassProjection(c, site ? nearOf(siteNear[mission], dist - (double)app.probeOuter[apModel] * 1.1) : std::max(1e-5, (dist - size) * 0.5), dist + size);
-        ClearDepth();
+        const PadFrame* padF = pads.shared && pads.f.body == (int)i && (apModel == pads.f.model || lnModel == pads.f.model) ? &pads.f : nullptr;
+        if (padF) SetPassProjection(c, pads.near, pads.far);
+        else SetPassProjection(c, site ? nearOf(siteNear[mission], dist - (double)app.probeOuter[apModel] * 1.1) : std::max(1e-5, (dist - size) * 0.5), dist + size);
+        if (!padF) ClearDepth();
         SetShipLighting(app, b.pos);
         // 太陽の反対側から見ると真っ黒な影絵になるので、視点側から弱い補助光を当てる（雲・もやの下は空の光だけ）
         if (!UnderHaze(app, b.pos)) {
             Vector3 fillDir = ToF(Norm(c.pos - b.pos)), fillColor = {0.3f, 0.3f, 0.32f};
+            if (pads.on && (apModel == pads.f.model || lnModel == pads.f.model)) PadCraftFill(app, pads, (int)i, &fillColor);
             SetShaderValue(app.shipShader, app.locFillDir, &fillDir, SHADER_UNIFORM_VEC3);
             SetShaderValue(app.shipShader, app.locFillColor, &fillColor, SHADER_UNIFORM_VEC3);
         }
@@ -3673,5 +3683,6 @@ static void DrawProbes(App& app) {
         if (lnModel >= 0) DrawLaunchPlume(app, (int)i, LAUNCHES[lnK], q, rel);
         if (entry) DrawReentry(app, entryS, entryQ, rel, q);
     }
+    if (pads.shared) DrawPadFire(app, pads);
     rlDrawRenderBatchActive();
 }

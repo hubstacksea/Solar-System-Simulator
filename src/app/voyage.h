@@ -1453,6 +1453,41 @@ static double VoyageOrbitPull(const App& app, int aimBody, V3* dir, double* dist
     return w;
 }
 
+// 打ち上げの場面: 発射台のそばのカメラを、ふだんの見方 s に重ねる
+static void PadCameraBlend(App& app, const Body& b, Ship& s) {
+    PadFrame pad;   // 打ち上げ: 発射台のそばの低い所から。塔を過ぎたら、機体を画面の同じ所に見たまま、ふだんの見方へ移る
+    if (PadFrameOfBody(app, app.voyProbe, &pad) && PadCamW(pad) > 0) {
+        const double w = PadCamW(pad);
+        V3 eye, target;
+        PadCamera(pad, &eye, &target);
+        V3 dir = Norm(target - eye), right = Norm(Cross(dir, V3(0, 1, 0))), up = Cross(right, dir);
+        if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {   // 見回し: その場で向きを変える
+            const double y = app.voyLookYaw, p = std::max(-1.45, std::min(1.45, std::asin(dir.y) + app.voyLookPitch));
+            const V3 h = Norm(V3(dir.x, 0, dir.z)) * std::cos(y) + right * std::sin(y);
+            dir = h * std::cos(p) + V3(0, std::sin(p), 0);
+            up = Cross(Norm(Cross(dir, V3(0, 1, 0))), dir);
+        }
+        auto turn = [&](V3 v) { return pad.e * v.x + pad.u * v.y + pad.s * v.z; };
+        const Quaternion q0 = QuatFromBasis(Norm(turn(dir)), turn(up));
+        const V3 c0 = pad.ToWorld(eye) - turn(up) * 0.0025 - b.pos;   // 操縦席の目の高さ（UpdateCamera）の分を引く
+        if (w >= 1) {
+            s.q = q0;
+            s.local = c0;
+        } else {
+            // 機体の見える所（カメラの座標）と向きを別々に移す
+            const Vector3 r0 = Vector3RotateByQuaternion(ToF(c0 * -1000.0), QuaternionInvert(q0)), r1 = Vector3RotateByQuaternion(ToF(s.local * -1000.0), QuaternionInvert(s.q));
+            const double l0 = Vector3Length(r0), l1 = Vector3Length(r1), l = std::exp(std::log(l1) * (1 - w * w) + std::log(l0) * w * w);
+            const Vector3 r = Vector3Scale(Vector3Normalize(Vector3Lerp(Vector3Scale(r1, (float)(1 / l1)), Vector3Scale(r0, (float)(1 / l0)), (float)w)), (float)l);
+            s.q = QuaternionSlerp(s.q, q0, (float)w);
+            // 発射場の地面の下にもぐらないよう、機体の見える向きのまま近寄る（カメラを地面から 5 m より上に）
+            const V3 rw = FromF(Vector3RotateByQuaternion(r, s.q));
+            const double drop = Dot(rw, pad.u), room = pad.ToLocal(b.pos).y - 5;
+            s.local = rw * (drop > room && room > 0 ? -0.001 * room / drop : -0.001);
+        }
+        app.voyLowCam = std::max(app.voyLowCam, w);
+    }
+}
+
 // 探査機のそばのカメラの向きと位置: 探査機を画面の右上に入れて（左上と下は表示で埋まる）、見たい方向 dir を正面にする
 static void PlaceVoyageCamera(App& app, V3 dir) {
     Ship& s = app.ship;
@@ -1545,7 +1580,7 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
             V3 u = Norm(app.B[app.voyProbe].pos - E.pos), f = FromF(Vector3RotateByQuaternion({0, 0, -1}, qr));
             V3 hd = f - u * Dot(f, u);
             hd = Norm(Len(hd) > 0.05 ? hd : Cross(E.pole, u));   // 真上へ上がる間は東
-            V3 L = Norm(Cross(hd, u));                           // 進む向きの右から見る
+            V3 L = Norm(Cross(u, hd));                           // 進む向きの右（種子島からは南）から見る。発射場のそばのカメラと同じ側
             L = Norm(L * std::cos(8 * DEG) - u * std::sin(8 * DEG));
             if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {   // 見回している分
                 V3 right = Norm(Cross(L, u)), upv = Cross(right, L);
@@ -1559,6 +1594,10 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         V3 cam = app.B[app.voyProbe].pos + s.local;
         double alt = SurfaceDist(E, cam);
         if (alt < 0.03) s.local = s.local + Norm(cam - E.pos) * (0.03 - alt);
+        PadCameraBlend(app, app.B[app.voyProbe], s);
+        cam = app.B[app.voyProbe].pos + s.local;
+        alt = SurfaceDist(E, cam);
+        if (alt < 0.002) s.local = s.local + Norm(cam - E.pos) * (0.002 - alt);
     }
     if (app.apolloMission >= 0) {
         // アポロ: 機体の大きさに合わせて離れ、機体の中ほどを見る（ApolloCamFit を UpdateVoyage で滑らかにしたもの）。
@@ -1606,11 +1645,12 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
             s.local = s.local * (1 - mw.w) + (mw.cam - ShipUp(s) * 0.0025 - b.pos) * mw.w;   // 操縦席の目の高さ（UpdateCamera）の分を引く
             app.voyLowCam = mw.w;
         }
+        PadCameraBlend(app, b, s);
         int fixedBody = ApolloFixedBody(b.d, app.tDays);
         if (fixedBody >= 0) {
             const Body& o = app.B[fixedBody];
             V3 cam = b.pos + s.local, up = Norm(cam - o.pos);
-            double alt = SurfaceDist(o, cam), minAlt = fixedBody == B_EARTH ? 0.03 : 0.002 - 0.004 * app.voyLowCam;
+            double alt = SurfaceDist(o, cam), minAlt = fixedBody == B_EARTH ? 0.03 - 0.028 * app.voyLowCam : 0.002 - 0.004 * app.voyLowCam;
             if (alt < minAlt) s.local = s.local + up * (minAlt - alt);
         }
     }
@@ -1729,7 +1769,8 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
     int card = -1;
     for (size_t k = 0; k < app.voySteps.size(); k++) {
         double delta = (app.tDays - app.voySteps[k].t) * day;
-        rate = std::min(rate, std::max(1.0, (std::fabs(delta) - VOY_HOLD_SEC) / VOY_RAMP_SEC));
+        const double hold = k == 0 && delta > 0 && (app.apolloMission >= 0 || LaunchOf(app, app.voyProbe) >= 0) ? 26 : VOY_HOLD_SEC;   // 打ち上げは塔を過ぎて見方が移るまで
+        rate = std::min(rate, std::max(1.0, (std::fabs(delta) - hold) / VOY_RAMP_SEC));
         // 近い場面が続く時（ガリレオの到着と突入機の突入は 11 分差）は、一番近い場面の知らせ
         if (std::fabs(delta) < VOY_CARD_LEAD_SEC && (card < 0 || std::fabs(delta) <= std::fabs(app.tDays - app.voySteps[card].t) * day))
             card = (int)k;
