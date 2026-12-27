@@ -102,7 +102,7 @@ static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"Rosetta", "20040302071751"}, {"MESSENGER", "20040803061556"},
     {"Deep Impact", "20050112184708"}, {"New Horizons", "200601191900"},
     {"Dawn", "200709271134"}, {"Juno", "201108051625"},
-    {"Hayabusa2", "201412030422"}, {"OSIRIS-REx", "201609082305"},
+    {"Hayabusa2", "20141203042204"}, {"OSIRIS-REx", "201609082305"},
     {"Parker Solar Probe", "201808120731"}, {"BepiColombo", "201810200145"},
     {"Lucy", "202110160934"}, {"DART", "20211124062102"},
     {"James Webb Space Telescope", "202112251220"}, {"JUICE", "202304141214"},
@@ -356,6 +356,81 @@ static const VoyageScene VOYAGE_SCENES[] = {
      "ここからは JAXA の軌道決定の軌跡（離れた後の向きの変え方と、太陽電池パドルを開く時刻は推定）",
      "At 1 h 11 min 13 s (05:52:16 Japan time), about 590 km up, MMX separated from the second stage: a successful launch.\n"
      "From here the trajectory is JAXA's orbit determination (how it turns afterwards and when it opens its solar paddles are estimates)"},
+    // はやぶさ2・あかつきの打ち上げ: 時刻は JAXA と三菱重工の打上げ結果の実績値、高度と慣性速度は打上げ計画書の表（計画）。切り離しの場面は 3 秒前から
+    {"Hayabusa2", 1, "20141203042204", "Earth", nullptr, 0, "種子島から打ち上げ", "Liftoff from Tanegashima",
+     "2014 年 12 月 3 日 13:22:04（日本時間）、H-IIA ロケット 26 号機が種子島宇宙センターの大型ロケット第 1 射点から上がった。\n"
+     "第 1 段の LE-7A エンジン 1 基と固体ロケットブースタ SRB-A 2 本の形態で、全長 53 m、はやぶさ2 を除いた重さ 286 トン。\n"
+     "南東寄りの東（方位角 97°）へ飛ぶ（はやぶさ2 が離れるまでの道は、公表されている高さ・速さ・地図の位置と計算から作った）",
+     "At 13:22:04 Japan time on 3 December 2014, H-IIA flight 26 lifted off from Yoshinobu Launch Pad 1 at the Tanegashima Space Center.\n"
+     "With one LE-7A first-stage engine and two SRB-A solid boosters it stood 53 m tall and weighed 286 tonnes without Hayabusa2.\n"
+     "It flew just south of east, azimuth 97° (the path until separation is computed from published altitudes, speeds and map positions)"},
+    {"Hayabusa2", 1, "20141203042348", "Earth", nullptr, 0, "SRB-A を切り離す", "SRB-A separation",
+     "燃え尽きた SRB-A 2 本を、打ち上げの 1 分 47 秒後に切り離した（高さ 約 53 km、秒速 1.6 km）。\n"
+     "2 本で最大 約 5,000 kN の推力を 1 分半ほど出した（離れていく動きは推定）",
+     "The two spent SRB-As were dropped 1 min 47 s after liftoff (about 53 km up, at 1.6 km/s).\n"
+     "Together they had given up to about 5,000 kN for about a minute and a half (the way they drift away is an estimate)"},
+    {"Hayabusa2", 1, "20141203042612", "Earth", nullptr, 0, "フェアリングを開く", "Fairing separation",
+     "4 分 11 秒後、高さ 約 137 km で、はやぶさ2 を包んでいた長さ 12 m のフェアリングを 2 つに割って捨てた。\n"
+     "太陽電池は、まだ両側にたたんである（割れて離れていく動きと、たたみ方の細部は推定）",
+     "At 4 min 11 s, about 137 km up, the 12 m long fairing around Hayabusa2 split in two and fell away.\n"
+     "The solar panels were still folded against its sides (how the halves drift away and the folding details are estimates)"},
+    {"Hayabusa2", 1, "20141203042845", "Earth", nullptr, 0, "第 1 段を切り離す", "First stage separation",
+     "6 分 36 秒後に LE-7A を止め、6 分 44 秒後に第 1 段を切り離した（高さ 約 207 km、秒速 5.6 km）。\n"
+     "6 分 54 秒後から第 2 段の LE-5B エンジンで加速する",
+     "The LE-7A shut down at 6 min 36 s and the first stage separated at 6 min 44 s (about 207 km up, at 5.6 km/s).\n"
+     "From 6 min 54 s the second stage's LE-5B engine took over"},
+    {"Hayabusa2", 1, "20141203043327", "Earth", nullptr, 0, "地球を回る軌道に", "Into parking orbit",
+     "11 分 20 秒後に第 2 段のエンジンを止め、高さ 約 250 km で地球を回る軌道に入った（秒速 7.8 km）。\n"
+     "日本の上空へ戻るまで、1 時間 28 分かけて地球をほぼ 1 周する",
+     "At 11 min 20 s the second stage shut down, coasting in a parking orbit about 250 km up (at 7.8 km/s).\n"
+     "It coasted for 1 h 28 min, almost once around Earth, until it was back near Japan"},
+    {"Hayabusa2", 1, "20141203060120", "Earth", nullptr, 0, "地球を離れる噴射", "Burn to leave Earth",
+     "1 時間 39 分 26 秒後、東シナ海の上空で第 2 段のエンジンをもう一度点け、4 分 5 秒噴いて秒速 11.8 km まで加速した。\n"
+     "地球の重力を振り切り、1 年後の地球スイングバイへ向かう道に乗る",
+     "At 1 h 39 min 26 s, over the East China Sea, the second stage fired again for 4 min 5 s, reaching 11.8 km/s:\n"
+     "fast enough to break free of Earth, on a path back to an Earth swingby a year later"},
+    {"Hayabusa2", 1, "20141203060922", "Earth", nullptr, 0, "はやぶさ2 を分離", "Hayabusa2 separates",
+     "1 時間 47 分 21 秒後（日本時間 15:09:25）、高さ 約 900 km ではやぶさ2 が第 2 段から離れた。打ち上げは成功した。\n"
+     "この後、一緒に載っていた しんえん2・ARTSAT2-DESPATCH・PROCYON も離れた（離れた後の向きの変え方と、太陽電池を開く時刻は推定）",
+     "At 1 h 47 min 21 s (15:09:25 Japan time), about 900 km up, Hayabusa2 separated from the second stage: a successful launch.\n"
+     "Its companions Shin'en 2, ARTSAT2-DESPATCH and PROCYON followed (how it turns and when it opens its panels are estimates)"},
+    {"Akatsuki", 1, "20100520215822", "Earth", nullptr, 0, "種子島から打ち上げ", "Liftoff from Tanegashima",
+     "2010 年 5 月 21 日 6:58:22（日本時間）、H-IIA ロケット 17 号機が種子島宇宙センターの大型ロケット第 1 射点から上がった。\n"
+     "第 1 段の LE-7A エンジン 1 基と固体ロケットブースタ SRB-A 2 本の形態で、全長 53 m、重さ 約 290 トン。\n"
+     "東（方位角 93°）へ飛ぶ（あかつきが離れるまでの道は、公表されている高さ・速さ・地図の位置と計算から作った）",
+     "At 06:58:22 Japan time on 21 May 2010, H-IIA flight 17 lifted off from Yoshinobu Launch Pad 1 at the Tanegashima Space Center.\n"
+     "With one LE-7A first-stage engine and two SRB-A solid boosters it stood 53 m tall and weighed about 290 tonnes.\n"
+     "It flew east, azimuth 93° (the path until separation is computed from published altitudes, speeds and map positions)"},
+    {"Akatsuki", 1, "20100520220023", "Earth", nullptr, 0, "SRB-A を切り離す", "SRB-A separation",
+     "燃え尽きた SRB-A 2 本を、打ち上げの 2 分 4 秒後に切り離した（高さ 約 60 km、秒速 1.6 km）。\n"
+     "推力を抑えて長く燃える型で、2 本で最大 約 4,500 kN を 約 2 分出した（離れていく動きは推定）",
+     "The two spent SRB-As were dropped 2 min 4 s after liftoff (about 60 km up, at 1.6 km/s).\n"
+     "A longer-burning, lower-thrust version, together they gave up to about 4,500 kN for about 2 minutes (their drift is an estimate)"},
+    {"Akatsuki", 1, "20100520220241", "Earth", nullptr, 0, "フェアリングを開く", "Fairing separation",
+     "4 分 22 秒後、高さ 約 147 km で、あかつきを包んでいた長さ 12 m のフェアリングを 2 つに割って捨てた。\n"
+     "太陽電池は、まだ両側にたたんである（割れて離れていく動きと、たたみ方の細部は推定）",
+     "At 4 min 22 s, about 147 km up, the 12 m long fairing around Akatsuki split in two and fell away.\n"
+     "The solar panels were still folded against its sides (how the halves drift away and the folding details are estimates)"},
+    {"Akatsuki", 1, "20100520220459", "Earth", nullptr, 0, "第 1 段を切り離す", "First stage separation",
+     "6 分 32 秒後に LE-7A を止め、6 分 40 秒後に第 1 段を切り離した（高さ 約 223 km、秒速 5.5 km）。\n"
+     "6 分 50 秒後から第 2 段の LE-5B エンジンで加速する",
+     "The LE-7A shut down at 6 min 32 s and the first stage separated at 6 min 40 s (about 223 km up, at 5.5 km/s).\n"
+     "From 6 min 50 s the second stage's LE-5B engine took over"},
+    {"Akatsuki", 1, "20100520220957", "Earth", nullptr, 0, "地球を回る軌道に", "Into parking orbit",
+     "11 分 32 秒後に第 2 段のエンジンを止め、高さ 約 300 km で地球を回る軌道に入った（秒速 7.7 km）。\n"
+     "赤道の近くの噴射の位置まで、太平洋の上を 11 分ほど飛ぶ",
+     "At 11 min 32 s the second stage shut down, coasting in a parking orbit about 300 km up (at 7.7 km/s).\n"
+     "It coasted for about 11 minutes over the Pacific to the point for the next burn, near the equator"},
+    {"Akatsuki", 1, "20100520222049", "Earth", nullptr, 0, "金星へ向かう噴射", "Burn for Venus",
+     "22 分 37 秒後、太平洋の上空で第 2 段のエンジンをもう一度点け、3 分 48 秒噴いて秒速 11.7 km まで加速した。\n"
+     "地球の重力を振り切り、金星へ向かう道に乗る",
+     "At 22 min 37 s, over the Pacific, the second stage fired again for 3 min 48 s, reaching 11.7 km/s:\n"
+     "fast enough to break free of Earth on the way to Venus"},
+    {"Akatsuki", 1, "20100520222548", "Earth", nullptr, 0, "あかつきを分離", "Akatsuki separates",
+     "27 分 29 秒後（日本時間 7:25:51）、高さ 約 450 km であかつきが第 2 段から離れた。打ち上げは成功した。\n"
+     "15 分後には、太陽の光の圧力で進む実験機イカロスも離れた（離れた後の向きの変え方と、太陽電池を開く時刻は推定）",
+     "At 27 min 29 s (07:25:51 Japan time), about 450 km up, Akatsuki separated from the second stage: a successful launch.\n"
+     "The solar sail IKAROS followed 15 minutes later (how Akatsuki turns and when it opens its panels are estimates)"},
     // SLIM の場面の時刻は、直した軌跡（tools/make_probe_assets.py の REPAIR）で、月に最も近づいた時、地球から最も遠い時、
     // 加速度から 2 体の重力の分を引いた残りが表れた時（噴射）。月を回る軌道に入る噴射の終わりは JAXA の発表（16:51 日本時間）と合う
     {"SLIM", 1, "20231004064800", "Moon", nullptr, 0, "月でスイングバイ", "Lunar swingby",

@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.36.0 (2026-12-27)
+
+- The voyages of Hayabusa2 (2014) and Akatsuki (2010) now begin with their launches from the Tanegashima Space Center. An H-IIA rises from Yoshinobu Launch Pad 1, and seven captioned scenes follow the booster, fairing and first stage separations, the parking orbit, the second stage's second burn and the spacecraft's separation
+- Added the facilities of Yoshinobu Launch Pad 1, with its large service tower for Akatsuki in 2010
+- Event times are the actual values from the launch reports; altitudes and speeds are planned values from the launch plans. The fine path between them, the pad's dimensions and details of the folded solar panels are among the estimates (listed in the README)
+- The Sun's glare no longer shows through the rocket or the service tower near a launch pad
+
 ## 3.35.0 (2026-12-27)
 
 - Launch scenes now take place at modelled launch sites: Kennedy Space Center pads 39A and 39B with the red tower and mobile launcher for the nine Apollo flights, today's pad 39B with its mobile launcher and lightning towers for Artemis I and II, and Yoshinobu Launch Pad 2 at Tanegashima for MMX. The main dimensions are published values; fine framework, piping, and the shape and place of buildings are estimates from photos and other references.

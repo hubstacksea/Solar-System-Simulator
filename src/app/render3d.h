@@ -3062,6 +3062,13 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
 // 噴射（ApolloNozzle の形で。返り値は噴射口の数）: SRB-3（固体。明るい炎）、LE-9・LE-5B-3（液体水素と液体酸素。ほとんど透明）
 static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
     int n = 0;
+    if (l.rocket == 1) {   // H-IIA: SRB-A 2 本、LE-7A 1 基、LE-5B
+        if (s >= 0 && s < l.srbOut)
+            for (int e = -1; e <= 1; e += 2) out[n++] = {0, H2A_SRB_R * e, H2Z(0.0f), 1.0f, 0};
+        if (s >= 0 && s < l.meco) out[n++] = {0, 0, H2Z(0.3f), 0.93f, 1};
+        if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2)) out[n++] = {0, 0, H2Z(H2A_LE5_EXIT), 0.82f, 1};
+        return n;
+    }
     if (s >= 0 && s < l.srbOut) {
         for (int k = 0; k < 4; k++)
             if (s < (k % 2 == 0 ? l.srb1 : l.srb2))
@@ -3508,12 +3515,12 @@ static void DrawProbes(App& app) {
         if (lnModel >= 0) {
             pm = lnModel;
             q = LaunchPose(app, (int)i, LAUNCHES[lnK], app.tDays);
-        } else if (lnK >= 0 && pm == PM_MMX && lnS < LAUNCHES[lnK].sep + LAUNCH_TURN) {
+        } else if (lnK >= 0 && lnS < LAUNCHES[lnK].sep + LAUNCH_TURN) {
             // ロケットから離れた後、2 分かけて普段の向きへ回り、その後に太陽電池パドルを開く（回り方と開く時刻は推定）
             const LaunchDef& l = LAUNCHES[lnK];
-            Quaternion q0 = QuaternionMultiply(LaunchPose(app, (int)i, l, LaunchT0(l) + l.sep / 86400), LaunchPayloadRot());
+            Quaternion q0 = QuaternionMultiply(LaunchPose(app, (int)i, l, LaunchT0(l) + l.sep / 86400), LaunchPayloadRot(l));
             q = QuaternionSlerp(q0, q, (float)ApolloSmooth((lnS - l.sep) / LAUNCH_TURN));
-            pm = PM_MMX_STOWED;
+            pm = LaunchPayload(l);
         }
         Matrix model = MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)),
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
@@ -3675,8 +3682,8 @@ static void DrawProbes(App& app) {
             if (pm == PM_CSS || pm == PM_CSS_W || pm == PM_CSS_M_FWD) wing(PM_CSS_WING_LAB, abreast + r * CSS_LAB_WING, r, true);
             if (pm == PM_CSS) wing(PM_CSS_WING_LAB, abreast - r * CSS_LAB_WING, r, true);
         }
-        if (lnModel == PM_H3_CORE_OPEN || lnModel == PM_H3_STAGE2)   // フェアリングを捨てた後は中の MMX が見える
-            meshAt(PM_MMX_STOWED, b.pos, QuaternionMultiply(q, LaunchPayloadRot()), {1, 1, 1}, 0);
+        if (lnModel >= 0 && lnS >= LAUNCHES[lnK].fairing)   // フェアリングを捨てた後は中の探査機が見える
+            meshAt(LaunchPayload(LAUNCHES[lnK]), b.pos, QuaternionMultiply(q, LaunchPayloadRot(LAUNCHES[lnK])), {1, 1, 1}, 0);
         if (near)
             for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
         if (apModel >= 0) DrawApolloPlume(app, (int)i, pm, q, rel);

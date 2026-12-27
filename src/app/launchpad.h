@@ -1,6 +1,6 @@
 // Solar System Voyager — Copyright (c) 2026 hubstacksea
 // MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
-// 打ち上げの発射場（ケネディ宇宙センター 39A・39B、種子島 吉信第2射点）: 場所と時刻の決まりと、寄りのカメラ。
+// 打ち上げの発射場（ケネディ宇宙センター 39A・39B、種子島 吉信第1・第2射点）: 場所と時刻の決まりと、寄りのカメラ。
 // 形は ../launch_site.h、描画は launchpad_draw.h。main.cpp の一部で、launch.h の後に読み込む（単体ではコンパイルしない）
 #pragma once
 
@@ -43,8 +43,8 @@ static bool PadTrackOf(const App& app, int body, PadTrack* out) {
     }
     if (d.probe < 0 || d.probe >= (int)g_probes.size() || g_probes[d.probe].segs.empty()) return false;
     const ProbeSeg& s = g_probes[d.probe].segs.front();
-    if (!s.fixed || s.fp.empty() || PadProbeKind(s.fp.front()) < 0) return false;
-    *out = {&s.t, &s.fp, &s.fv, PadProbeKind(s.fp.front())};
+    if (!s.fixed || s.fp.empty() || PadProbeKind(s.fp.front(), s.t.front()) < 0) return false;
+    *out = {&s.t, &s.fp, &s.fv, PadProbeKind(s.fp.front(), s.t.front())};
     return true;
 }
 // 発射場の座標の原点（地球の本体の座標 km）
@@ -62,7 +62,7 @@ static bool PadFrameOf(const App& app, int k, PadFrame* f) {
     f->flight = k;
     f->body = body;
     f->kind = tr.kind;
-    f->model = tr.kind == PAD_TNSC ? PM_H3 : tr.kind == PAD_SLS ? PM_SLS : PM_SATURN_V;
+    f->model = tr.kind >= PAD_LP1 ? PM_H2A : tr.kind == PAD_TNSC ? PM_H3 : tr.kind == PAD_SLS ? PM_SLS : PM_SATURN_V;
     f->T = T;
     f->o = earth.pos + FixedToRender(earth, earth.spin, PadGroundPoint(earth, p));
     f->u = Norm(FixedToRender(earth, earth.spin, up));
@@ -89,11 +89,11 @@ static bool PadFrameOfBody(const App& app, int body, PadFrame* f) {
 
 static double PadSmooth(double a, double b, double x) { return ApolloSmooth((x - a) / (b - a)); }
 
-// エンジンの強さ: サターン V は 8.9 秒前から。SLS と H3 は、液体のエンジンが先に点き（RS-25 は 6.4 秒前から、LE-9 は推定）、
+// エンジンの強さ: サターン V は 8.9 秒前から。SLS と H3・H-IIA は、液体のエンジンが先に点き（RS-25 は 6.4 秒前から、LE-9 と LE-7A は推定）、
 // 固体ロケットは離昇と同時
 static double PadEngine(int kind, double T) {
     if (kind < PAD_SLS) return T < -8.9 || T > 170 ? 0 : PadSmooth(-8.9, -6.2, T);
-    const double end = kind == PAD_SLS ? 126 : 110;
+    const double end = kind == PAD_SLS ? 126 : kind == PAD_LP1 ? 93 : kind == PAD_LP1T ? 114 : 110;
     if (T < -6.4 || T > end) return 0;
     return 0.10 * PadSmooth(-6.4, -4, T) + 0.90 * PadSmooth(-0.15, 0.3, T);
 }
@@ -114,6 +114,51 @@ static double PadGlareMag(const App& app) {
     return mag;
 }
 
+// 発射台のロケットと、第1射点の点検塔・発射台の柱が、カメラから見た太陽の円盤（視半径 rs ラジアン）を隠す割合。まぶしさは 3D の後に
+// 重ねるので、これで弱める（向こうの透ける骨組みの塔は数えない）
+static double PadSunHidden(const App& app, V3 toSun, double rs) {
+    double hidden = 0;
+    PadFrame f;
+    for (int k = 0; k < PAD_FLIGHTS; k++) {
+        if (std::fabs(app.tDays - PadLiftoff(k)) > 1.05 || !PadFrameOf(app, k, &f)) continue;
+        const V3 eye = f.ToLocal(app.cam.pos), s = f.DirLocal(toSun);
+        if (Len(eye) > 3000) continue;
+        struct Box { V3 a, b; };
+        std::vector<Box> boxes;
+        if (f.kind == PAD_LP1T) boxes.push_back({V3(16, 0, -10.5), V3(38, 66, 10.5)});
+        if (f.kind >= PAD_LP1)
+            for (int e = -1; e <= 1; e += 2) boxes.push_back({V3(8.8, 10, e * 9.5 - 2.3), V3(13.6, 38, e * 9.5 + 2.3)});
+        // ロケット: 噴射口からの長さと半径 m（サターン V は上の細い段も）
+        const double len = f.kind < PAD_SLS ? 67 : f.kind == PAD_SLS ? 62 : f.kind == PAD_TNSC ? 60 : 51, rad = f.kind < PAD_SLS ? 5.0 : f.kind == PAD_SLS ? 4.2 : f.kind == PAD_TNSC ? 2.6 : 2.0;
+        const V3 x = Norm(std::fabs(s.y) < 0.9 ? Cross(s, V3(0, 1, 0)) : Cross(s, V3(1, 0, 0))), y = Cross(s, x);
+        auto rod = [&](V3 d, double l0, double l1, double r) {   // 視線と、軸の線分との最も近い距離
+            const V3 up = f.axis * -1.0, w = eye - f.rocket;
+            const double b = Dot(d, up), c = 1 - b * b;
+            if (c < 1e-9) return false;
+            const double q = std::max(l0, std::min(l1, (Dot(w, up) - b * Dot(w, d)) / c)), t = Dot(up * q - w, d);
+            return t > 0 && Len(w + d * t - up * q) < r;
+        };
+        int hit = 0, n = 0;
+        for (int i = 0; i < 13; i++) {   // 円盤の 13 点
+            const double a = i * 2 * PI / 6 + (i > 6 ? PI / 6 : 0), q = i == 0 ? 0 : i <= 6 ? 0.5 * rs : 0.92 * rs;
+            const V3 d = Norm(s + x * (q * std::cos(a)) + y * (q * std::sin(a)));
+            bool in = rod(d, 0, len, rad) || (f.kind < PAD_SLS && rod(d, len, 86, 3.3));
+            for (const Box& b : boxes) {
+                double t0 = 0, t1 = 1e9;
+                const double E[3] = {eye.x, eye.y, eye.z}, D[3] = {d.x, d.y, d.z}, A[3] = {b.a.x, b.a.y, b.a.z}, B[3] = {b.b.x, b.b.y, b.b.z};
+                for (int j = 0; j < 3; j++) {
+                    const double inv = 1 / (std::fabs(D[j]) < 1e-12 ? 1e-12 : D[j]), u = (A[j] - E[j]) * inv, v = (B[j] - E[j]) * inv;
+                    t0 = std::max(t0, std::min(u, v)), t1 = std::min(t1, std::max(u, v));
+                }
+                in = in || t0 < t1;
+            }
+            hit += in, n++;
+        }
+        hidden = std::max(hidden, (double)hit / n);
+    }
+    return hidden;
+}
+
 // 打ち上げの場面の見方の割合（1: 発射台のそばのカメラ、0: ふだんの見方）。固体ロケットの機体は速く上がるので早めに移る
 static double PadCamW(const PadFrame& f) { return 1 - (f.kind < PAD_SLS ? PadSmooth(15, 29, f.T) : f.kind == PAD_SLS ? PadSmooth(9, 23, f.T) : PadSmooth(4.5, 16, f.T)); }
 
@@ -121,7 +166,8 @@ static double PadCamW(const PadFrame& f) { return 1 - (f.kind < PAD_SLS ? PadSmo
 static void PadCamera(const PadFrame& f, V3* eye, V3* target) {
     // 遠い所と近い所、見る点の南北、見る高さ（全体、足元、機体の中ほど = 噴射口から）
     struct View { V3 a, b; double z, wide, low, mid; };
-    static const View V[] = {{V3(196, 7, 62), V3(134, 5, 32), -8, 76, 62, 44}, {V3(150, 7, 128), V3(112, 5, 76), -8, 72, 58, 40}, {V3(34, 5, 122), V3(20, 3.5, 88), 0, 38, 31, 27}};
+    static const View V[] = {{V3(196, 7, 62), V3(134, 5, 32), -8, 76, 62, 44}, {V3(150, 7, 128), V3(112, 5, 76), -8, 72, 58, 40}, {V3(34, 5, 122), V3(20, 3.5, 88), 0, 38, 31, 27},
+                              {V3(-120, 6, 30), V3(-86, 4, 22), 0, 36, 29, 25}, {V3(-128, 6, 30), V3(-92, 4, 22), 0, 42, 32, 25}};
     const View& v = V[f.kind < PAD_SLS ? 0 : f.kind - 1];
     const double T = f.T, a = PadSmooth(-22, -7, T);
     *eye = v.a + (v.b - v.a) * a;

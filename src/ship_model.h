@@ -428,6 +428,9 @@ enum ProbeModel {
     PM_SIM_BOOM, PM_SIM_GAMMA, PM_SIM_MASS, PM_SIM_HF, PM_SIM_YAGI, PM_EVA_HOSE,
     PM_MOON_SUIT, PM_MOON_SUIT_LAST = PM_MOON_SUIT + 11,   // 月面の宇宙飛行士: 姿勢 MW_ の順に、普通と船長（赤い帯）
     PM_ORION_CHARRED, PM_ORION_SPLASH,   // オリオンの司令船: 大気の熱で焦げた後と、着水して風船を開いた後
+    // はやぶさ2・あかつきを打ち上げた H-IIA ロケット（H2A202・4S 型。原点は探査機の中心、-Z が前）: 発射台の機体、SRB-A を切り離した後、
+    // フェアリングを捨てた後、第 2 段。切り離した部品: SRB-A 1 本（+Y の側）、フェアリングの半分（+X の側）、第 1 段。太陽電池をたたんだ探査機
+    PM_H2A, PM_H2A_CORE, PM_H2A_CORE_OPEN, PM_H2A_STAGE2, PM_H2A_SRB, PM_H2A_FAIRING, PM_H2A_STAGE1, PM_HAYABUSA2_STOWED, PM_AKATSUKI_STOWED,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -1460,6 +1463,13 @@ inline std::vector<std::vector<Vector2>> GlyphLines(char c) {
     case 'P': return {{{0, 0}, {0, 1}, {w - r, 1}, {w, 0.86f}, {w, 0.6f}, {w - r, 0.46f}, {0, 0.46f}}};
     case 'O': return {{{r, 0}, {0, r}, {0, 1 - r}, {r, 1}, {w - r, 1}, {w, 1 - r}, {w, r}, {w - r, 0}, {r, 0}}};
     case 'X': return {{{0, 0}, {w, 1}}, {{0, 1}, {w, 0}}};
+    case 'H': return {{{0, 0}, {0, 1}}, {{w, 0}, {w, 1}}, {{0, 0.52f}, {w, 0.52f}}};
+    case 'F': return {{{0, 0}, {0, 1}, {w, 1}}, {{0, 0.52f}, {w * 0.85f, 0.52f}}};
+    case '-': return {{{0.1f, 0.5f}, {w - 0.1f, 0.5f}}};
+    case '1': return {{{0.12f, 0.8f}, {w / 2, 1}, {w / 2, 0}}};
+    case '2': return {{{0, 0.8f}, {r, 1}, {w - r, 1}, {w, 0.86f}, {w, 0.62f}, {0, 0}, {w, 0}}};
+    case '6': return {{{w, 0.9f}, {w - r, 1}, {r, 1}, {0, 1 - r}, {0, r}, {r, 0}, {w - r, 0}, {w, r}, {w, 0.42f}, {w - r, 0.56f}, {0, 0.5f}}};
+    case '7': return {{{0, 1}, {w, 1}, {0.25f, 0}}};
     }
     return {};
 }
@@ -2528,6 +2538,150 @@ inline void H3Srb(ShipMeshBuilder& mb, float a) {
     for (int e = -1; e <= 1; e += 2) mb.Tube({n.x * (d0 + 0.25f) + t.x * 0.8f * e, n.y * (d0 + 0.25f) + t.y * 0.8f * e, H3Z(4.3f)}, {n.x * d1 + t.x * 0.55f * e, n.y * d1 + t.y * 0.55f * e, H3Z(4.3f)}, 0.06f, 10, metal, SM_METAL);
     mb.OBox({n.x * (d0 + 0.05f), n.y * (d0 + 0.05f), H3Z(3.6f)}, Vector3Scale(n, 0.10f), Vector3Scale(t, 0.45f), {0, 0, 0.9f}, white, SM_PAINT);
 }
+// H-IIA ロケット（H2A202・4S 型フェアリング）: JAXA の 17・26 号機の打上げ計画書の主要諸元（全長 53 m、第 1 段 37 m・外径 4.0 m、
+// SRB-A 15 m・外径 2.5 m、第 2 段 11 m・外径 4.0 m、フェアリング 12 m・外径 4.0 m）。段とタンクの境の高さ、塗り分け、日の丸と字の
+// 位置は計画書の図と発射場の写真から。探査機の中心の高さ（44.5 m）、エンジンと骨組みの細部は推定。
+// 座標: 原点は探査機の中心、+Z が機体の底の向き。発射台では +Y が北・+X が西。SRB-A は南北（±Y）、日の丸は東西（±X）の面
+const float H2A_Z0 = 44.5f;
+inline float H2Z(float h) { return H2A_Z0 - h; }
+const float H2A_SRB_R = 3.52f, H2A_SEP = 38.0f, H2A_FAIR = 41.2f, H2A_LE5_EXIT = 32.6f;
+const Color H2A_FOAM = {224, 172, 98, 255}, H2A_PALE = {240, 230, 190, 255}, H2A_WHITE = {238, 238, 234, 255}, H2A_BLACK = {42, 42, 46, 255};
+inline void H2Ring(ShipMeshBuilder& mb, float h, float hh, float R, Color c) { mb.Revolve(0, 0, {{H2Z(h - hh), R + 0.002f}, {H2Z(h - hh), R + 0.045f}, {H2Z(h + hh), R + 0.045f}, {H2Z(h + hh), R + 0.002f}}, 72, c, SM_PAINT); }
+inline void H2Stage1(ShipMeshBuilder& mb) {
+    const Color dark = {52, 52, 56, 255}, metal = {146, 148, 154, 255}, ink = {28, 28, 30, 255};
+    const float R = 2.0f, lh0 = 6.3f, lh1 = 23.2f, lox0 = 25.5f, lox1 = 30.8f;
+    // エンジン部、水素のタンク、タンクの間、酸素のタンク、黒い段間部
+    mb.Tube({0, 0, H2Z(2.7f)}, {0, 0, H2Z(lh0)}, R, 72, H2A_PALE, SM_PAINT);
+    mb.Tube({0, 0, H2Z(lh0)}, {0, 0, H2Z(lh1)}, R, 72, H2A_FOAM, SM_PAINT);
+    mb.Tube({0, 0, H2Z(lh1)}, {0, 0, H2Z(lox0)}, R, 72, H2A_PALE, SM_PAINT);
+    mb.Tube({0, 0, H2Z(lox0)}, {0, 0, H2Z(lox1)}, R, 72, H2A_FOAM, SM_PAINT);
+    mb.Tube({0, 0, H2Z(lox1)}, {0, 0, H2Z(31.5f)}, R, 72, H2A_PALE, SM_PAINT);
+    OpenLathe(mb, {0, 0, H2Z(31.5f)}, {0, 0, -1}, {{0, R}, {H2A_SEP - 31.5f, R}}, 72, H2A_BLACK, SM_PAINT);
+    for (int k = 0; k < 60; k++) {   // 縦の骨（エンジン部とタンクの間）
+        const float a = 2 * PI * k / 60;
+        CurvedPatch(mb, a, PI / 60 * 0.36f, H2Z(2.8f), R + 0.028f, H2Z(lh0 - 0.1f), R + 0.028f, {246, 238, 204, 255}, SM_PAINT, 1);
+        CurvedPatch(mb, a, PI / 60 * 0.36f, H2Z(lh1 + 0.1f), R + 0.028f, H2Z(lox0 - 0.1f), R + 0.028f, {246, 238, 204, 255}, SM_PAINT, 1);
+    }
+    for (float h : {2.75f, lh0, lh1, lox0, lox1}) H2Ring(mb, h, 0.06f, R, {206, 176, 112, 255});
+    for (float h : {31.5f, 34.8f, H2A_SEP - 0.07f}) H2Ring(mb, h, 0.05f, R, {66, 66, 70, 255});
+    for (int j = 1; j < 6; j++) mb.Revolve(0, 0, {{H2Z(lh0 + 2.82f * j - 0.03f), R + 0.004f}, {H2Z(lh0 + 2.82f * j + 0.03f), R + 0.004f}}, 72, {212, 158, 86, 255}, SM_PAINT);
+    mb.Revolve(0, 0, {{H2Z(lox1 - 0.1f), R - 0.06f}, {H2Z(31.5f), 1.4f}, {H2Z(31.8f), 0.6f}, {H2Z(31.85f), 0}}, 40, {200, 160, 96, 255}, SM_PAINT);
+    for (int e = 0; e < 2; e++) {
+        const float a = PI * e;
+        // 日の丸、字
+        CurvedPatch(mb, a, 0.95f / R, H2Z(21.2f), R + 0.012f, H2Z(22.5f), R + 0.012f, {246, 246, 244, 255}, SM_PAINT);
+        std::vector<Vector3> d;
+        for (int k = 0; k < 28; k++) { const float b = 2 * PI * k / 28, t = a + cosf(b) * 0.40f / R; d.push_back({cosf(t) * (R + 0.02f), sinf(t) * (R + 0.02f), H2Z(21.85f + sinf(b) * 0.40f)}); }
+        for (int k = 1; k < 27; k++) mb.Face(d[0], d[k], d[k + 1], {cosf(a), sinf(a), 0}, {188, 0, 45, 255}, SM_PAINT);
+        StackText(mb, 0, 0, R + 0.015f, a, H2Z(20.8f), 0.66f, 0.84f, "NIPPON", ink, 0.12f);
+        StackText(mb, 0, 0, R + 0.015f, a, H2Z(26.7f), 0.55f, 0.50f, "H-IIA", ink, 0.10f, true);
+        CurvedPatch(mb, a, 0.80f / R, H2Z(27.8f), R + 0.012f, H2Z(29.7f), R + 0.012f, {244, 244, 242, 255}, SM_PAINT);
+        // 段間部の点検口
+        CurvedPatch(mb, a + 0.5f, 0.16f, H2Z(32.4f), R + 0.012f, H2Z(33.5f), R + 0.012f, {70, 70, 74, 255}, SM_PAINT);
+        // 液体酸素の管と電線の覆い
+        const float ap = a + 0.86f, at = a - 0.86f, q = R + 0.16f;
+        mb.Tube({cosf(ap) * q, sinf(ap) * q, H2Z(4.9f)}, {cosf(ap) * q, sinf(ap) * q, H2Z(24.6f)}, 0.12f, 14, H2A_PALE, SM_PAINT);
+        mb.Tube({cosf(ap) * q, sinf(ap) * q, H2Z(24.55f)}, {cosf(ap) * (R - 0.05f), sinf(ap) * (R - 0.05f), H2Z(24.95f)}, 0.12f, 14, H2A_PALE, SM_PAINT);
+        for (int j = 0; j < 7; j++) mb.OBox({cosf(ap) * (R + 0.08f), sinf(ap) * (R + 0.08f), H2Z(5.6f + 2.9f * j)}, {0.17f, 0, 0}, {0, 0.17f, 0}, {0, 0, 0.07f}, H2A_WHITE, SM_PAINT);
+        CurvedPatch(mb, at, 0.055f, H2Z(4.2f), R + 0.11f, H2Z(32.0f), R + 0.11f, H2A_PALE, SM_PAINT);
+        for (int s = -1; s <= 1; s += 2) mb.OBox({cosf(at + 0.055f * s) * (R + 0.05f), sinf(at + 0.055f * s) * (R + 0.05f), H2Z(18.1f)}, {0.03f, 0, 0}, {0, 0.03f, 0}, {0, 0, 13.9f}, {214, 200, 150, 255}, SM_PAINT);
+    }
+    // 底の板と LE-7A
+    mb.Revolve(0, 0, {{H2Z(2.7f), R}, {H2Z(2.55f), R - 0.1f}, {H2Z(2.5f), 1.3f}, {H2Z(1.75f), 1.08f}, {H2Z(1.7f), 0.6f}}, 56, {206, 200, 178, 255}, SM_PAINT);
+    OpenLathe(mb, {0, 0, H2Z(2.9f)}, {0, 0, 1}, {{0, 0.20f}, {0.35f, 0.34f}, {1.0f, 0.62f}, {1.8f, 0.82f}, {2.6f, 0.93f}}, 44, {92, 90, 90, 255}, SM_METAL);
+    for (float h : {1.5f, 1.1f, 0.7f, 0.33f}) { const float r = h > 1.1f ? 0.62f + 0.20f * (1.9f - h) / 0.8f : 0.82f + 0.11f * (1.1f - h) / 0.8f; mb.Revolve(0, 0, {{H2Z(h + 0.03f), r}, {H2Z(h), r + 0.03f}, {H2Z(h - 0.03f), r}}, 44, metal, SM_METAL); }
+    mb.Disc({0, 0, H2Z(1.3f)}, {0, 0, 1}, 0.66f, 28, dark, SM_PAINT);
+}
+inline void H2Stage2(ShipMeshBuilder& mb) {
+    const Color grey = {150, 152, 158, 255}, black = {40, 40, 44, 255}, foil = {190, 170, 112, 255};
+    const float R = 2.0f;
+    mb.Tube({0, 0, H2Z(H2A_SEP)}, {0, 0, H2Z(H2A_FAIR)}, R, 72, H2A_FOAM, SM_PAINT);
+    mb.Revolve(0, 0, {{H2Z(38.45f), R + 0.012f}, {H2Z(H2A_SEP), R + 0.012f}}, 72, H2A_PALE, SM_PAINT);
+    mb.Revolve(0, 0, {{H2Z(H2A_FAIR), R + 0.012f}, {H2Z(40.75f), R + 0.012f}}, 72, H2A_PALE, SM_PAINT);
+    for (float h : {38.45f, 40.75f}) H2Ring(mb, h, 0.05f, R, {206, 176, 112, 255});
+    for (int e = 0; e < 2; e++) {   // 外を通る管
+        const float a = PI * e + 0.7f, q = R + 0.12f;
+        mb.Tube({cosf(a) * q, sinf(a) * q, H2Z(38.1f)}, {cosf(a) * q, sinf(a) * q, H2Z(41.0f)}, 0.13f, 14, H2A_PALE, SM_PAINT);
+        for (int s = 0; s < 2; s++) mb.Lathe({cosf(a) * q, sinf(a) * q, H2Z(s ? 41.0f : 38.1f)}, {0, 0, s ? -1.0f : 1.0f}, {{0, 0.13f}, {0.07f, 0.11f}, {0.12f, 0.05f}, {0.13f, 0.001f}}, 14, H2A_PALE, SM_PAINT);
+    }
+    // 段間部の中: 水素のタンクの底、骨組み、酸素のタンク、機器、LE-5B
+    mb.Revolve(0, 0, {{H2Z(H2A_SEP), R}, {H2Z(37.95f), R - 0.1f}, {H2Z(37.45f), 1.72f}, {H2Z(37.1f), 1.05f}, {H2Z(37.0f), 0}}, 48, {214, 172, 104, 255}, SM_PAINT);
+    std::vector<Vector2> lox;
+    for (int i = 0; i <= 12; i++) lox.push_back({H2Z(36.0f + cosf(PI * i / 12) * 0.95f), std::max(0.0f, 1.45f * sinf(PI * i / 12))});
+    mb.Revolve(0, 0, lox, 40, foil, SM_PAINT);
+    for (int k = 0; k < 12; k++) {
+        const float a = 2 * PI * k / 12;
+        for (int s = -1; s <= 1; s += 2) mb.Strut({cosf(a) * 1.88f, sinf(a) * 1.88f, H2Z(37.9f)}, {cosf(a + s * PI / 12) * 1.47f, sinf(a + s * PI / 12) * 1.47f, H2Z(36.0f)}, 0.03f, black, SM_PAINT);
+        if (k % 2 == 0) mb.Strut({cosf(a) * 1.2f, sinf(a) * 1.2f, H2Z(35.5f)}, {cosf(a) * 0.28f, sinf(a) * 0.28f, H2Z(34.8f)}, 0.035f, black, SM_PAINT);
+        else mb.OBox({cosf(a) * 1.25f, sinf(a) * 1.25f, H2Z(35.2f)}, {cosf(a) * 0.10f, sinf(a) * 0.10f, 0}, {-sinf(a) * 0.18f, cosf(a) * 0.18f, 0}, {0, 0, 0.17f}, k % 4 == 1 ? black : grey, SM_PAINT);
+    }
+    mb.Tube({0, 0, H2Z(35.1f)}, {0, 0, H2Z(34.6f)}, 0.24f, 20, grey, SM_METAL);
+    for (int e = -1; e <= 1; e += 2) mb.Tube({0.38f * e, 0, H2Z(35.0f)}, {0.38f * e, 0, H2Z(34.5f)}, 0.13f, 14, grey, SM_METAL);
+    OpenLathe(mb, {0, 0, H2Z(34.7f)}, {0, 0, 1}, {{0, 0.15f}, {0.2f, 0.21f}, {0.7f, 0.44f}, {1.4f, 0.65f}, {34.7f - H2A_LE5_EXIT, 0.82f}}, 44, {76, 74, 74, 255}, SM_METAL);
+    // 衛星の取り付け部（探査機の底の輪まで）
+    mb.Revolve(0, 0, {{H2Z(H2A_FAIR), 1.92f}, {H2Z(41.5f), 1.85f}, {H2Z(43.0f), 0.62f}, {H2Z(43.15f), 0.60f}, {H2Z(43.15f), 0}}, 48, {60, 60, 63, 255}, SM_PAINT);
+    mb.Revolve(0, 0, {{H2Z(43.05f), 0.66f}, {H2Z(43.20f), 0.62f}, {H2Z(43.20f), 0.40f}}, 40, grey, SM_METAL);
+    // 探査機を載せる筒（中は空。太さと高さは推定）
+    mb.Revolve(0, 0, {{H2Z(43.86f), 0.37f}, {H2Z(43.86f), 0.41f}, {H2Z(43.78f), 0.41f}, {H2Z(43.78f), 0.39f}, {H2Z(43.20f), 0.42f}}, 40, grey, SM_METAL);
+}
+// 4S 型フェアリング。half: +X の側の半分だけ
+inline void H2Fairing(ShipMeshBuilder& mb, bool half) {
+    const int N = 9;
+    const float P[N][2] = {{H2A_FAIR, 2.03f}, {48.9f, 2.03f}, {49.3f, 1.96f}, {52.0f, 0.93f}, {52.4f, 0.75f}, {52.7f, 0.56f}, {52.88f, 0.36f}, {52.97f, 0.17f}, {53.0f, 0.0f}};
+    const int n = half ? 32 : 64;
+    const float a0 = half ? -PI / 2 : 0, da = half ? PI : 2 * PI;
+    for (int side = 0; side < (half ? 2 : 1); side++) {
+        std::vector<std::vector<Vector3>> G;
+        for (const auto& q : P) {
+            std::vector<Vector3> row;
+            const float r = std::max(0.0f, q[1] - side * 0.05f);
+            for (int s = 0; s <= n; s++) { const float a = a0 + da * (side ? n - s : s) / n; row.push_back({cosf(a) * r, sinf(a) * r, H2Z(q[0] - side * 0.03f)}); }
+            G.push_back(row);
+        }
+        mb.Grid(G, false, std::vector<std::vector<Color>>(G.size(), std::vector<Color>(n + 1, side ? Color{150, 152, 150, 255} : H2A_WHITE)), SM_PAINT);
+    }
+    const Color seam = {186, 188, 190, 255};
+    if (half)
+        for (int e = -1; e <= 1; e += 2)
+            for (int i = 0; i < N - 1; i++) Face4(mb, {0, P[i][1] * e, H2Z(P[i][0])}, {0, P[i + 1][1] * e, H2Z(P[i + 1][0])}, {0, std::max(0.0f, P[i + 1][1] - 0.05f) * e, H2Z(P[i + 1][0])}, {0, (P[i][1] - 0.05f) * e, H2Z(P[i][0])}, {-1, 0, 0}, seam, SM_PAINT);
+    for (int e = -1; e <= 1; e += 2) {
+        for (int i = 0; i < 5; i++) CurvedPatch(mb, PI / 2 * e - (half ? 0.03f * e : 0), 0.022f, H2Z(P[i][0]), P[i][1] + 0.012f, H2Z(P[i + 1][0]), P[i + 1][1] + 0.012f, seam, SM_PAINT, 1);
+        if (half && e > 0) break;
+        const float a = e > 0 ? PI : 0;
+        // 丸い点検口と、四角い扉
+        for (float q : {-0.75f, 0.1f, 0.8f}) {
+            const float b = a + q, h = 44.6f + 1.9f * (q + 0.75f);
+            mb.Disc({cosf(b) * 2.045f, sinf(b) * 2.045f, H2Z(h)}, {cosf(b), sinf(b), 0}, 0.24f, 20, seam, SM_PAINT);
+            mb.Disc({cosf(b) * 2.052f, sinf(b) * 2.052f, H2Z(h)}, {cosf(b), sinf(b), 0}, 0.20f, 20, H2A_WHITE, SM_PAINT);
+        }
+        CurvedPatch(mb, a + 0.62f, 0.14f, H2Z(42.2f), 2.042f, H2Z(43.0f), 2.042f, seam, SM_PAINT);
+        CurvedPatch(mb, a + 0.62f, 0.125f, H2Z(42.24f), 2.048f, H2Z(42.96f), 2.048f, H2A_WHITE, SM_PAINT);
+    }
+}
+// SRB-A 1 本（向き a）
+inline void H2Srb(ShipMeshBuilder& mb, float a) {
+    const Color white = {240, 240, 237, 255}, grey = {200, 201, 203, 255}, red = {128, 34, 30, 255}, metal = {214, 208, 176, 255};
+    const float x = cosf(a) * H2A_SRB_R, y = sinf(a) * H2A_SRB_R, R = 1.25f;
+    const Vector3 n = {cosf(a), sinf(a), 0}, t = {-sinf(a), cosf(a), 0};
+    mb.Revolve(x, y, {{H2Z(16.0f), 0}, {H2Z(15.97f), 0.22f}, {H2Z(15.85f), 0.42f}, {H2Z(15.6f), 0.56f}, {H2Z(13.7f), R - 0.03f}, {H2Z(13.55f), R}}, 44, white, SM_PAINT);
+    mb.Tube({x, y, H2Z(13.55f)}, {x, y, H2Z(1.3f)}, R, 44, white, SM_PAINT);
+    for (float h : {13.5f, 12.2f, 3.3f, 1.4f}) mb.Revolve(x, y, {{H2Z(h - 0.05f), R + 0.004f}, {H2Z(h - 0.05f), R + 0.035f}, {H2Z(h + 0.05f), R + 0.035f}, {H2Z(h + 0.05f), R + 0.004f}}, 44, grey, SM_PAINT);
+    mb.Disc({x, y, H2Z(1.3f)}, {0, 0, 1}, R, 44, {120, 118, 114, 255}, SM_PAINT);
+    OpenLathe(mb, {x, y, H2Z(1.6f)}, {0, 0, 1}, {{0, 0.52f}, {0.3f, 0.66f}, {0.95f, 0.88f}, {1.6f, 1.02f}}, 40, red, SM_PAINT);
+    mb.Disc({x, y, H2Z(1.2f)}, {0, 0, 1}, 0.64f, 32, {40, 30, 28, 255}, SM_PAINT);
+    for (int e = -1; e <= 1; e += 2) {   // 外側の電線の覆いと、後ろの装置の箱
+        const float b = a + 0.95f * e;
+        mb.OBox({x + cosf(b) * (R + 0.05f), y + sinf(b) * (R + 0.05f), H2Z(7.8f)}, {cosf(b) * 0.08f, sinf(b) * 0.08f, 0}, {-sinf(b) * 0.09f, cosf(b) * 0.09f, 0}, {0, 0, 5.4f}, grey, SM_PAINT);
+        mb.OBox({x + cosf(b) * (R + 0.12f), y + sinf(b) * (R + 0.12f), H2Z(2.3f)}, {cosf(b) * 0.14f, sinf(b) * 0.14f, 0}, {-sinf(b) * 0.26f, cosf(b) * 0.26f, 0}, {0, 0, 0.8f}, white, SM_PAINT);
+    }
+    // 機体へのつなぎ: 前の水平の支えと、上から下へ斜めに渡る長い支え、後ろの支え
+    const float d0 = H2A_SRB_R - R, d1 = 1.97f;
+    mb.Tube({n.x * d0, n.y * d0, H2Z(13.4f)}, {n.x * d1, n.y * d1, H2Z(13.4f)}, 0.10f, 14, metal, SM_PAINT);
+    for (int e = -1; e <= 1; e += 2) {
+        mb.Tube({n.x * (H2A_SRB_R - 0.55f) + t.x * 1.14f * e, n.y * (H2A_SRB_R - 0.55f) + t.y * 1.14f * e, H2Z(13.3f)}, {n.x * 1.62f + t.x * 1.22f * e, n.y * 1.62f + t.y * 1.22f * e, H2Z(4.2f)}, 0.10f, 12, metal, SM_PAINT);
+        mb.Tube({n.x * (H2A_SRB_R - 0.55f) + t.x * 1.14f * e, n.y * (H2A_SRB_R - 0.55f) + t.y * 1.14f * e, H2Z(3.6f)}, {n.x * 1.62f + t.x * 1.22f * e, n.y * 1.62f + t.y * 1.22f * e, H2Z(4.2f)}, 0.08f, 12, metal, SM_PAINT);
+    }
+}
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
 const float CSS_HUB = -2.7f, CSS_PORT = 1.4f, CSS_CORE_WING = CSS_HUB + 4.7f, CSS_LAB_WING = CSS_PORT + 16.9f;
@@ -3367,9 +3521,9 @@ inline void Hayabusa2Parts(ShipMeshBuilder& mb, int part) {
     const Color gold = {206, 164, 74, 255}, gold2 = {176, 136, 58, 255}, black = {40, 41, 46, 255}, grey = {152, 155, 162, 255}, dark = {30, 31, 35, 255},
                 white = {226, 226, 224, 255}, cell = {24, 40, 98, 255}, back = {40, 40, 45, 255}, plate = {118, 121, 126, 255};
     const Vector3 T = {0, 0, -1}, D = {0, 0, 1};
-    if (part == PM_HAYABUSA2_CAPSULE) {   // 直径 40 cm
+    if (part == PM_HAYABUSA2_CAPSULE || part == PM_HAYABUSA2_STOWED) {   // 直径 40 cm
         mb.Lathe({0, -0.8f, 0.2f}, {0, -1, 0}, {{0, 0.2f}, {0.05f, 0.2f}, {0.1f, 0.17f}, {0.15f, 0.11f}, {0.18f, 0.05f}}, 32, {188, 132, 66, 255}, SM_METAL);
-        return;
+        if (part == PM_HAYABUSA2_CAPSULE) return;
     }
     mb.Box({0, 0, 0}, {0.5f, 0.8f, 0.625f}, gold, SM_METAL);
     for (int s = -1; s <= 1; s += 2) {                                       // 左右の面: 黒い放熱板のつぎはぎ
@@ -3377,8 +3531,14 @@ inline void Hayabusa2Parts(ShipMeshBuilder& mb, int part) {
                                      {-0.6f, 0.2f, 0.12f, 0.2f}, {-0.3f, 0.12f, 0.13f, 0.14f}, {0.02f, 0.2f, 0.14f, 0.15f}, {0.36f, 0.12f, 0.15f, 0.2f}, {0.65f, 0.18f, 0.09f, 0.2f}};
         for (const auto& r : R) mb.Box({s * 0.504f, r[0], r[1]}, {0.006f, r[2], r[3]}, black, SM_PAINT);
         mb.Box({s * 0.54f, 0.5f, 0.45f}, {0.04f, 0.1f, 0.09f}, gold2, SM_METAL);
-        // 太陽電池: 2 本の腕の先の 3 枚つなぎ
+        // 太陽電池: 2 本の腕の先の 3 枚つなぎ。打ち上げの時は、3 枚を重ねて側面にたたむ（重なりの順と位置は推定）
         const float zp = -0.42f, x0 = 1.62f, hw = 0.69f, hy = 0.695f;
+        if (part == PM_HAYABUSA2_STOWED) {
+            for (int k = 0; k < 3; k++) SolarPanel(mb, {s * (0.60f + 0.06f * k), 0, 0.10f}, {0, hy * s, 0}, {0, 0, hw}, 10, 14, cell, back);
+            for (int a = -1; a <= 1; a += 2)
+                for (int b = -1; b <= 1; b += 2) mb.Tube({s * 0.5f, a * 0.45f, 0.10f + b * 0.42f}, {s * 0.76f, a * 0.45f, 0.10f + b * 0.42f}, 0.04f, 12, grey, SM_METAL);
+            continue;
+        }
         for (int e = -1; e <= 1; e += 2) mb.Strut({s * 0.5f, e * 0.42f, zp}, {s * x0, e * 0.42f, zp}, 0.022f, dark, SM_METAL);
         mb.Strut({s * 1.12f, -0.42f, zp}, {s * 1.12f, 0.42f, zp}, 0.02f, dark, SM_METAL);
         for (int k = -1; k <= 1; k++) {
@@ -3424,10 +3584,12 @@ inline void Hayabusa2Parts(ShipMeshBuilder& mb, int part) {
     }
     // 下の面: 採取筒、衝突装置、カメラ・レーザー高度計、目印の球、小型ローバの筒
     mb.Lathe({0, -0.52f, 0.625f}, D, {{0, 0.13f}, {0.08f, 0.12f}}, 24, grey, SM_METAL);
+    const int horn = mb.Count();
     mb.Lathe({0, -0.52f, 0.7f}, D, {{0, 0.075f}, {0.34f, 0.075f}}, 20, dark, SM_PAINT);
     for (int k = 0; k < 6; k++) mb.Lathe({0, -0.52f, 0.72f + k * 0.06f}, D, {{0, 0.085f}, {0.015f, 0.085f}}, 20, grey, SM_METAL);
     mb.Lathe({0, -0.52f, 1.04f}, D, {{0, 0.09f}, {0.42f, 0.09f}, {0.46f, 0.11f}}, 24, {120, 112, 92, 255}, SM_METAL);
     mb.Revolve(0, -0.52f, {{1.5f, 0.1f}, {1.56f, 0.13f}, {1.62f, 0.2f}, {1.625f, 0.17f}, {1.56f, 0.09f}}, 32, grey, SM_METAL);
+    if (part == PM_HAYABUSA2_STOWED) mb.Shift(horn, {0, 0, -0.62f});   // 採取筒は打ち上げの 2 日後に伸ばした
     mb.Lathe({0, 0.1f, 0.625f}, D, {{0, 0.3f}, {0.04f, 0.3f}}, 36, grey, SM_METAL);
     mb.Lathe({0, 0.1f, 0.665f}, D, {{0, 0.16f}, {0.16f, 0.16f}, {0.2f, 0.13f}}, 28, gold2, SM_METAL);
     mb.Box({-0.33f, -0.55f, 0.7f}, {0.1f, 0.12f, 0.075f}, white, SM_PAINT);
@@ -5917,6 +6079,12 @@ inline void AkatsukiParts(ShipMeshBuilder& mb, int model) {
                 silver = {198, 200, 206, 255}, osr = {206, 212, 220, 255};
     const Vector3 F = {0, 0, -1}, A = {0, 0, 1}, U = {0, 1, 0};
     const float hx = 0.52f, hy = 0.70f, hz = 0.725f;
+    if (model == PM_AKATSUKI_STOWED)   // 太陽電池は側面にたたむ（位置は推定）
+        for (int e = -1; e <= 1; e += 2) {
+            SolarPanel(mb, {(hx + 0.15f) * e, 0, 0}, {0, 0.51f * e, 0}, {0, 0, 0.70f}, 7, 14, {34, 36, 52, 255}, {52, 50, 48, 255});
+            for (int a = -1; a <= 1; a += 2)
+                for (int b = -1; b <= 1; b += 2) mb.Tube({hx * e, 0.30f * a, 0.42f * b}, {(hx + 0.18f) * e, 0.30f * a, 0.42f * b}, 0.03f, 12, silver, SM_METAL);
+        }
     if (model == PM_AKATSUKI_WING) {
         for (int e = -1; e <= 1; e += 2) {
             mb.Lathe({hx * e, 0, 0}, {(float)e, 0, 0}, {{0, 0.09f}, {0.10f, 0.09f}, {0.11f, 0.045f}, {0.24f, 0.045f}}, 22, silver, SM_METAL);
@@ -7524,6 +7692,7 @@ inline Mesh GenProbeMesh(int model) {
         break;
     case PM_HAYABUSA2:
     case PM_HAYABUSA2_CAPSULE:
+    case PM_HAYABUSA2_STOWED:
         Hayabusa2Parts(mb, model);
         break;
     case PM_OSIRIS_REX:
@@ -7588,6 +7757,7 @@ inline Mesh GenProbeMesh(int model) {
         break;
     case PM_AKATSUKI:
     case PM_AKATSUKI_WING:
+    case PM_AKATSUKI_STOWED:
         AkatsukiParts(mb, model);
         break;
     case PM_VENUS_EXPRESS:
@@ -7618,6 +7788,20 @@ inline Mesh GenProbeMesh(int model) {
     case PM_H3_STAGE1:
         H3Stage1(mb);
         break;
+    case PM_H2A:
+    case PM_H2A_CORE:
+    case PM_H2A_CORE_OPEN:
+    case PM_H2A_STAGE2:
+        H2Stage2(mb);
+        if (model == PM_H2A_STAGE2) break;
+        H2Stage1(mb);
+        if (model != PM_H2A_CORE_OPEN) H2Fairing(mb, false);
+        if (model == PM_H2A)
+            for (int e = -1; e <= 1; e += 2) H2Srb(mb, PI / 2 * e);
+        break;
+    case PM_H2A_SRB: H2Srb(mb, PI / 2); break;
+    case PM_H2A_FAIRING: H2Fairing(mb, true); break;
+    case PM_H2A_STAGE1: H2Stage1(mb); break;
     case PM_MMX:
     case PM_MMX_STOWED:
     case PM_MMX_WING:

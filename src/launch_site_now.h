@@ -191,8 +191,120 @@ inline void GenSlsLauncher(PadMeshBuilder& mb, PadSite* site) {
     }
 }
 
-// 種子島宇宙センター 吉信第2射点。vx, vy, vz は組立棟の場所
-inline void GenTanegashima(PadMeshBuilder& mb, PadSite* site, float vx, float vy, float vz) {
+// 字を並べた看板（西 = -X を向く面 x の上。z0: 左の端。西から見て左が北）。size: 字の高さ
+inline void PadSign(PadMeshBuilder& mb, float x, float y, float z0, float size, const char* t, float thick, Color c) {
+    for (int i = 0; t[i]; i++)
+        for (const auto& l : GlyphLines(t[i]))
+            for (size_t k = 0; k + 1 < l.size(); k++)
+                mb.Strut({x, y + l[k].y * size, z0 + (l[k].x + 0.95f * i) * size}, {x, y + l[k + 1].y * size, z0 + (l[k + 1].x + 0.95f * i) * size}, thick, c);
+}
+// 避雷鉄塔 2 本（赤と白）。吉信の 2 つの射点で同じ形と配置
+inline void PadTowersTnsc(PadMeshBuilder& mb, float x, float z) {
+    const Color conc = {176, 174, 164, 255}, white = {226, 228, 226, 255};
+    for (int s = -1; s <= 1; s += 2) {
+        const Vector3 o = {x - 19, 3, z + s * 22.0f};
+        mb.Box(o.x - 7.5f, o.x + 7.5f, 0, 3, o.z - 7.5f, o.z + 7.5f, conc, PDM_CONCRETE);
+        PadLattice(mb, o, 67, 5.6f, 0.9f, 15, 0.55f, white, 7);
+        mb.Cyl({o.x, 69, o.z}, {o.x, 75.5f, o.z}, 0.16f, 0.05f, 6, {198, 62, 44, 255});
+        for (float y : {24.0f, 46.0f, 69.5f}) { const float w = y < 30 ? 3.9f : y < 50 ? 2.5f : 1.4f; mb.Rail({{o.x - w, y, o.z - w}, {o.x + w, y, o.z - w}, {o.x + w, y, o.z + w}, {o.x - w, y, o.z + w}, {o.x - w, y, o.z - w}}, white); }
+        mb.Box(o.x - 0.3f, o.x + 0.3f, 70, 70.6f, o.z - 0.3f, o.z + 0.3f, {255, 60, 40, 255}, PDM_LAMP);
+    }
+}
+// 吉信第1射点の点検塔（PST）: 打ち上げの前に東へ下がった姿。灰色の板で囲った部分が西を向き、東側は緑の骨組み。寸法は写真から読んだ目安
+inline void PadServiceTower(PadMeshBuilder& mb) {
+    const Color grey = {176, 180, 182, 255}, green = {74, 116, 88, 255}, white = {214, 216, 212, 255}, dark = {52, 56, 60, 255}, red = {206, 44, 34, 255}, rust = {150, 108, 80, 255};
+    const float x0 = 16, x1 = 23, x2 = 38, w = 8, W = 10.5f, y0 = 16, y1 = 66;
+    mb.Box(x0, x1, y0, y1, -w, w, grey);
+    for (int k = 1; k < 8; k++) mb.Box(x0 - 0.04f, x0, y0 + 6.25f * k - 0.05f, y0 + 6.25f * k + 0.05f, -w, w, {150, 154, 156, 255});
+    for (float z : {-w * 0.5f, 0.0f, w * 0.5f}) mb.Box(x0 - 0.04f, x0, y0, y1, z - 0.05f, z + 0.05f, {150, 154, 156, 255});
+    for (int k = 0; k < 3; k++) for (int s = -1; s <= 1; s += 2) mb.Box(x0 - 0.06f, x0, y0 + 8.0f + 12.0f * k, y0 + 10.4f + 12.0f * k, s * 1.4f - 0.35f, s * 1.4f + 0.35f, rust);
+    mb.Box(x0 + 1, x2 - 1, 0, 9.5f, -w, w, white, PDM_RIBBED);                       // 足元の台車と機械室
+    for (int k = 0; k < 4; k++) mb.Box(x0 + 0.95f, x0 + 1, 4.0f, 5.6f, -6.2f + 3.6f * k, -4.6f + 3.6f * k, dark);
+    for (int s = -1; s <= 1; s += 2) mb.Box(x0 - 2, x2 + 2, 0, 1.6f, s * W - 1.2f, s * W + 1.2f, dark);
+    const float X[] = {x0 + 0.5f, x1, (x1 + x2) / 2, x2};
+    for (int s = -1; s <= 1; s += 2) {
+        for (float x : X) mb.Box(x - 0.45f, x + 0.45f, 1.6f, y1 + 1, s * W - 0.45f, s * W + 0.45f, green);
+        for (int k = 0; k < 11; k++) {
+            const float ya = 1.6f + 5.95f * k, yb = ya + 5.95f;
+            mb.Box(X[0], X[3], yb - 0.2f, yb + 0.2f, s * W - 0.25f, s * W + 0.25f, green);
+            for (int j = 0; j < 3; j++) mb.Strut({X[j], (k + j) % 2 ? ya : yb, s * W}, {X[j + 1], (k + j) % 2 ? yb : ya, s * W}, 0.28f, green);
+            mb.Rail({{X[0], yb, s * (W + 0.6f)}, {X[3], yb, s * (W + 0.6f)}}, green);
+        }
+        for (int k = 0; k < 4; k++) mb.Cyl({x0 + 3.0f + 1.0f * k, 1.6f, s * (W + 0.5f)}, {x0 + 3.0f + 1.0f * k, y1 - 6.0f * k, s * (W + 0.5f)}, 0.18f, 0.18f, 6, k % 2 ? Color{196, 176, 92, 255} : white);
+    }
+    for (int k = 1; k < 11; k++) {   // 骨組みの中の床と部屋
+        const float y = 1.6f + 5.95f * k;
+        mb.Box(x1, x2, y - 0.12f, y + 0.12f, -W, W, {128, 134, 130, 255});
+        mb.Strut({x2, y - 5.95f, -W}, {x2, y, 0}, 0.26f, green);
+        mb.Strut({x2, y, 0}, {x2, y - 5.95f, W}, 0.26f, green);
+        if (k < 7) mb.Box(x1 + 2, x2 - 1.5f, y + 0.15f, y + 4.4f, -W + 1.0f, k % 3 == 0 ? 0.5f : W - 1.0f, k % 2 ? white : grey);
+        mb.Box(x1 + 0.4f, x1 + 0.8f, y + 3.4f, y + 3.8f, W - 0.8f, W - 0.4f, {255, 244, 224, 255}, PDM_LAMP);
+    }
+    mb.Box(x0 - 2, x2 + 1, y1, y1 + 1.2f, -W - 3.0f, W + 3.0f, green);               // 屋上の梁とクレーンのレール
+    mb.Rail({{x0 - 2, y1 + 1.2f, -W - 3}, {x0 - 2, y1 + 1.2f, W + 3}, {x2 + 1, y1 + 1.2f, W + 3}, {x2 + 1, y1 + 1.2f, -W - 3}, {x0 - 2, y1 + 1.2f, -W - 3}}, green);
+    PadLattice(mb, {x0 + 4, y1 + 1.2f, 0}, 17, 0.9f, 0.6f, 7, 0.16f, white);
+    mb.Cyl({x0 + 4, 84, 0}, {x0 + 4, 92, 0}, 0.12f, 0.04f, 6, white);
+    mb.Box(x0 + 3.7f, x0 + 4.3f, 84.2f, 84.8f, -0.3f, 0.3f, {255, 60, 40, 255}, PDM_LAMP);
+    PadSign(mb, x0 - 0.5f, y1 + 5.4f, 1.6f, 3.0f, "H-IIA", 0.5f, red);
+    PadSign(mb, x0 - 0.5f, y1 + 1.8f, 4.6f, 3.0f, "F17", 0.5f, red);
+    for (int k = 0; k < 4; k++) mb.Strut({x0, y1 + 1.2f, 1.6f + 4.2f * k}, {x0, y1 + 9, 1.6f + 4.2f * k}, 0.14f, green);
+    for (float y : {1.8f, 5.0f, 8.6f}) mb.Strut({x0, y1 + y, 1.4f}, {x0, y1 + y, 14.4f}, 0.12f, green);
+}
+// 移動発射台 ML1（H-IIA）: 東の 2 本の柱と、その間の梁、上の骨組みと避雷針。寸法は写真から読んだ目安
+inline void PadMastsMl1(PadMeshBuilder& mb, PadSite* site, float Y1, const char* no) {
+    const Color white = {222, 220, 216, 255}, grey = {168, 172, 176, 255}, steel = {170, 172, 170, 255}, dark = {48, 50, 54, 255}, red = {182, 34, 34, 255};
+    const float x = 11.2f, top = Y1 + 28;
+    for (int s = -1; s <= 1; s += 2) {
+        const float z = s * 9.5f;
+        // 先の細くなる四角い柱
+        const Vector3 lo[4] = {{x - 2.75f, Y1, z + 2.75f}, {x + 2.75f, Y1, z + 2.75f}, {x + 2.75f, Y1, z - 2.75f}, {x - 2.75f, Y1, z - 2.75f}};
+        const Vector3 hi[4] = {{x - 1.85f, top, z + 1.85f}, {x + 1.85f, top, z + 1.85f}, {x + 1.85f, top, z - 1.85f}, {x - 1.85f, top, z - 1.85f}};
+        for (int k = 0; k < 4; k++) mb.Quad(lo[k], lo[(k + 1) % 4], hi[(k + 1) % 4], hi[k], white, PDM_PAINT);
+        mb.Quad(hi[0], hi[1], hi[2], hi[3], grey, PDM_PAINT);
+        for (int k = 0; k < 4; k++) mb.Box(x - 2.72f + 0.14f * k, x - 2.4f + 0.14f * k, Y1 + 2.2f + 5.0f * k, Y1 + 4.4f + 5.0f * k, z - 0.35f, z + 0.35f, dark);
+        mb.Rail({{x - 2.2f, top, z - 2.2f}, {x + 2.2f, top, z - 2.2f}, {x + 2.2f, top, z + 2.2f}, {x - 2.2f, top, z + 2.2f}, {x - 2.2f, top, z - 2.2f}}, steel);
+        // 号機の札（西の面）
+        mb.Box(x - 2.18f, x - 2.02f, Y1 + 20.6f, Y1 + 23.6f, z - 1.9f, z + 1.9f, {240, 240, 236, 255});
+        PadSign(mb, x - 2.24f, Y1 + 22.3f, z - 1.62f, 0.72f, "H-IIA", 0.13f, red);
+        PadSign(mb, x - 2.24f, Y1 + 20.9f, z - 1.2f, 1.0f, no, 0.18f, red);
+        // 上の骨組み。北の柱は高く、機体の上の部分へホースが渡る
+        const float h = s < 0 ? 18.0f : 15.0f, w = 1.35f;
+        PadLattice(mb, {x + 0.4f, top, z}, h, w, 1.0f, 6, 0.18f, white);
+        mb.Box(x - 1.3f, x + 1.0f, top + 5, top + 11.5f, z - 1.0f, z + 1.0f, grey);
+        for (float y : {4.6f, 11.6f}) {
+            mb.Box(x - 1.9f, x + 2.1f, top + y, top + y + 0.12f, z - 1.9f, z + 1.9f, steel);
+            mb.Rail({{x - 1.9f, top + y, z - 1.9f}, {x + 2.1f, top + y, z - 1.9f}, {x + 2.1f, top + y, z + 1.9f}, {x - 1.9f, top + y, z + 1.9f}, {x - 1.9f, top + y, z - 1.9f}}, white);
+        }
+        PadLattice(mb, {x + 0.4f, top + h, z}, 6, 0.4f, 0.25f, 4, 0.10f, white);
+        mb.Cyl({x + 0.4f, top + h + 6, z}, {x + 0.4f, top + h + 14, z}, 0.10f, 0.03f, 6, steel);
+        mb.Box(x - 2.4f, x - 1.9f, top - 1.4f, top - 0.9f, z - 0.5f, z + 0.5f, {255, 246, 226, 255}, PDM_LAMP);
+    }
+    // 2 本の柱の間の、下が弧の梁
+    for (int k = 0; k < 10; k++) {
+        const float za = -7.4f + 1.48f * k, zb = za + 1.48f, yt = Y1 + 18.6f, w = x - 1.4f, e = x + 1.4f;
+        auto low = [&](float z) { return Y1 + 16.0f - 5.0f * (z / 7.4f) * (z / 7.4f); };
+        const float ya = low(za), yb = low(zb);
+        mb.Quad({w, ya, za}, {w, yb, zb}, {w, yt, zb}, {w, yt, za}, white, PDM_PAINT);
+        mb.Quad({e, ya, za}, {e, yt, za}, {e, yt, zb}, {e, yb, zb}, white, PDM_PAINT);
+        mb.Quad({w, ya, za}, {e, ya, za}, {e, yb, zb}, {w, yb, zb}, white, PDM_PAINT);
+        mb.Quad({w, yt, za}, {w, yt, zb}, {e, yt, zb}, {e, yt, za}, white, PDM_PAINT);
+    }
+    mb.Rail({{x - 1.4f, Y1 + 18.6f, -7.4f}, {x - 1.4f, Y1 + 18.6f, 7.4f}}, steel);
+    site->launcher = mb.Take();
+    struct Hose { float s, y, drop, sag, r; Color c; };
+    const Hose H[] = {{-1, Y1 + 40, 2.4f, 2.6f, 0.26f, {150, 152, 158, 255}}, {1, Y1 + 38, 2.0f, 2.8f, 0.24f, {168, 170, 176, 255}}, {-1, Y1 + 35.5f, 1.0f, 2.0f, 0.18f, {60, 60, 64, 255}}, {1, Y1 + 27, 1.0f, 1.6f, 0.26f, {150, 92, 58, 255}}};
+    for (const Hose& q : H) {
+        const float z = q.s * 9.5f, len = sqrtf(x * x + z * z) - 2.15f;
+        for (int k = 0; k < 14; k++) {
+            auto P = [&](float t) { return Vector3{0, -q.drop * t - q.sag * 4 * t * (1 - t), 1.0f + (len - 1.0f) * t}; };
+            mb.Cyl(P(k / 14.0f), P((k + 1) / 14.0f), q.r, q.r, 8, q.c);
+        }
+        const float a = atan2f(-x, -z);
+        site->parts.push_back({mb.Take(), {x, q.y, z}, a, a, 0, 1, -1.15f, 0.0f, 1.9f});
+    }
+}
+// 種子島宇宙センター 吉信射点: 第2射点（H3）と第1射点（H-IIA）。vx, vy, vz は組立棟の場所
+inline void GenTanegashima(PadMeshBuilder& mb, PadSite* site, int kind, float vx, float vy, float vz) {
     const Color conc = {176, 174, 164, 255}, white = {226, 228, 226, 255}, grey = {158, 164, 172, 255}, blue = {38, 98, 160, 255}, dark = {48, 50, 54, 255}, silver = {196, 200, 204, 255},
                 steel = {170, 172, 170, 255};
     PadGround(mb, 0.16f, {78, 104, 52, 255});
@@ -202,20 +314,16 @@ inline void GenTanegashima(PadMeshBuilder& mb, PadSite* site, float vx, float vy
     slab(-62, 44, -46, 46, 0.02f, conc);
     slab(-118, -62, -17, 17, 0.02f, conc);
     for (int s = -1; s <= 1; s += 2) slab(-118, -10, s * 9.0f - 2.2f, s * 9.0f + 2.2f, 0.06f, {150, 150, 144, 255});
-    // 避雷鉄塔 2 本（赤と白）
-    for (int s = -1; s <= 1; s += 2) {
-        const Vector3 o = {-19, 3, s * 22.0f};
-        mb.Box(o.x - 7.5f, o.x + 7.5f, 0, 3, o.z - 7.5f, o.z + 7.5f, conc, PDM_CONCRETE);
-        PadLattice(mb, o, 67, 5.6f, 0.9f, 15, 0.55f, white, 7);
-        mb.Cyl({o.x, 69, o.z}, {o.x, 75.5f, o.z}, 0.16f, 0.05f, 6, {198, 62, 44, 255});
-        for (float y : {24.0f, 46.0f, 69.5f}) { const float w = y < 30 ? 3.9f : y < 50 ? 2.5f : 1.4f; mb.Rail({{o.x - w, y, o.z - w}, {o.x + w, y, o.z - w}, {o.x + w, y, o.z + w}, {o.x - w, y, o.z + w}, {o.x - w, y, o.z - w}}, white); }
-        mb.Box(o.x - 0.3f, o.x + 0.3f, 70, 70.6f, o.z - 0.3f, o.z + 0.3f, {255, 60, 40, 255}, PDM_LAMP);
-    }
+    PadTowersTnsc(mb, 0, 0);
+    if (kind != PAD_TNSC) PadTowersTnsc(mb, -202, -13.9f);   // 西の第2射点の鉄塔
+    if (kind == PAD_LP1T) PadServiceTower(mb);
     // 接続の建物（東）、タンク、配管、投光器
+    if (kind != PAD_LP1T) {
     mb.Box(20, 33, 0, 9.4f, -13, 11, {206, 206, 198, 255}, PDM_CONCRETE);
     for (int k = 0; k < 4; k++) mb.Box(32.8f, 33.2f, 1, 7.6f, -11.4f + 5.8f * k, -7.2f + 5.8f * k, dark);
     for (int k = 0; k < 4; k++) mb.Box(21.0f + 3.1f * k, 23.2f + 3.1f * k, 1, 7.6f, 10.8f, 11.2f, dark);
     mb.Rail({{20, 9.4f, -13}, {33, 9.4f, -13}, {33, 9.4f, 11}, {20, 9.4f, 11}, {20, 9.4f, -13}}, steel);
+    }
     for (int k = 0; k < 5; k++) {
         const float x = 37.0f + 4.6f * (k % 2), z = 16.0f + 4.9f * k, h = 8.5f + 1.5f * (k % 3);
         mb.Cyl({x, 0.8f, z}, {x, h, z}, 1.9f, 1.9f, 20, silver, PDM_PAINT, true);
@@ -233,13 +341,13 @@ inline void GenTanegashima(PadMeshBuilder& mb, PadSite* site, float vx, float vy
     mb.Box(49, 64, 0, 1.4f, 7.4f, 9, conc, PDM_CONCRETE);
     mb.Quad({49, 0.08f, 7.4f}, {64, 0.08f, 7.4f}, {64, 0.08f, -7.4f}, {49, 0.08f, -7.4f}, {40, 38, 36, 255}, PDM_CONCRETE);
     mb.Quad({-6.5f, 0.09f, 6.5f}, {6.5f, 0.09f, 6.5f}, {6.5f, 0.09f, -6.5f}, {-6.5f, 0.09f, -6.5f}, {30, 28, 27, 255}, PDM_CONCRETE);
-    for (Vector2 p : {Vector2{-44, -34}, {-44, 34}, {36, -34}, {30, 42}, {-90, 24}, {-90, -24}}) {
+    for (Vector2 p : {Vector2{-44, -34}, {-44, 34}, {36, -34}, {30, 42}, kind == PAD_TNSC ? Vector2{-90, 24} : Vector2{-98, 46}, {-90, -24}}) {
         mb.Cyl({p.x, 0, p.y}, {p.x, 18, p.y}, 0.22f, 0.14f, 6, steel);
         mb.Box(p.x - 1.1f, p.x + 1.1f, 18, 18.8f, p.y - 0.4f, p.y + 0.4f, {255, 246, 226, 255}, PDM_LAMP);
     }
     site->site = mb.Take();
-    // 移動発射台 ML5: ロケットは台の開口部を貫いて立つ。支えの上に載る
-    const float Y0 = PAD_DIM[PAD_TNSC].deck0, Y1 = Y0 + 7, Xa = -11, Xb = 14.4f, Z = 11, h = 5.4f;
+    // 移動発射台 ML5（H-IIA は ML1。台は同じ形とした）: ロケットは台の開口部を貫いて立つ。支えの上に載る
+    const float Y0 = PAD_DIM[kind].deck0, Y1 = Y0 + 7, Xa = -11, Xb = 14.4f, Z = 11, h = 5.4f;
     for (int a = 0; a < 2; a++) for (int s = -1; s <= 1; s += 2) mb.Box(a ? 10.0f : -10.0f, a ? 13.4f : -6.8f, 0, Y0 + 0.4f, s * 8.6f - 1.7f, s * 8.6f + 1.7f, conc, PDM_CONCRETE);
     mb.Box(Xa, Xb, Y0 + 1.6f, Y1, h, Z, white, PDM_PAINT);
     mb.Box(Xa, Xb, Y0 + 1.6f, Y1, -Z, -h, white, PDM_PAINT);
@@ -258,6 +366,8 @@ inline void GenTanegashima(PadMeshBuilder& mb, PadSite* site, float vx, float vy
         const float t = PI / 2 * k;
         mb.OBox({cosf(t) * 4.4f, Y1 - 1.6f, sinf(t) * 4.4f}, {cosf(t) * 1.2f, 0, sinf(t) * 1.2f}, {0, 0.7f, 0}, {-sinf(t) * 0.8f, 0, cosf(t) * 0.8f}, grey, PDM_PAINT);
     }
+    if (kind != PAD_TNSC) PadMastsMl1(mb, site, Y1, kind == PAD_LP1T ? "F17" : "F26");
+    else {
     // マスト 2 本: 下は四角い柱、青い帯、上は丸い柱、その上に骨組みと避雷針
     for (int s = -1; s <= 1; s += 2) {
         const float x = 11.6f, z = s * 7.6f, top = s < 0 ? 55.0f : 47.0f;
@@ -285,6 +395,7 @@ inline void GenTanegashima(PadMeshBuilder& mb, PadSite* site, float vx, float vy
         }
         const float a = atan2f(-x, -z);
         site->parts.push_back({mb.Take(), {x, q.y, z}, a, a, 0, 1, -1.15f, 0.0f, 1.9f});
+    }
     }
     // 大型ロケット組立棟（VAB）
     const Color wall = {216, 218, 214, 255};

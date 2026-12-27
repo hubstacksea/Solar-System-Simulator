@@ -1,7 +1,7 @@
 // Solar System Voyager — Copyright (c) 2026 hubstacksea
 // MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
 #pragma once
-// 探査機を打ち上げたロケット: MMX（H3 ロケット 10 号機、H3-24L）。軌跡は探査機の軌跡の始まりの打ち上げの区間
+// 探査機を打ち上げたロケット: MMX（H3 ロケット 10 号機、H3-24L）、はやぶさ2 とあかつき（H-IIA ロケット 26・17 号機、H2A202）。軌跡は探査機の軌跡の始まりの打ち上げの区間
 // （tools/probe_launch.py。発射台から第 2 段の第 1 回の燃焼停止までは JAXA の飛行計画）。ここでは時刻に応じたロケットの形、
 // 向き、噴射、切り離した部品の動きを決める。
 // 時刻は打ち上げからの秒（JAXA「H3 ロケット 10 号機による火星衛星探査機（MMX）の打上げについて」の表 2 の計画の値。
@@ -12,9 +12,13 @@ struct LaunchDef {
     const char* probe;    // 探査機の英語名
     const char* liftoff;  // 打ち上げ "YYYYMMDDhhmmss"（UTC）
     double srbOut, srb1, srb2, fairing, meco, stage1, seli1, seco1, seli2, seco2, sep;
+    int rocket = 0;       // 0: H3、1: H-IIA
 };
 static const LaunchDef LAUNCHES[] = {
     {"MMX", "20261019194103", 110, 116, 118, 197, 292, 299, 312, 640, 3837, 4221, 4273},
+    // H-IIA 26 号機・17 号機: JAXA と三菱重工の打上げ結果の実績値（17 号機の SRB-A の燃焼終了だけ計画値から。SRB-A 2 本は一緒に離れる）
+    {"Hayabusa2", "20141203042204", 93, 107, 107, 251, 396, 404, 414, 680, 5966, 6211, 6441, 1},
+    {"Akatsuki", "20100520215822", 114, 124, 124, 262, 392, 400, 410, 692, 1357, 1585, 1649, 1},
 };
 static const int LAUNCH_COUNT = (int)(sizeof LAUNCHES / sizeof LAUNCHES[0]);
 static double LaunchT0(const LaunchDef& l) {
@@ -30,14 +34,17 @@ static int LaunchOf(const App& app, int i) {
 // 打ち上げからの秒 s の機体の形（探査機が離れた後は -1）
 static int LaunchModel(const LaunchDef& l, double s) {
     if (s >= l.sep) return -1;
+    if (l.rocket == 1) return s < l.srb1 ? PM_H2A : s < l.fairing ? PM_H2A_CORE : s < l.stage1 ? PM_H2A_CORE_OPEN : PM_H2A_STAGE2;
     if (s < l.srb1) return PM_H3;
     if (s < l.srb2) return PM_H3_2SRB;
     if (s < l.fairing) return PM_H3_CORE;
     if (s < l.stage1) return PM_H3_CORE_OPEN;
     return PM_H3_STAGE2;
 }
-// 探査機の形の中の MMX の向き: 主エンジンの側（MMX の +Y）をロケットの底（+Z）へ
-static Quaternion LaunchPayloadRot() { return QuaternionFromAxisAngle({1, 0, 0}, PI / 2); }
+// 太陽電池をたたんだ探査機の形と、ロケットの中での向き（底をロケットの底（+Z）へ。MMX は +Y が主エンジンの側。はやぶさ2 と
+// あかつきは初めから +Z が底）
+static int LaunchPayload(const LaunchDef& l) { return l.rocket == 0 ? PM_MMX_STOWED : std::strcmp(l.probe, "Akatsuki") == 0 ? PM_AKATSUKI_STOWED : PM_HAYABUSA2_STOWED; }
+static Quaternion LaunchPayloadRot(const LaunchDef& l) { return l.rocket == 0 ? QuaternionFromAxisAngle({1, 0, 0}, PI / 2) : QuaternionIdentity(); }
 static const double LAUNCH_TURN = 120;   // 探査機がロケットから離れた後、普段の向きへ回る秒（推定）
 
 // 機体の地球中心の位置と速度（km, km/s）
@@ -68,6 +75,9 @@ static void LaunchFrame(int model, double* mid, double* half) {
     case PM_H3: case PM_H3_2SRB: case PM_H3_CORE: *mid = 18.8; *half = 31.5; return;   // フェアリングの先 -12.7 m から機体の底 +50.3 m
     case PM_H3_CORE_OPEN: *mid = 23.8; *half = 26.5; return;                           // MMX の上の端 -2.65 m から
     case PM_H3_STAGE2: *mid = 5.2; *half = 7.9; return;                                // LE-5B-3 の噴射口 +13.1 m まで
+    case PM_H2A: case PM_H2A_CORE: *mid = 18.0; *half = 26.5; return;                  // フェアリングの先 -8.5 m から機体の底 +44.5 m
+    case PM_H2A_CORE_OPEN: *mid = 21.8; *half = 22.7; return;
+    case PM_H2A_STAGE2: *mid = 5.5; *half = 6.4; return;                               // LE-5B の噴射口 +11.9 m まで
     default: *mid = 0; *half = 0; return;
     }
 }
@@ -102,6 +112,15 @@ struct LaunchPart {
 // （どれも推定。アルテミスの部品と同じ考え方）
 static std::vector<LaunchPart> LaunchParts(const LaunchDef& l) {
     std::vector<LaunchPart> v;
+    if (l.rocket == 1) {   // H-IIA: SRB-A 2 本（+Y と -Y の側）。離れ方は H3 と同じ推定
+        for (int k = 0; k < 2; k++) {
+            v.push_back({PM_H2A_SRB, l.srb1, 40, (float)(PI * k), V3(0, H2A_SRB_R, H2Z(7.5f)), V3(0, 5, 0), V3(-1, 0, 0), -3});
+            v.push_back({PM_H2A_FAIRING, l.fairing, 40, (float)(PI * k), V3(2.03, 0, H2Z(H2A_FAIR)), V3(4, 0, 0), V3(0, 1, 0), -20});
+        }
+        v.push_back({PM_H2A_STAGE1, l.stage1, 60, 0, V3(0, 0, H2Z(16.0f)), V3(0, 0, 1), V3(1, 0, 0), 0.5});
+        v.push_back({PM_H2A_STAGE2, l.sep, 300, 0, V3(0, 0, H2Z(37.0f)), V3(0, 0, 0.5), V3(1, 0, 0), 0.2});
+        return v;
+    }
     const float srbH = H3Z(7.5f);
     for (int k = 0; k < 4; k++) {
         double s = k % 2 == 0 ? l.srb1 : l.srb2;

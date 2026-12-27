@@ -158,11 +158,11 @@ private:
     }
 };
 
-// 発射場の種類: アポロの頃の 39A・39B、今の 39B（SLS）、種子島の吉信第2射点（H3）
-enum PadKind { PAD_39A = 0, PAD_39B, PAD_SLS, PAD_TNSC, PAD_KINDS };
+// 発射場の種類: アポロの頃の 39A・39B、今の 39B（SLS）、種子島の吉信第2射点（H3）、吉信第1射点（H-IIA。2014 年と、点検塔のあった 2010 年）
+enum PadKind { PAD_39A = 0, PAD_39B, PAD_SLS, PAD_TNSC, PAD_LP1, PAD_LP1T, PAD_KINDS };
 // まわりの地面からの高さ m: 発射台の立つ面、移動発射台の底、ロケットの噴射口。noz: 機体の座標の原点から噴射口まで
 struct PadDim { float base, deck0, nozzle, noz; };
-static const PadDim PAD_DIM[PAD_KINDS] = {{PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 84.9f}, {0, 3.0f, 7.0f, 50.3f}};
+static const PadDim PAD_DIM[PAD_KINDS] = {{PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 84.9f}, {0, 3.0f, 7.0f, 50.3f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f}};
 
 // 動く部品: 付け根 at のまわりに、縦の軸で a0 から a1 へ（打ち上げからの秒 t0〜t1）、横の軸で tilt だけ（s0〜s1）回る
 struct PadPart {
@@ -521,8 +521,8 @@ inline void PadMast(PadMeshBuilder& mb) {
 inline PadSite GenPadSite(int kind, float vx, float vy, float vz) {
     PadSite s;
     PadMeshBuilder mb;
-    if (kind == PAD_TNSC) {
-        GenTanegashima(mb, &s, vx, vy, vz);
+    if (kind >= PAD_TNSC) {
+        GenTanegashima(mb, &s, kind, vx, vy, vz);
         return s;
     }
     const bool now = kind == PAD_SLS;

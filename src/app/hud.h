@@ -518,7 +518,7 @@ static void DrawSunGlareOver(const App& app) {
     V3 toSun = Norm(b.pos - c.pos), h = toSun - up * Dot(toSun, up);
     double horizon = Len(h) > 1e-9 ? std::max(-dip, TerrainHorizon(g, c.pos, up, Norm(h))) : -dip;
     double above = std::max(0.0, std::min(1.0, (std::asin(std::max(-1.0, std::min(1.0, sunEl))) - horizon + rs) / (2 * rs)));
-    double cover = 1 - (1 - SunCover(app, c.pos)) * above, dist = Len(rel);
+    double cover = 1 - (1 - SunCover(app, c.pos)) * above * (1 - PadSunHidden(app, toSun, rs)), dist = Len(rel);
     if (cover > 0.9999) return;
     float mag;
     if (StarGlare(app, B_SUN, dist, &mag) <= 0) return;
