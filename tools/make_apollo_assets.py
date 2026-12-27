@@ -10,7 +10,7 @@
   - 噴射の間（点火と停止の記録の間）: 前後の位置と速度をつなぐ 3 次エルミート曲線
   - 打ち上げ: 上昇の記録の点（地球固定座標）をつなぐ
   - 月面への降下・月面からの上昇: 月固定座標で、記録の時刻・高度・速さを通る水平と垂直の動き（中間は等加速度・エルミート補間）
-  - 大気圏への突入: 揚抗比・質量・空気抵抗から運動方程式で解き、記録の着水点へ届く傾け角（バンク角）を探す
+  - 大気圏への突入: 揚抗比・質量・空気抵抗から運動方程式で解き、記録の時刻に、記録の最大加速度で着水点へ届く傾け角（バンク角）を探す
 月の位置・速度と太陽の位置は JPL Horizons（DE441）から取る。
 
 出典（いずれも米国政府の著作物）:
@@ -754,150 +754,166 @@ ATM = [(0, 1.225), (10, 0.4135), (20, 0.08891), (30, 0.01841), (40, 0.003996), (
        (80, 1.846e-5), (90, 3.416e-6), (100, 5.604e-7), (110, 9.708e-8), (120, 2.222e-8), (150, 2.076e-9)]
 
 
-def rho(h):
-    if h >= ATM[-1][0]:
-        return 0.0
-    for (h0, r0), (h1, r1) in zip(ATM, ATM[1:]):
-        if h < h1:
-            return r0 * (r1 / r0) ** ((max(h, 0) - h0) / (h1 - h0))
-    return 0.0
+def fly_banks(F, g0, r0, v0, q, target, h_drogue, beta, ld, dens=1.0, step=1.0, record=False, tmax=1400.0, hist=None):
+    """突入点の状態 (g0, r0, v0)（地球中心 ICRF）から、傾け角の候補 q（行ごとに ts, b1, b2, tb, b3, trev, 向き）を並べて、
+    運動方程式で高度 h_drogue km まで進める（4 次のルンゲ・クッタ。地球の自転で回る大気に対する速度で空気の力を求める）。
+    傾け角の大きさは ts 秒まで b1、tb 秒まで b2、その後は b3 で、trev 秒で左右を入れ替える（切り替えは 10 秒かけて回る）。
+    返り値: 着く時刻（突入からの秒。着かなければ nan）、目標までの大円に沿った距離と横のずれ km（正は行き過ぎ）、最大加速度 g、
+    一度下がってから跳ね返った最高の高度 km、record なら 0 行目の点列。hist に list を渡すと (秒, 高度 km, 対気速度 km/s) を足す"""
+    ts, b1, b2, tb, b3, trev, sgn = np.asarray(q, float).T
+    M0 = earth_fixed_to_icrf(F.jd(g0)[0])   # 突入の十数分の間、地球の自転軸の向きは変わらないとみなす
+    wi = M0 @ np.array([0, 0, OMEGA_E])
+    flat, n_c = 1 / 298.3, len(ts)
+    atm_h = np.array([a[0] for a in ATM], float)
+    atm_l = np.log([a[1] for a in ATM])
+    ramp = lambda t, t0: np.clip((t - t0) / 10.0, 0.0, 1.0)
 
+    def bank(t):
+        b = b1 + (b2 - b1) * ramp(t, ts) + (b3 - b2) * ramp(t, tb)
+        return b * sgn * (1 - 2 * ramp(t, trev))
 
-def entry(F, trk, rec_ei, target, get_drogue, get_main, get_splash, mass, ld, gmax_rec, h_drogue=7.315, h_main=3.048,
-          t_switch=60.0):
-    """大気圏への突入。突入の記録の状態から、揚抗比 ld・質量 mass の司令船を運動方程式で進め、ドローグ・パラシュートを
-    開く高度で記録の場所（target: 緯度, 経度）に届くよう傾け角（バンク角）を決める。傾け角は、最初の t_switch 秒
-    （最大の減速を含む）は記録の最大加速度 gmax_rec になる角度、その後は距離が合う角度で、途中で左右を 1 回入れ替えて
-    横のずれを合わせる。その後はパラシュートで着水点へ（地球固定座標）"""
-    cd, area = 1.29, math.pi * 1.956 ** 2
-    beta = mass / (cd * area)   # kg/m²
-    r0, v0 = F.state(rec_ei)
-    # 突入の十数分の間、地球の自転軸の向きは変わらないとみなす
-    wi = earth_fixed_to_icrf(F.jd(rec_ei[1])[0]) @ np.array([0, 0, OMEGA_E])
-    flat = 1 / 298.3
-
-    def fly(banks, record=False):
-        t, r, v = rec_ei[1], r0.copy(), v0.copy()
-        out, gmax = [], 0.0
-        while True:
-            def acc(rr, vv):
-                n = np.linalg.norm(rr)
-                g = -MU_E * rr / n ** 3
-                h = n - 6378.166 * (1 - flat * (rr[2] / n) ** 2)
-                va = vv - np.cross(wi, rr)   # 大気に対する速度
-                sp = np.linalg.norm(va) * 1000
-                q = 0.5 * rho(h) * sp * sp
-                dmag = q / beta / 1000   # km/s²
-                dv = -va / np.linalg.norm(va)
-                upv = rr / n
-                lv = upv - dv * np.dot(upv, dv)
-                lv /= np.linalg.norm(lv)
-                side = np.cross(dv, lv)
-                tt = t - rec_ei[1]
-                bank = banks[0] if tt < banks[3] else banks[1] if tt < banks[2] else -banks[1]
-                lift = (lv * math.cos(bank) + side * math.sin(bank)) * dmag * ld
-                return g + dv * dmag + lift, dmag * math.sqrt(1 + ld * ld), h
-            h_step = 1.0
-            a1, gl, h = acc(r, v)
-            gmax = max(gmax, gl / 9.80665e-3)
-            if record:
-                out.append((t, r.copy(), v.copy()))
-            if h < h_drogue:
-                return t, r, v, out, gmax
-            k1v, k1r = a1, v
-            k2v, k2r = acc(r + k1r * h_step / 2, v + k1v * h_step / 2)[0], v + k1v * h_step / 2
-            k3v, k3r = acc(r + k2r * h_step / 2, v + k2v * h_step / 2)[0], v + k2v * h_step / 2
-            k4v, k4r = acc(r + k3r * h_step, v + k3v * h_step)[0], v + k3v * h_step
-            r = r + (k1r + 2 * k2r + 2 * k3r + k4r) * h_step / 6
-            v = v + (k1v + 2 * k2v + 2 * k3v + k4v) * h_step / 6
-            t += h_step
-
+    def acc(r, v, b):
+        n = np.sqrt((r * r).sum(1))
+        h = n - 6378.166 * (1 - flat * (r[:, 2] / n) ** 2)
+        va = v - np.cross(wi, r)
+        sp = np.sqrt((va * va).sum(1))
+        d = np.where(h >= ATM[-1][0], 0.0, np.exp(np.interp(h, atm_h, atm_l))) * dens * 0.5 * (sp * 1000) ** 2 / beta / 1000
+        dv, up = -va / sp[:, None], r / n[:, None]
+        lv = up - dv * (up * dv).sum(1)[:, None]
+        lv /= np.sqrt((lv * lv).sum(1))[:, None]
+        side = np.cross(dv, lv)
+        lift = lv * np.cos(b)[:, None] + side * np.sin(b)[:, None]
+        return -MU_E * r / n[:, None] ** 3 + dv * d[:, None] + lift * (d * ld)[:, None], d * math.sqrt(1 + ld * ld) / 9.80665e-3, h, sp
+    r, v = np.repeat(r0[None], n_c, 0), np.repeat(v0[None], n_c, 0)
+    t, gmax, hmin, skip = 0.0, np.zeros(n_c), np.full(n_c, 1e9), np.zeros(n_c)
+    t_end, r_end, done, prev, pts = np.full(n_c, np.nan), r.copy(), np.zeros(n_c, bool), None, []
+    while t < tmax:
+        a1, gl, h, sp = acc(r, v, bank(t))
+        if hist is not None:
+            hist.append((t, h, sp))
+        if prev is not None:   # 目標の高度を横切った時刻と位置
+            hit = ~done & (h < h_drogue)
+            f = ((prev[0] - h_drogue) / np.maximum(prev[0] - h, 1e-9))[:, None]
+            t_end[hit] = (t - step + step * f[:, 0])[hit]
+            r_end[hit] = (prev[1] + (r - prev[1]) * f)[hit]
+            if record and hit[0]:
+                pts.append((g0 + t_end[0], r_end[0].copy(), (prev[2] + (v - prev[2]) * f)[0]))
+            done |= hit
+        if done.all():
+            break
+        gmax = np.where(done, gmax, np.maximum(gmax, gl))
+        hmin = np.where(done, hmin, np.minimum(hmin, h))
+        skip = np.where(done | (h < hmin + 0.05), skip, np.maximum(skip, h))
+        if record:
+            pts.append((g0 + t, r[0].copy(), v[0].copy()))
+        prev = (h, r, v)
+        v2 = v + a1 * step / 2
+        k2 = acc(r + v * step / 2, v2, bank(t + step / 2))[0]
+        v3 = v + k2 * step / 2
+        k3 = acc(r + v2 * step / 2, v3, bank(t + step / 2))[0]
+        v4 = v + k3 * step
+        k4 = acc(r + v3 * step, v4, bank(t + step))[0]
+        r, v = r + (v + 2 * v2 + 2 * v3 + v4) * step / 6, v + (a1 + 2 * k2 + 2 * k3 + k4) * step / 6
+        t += step
     tgt = unit_ll(geodetic_to_geocentric(target[0]), target[1])
-    ei = earth_fixed_to_icrf(F.jd(rec_ei[1])[0]).T @ r0
-    ei /= np.linalg.norm(ei)
-    # 突入点から目標への大円の面で、進んだ角度（距離）と横のずれ（km）を測る
+    ei = M0.T @ r0 / np.linalg.norm(r0)
     nrm = np.cross(ei, tgt)
     nrm /= np.linalg.norm(nrm)
-    full = math.acos(np.dot(ei, tgt))
+    u = r_end @ M0
+    a = -OMEGA_E * np.nan_to_num(t_end)
+    u = np.stack([u[:, 0] * np.cos(a) - u[:, 1] * np.sin(a), u[:, 0] * np.sin(a) + u[:, 1] * np.cos(a), u[:, 2]], 1)
+    u /= np.sqrt((u * u).sum(1))[:, None]
+    along = (np.arctan2(u @ np.cross(nrm, ei), u @ ei) - math.acos(np.dot(ei, tgt))) * RE
+    return t_end, along, np.arcsin(np.clip(u @ nrm, -1, 1)) * RE, gmax, skip, pts
 
-    def miss(banks):
-        t, r, v, _, _ = fly(banks)
-        rf = earth_fixed_to_icrf(F.jd(t)[0]).T @ r
-        u = rf / np.linalg.norm(rf)
-        side = math.asin(np.dot(u, nrm))
-        along = math.atan2(np.dot(u, np.cross(nrm, ei)), np.dot(u, ei))
-        return np.array([(along - full) * RE, side * RE])
-    # 傾け角: 最初の ts 秒は揚力を真上に（大気の上の方に留まる）、その後は b2 で、途中 trev 秒で左右を入れ替える。
-    # b2 は距離が合うように（大きいほど手前に落ちる）、ts は最大加速度が記録に合うように（長いほど浅く減速する）、
-    # trev は横のずれが合うように決める
-    def solve_b2(ts, trev):
-        lo, hi = 0.0, math.pi
-        for _ in range(14):
-            mid = (lo + hi) / 2
-            if miss((0.0, mid, trev, ts))[0] > 0:
-                lo = mid
-            else:
-                hi = mid
-        return (lo + hi) / 2
-    # ts は 10 秒ごとに試し、距離が合う中で最大加速度が記録に最も近いもの（届かないものは除く）
-    trev = 300.0
-    cands = []
-    for ts in np.arange(20.0, 150.0, 10.0):
-        b2 = solve_b2(ts, max(trev, ts))
-        t_, r_, v_, _, gm = fly((0.0, b2, max(trev, ts), ts))
-        along = float(miss((0.0, b2, max(trev, ts), ts))[0])   # 横のずれは後で左右の入れ替えで合わせるので、ここでは距離だけ
-        bad = abs(along) > 20 or t_ - rec_ei[1] > 1400       # 届かない・大気から飛び出すものは除く
-        cands.append((bad, abs(gm - gmax_rec), ts, b2))
-    cands.sort()
-    ts = cands[0][2]
-    fine = []
-    for t2 in np.arange(max(20.0, ts - 8), min(150.0, ts + 8.1), 2.0):   # 前後 8 秒を 2 秒ごとに（加速度は ts について単調ではない）
-        b2 = solve_b2(t2, max(trev, t2))
-        t_, r_, v_, _, gm = fly((0.0, b2, max(trev, t2), t2))
-        bad = abs(float(miss((0.0, b2, max(trev, t2), t2))[0])) > 20 or t_ - rec_ei[1] > 1400
-        fine.append((bad, abs(gm - gmax_rec), t2))
-    fine.sort()
-    ts = fine[0][2]
-    trev = max(trev, ts)
-    for it in range(5):   # 左右を入れ替える時刻で横のずれを合わせる
-        b2 = solve_b2(ts, trev)
-        e1 = miss((0.0, b2, trev, ts))[1]
-        e2 = miss((0.0, b2, trev + 20.0, ts))[1]
-        if abs(e1) < 0.5 or abs(e2 - e1) < 1e-6:
-            break
-        trev = max(ts, min(900.0, trev - e1 * 20.0 / (e2 - e1)))
-    b2 = solve_b2(ts, trev)
-    for sgn in (1, -1):   # 最初に倒す向き（左右）は横のずれが小さい方
-        m = float(np.linalg.norm(miss((0.0, sgn * b2, trev, ts))))
-        if sgn == 1 or m < best[0]:
-            best = (m, (0.0, sgn * b2, trev, ts))
-    report("   entry: lift-up %.0f s, then bank %.1f, reverse +%.0f s" % (ts, math.degrees(best[1][1]), trev))
-    bank = best[1]
-    t, r, v, pts, gmax = fly(bank, record=True)
-    report("entry: drogue at GET %.1f (record %.1f), miss %.1f km, max %.2f g (record %.2f)" % (t, get_drogue, best[0], gmax, gmax_rec))
-    # 地球固定に直して加える（ドローグを開く時刻のずれは、突入の点の時刻を詰めて合わせる）
-    scale = (get_drogue - rec_ei[1]) / (t - rec_ei[1])
-    fpts = []
-    for (tt, rr, vv) in pts:
-        rf, vf = to_fixed(F, B_EARTH, tt, rr, vv)
-        fpts.append((rec_ei[1] + (tt - rec_ei[1]) * scale, rf, vf / scale))
-    trk.add(B_EARTH, 1, fpts)
-    # パラシュート: ドローグを開いた所から着水点へ。主パラシュートを開く時刻と高度、着水の時刻を通る
-    g0, rf0, vf0 = fpts[-1]
+
+def solve_banks(F, g0, r0, v0, target, h_drogue, dur, beta, ld, gmax_rec=None, skip_rec=None, dens=1.0, g_tol=0.03, via=()):
+    """傾け角（fly_banks の q）を、突入からドローグ・パラシュートまでの記録の時間 dur 秒、目標の場所、最大加速度 gmax_rec
+    （または跳ね返りの最高高度 skip_rec km）に同時に合うように探す。時間を伸び縮みさせないので、突入の時の速さは記録のまま。
+    via は途中の記録 (突入からの秒, 高度 km, 対気速度 km/s)。g_tol は最大加速度のずれの目安。候補を広くばらまき、合うものの周りへ狭めていく（乱数の種は固定）"""
+    rng = np.random.default_rng(1)
+    lo = np.array([20.0, 0.0, 0.0, 40.0, 0.0, 20.0, -1.0])
+    hi = np.array([150.0, 0.0 if skip_rec is None else math.pi / 2, math.pi, dur, math.pi, dur, 1.0])
+
+    def cost(q, step):
+        hist = [] if via else None
+        t, al, cr, g, sk, _ = fly_banks(F, g0, r0, v0, q, target, h_drogue, beta, ld, dens, step, tmax=dur + 250, hist=hist)
+        c = (al / 2.0) ** 2 + (cr / 2.0) ** 2 + ((t - dur) / 0.5) ** 2
+        c = c + ((g - gmax_rec) / g_tol) ** 2 if gmax_rec is not None else c
+        c = c + ((sk - skip_rec) / 0.3) ** 2 if skip_rec is not None else c
+        for tv, hv, sv in via:
+            i = min(int(tv / step), len(hist) - 2)
+            f = tv / step - i
+            c = c + ((hist[i][1] * (1 - f) + hist[i + 1][1] * f - hv) / 1.0) ** 2 + ((hist[i][2] * (1 - f) + hist[i + 1][2] * f - sv) / 0.05) ** 2
+        return np.where(np.isnan(t), 1e12, c)
+    q = lo + (hi - lo) * rng.random((6000, 7))
+    q[:, 3] = np.maximum(q[:, 3], q[:, 0] + 10)
+    q[:, 6] = np.where(q[:, 6] < 0, -1.0, 1.0)
+    c = cost(q, 2.0)
+    def narrow(m, cov, n_it):   # m の周りで、広がりを良い候補の共分散に合わせながら狭める
+        for it in range(n_it):
+            x = np.clip(rng.multivariate_normal(m, cov, 160, method="eigh"), lo, hi)
+            x[0] = m
+            x[:, 3] = np.maximum(x[:, 3], x[:, 0] + 10)
+            x[:, 6] = m[6]
+            cx = cost(x, 2.0)
+            top = x[np.argsort(cx)[:24]]
+            m = top[0]
+            cov = np.cov(top.T) * 1.5 + np.diag(((hi - lo) * 1e-7) ** 2)
+            if cx.min() < 0.02:
+                break
+        return float(cx.min()), m, cov
+    # 良い方から 12 個を少し狭め、残った 3 個を仕上げる
+    cand = [narrow(x, np.diag(((hi - lo) * 0.06) ** 2), 8) for x in q[np.argsort(c)[:12]]]
+    cand = [narrow(m, cov, 50) for _, m, cov in sorted(cand, key=lambda x: x[0])[:3]]
+    return min(cand, key=lambda x: float(cost(x[1][None], 1.0)[0]))[1]
+
+
+def parachutes(F, trk, start, target, get_main, get_splash, h_main, v_splash):
+    """ドローグ・パラシュートを開いた点 start（地球固定の GET, 位置, 速度）から着水点 target へ。主パラシュートを開く時刻と高度、
+    着水の時刻と速さ v_splash km/s を通る。横の速さは開いた時の速さから、着水点までの道のりに合う速さで落ちていく"""
+    g0, rf0, vf0 = start
     up0 = rf0 / np.linalg.norm(rf0)
     vh = vf0 - up0 * np.dot(vf0, up0)
     splash_u = unit_ll(geodetic_to_geocentric(target[0]), target[1])
     path = GroundPath(up0, splash_u, vh / np.linalg.norm(vh), RE)
     Rs = earth_radius(geodetic_to_geocentric(target[0]))
     h0 = np.linalg.norm(rf0) - Rs
-    hf = pchip([g0, get_main, get_splash], [h0, h_main, 0.0], [float(np.dot(vf0, up0)), None, -0.0095])
-    v0h = float(np.linalg.norm(vh))
-    tau = 20.0   # 横の速さはドローグで数十秒のうちに落ちる
-    total = v0h * tau * (1 - math.exp(-(get_splash - g0) / tau))
-    s_of = lambda t: path.L * (v0h * tau * (1 - math.exp(-(t - g0) / tau))) / total if total > 0 else 0.0
-    report("chute: drift %.2f km" % path.L)
+    hf = pchip([g0, get_main, get_splash], [h0, h_main, 0.0], [float(np.dot(vf0, up0)), None, v_splash])
+    tau = max(1.0, path.L / float(np.linalg.norm(vh)))
+    s_of = lambda t: path.L * (1 - math.exp(-(t - g0) / tau)) / (1 - math.exp(-(get_splash - g0) / tau))
+    report("chute: drift %.2f km, sideways speed %.0f m/s fades in %.0f s" % (path.L, 1000 * np.linalg.norm(vh), tau))
     trk.add(B_EARTH, 1, surface_motion(F, B_EARTH, g0, get_splash, path.unit, s_of, lambda t: Rs + hf(t)))
     trk.add(B_EARTH, 1, still(get_splash, get_splash + 3600.0, splash_u * Rs))
+
+
+def entry(F, trk, rec_ei, target, get_drogue, get_main, get_splash, mass, ld, gmax_rec, h_drogue=7.315, h_main=3.048, via=()):
+    """大気圏への突入。突入の記録の状態から、揚抗比 ld・質量 mass の司令船を運動方程式で進め、記録の時刻に、ドローグ・パラシュートを
+    開く高度で記録の場所（target: 緯度, 経度）に届き、最大加速度が記録 gmax_rec になるよう傾け角（バンク角）を決める
+    （solve_banks。via は途中の高度と速さの記録）。その後はパラシュートで着水点へ（地球固定座標）"""
+    beta = mass / (1.29 * math.pi * 1.956 ** 2)   # kg/m²
+    r0, v0 = F.state(rec_ei)
+    q = solve_banks(F, rec_ei[1], r0, v0, target, h_drogue, get_drogue - rec_ei[1], beta, ld, gmax_rec=gmax_rec, via=via)
+    t, al, cr, g, sk, pts = fly_banks(F, rec_ei[1], r0, v0, q[None], target, h_drogue, beta, ld, record=True)
+    report("   entry: lift-up %.0f s, bank %.1f until %.0f s, then %.1f, reverse +%.0f s, skip %.1f km" % (
+        q[0], math.degrees(q[2]), q[3], math.degrees(q[4]), q[5], sk[0]))
+    report("entry: drogue at GET %.1f (record %.1f), miss %.1f / %.1f km, max %.2f g (record %.2f)" % (
+        rec_ei[1] + t[0], get_drogue, al[0], cr[0], g[0], gmax_rec))
+    for tv, hv, sv in via:
+        k = min(range(len(pts)), key=lambda i: abs(pts[i][0] - rec_ei[1] - tv))
+        wi = earth_fixed_to_icrf(F.jd(rec_ei[1])[0]) @ np.array([0, 0, OMEGA_E])
+        p, w = pts[k][1], pts[k][2]
+        report("   via +%.1f s: altitude %.1f km (record %.1f), air speed %.3f km/s (record %.3f)" % (
+            tv, np.linalg.norm(p) - 6378.166 * (1 - (p[2] / np.linalg.norm(p)) ** 2 / 298.3), hv, np.linalg.norm(w - np.cross(wi, p)), sv))
+    assert abs(rec_ei[1] + t[0] - get_drogue) < 1.0 and math.hypot(al[0], cr[0]) < 5.0
+    # 地球固定に直して加える（ドローグを開く時刻の端数だけ、時間を合わせる）
+    scale = (get_drogue - rec_ei[1]) / t[0]
+    fpts = []
+    for (tt, rr, vv) in pts:
+        rf, vf = to_fixed(F, B_EARTH, tt, rr, vv)
+        fpts.append((rec_ei[1] + (tt - rec_ei[1]) * scale, rf, vf / scale))
+    trk.add(B_EARTH, 1, fpts)
+    parachutes(F, trk, fpts[-1], target, get_main, get_splash, h_main, -0.0095)
 
 
 # ---------------------------------------------------------------- 飛行ごとの記録
@@ -1024,7 +1040,8 @@ def apollo10(work):
     ref, (gd, rd, vd) = state_at_time(F, csm, dock_t)
     # 突入（表 6-VII）: ドローグ 191:57:18.0（南緯 15.06°・西経 164.65°）、主パラシュート 191:58:05、着水 192:03:23（SP-4029）
     entry(F, csm, ei, (-15.06, -164.65), hms("191:57:18.0"), hms("191:58:05"), hms("192:03:23"),
-          mass=11558 * 0.4536, ld=0.300, gmax_rec=6.78)
+          mass=11558 * 0.4536, ld=0.300, gmax_rec=6.78,
+          via=[(79.5, 56.08, 9.345), (135.5, 59.00, 7.219)])   # 表 7.6-VI の最大加速度の時と最終段階の始まりの位置と速度（最良推定）から
 
     # 月着陸船: 切り離し（98:11:57）から司令船の分離の噴射までは司令船と同じ道
     follow(lm, csm, hms("98:11:57"), sep[0])
@@ -1179,13 +1196,16 @@ def apollo8(work):
         # 第 3 回の中間修正の点火の高度は記録では 165 561.5 n mi だが、14 秒後の停止の 167 552.0 と 2,000 n mi 違い、
         # 前の記録から進めた軌道（167 562）とも合わないので誤植とみて、停止の高度を使う
         (R(E, "103:59:54", -5.67, -57.27, 167552.0, 4299, -80.59, 52.65), R(E, "104:00:08", -5.67, -57.33, 167552.0, 4298, -80.60, 52.65)),
-        (R(E, "146:46:12.8", geodetic_to_geocentric(20.83), -179.89, 65.90, 36221, -6.50, 121.57), None)]
+        # 突入点の経度は、表 5-V では西経 179.89° だが、表 6.9-IV の突入の時の位置（地球中心の慣性座標）では東経 176.89°。
+        # 前の中間修正から進めた軌道・経路角・船上の計算機の距離（1373.9 n mi）とも合うので、表 5-V の誤植とみて直す
+        (R(E, "146:46:12.8", geodetic_to_geocentric(20.83), 176.89, 65.90, 36221, -6.50, 121.57), None)]
     centers = [E, E, E, M, M, M, E, E]
     g, r, v, c = chain(F, csm, lambda i: centers[i], (g, r, v, E), legs)
     # 突入（表 5-V）: ドローグ・パラシュート 146:54:48（北緯 8.100°・西経 165.013°、最もよい推定）、主パラシュート 146:55:38.9、
     # 着水 147:00:42（SP-4029）。揚抗比は記録がないので、ほかの号と同じ 0.30
     entry(F, csm, legs[-1][0], (8.100, -165.013), hms("146:54:48"), hms("146:55:38.9"), hms("147:00:42"),
-          mass=11631 * 0.4536, ld=0.30, gmax_rec=6.84)
+          mass=11631 * 0.4536, ld=0.30, gmax_rec=6.84,
+          via=[(85.6, 55.54, 9.164), (141.6, 58.89, 7.214)])   # 表 6.9-IV の最大加速度の時と最終段階の始まりの位置と速度（最良推定）から
     return "Apollo 8", F, [csm]
 
 
@@ -1400,12 +1420,13 @@ def nominal_descent(F, lm, get_pdi, r, v, site, get_land):
                          [(get_pdi + 345, 2000 * ft), (get_land - 248, None), (get_land - 138, 0.010)])
 
 
-def impulse(F, trk, center, get, r, v_before, nxt, legs_center=None):
-    """停止の記録がない噴射: 点火の時刻に一度に速度を変えたとして、次の記録の位置を通る速度にする"""
+def impulse(F, trk, center, get, r, v_before, nxt, legs_center=None, v_rec=None):
+    """停止の記録がない噴射: 点火の時刻に一度に速度を変えたとして、次の記録の位置を通る速度にする。v_rec: 記録の速度。
+    渡せば、狙い撃ちをそこから始める（同じ場所を通る別の速い軌道に行かないように）"""
     c2 = legs_center or center
     rn = rec_in(F, nxt, c2)[0]
     r2, v2 = F.to_center(r, v_before, get, center, c2)
-    v3 = F.shoot(r2, v2, c2, get, nxt[1], rn)
+    v3 = F.shoot(r2, v2 if v_rec is None else v_rec, c2, get, nxt[1], rn)
     dv = 1000 * np.linalg.norm(v3 - v2)
     report("   impulse at %.1f: %.2f m/s" % (get, dv))
     # 噴射として記録: 長さは主エンジン（約 5 m/s²。秒速 3 m 未満は小さな噴射口で約 0.1 m/s²、60 秒まで）で変える時間
@@ -1614,7 +1635,7 @@ def apollo14(work):
         np.linalg.norm(rs + vs * (tei[1][1] - tei[0][1]) - rc), 1000 * np.linalg.norm(vc2 - vc)))
     burn(F, csm, E, tei[0][1], rs, vs, tei[1][1], rc, vc2)
     r, v, _ = coast(F, csm, E, tei[1][1], rc, vc2, mcc3[1], rec_in(F, mcc3, E)[0])
-    r, v = impulse(F, csm, E, mcc3[1], r, v, ei)
+    r, v = impulse(F, csm, E, mcc3[1], r, v, ei, v_rec=rec_in(F, mcc3, E)[1])   # 前の速度から狙うと、別の速い軌道（突入が秒速 11.5 km）になる
     g, r, v, c = chain(F, csm, lambda i: E, (mcc3[1], r, v, E), [(ei, None)])
     # 突入: ドローグと主パラシュートの時刻は記録を見ていないので、ほかの号の平均（着水の約 6 分前、その 50 秒後）。
     # 着水 216:01:58.1（南緯 27.02°・西経 172.67°、SP-4029）

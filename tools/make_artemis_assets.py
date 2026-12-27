@@ -43,7 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_apollo_assets as ap   # noqa: E402
 from make_apollo_assets import (B_EARTH as E, MU_E, RE, FT, DEG, Track, Ephem, add_inertial, add_burn, burn,   # noqa: E402
                                 to_fixed, unit_ll, earth_radius, geodetic_to_geocentric, pchip, GroundPath,
-                                surface_motion, still, earth_fixed_to_icrf, rho, report, ENG_MAIN, ENG_RCS)
+                                surface_motion, still, earth_fixed_to_icrf, report, ENG_MAIN, ENG_RCS)
 
 TT_UTC = 69.184       # TT − UTC 秒（2017 年から変わらない。tools/make_apollo_assets.py の式は 1973 年までしか扱わない）
 MI = 1.609344         # statute mile → km
@@ -267,160 +267,24 @@ CM_AREA = math.pi * 2.515 ** 2   # 耐熱シールドの直径 16.5 ft（5.03 m�
 CM_CD = 1.3
 
 
-def fly_entry(F, r0, v0, g0, mass, ld, bank_of, h_stop, record=False, step=1.0, dens=1.0):
-    """突入点の状態（地球中心 ICRF）から、傾け角 bank_of(秒, 高度 km, 上昇率 km/s) で、高度 h_stop km まで（地球の自転で
-    回る大気に対する速度で空気の力を求める。4 次のルンゲ・クッタ）"""
+def entry_orion(F, trk, g_ei, r_ei, v_ei, target, h_drogue, get_drogue, get_main, h_main, get_splash, mass, ld, skip_apogee=None, dens=1.0,
+                gmax_rec=None):
+    """突入から着水まで。傾け角は make_apollo_assets.solve_banks で、発表の時間・場所と、スキップ突入では跳ね返りの最高高度
+    skip_apogee km、直接の突入では最大加速度 gmax_rec に合うように決める。時間は伸び縮みさせない（ドローグを開く時刻は計算の値。
+    発表との差は数秒）"""
     beta = mass / (CM_CD * CM_AREA)
-    wi = earth_fixed_to_icrf(F.jd(g0)[0]) @ np.array([0, 0, ap.OMEGA_E])
-    flat = 1 / 298.257
-    t, r, v = g0, r0.copy(), v0.copy()
-    out, gmax, hmax_skip, falling = [], 0.0, -1.0, False
-
-    def alt(rr):
-        n = np.linalg.norm(rr)
-        return n - 6378.137 * (1 - flat * (rr[2] / n) ** 2)
-
-    def acc(tt, rr, vv):
-        n = np.linalg.norm(rr)
-        h = alt(rr)
-        g = -MU_E * rr / n ** 3
-        va = vv - np.cross(wi, rr)
-        sp = np.linalg.norm(va) * 1000
-        dmag = 0.5 * dens * rho(h) * sp * sp / beta / 1000
-        dv = -va / np.linalg.norm(va)
-        upv = rr / n
-        lv = upv - dv * np.dot(upv, dv)
-        lv /= np.linalg.norm(lv)
-        side = np.cross(dv, lv)
-        b = bank_of(tt - g0, h, float(np.dot(vv, upv)))
-        return g + dv * dmag + (lv * math.cos(b) + side * math.sin(b)) * dmag * ld, dmag * math.sqrt(1 + ld * ld)
-    while True:
-        a1, gl = acc(t, r, v)
-        gmax = max(gmax, gl / 9.80665e-3)
-        h = alt(r)
-        vr = float(np.dot(v, r)) / np.linalg.norm(r)
-        if vr < 0:
-            falling = True
-        elif falling is False and t > g0 + 30:
-            pass
-        if t > g0 + 60 and vr > 0:
-            hmax_skip = max(hmax_skip, h)
-        if record:
-            out.append((t, r.copy(), v.copy()))
-        if h < h_stop or t - g0 > 3000:
-            return t, r, v, out, gmax, hmax_skip
-        k1v, k1r = a1, v
-        k2v, k2r = acc(t + step / 2, r + k1r * step / 2, v + k1v * step / 2)[0], v + k1v * step / 2
-        k3v, k3r = acc(t + step / 2, r + k2r * step / 2, v + k2v * step / 2)[0], v + k2v * step / 2
-        k4v, k4r = acc(t + step, r + k3r * step, v + k3v * step)[0], v + k3v * step
-        r = r + (k1r + 2 * k2r + 2 * k3r + k4r) * step / 6
-        v = v + (k1v + 2 * k2v + 2 * k3v + k4v) * step / 6
-        t += step
-
-
-def miss_of(F, g_end, r_end, target, ei_u):
-    """着いた所（地球中心 ICRF）と目標（測地緯度, 経度）の、突入点から目標への大円に沿った距離と横のずれ km"""
-    rf = earth_fixed_to_icrf(F.jd(g_end)[0]).T @ r_end
-    u = rf / np.linalg.norm(rf)
-    tgt = unit_ll(geodetic_to_geocentric(target[0]), target[1])
-    nrm = np.cross(ei_u, tgt)
-    nrm /= np.linalg.norm(nrm)
-    full = math.acos(np.dot(ei_u, tgt))
-    side = math.asin(np.dot(u, nrm))
-    along = math.atan2(np.dot(u, np.cross(nrm, ei_u)), np.dot(u, ei_u))
-    return (along - full) * RE, side * RE
-
-
-def entry_orion(F, trk, g_ei, r_ei, v_ei, target, h_drogue, get_drogue, get_main, h_main, get_splash, mass, ld, skip_apogee=None, dens=1.0):
-    """突入から着水まで。傾け角は 3 つの値: 最初の上昇率が負から正に変わるまで b1（スキップ突入では跳ね返りの最高高度
-    skip_apogee km に合わせる。直接の突入では 0 = 揚力を真上）、その後 b2（目標までの距離に合わせる）、途中の trev 秒で左右を
-    入れ替える（横のずれを合わせる）"""
-    ei_f = earth_fixed_to_icrf(F.jd(g_ei)[0]).T @ r_ei
-    ei_u = ei_f / np.linalg.norm(ei_f)
-
-    def bank_fn(b1, b2, trev, sgn, trev2=1e9):
-        st = {"phase": 0}   # 0: 最初の降下, 1: 跳ね返って上昇, 2: 2 度目の降下
-
-        def f(s, h, vr):
-            if st["phase"] == 0 and vr > 0 and s > 20:
-                st["phase"] = 1
-            elif st["phase"] == 1 and vr < 0:
-                st["phase"] = 2
-            b = b1 if skip_apogee is not None and st["phase"] < 2 else b2
-            return sgn * (b if s < trev or s >= trev2 else -b)
-        return f
-
-    def run(b1, b2, trev, sgn=1, record=False, trev2=1e9):
-        return fly_entry(F, r_ei, v_ei, g_ei, mass, ld, bank_fn(b1, b2, trev, sgn, trev2), h_drogue, record, dens=dens)
-    b1 = 0.0
-    if skip_apogee is not None:
-        lo, hi = 0.0, math.pi / 2   # 傾けるほど揚力の上向きが減り、跳ね返りが低い
-        for _ in range(16):
-            mid = (lo + hi) / 2
-            hm = run(mid, mid, 1e9)[5]
-            lo, hi = (mid, hi) if hm > skip_apogee else (lo, mid)
-        b1 = (lo + hi) / 2
-        report("   entry: first-pass bank %.1f deg -> skip apogee %.1f km (record %.1f)" % (b1 / DEG, run(b1, b1, 1e9)[5], skip_apogee))
-
-    def along(b2, trev, sgn, trev2=1e9):
-        t, r, v, _, _, _ = run(b1, b2, trev, sgn, trev2=trev2)
-        return miss_of(F, t, r, target, ei_u)
-
-    def solve_b2(trev, sgn, trev2=1e9):
-        lo, hi = 0.0, math.pi * 0.95   # 傾けるほど手前に落ちる
-        for _ in range(13):
-            mid = (lo + hi) / 2
-            lo, hi = (mid, hi) if along(mid, trev, sgn, trev2)[0] > 0 else (lo, mid)
-        return (lo + hi) / 2
-    # 左右を入れ替える時刻と最初に倒す向き: 50 秒ごとに試し、横のずれが最も小さいもの（距離はそれぞれで合わせる）。
-    # 最後にその前後を 10 秒ごとに
-    best = None
-    for sgn in (1, -1):
-        for trev in np.arange(0.0, 1000.0, 50.0):
-            b2 = solve_b2(trev, sgn)
-            m = along(b2, trev, sgn)
-            if best is None or math.hypot(*m) < math.hypot(*best[0]):
-                best = (m, b2, trev, sgn)
-    for trev in np.arange(max(0.0, best[2] - 40), best[2] + 41, 10.0):
-        b2 = solve_b2(trev, best[3])
-        m = along(b2, trev, best[3])
-        if math.hypot(*m) < math.hypot(*best[0]):
-            best = (m, b2, trev, best[3])
-    trev, sgn = best[2], best[3]
-    # 2 度目の入れ替え（横のずれの残りを合わせる）
-    trev2 = 1e9
-    for t2 in np.arange(trev + 50, 1000.0, 20.0):
-        b2 = solve_b2(trev, sgn, t2)
-        m = along(b2, trev, sgn, t2)
-        if math.hypot(*m) < math.hypot(*best[0]):
-            best, trev2 = (m, b2, trev, sgn), t2
-    b2 = best[1]
-    t, r, v, pts, gmax, hsk = run(b1, b2, trev, sgn, record=True, trev2=trev2)
-    report("entry: bank %.1f then %.1f deg (side %+d), reverse +%.0f s and +%.0f s, at drogue +%.0f s (record +%.0f), miss %.1f / %.1f km, max %.2f g, skip %.1f km" % (
-        b1 / DEG, b2 / DEG, sgn, trev, min(trev2, 9999), t - g_ei, get_drogue - g_ei, best[0][0], best[0][1], gmax, hsk))
-    # 地球固定に直して加える（ドローグを開く時刻のずれは、突入からの時間を伸び縮みさせて合わせる）
-    scale = (get_drogue - g_ei) / (t - g_ei)
+    q = ap.solve_banks(F, g_ei, r_ei, v_ei, target, h_drogue, get_drogue - g_ei, beta, ld, gmax_rec=gmax_rec, skip_rec=skip_apogee,
+                       dens=dens, g_tol=0.15)
+    t, al, cr, g, sk, pts = ap.fly_banks(F, g_ei, r_ei, v_ei, q[None], target, h_drogue, beta, ld, dens, record=True)
+    report("entry: bank %.1f for %.0f s, %.1f until %.0f s, then %.1f, reverse +%.0f s, at drogue +%.1f s (record +%.0f), miss %.1f / %.1f km, max %.2f g, skip %.1f km" % (
+        q[1] / DEG, q[0], q[2] / DEG, q[3], q[4] / DEG, q[5], t[0], get_drogue - g_ei, al[0], cr[0], g[0], sk[0]))
+    assert abs(g_ei + t[0] - get_drogue) < 10 and math.hypot(al[0], cr[0]) < 5.0
     fpts = []
     for (tt, rr, vv) in pts:
         rf, vf = to_fixed(F, E, tt, rr, vv)
-        fpts.append((g_ei + (tt - g_ei) * scale, rf, vf / scale))
+        fpts.append((tt, rf, vf))
     trk.add(E, 1, fpts)
-    # パラシュート（make_apollo_assets.entry と同じ）: ドローグを開いた所から着水点へ。主パラシュートを開く時刻と高度、着水の時刻を通る
-    g0, rf0, vf0 = fpts[-1]
-    up0 = rf0 / np.linalg.norm(rf0)
-    vh = vf0 - up0 * np.dot(vf0, up0)
-    splash_u = unit_ll(geodetic_to_geocentric(target[0]), target[1])
-    path = GroundPath(up0, splash_u, vh / np.linalg.norm(vh), RE)
-    Rs = earth_radius(geodetic_to_geocentric(target[0]))
-    h0 = np.linalg.norm(rf0) - Rs
-    hf = pchip([g0, get_main, get_splash], [h0, h_main, 0.0], [float(np.dot(vf0, up0)), None, -0.0077])
-    v0h = float(np.linalg.norm(vh))
-    tau = 20.0
-    total = v0h * tau * (1 - math.exp(-(get_splash - g0) / tau))
-    s_of = lambda tt: path.L * (v0h * tau * (1 - math.exp(-(tt - g0) / tau))) / total if total > 0 else 0.0
-    report("chute: drift %.2f km" % path.L)
-    trk.add(E, 1, surface_motion(F, E, g0, get_splash, path.unit, s_of, lambda tt: Rs + hf(tt)))
-    trk.add(E, 1, still(get_splash, get_splash + 3600.0, splash_u * Rs))
+    ap.parachutes(F, trk, fpts[-1], target, get_main, get_splash, h_main, -0.0077)
 
 
 def to_altitude(F, r, v, g, h_km):
@@ -846,9 +710,9 @@ def artemis2(work):
     lon_t = math.atan2(tgt[1], tgt[0]) / DEG
     report("splashdown target %.3f N %.3f E" % (lat_t, lon_t))
     # 突入（ブログ）: ドローグ・パラシュート 23,400 ft（8:03 p.m. EDT）、主パラシュート 5,400 ft（8:04 p.m.）、着水 8:07 p.m. EDT。
-    # 秒は発表がないので 0 秒とする。質量は司令船の打ち上げの時 22,900 lb と着水の時 20,500 lb（Orion Reference Guide）の間（推定）
+    # 秒は発表がないので 0 秒とする。最大加速度は飛行中の報道の 3.9 G（発表の時間・距離に合わせると約 4.6 G になる。揚抗比は推定）。質量は司令船の打ち上げの時 22,900 lb と着水の時 20,500 lb（Orion Reference Guide）の間（推定）
     entry_orion(F, trk, g_ei, r_e, v_e, (lat_t, lon_t), 23400 * FT, U(2026, 4, 11, 0, 3, 0), U(2026, 4, 11, 0, 4, 0),
-                5400 * FT, U(2026, 4, 11, 0, 7, 0), 21700 * 0.4536, 0.27)
+                5400 * FT, U(2026, 4, 11, 0, 7, 0), 21700 * 0.4536, 0.27, gmax_rec=3.9)
     return "Artemis II", F, [trk]
 
 

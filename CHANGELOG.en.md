@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.33.1 (2026-12-27)
+
+- Fixed the atmospheric entry speed of the spacecraft returning to Earth. Across the nine Apollo flights and Artemis I and II it ranged from 9.7 to 11.7 km/s; it now matches the recorded speed of about 11.0 km/s. The time, place and peak deceleration from entry to parachute opening now follow the records without stretching time (Artemis II peaks at about 4.6 g, above the 3.9 g reported in the news)
+- Fixed where Apollo 8 entered the atmosphere. The longitude in the source table (179.89° W) appears to be a misprint, so the position given in another table of the mission report (176.89° E) is used. The return path moves by up to about 340 km
+- Fixed Apollo 14's return path after its last course correction, which had become a different, faster orbit than recorded
+- Fixed spacecraft speeds being off by up to about 0.4 km/s for about two minutes after reaching orbit at launch and before entry. The same offset near the Moon (up to about 0.1 km) is fixed too
+- Fixed a sudden change in sideways speed at the moment the parachutes open
+
 ## 3.33.0 (2026-12-27)
 
 - Added the glow of atmospheric entry. The Apollo and Orion command modules returning to Earth, the six Mars landers and Huygens at Titan are now wrapped in glowing gas with a wake streaming behind, and their heat shields turn red-hot. The strength comes from published heating formulas, using the speed of the trajectory and the air density. The colors, the shape and length of the wake and the conversion to visible brightness are estimates

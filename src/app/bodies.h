@@ -1867,6 +1867,7 @@ static void BakeProbeFixed(const Body& E) {
         }
 }
 
+static double SpinAt(const std::vector<Body>& B, int i, double t);
 // アポロの宇宙船の位置。bodyAt(番号) はその時刻の地球・月の位置、spinAt(番号) は自転角。データの範囲外では *active = false。
 // lift = false は地形で持ち上げる前の記録の道（機体の向きを決める速度に使う。地形の傾きで向きが揺れないように）
 template <class F, class G>
@@ -1881,11 +1882,12 @@ static V3 ApolloPosAt(const std::vector<Body>& B, int track, double t, F bodyAt,
     *active = true;
     size_t k = 0;
     while (k + 1 < S.size() && S[k].t.back() < t) k++;
-    // 区間 j の時刻 tt での位置（境目のずれを埋める前）
+    // 区間 j の時刻 tt での位置（境目のずれを埋める前）。天体の自転角も時刻 tt のもの（今の自転角で境目のずれを測ると、境目までの
+    // 間に自転で動く分がずれに混じり、境目の前後 2 分の速さが最大 秒速 0.4 km ほど狂う）
     auto raw = [&](size_t j, double tt) {
         const ApolloSeg& s = S[j];
         V3 p = HermiteAt(s.t, s.p, s.v, tt);
-        if (s.fixed) return bodyAt(s.body) + FixedToRender(B[s.body], spinAt(s.body), lift ? TerrainLift(B[s.body], p) : p);
+        if (s.fixed) return bodyAt(s.body) + FixedToRender(B[s.body], tt == t ? spinAt(s.body) : SpinAt(B, s.body, tt), lift ? TerrainLift(B[s.body], p) : p);
         return bodyAt(s.body) + p;
     };
     const ApolloSeg& s = S[k];
