@@ -3062,7 +3062,7 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
 // 噴射（ApolloNozzle の形で。返り値は噴射口の数）: SRB-3（固体。明るい炎）、LE-9・LE-5B-3（液体水素と液体酸素。ほとんど透明）
 static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
     int n = 0;
-    if (l.rocket == 1) {   // H-IIA: SRB-A 2 本、LE-7A 1 基、LE-5B
+    if (l.H2a()) {   // H-IIA: SRB-A 2 本、LE-7A 1 基、LE-5B
         if (s >= 0 && s < l.srbOut)
             for (int e = -1; e <= 1; e += 2) out[n++] = {0, H2A_SRB_R * e, H2Z(0.0f), 1.0f, 0};
         if (s >= 0 && s < l.meco) out[n++] = {0, 0, H2Z(0.3f), 0.93f, 1};
@@ -3104,7 +3104,7 @@ static double LaunchPlumeFade(const LaunchDef& l, double s) {
     const double edges[] = {0, l.srbOut, l.meco, l.seli1, l.seco1, l.seli2, l.seco2};
     double d = 1e9;
     for (double e : edges)
-        if (l.rocket < 2 || (e != l.srbOut && !(l.rocket == 2 && e == l.meco))) d = std::min(d, std::fabs(s - e));   // LVM3・PSLV は、その時もほかのエンジンが噴いている
+        if (l.rocket < 2 || l.H2a() || (e != l.srbOut && !(l.rocket == 2 && e == l.meco))) d = std::min(d, std::fabs(s - e));   // LVM3・PSLV は、その時もほかのエンジンが噴いている
     return std::max(0.25, std::min(1.0, d / 0.4));
 }
 // 打ち上げのロケットの噴射を描く（機体のモデル行列の中で）
@@ -3703,7 +3703,7 @@ static void DrawProbes(App& app) {
             if (pm == PM_CSS || pm == PM_CSS_W || pm == PM_CSS_M_FWD) wing(PM_CSS_WING_LAB, abreast + r * CSS_LAB_WING, r, true);
             if (pm == PM_CSS) wing(PM_CSS_WING_LAB, abreast - r * CSS_LAB_WING, r, true);
         }
-        if (lnModel >= 0 && lnS >= LAUNCHES[lnK].fairing)   // フェアリングを捨てた後は中の探査機が見える
+        if (lnModel >= 0 && LaunchPayloadSeen(LAUNCHES[lnK], lnS))   // フェアリングを捨てた後は中の探査機が見える
             meshAt(LaunchPayload(LAUNCHES[lnK]), b.pos, QuaternionMultiply(q, LaunchPayloadRot(LAUNCHES[lnK])), {1, 1, 1}, 0);
         if (near)
             for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);

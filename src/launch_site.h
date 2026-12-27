@@ -158,15 +158,16 @@ private:
     }
 };
 
-// 発射場の種類: アポロの頃の 39A・39B、今の 39B（SLS）、種子島の吉信第2射点（H3）、吉信第1射点（H-IIA。2014 年と、点検塔のあった 2010 年）、
+// 発射場の種類: アポロの頃の 39A・39B、今の 39B（SLS）、種子島の吉信第2射点（H3）、吉信第1射点（H-IIA。2014 年と、点検塔のあった 2010 年と、2023 年。
+// 違うのは点検塔と、柱に書いた号機の番号だけ）、
 // インドのシュリーハリコータの第2射点（LVM3）と第1射点（PSLV）
-enum PadKind { PAD_39A = 0, PAD_39B, PAD_SLS, PAD_TNSC, PAD_LP1, PAD_LP1T, PAD_SLP, PAD_FLP, PAD_KINDS };
+enum PadKind { PAD_39A = 0, PAD_39B, PAD_SLS, PAD_TNSC, PAD_LP1, PAD_LP1T, PAD_LP1X, PAD_SLP, PAD_FLP, PAD_KINDS };
 // まわりの地面からの高さ m: 発射台の立つ面、移動発射台の底、ロケットの噴射口。noz: 機体の座標の原点から噴射口まで
 struct PadDim { float base, deck0, nozzle, noz; };
-static const PadDim PAD_DIM[PAD_KINDS] = {{PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 84.9f}, {0, 3.0f, 7.0f, 50.3f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f},
+static const PadDim PAD_DIM[PAD_KINDS] = {{PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 84.9f}, {0, 3.0f, 7.0f, 50.3f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f},
                                          {0, 8.6f, 9.3f, 36.83f}, {0, 5.0f, 5.5f, 40.2f}};
 inline bool PadIndia(int kind) { return kind == PAD_SLP || kind == PAD_FLP; }
-inline bool PadYoshinobu1(int kind) { return kind == PAD_LP1 || kind == PAD_LP1T; }
+inline bool PadYoshinobu1(int kind) { return kind == PAD_LP1 || kind == PAD_LP1T || kind == PAD_LP1X; }
 
 // 動く部品: 付け根 at のまわりに、縦の軸で a0 から a1 へ（打ち上げからの秒 t0〜t1）、横の軸で tilt だけ（s0〜s1）回る
 struct PadPart {

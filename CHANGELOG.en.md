@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.38.0 (2026-12-27)
+
+- SLIM's voyage now begins with the launch of H-IIA flight 47 from Tanegashima's Pad 1, shown continuously until the X-ray observatory XRISM and then SLIM separate, with a two-storey fairing, a model of XRISM and nine captioned scenes. Event times are the measured (preliminary) values; altitudes and speeds are estimated from the plan for flight 30 (Hitomi), which flew to the same orbit
+- The James Webb Space Telescope follows JPL's new prediction, now to 20 December 2031 (up to about 745 km from the previous version, only in the predicted part after December 2026)
+- Fixed path errors just after launch: up to about 128 km in the James Webb Space Telescope's first hour and about 7 km for SLIM, both now about 0.5 km
+
 ## 3.37.0 (2026-12-27)
 
 - The voyages of Chandrayaan-3 and Mangalyaan now begin with their launches. The LVM3 and PSLV rockets lift off from the Second and First Launch Pads of India's Satish Dhawan Space Centre at Sriharikota, drop their boosters, fairing and stages in turn, and release the spacecraft. Times, altitudes and speeds are planned values from ISRO's launch brochures; the fine path between them and the second of Mangalyaan's liftoff, among other details, are estimates

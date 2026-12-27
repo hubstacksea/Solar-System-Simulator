@@ -1765,7 +1765,7 @@ static int PadProbeKind(V3 f, double t) {
     };
     if (far(13.71985, 80.23045) < 0.3) return PAD_SLP;
     if (far(13.73332, 80.23476) < 0.3) return PAD_FLP;
-    if (far(30.400813, 130.977748) < 0.1) return t < 4500 ? PAD_LP1T : PAD_LP1;
+    if (far(30.400813, 130.977748) < 0.1) return t < 4500 ? PAD_LP1T : t < 7000 ? PAD_LP1 : PAD_LP1X;
     return far(30.400938, 130.97564) < 1 ? PAD_TNSC : -1;
 }
 static const double APOLLO_BLEND_DAYS = 0.25, APOLLO_FRAME_BLEND_DAYS = 120.0 / 86400;

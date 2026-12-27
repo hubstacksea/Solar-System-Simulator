@@ -366,7 +366,7 @@ inline void GenTanegashima(PadMeshBuilder& mb, PadSite* site, int kind, float vx
         const float t = PI / 2 * k;
         mb.OBox({cosf(t) * 4.4f, Y1 - 1.6f, sinf(t) * 4.4f}, {cosf(t) * 1.2f, 0, sinf(t) * 1.2f}, {0, 0.7f, 0}, {-sinf(t) * 0.8f, 0, cosf(t) * 0.8f}, grey, PDM_PAINT);
     }
-    if (kind != PAD_TNSC) PadMastsMl1(mb, site, Y1, kind == PAD_LP1T ? "F17" : "F26");
+    if (kind != PAD_TNSC) PadMastsMl1(mb, site, Y1, kind == PAD_LP1T ? "F17" : kind == PAD_LP1X ? "F47" : "F26");
     else {
     // マスト 2 本: 下は四角い柱、青い帯、上は丸い柱、その上に骨組みと避雷針
     for (int s = -1; s <= 1; s += 2) {

@@ -1,7 +1,7 @@
 // Solar System Voyager — Copyright (c) 2026 hubstacksea
 // MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
 #pragma once
-// 探査機を打ち上げたロケット: MMX（H3 ロケット 10 号機、H3-24L）、はやぶさ2 とあかつき（H-IIA ロケット 26・17 号機、H2A202）、
+// 探査機を打ち上げたロケット: MMX（H3 ロケット 10 号機、H3-24L）、はやぶさ2・あかつき・SLIM（H-IIA ロケット 26・17・47 号機、H2A202）、
 // チャンドラヤーン 3 号（LVM3-M4）、マンガルヤーン（PSLV-C25、XL 型）。軌跡は探査機の軌跡の始まりの打ち上げの区間
 // （tools/probe_launch.py。発射台から第 2 段の第 1 回の燃焼停止までは JAXA の飛行計画）。ここでは時刻に応じたロケットの形、
 // 向き、噴射、切り離した部品の動きを決める。
@@ -13,13 +13,16 @@ struct LaunchDef {
     const char* probe;    // 探査機の英語名
     const char* liftoff;  // 打ち上げ "YYYYMMDDhhmmss"（UTC）
     double srbOut, srb1, srb2, fairing, meco, stage1, seli1, seco1, seli2, seco2, sep;
-    int rocket = 0;       // 0: H3、1: H-IIA、2: LVM3、3: PSLV-XL
+    int rocket = 0;       // 0: H3、1: H-IIA、2: LVM3、3: PSLV-XL、4: H-IIA（衛星 2 機の 4/4D-LC 型フェアリング）
+    bool H2a() const { return rocket == 1 || rocket == 4; }
 };
 static const LaunchDef LAUNCHES[] = {
     {"MMX", "20261019194103", 110, 116, 118, 197, 292, 299, 312, 640, 3837, 4221, 4273},
     // H-IIA 26 号機・17 号機: JAXA と三菱重工の打上げ結果の実績値（17 号機の SRB-A の燃焼終了だけ計画値から。SRB-A 2 本は一緒に離れる）
     {"Hayabusa2", "20141203042204", 93, 107, 107, 251, 396, 404, 414, 680, 5966, 6211, 6441, 1},
     {"Akatsuki", "20100520215822", 114, 124, 124, 262, 392, 400, 410, 692, 1357, 1585, 1649, 1},
+    // H-IIA 47 号機: 三菱重工の打上げシーケンスの実測値（速報）。fairing は上のフェアリング
+    {"SLIM", "20230906234211", 92, 106, 106, 247, 395, 403, 413, 798, 2686, 2803, 2853, 4},
     // LVM3-M4: ISRO の打ち上げ資料の計画値に 0.9875 を掛けたもの（公開されている軌跡が、計画の時刻より 約 1 % 早く進んだ道に合うため）。
     // srbOut・srb1: S200 の燃焼の終わり（推定）と切り離し、meco・stage1: L110 の停止と切り離し、seli1〜seco1: C25 の燃焼
     {"Chandrayaan-3", "20230714090517", 122, 125.4, 125.4, 192.5, 301, 301.7, 304.1, 942.5, 1e9, 1e9, 957.3, 2},
@@ -30,6 +33,8 @@ static const LaunchDef LAUNCHES[] = {
 };
 // LVM3 の L110 の点火（S200 の燃焼の途中）。PSLV の空中で点火する補助ロケットの燃焼、第 2 段の点火と切り離し、第 3 段の切り離し
 static const double LVM3_L110_ON = 106.75, PSLV_AIR_ON = 25.04, PSLV_AIR_OFF = 75, PSLV_PS2_ON = 112.95, PSLV_PS2_OFF = 264.74, PSLV_PS3_OFF = 583.6;
+// H-IIA 47 号機: XRISM の分離（実測値）と、SLIM を覆う下のフェアリングを開く時刻（公開されていないので、XRISM の分離の 1 分後と推定）
+static const double H2D_XRISM_SEP = 849, H2D_LOWER_OPEN = 909;
 static const int LAUNCH_COUNT = (int)(sizeof LAUNCHES / sizeof LAUNCHES[0]);
 static double LaunchT0(const LaunchDef& l) {
     return ParseDateDigits(std::string(l.liftoff, 12)) + std::atoi(l.liftoff + 12) / 86400.0;
@@ -45,6 +50,7 @@ static int LaunchOf(const App& app, int i) {
 static int LaunchModel(const LaunchDef& l, double s) {
     if (s >= l.sep) return -1;
     if (l.rocket == 1) return s < l.srb1 ? PM_H2A : s < l.fairing ? PM_H2A_CORE : s < l.stage1 ? PM_H2A_CORE_OPEN : PM_H2A_STAGE2;
+    if (l.rocket == 4) return s < l.srb1 ? PM_H2D : s < l.fairing ? PM_H2D_CORE : s < l.stage1 ? PM_H2D_CORE_OPEN : s < H2D_XRISM_SEP ? PM_H2D_S2X : s < H2D_LOWER_OPEN ? PM_H2D_S2L : PM_H2D_S2;
     if (l.rocket == 2) return s < l.srb1 ? PM_LVM3 : s < l.fairing ? PM_LVM3_CORE : s < l.stage1 ? PM_LVM3_CORE_OPEN : PM_LVM3_C25;
     if (l.rocket == 3) return s < l.srb1 ? PM_PSLV : s < l.srb2 ? PM_PSLV_AIRLIT : s < l.stage1 ? PM_PSLV_CORE : s < l.fairing ? PM_PSLV_S2 : s < PSLV_PS2_OFF ? PM_PSLV_S2_OPEN : s < PSLV_PS3_OFF ? PM_PSLV_S3 : PM_PSLV_PS4;
     if (s < l.srb1) return PM_H3;
@@ -54,12 +60,15 @@ static int LaunchModel(const LaunchDef& l, double s) {
     return PM_H3_STAGE2;
 }
 // 太陽電池をたたんだ探査機の形と、ロケットの中での向き（底をロケットの底（+Z）へ。MMX は +Y が主エンジンの側。はやぶさ2 と
-// あかつき、チャンドラヤーン 3 号、マンガルヤーンは初めから +Z が底）
+// あかつき、チャンドラヤーン 3 号、マンガルヤーンは初めから +Z が底。SLIM は頭の輪で載り、エンジン（+Z）が上）
 static int LaunchPayload(const LaunchDef& l) {
+    if (l.rocket == 4) return PM_SLIM;
     if (l.rocket >= 2) return l.rocket == 2 ? PM_CH3_STACK : PM_MOM_STOWED;
     return l.rocket == 0 ? PM_MMX_STOWED : std::strcmp(l.probe, "Akatsuki") == 0 ? PM_AKATSUKI_STOWED : PM_HAYABUSA2_STOWED;
 }
-static Quaternion LaunchPayloadRot(const LaunchDef& l) { return l.rocket == 0 ? QuaternionFromAxisAngle({1, 0, 0}, PI / 2) : QuaternionIdentity(); }
+static Quaternion LaunchPayloadRot(const LaunchDef& l) { return l.rocket == 0 ? QuaternionFromAxisAngle({1, 0, 0}, PI / 2) : l.rocket == 4 ? QuaternionFromAxisAngle({1, 0, 0}, PI) : QuaternionIdentity(); }
+// 探査機が外から見える（フェアリングを捨てた後。SLIM は下のフェアリングを開いた後）
+static bool LaunchPayloadSeen(const LaunchDef& l, double s) { return s >= (l.rocket == 4 ? H2D_LOWER_OPEN : l.fairing); }
 static const double LAUNCH_TURN = 120;   // 探査機がロケットから離れた後、普段の向きへ回る秒（推定）
 
 // 機体の地球中心の位置と速度（km, km/s）
@@ -93,6 +102,11 @@ static void LaunchFrame(int model, double* mid, double* half) {
     case PM_H2A: case PM_H2A_CORE: *mid = 18.0; *half = 26.5; return;                  // フェアリングの先 -8.5 m から機体の底 +44.5 m
     case PM_H2A_CORE_OPEN: *mid = 21.8; *half = 22.7; return;
     case PM_H2A_STAGE2: *mid = 5.5; *half = 6.4; return;                               // LE-5B の噴射口 +11.9 m まで
+    case PM_H2D: case PM_H2D_CORE: *mid = 15.9; *half = 28.6; return;                  // フェアリングの先 -12.7 m から
+    case PM_H2D_CORE_OPEN: *mid = 16.3; *half = 28.2; return;                          // XRISM の上の端 -11.9 m から
+    case PM_H2D_S2X: *mid = 0; *half = 11.9; return;
+    case PM_H2D_S2L: *mid = 4.1; *half = 7.8; return;
+    case PM_H2D_S2: *mid = 5.0; *half = 6.9; return;                                   // SLIM のエンジン -2.0 m から
     case PM_LVM3: case PM_LVM3_CORE: *mid = 15.1; *half = 21.8; return;                // フェアリングの先 -6.6 m から機体の底 +36.8 m
     case PM_LVM3_CORE_OPEN: *mid = 16.3; *half = 18.9; return;
     case PM_LVM3_C25: *mid = 7.6; *half = 10.3; return;                                // CE-20 の噴射口 +17.9 m まで
@@ -135,13 +149,19 @@ struct LaunchPart {
 // （どれも推定。アルテミスの部品と同じ考え方）
 static std::vector<LaunchPart> LaunchParts(const LaunchDef& l) {
     std::vector<LaunchPart> v;
-    if (l.rocket == 1) {   // H-IIA: SRB-A 2 本（+Y と -Y の側）。離れ方は H3 と同じ推定
+    if (l.H2a()) {   // H-IIA: SRB-A 2 本（+Y と -Y の側）。離れ方は H3 と同じ推定
+        const bool dual = l.rocket == 4;
         for (int k = 0; k < 2; k++) {
             v.push_back({PM_H2A_SRB, l.srb1, 40, (float)(PI * k), V3(0, H2A_SRB_R, H2Z(7.5f)), V3(0, 5, 0), V3(-1, 0, 0), -3});
-            v.push_back({PM_H2A_FAIRING, l.fairing, 40, (float)(PI * k), V3(2.03, 0, H2Z(H2A_FAIR)), V3(4, 0, 0), V3(0, 1, 0), -20});
+            v.push_back({dual ? PM_H2D_FAIRING : PM_H2A_FAIRING, l.fairing, 40, (float)(PI * k), V3(2.03, 0, H2Z(dual ? H2D_LOW : H2A_FAIR)), V3(4, 0, 0), V3(0, 1, 0), -20});
+            if (dual) v.push_back({PM_H2D_LOWER, H2D_LOWER_OPEN, 60, (float)(PI * k), V3(2.03, 0, H2Z(H2A_FAIR)), V3(1.5, 0, 0), V3(0, 1, 0), -8});
         }
         v.push_back({PM_H2A_STAGE1, l.stage1, 60, 0, V3(0, 0, H2Z(16.0f)), V3(0, 0, 1), V3(1, 0, 0), 0.5});
-        v.push_back({PM_H2A_STAGE2, l.sep, 300, 0, V3(0, 0, H2Z(37.0f)), V3(0, 0, 0.5), V3(1, 0, 0), 0.2});
+        if (dual) {   // XRISM は秒速 1 m で前へ、下のフェアリングの上の円すいは秒速 0.6 m で前へ（XRISM に追いつかない。推定）
+            v.push_back({PM_XRISM, H2D_XRISM_SEP, 300, 0, V3(0, 0, H2Z(52.0f)), V3(0, 0, -1), V3(1, 0, 0), 0});
+            v.push_back({PM_H2D_CONE, H2D_LOWER_OPEN, 60, 0, V3(0, 0, H2Z(47.7f)), V3(0, 0, -0.6), V3(1, 0, 0), 0.5});
+        }
+        v.push_back({dual ? PM_H2D_S2 : PM_H2A_STAGE2, l.sep, 300, 0, V3(0, 0, H2Z(37.0f)), V3(0, 0, 0.5), V3(1, 0, 0), 0.2});
         return v;
     }
     if (l.rocket == 2) {   // LVM3: S200 は計画では離すためのロケットで外へ押される。離れ方はほかの機体と同じ推定

@@ -437,6 +437,9 @@ enum ProbeModel {
     // マンガルヤーンを打ち上げた PSLV-XL: 発射台の機体、地上で点火した 4 本を切り離した後、6 本とも切り離した後、第 2 段から上、フェアリングを捨てた後、
     // 第 3 段から上、第 4 段。切り離した部品: 補助ロケット、第 1 段、フェアリングの半分、第 2 段、第 3 段。太陽電池とアンテナをたたんだ探査機
     PM_PSLV, PM_PSLV_AIRLIT, PM_PSLV_CORE, PM_PSLV_S2, PM_PSLV_S2_OPEN, PM_PSLV_S3, PM_PSLV_PS4, PM_PSLV_STRAP, PM_PSLV_PS1, PM_PSLV_FAIRING, PM_PSLV_PS2, PM_PSLV_PS3, PM_MOM_STOWED,
+    // SLIM と XRISM を打ち上げた H-IIA（H2A202・4/4D-LC 型）: 発射台の機体、SRB-A を切り離した後、上のフェアリングを捨てた後、第 2 段から上、
+    // XRISM が離れた後、下のフェアリングを開いた後。切り離した部品: 上と下のフェアリングの半分、下のフェアリングの上の円すい、XRISM
+    PM_H2D, PM_H2D_CORE, PM_H2D_CORE_OPEN, PM_H2D_S2X, PM_H2D_S2L, PM_H2D_S2, PM_H2D_FAIRING, PM_H2D_LOWER, PM_H2D_CONE, PM_XRISM,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -2696,6 +2699,7 @@ inline void H2Srb(ShipMeshBuilder& mb, float a) {
         mb.Tube({n.x * (H2A_SRB_R - 0.55f) + t.x * 1.14f * e, n.y * (H2A_SRB_R - 0.55f) + t.y * 1.14f * e, H2Z(3.6f)}, {n.x * 1.62f + t.x * 1.22f * e, n.y * 1.62f + t.y * 1.22f * e, H2Z(4.2f)}, 0.08f, 12, metal, SM_PAINT);
     }
 }
+#include "h2a_dual.h"
 #include "india_rockets.h"
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
@@ -7828,6 +7832,28 @@ inline Mesh GenProbeMesh(int model) {
         if (model == PM_H2A)
             for (int e = -1; e <= 1; e += 2) H2Srb(mb, PI / 2 * e);
         break;
+    case PM_H2D:
+    case PM_H2D_CORE:
+    case PM_H2D_CORE_OPEN:
+    case PM_H2D_S2X:
+    case PM_H2D_S2L:
+    case PM_H2D_S2:
+        H2Stage2(mb);
+        H2DSlimMount(mb);
+        if (model == PM_H2D_S2) break;
+        H2DLower(mb, false);
+        H2DCone(mb);
+        if (model == PM_H2D_CORE_OPEN || model == PM_H2D_S2X) XrismParts(mb, H2Z(H2D_XR));
+        if (model == PM_H2D_S2X || model == PM_H2D_S2L) break;
+        H2Stage1(mb);
+        if (model != PM_H2D_CORE_OPEN) H2DUpper(mb, false);
+        if (model == PM_H2D)
+            for (int e = -1; e <= 1; e += 2) H2Srb(mb, PI / 2 * e);
+        break;
+    case PM_H2D_FAIRING: H2DUpper(mb, true); break;
+    case PM_H2D_LOWER: H2DLower(mb, true); break;
+    case PM_H2D_CONE: H2DCone(mb); break;
+    case PM_XRISM: XrismParts(mb, H2Z(H2D_XR)); break;
     case PM_H2A_SRB: H2Srb(mb, PI / 2); break;
     case PM_H2A_FAIRING: H2Fairing(mb, true); break;
     case PM_H2A_STAGE1: H2Stage1(mb); break;

@@ -503,6 +503,53 @@ static const VoyageScene VOYAGE_SCENES[] = {
      "15 分後には、太陽の光の圧力で進む実験機イカロスも離れた（離れた後の向きの変え方と、太陽電池を開く時刻は推定）",
      "At 27 min 29 s (07:25:51 Japan time), about 450 km up, Akatsuki separated from the second stage: a successful launch.\n"
      "The solar sail IKAROS followed 15 minutes later (how Akatsuki turns and when it opens its panels are estimates)"},
+    // SLIM の打ち上げ: 時刻は三菱重工の打上げシーケンスの実測値（速報）、高さと速さは同じ軌道へ上がった 30 号機（ひとみ）の打上げ計画書の表から。
+    // 下のフェアリングを開く時刻は推定。切り離しの場面は 3 秒前から
+    {"SLIM", 1, "20230906234211", "Earth", nullptr, 0, "種子島から打ち上げ", "Liftoff from Tanegashima",
+     "2023 年 9 月 7 日 8:42:11（日本時間）、H-IIA ロケット 47 号機が種子島宇宙センターの大型ロケット第 1 射点から上がった。\n"
+     "2 階建ての長いフェアリングで全長 約 57 m。上に X 線天文衛星 XRISM、下に SLIM が載っている。東南東（方位角 104°）へ飛ぶ\n"
+     "（道は、同じ軌道へ上がった「ひとみ」の計画の高さ・速さと、計算から作った推定）",
+     "At 08:42:11 Japan time on 7 September 2023, H-IIA flight 47 lifted off from Yoshinobu Launch Pad 1 at the Tanegashima Space Center.\n"
+     "With its long two-storey fairing it stood about 57 m tall: the X-ray observatory XRISM above, SLIM below. It flew east-southeast,\n"
+     "azimuth 104° (the path is an estimate, computed from the plan for Hitomi, launched into the same orbit in 2016)"},
+    {"SLIM", 1, "20230906234354", "Earth", nullptr, 0, "SRB-A を切り離す", "SRB-A separation",
+     "燃え尽きた固体ロケット SRB-A 2 本を、打ち上げの 1 分 46 秒後に切り離した（高さ 約 56 km、秒速 約 1.5 km）。\n"
+     "第 1 段の LE-7A エンジンは燃え続ける（離れていく動きは推定）",
+     "The two spent SRB-A solid boosters were dropped 1 min 46 s after liftoff (about 56 km up, at about 1.5 km/s).\n"
+     "The first stage's LE-7A engine burned on (the way they drift away is an estimate)"},
+    {"SLIM", 1, "20230906234615", "Earth", nullptr, 0, "上のフェアリングを開く", "Upper fairing separation",
+     "4 分 7 秒後、高さ 約 170 km で、XRISM を包んでいた長さ 10 m の上のフェアリングを捨てた。\n"
+     "SLIM は、XRISM を載せた下のフェアリングの中にまだ隠れている（XRISM は簡単な形で描いている）",
+     "At 4 min 7 s, about 170 km up, the 10 m long upper fairing around XRISM split in two and fell away.\n"
+     "SLIM stayed hidden inside the lower fairing, which carries XRISM on top (XRISM is drawn in simplified form)"},
+    {"SLIM", 1, "20230906234851", "Earth", nullptr, 0, "第 1 段を切り離す", "First stage separation",
+     "6 分 35 秒後に LE-7A を止め、6 分 43 秒後に第 1 段を切り離した（高さ 約 320 km、秒速 約 4.8 km）。\n"
+     "6 分 53 秒後から第 2 段の LE-5B エンジンで加速する",
+     "The LE-7A shut down at 6 min 35 s and the first stage separated at 6 min 43 s (about 320 km up, at about 4.8 km/s).\n"
+     "From 6 min 53 s the second stage's LE-5B engine took over"},
+    {"SLIM", 1, "20230906235532", "Earth", nullptr, 0, "XRISM の軌道に", "Into XRISM's orbit",
+     "13 分 18 秒後に第 2 段のエンジンを止め、高さ 約 575 km、傾き 31° の円い軌道に入った（秒速 7.6 km）",
+     "At 13 min 18 s the second stage shut down in a circular orbit about 575 km up, inclined 31° (at 7.6 km/s)"},
+    {"SLIM", 1, "20230906235617", "Earth", nullptr, 0, "XRISM を分離", "XRISM separates",
+     "14 分 9 秒後（日本時間 8:56:20）、X 線天文衛星 XRISM が先に離れた。高さ 7.9 m、重さ 約 2.3 トンで、\n"
+     "銀河団などの熱いガスを X 線で調べる（離れる速さは推定。この後の XRISM は描いていない）",
+     "At 14 min 9 s (08:56:20 Japan time) the X-ray observatory XRISM left first. 7.9 m tall and about 2.3 tonnes, it studies the hot gas\n"
+     "of galaxy clusters and more in X-rays (its drift is an estimate, and it is not shown after this)"},
+    {"SLIM", 1, "20230906235717", "Earth", nullptr, 0, "SLIM を覆うフェアリングを開く", "Lower fairing separation",
+     "XRISM が離れた後、SLIM を覆っていた下のフェアリングも捨てた。SLIM はエンジンを上、頭を下にして第 2 段に載っている\n"
+     "（開いた時刻は公開されていないので推定。ここでは XRISM の分離の 1 分後）",
+     "After XRISM left, the lower fairing around SLIM was discarded too. SLIM rides the second stage upside down, engines up\n"
+     "(the time has not been published; here it is assumed to be one minute after XRISM's separation)"},
+    {"SLIM", 1, "20230907002647", "Earth", nullptr, 0, "月へ向かう長い軌道へ", "Burn for a long orbit toward the Moon",
+     "44 分 46 秒後、南太平洋のイースター島の東で第 2 段のエンジンをもう一度点け、1 分 57 秒噴いた。\n"
+     "秒速 7.6 km から 10.4 km まで加速し、地球から最も遠い所が 約 98,000 km の長い軌道に乗った",
+     "At 44 min 46 s, over the South Pacific east of Easter Island, the second stage fired again for 1 min 57 s.\n"
+     "It sped up from 7.6 to 10.4 km/s, into a long orbit reaching about 98,000 km from Earth"},
+    {"SLIM", 1, "20230907002941", "Earth", nullptr, 0, "SLIM を分離", "SLIM separates",
+     "47 分 33 秒後（日本時間 9:29:44）、高さ 約 610 km で SLIM が第 2 段から離れた。打ち上げは成功した。\n"
+     "ここから先の道は JAXA の軌道決定による（離れた後に太陽電池を太陽へ向ける動きは推定）",
+     "At 47 min 33 s (09:29:44 Japan time), about 610 km up, SLIM separated from the second stage: a successful launch.\n"
+     "From here the path is JAXA's orbit determination (how it turns its solar cells to the Sun is an estimate)"},
     // SLIM の場面の時刻は、直した軌跡（tools/make_probe_assets.py の REPAIR）で、月に最も近づいた時、地球から最も遠い時、
     // 加速度から 2 体の重力の分を引いた残りが表れた時（噴射）。月を回る軌道に入る噴射の終わりは JAXA の発表（16:51 日本時間）と合う
     {"SLIM", 1, "20231004064800", "Moon", nullptr, 0, "月でスイングバイ", "Lunar swingby",
