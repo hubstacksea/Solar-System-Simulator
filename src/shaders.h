@@ -339,6 +339,23 @@ vec4 earthBumps(vec3 p, float s, float h, float sp, float fLo, int oct, vec3 o) 
 }
 )"
 
+// 火星の極冠の季節の霜（marsfrost.h）。q: 地点の緯度 rad・経度 rad、wob: 縁の乱れ（度）
+#define MARS_FROST_GLSL R"(
+uniform vec4 frost[2];    // 北・南: xy 中心の極からのずれ（経度 0°・東経 90° の向き、度）, z 縁までの余緯度（度）, w 濃さ
+float marsFrost(float lat, float lon, float wob, float soft) {
+    vec4 f = lat > 0.0 ? frost[0] : frost[1];
+    float d = length((90.0 - abs(degrees(lat))) * vec2(cos(lon), sin(lon)) - f.xy) + wob;
+    return f.w * (1.0 - smoothstep(f.z - soft, f.z + soft, d));
+}
+// 南の春に霜が残ったまま暗く見える地域（南緯 75〜85°・東経 50〜210°。霜の上に塵が噴き出す。Titus & Kieffer の TES の観測）
+float marsCryptic(float lat, float lon) {
+    float d = degrees(lat), e = mod(degrees(lon), 360.0);
+    return smoothstep(-87.0, -84.0, d) * (1.0 - smoothstep(-76.0, -73.0, d)) * smoothstep(40.0, 65.0, e) * (1.0 - smoothstep(195.0, 220.0, e))
+         * smoothstep(10.0, 14.0, frost[1].z) * (1.0 - smoothstep(32.0, 35.0, frost[1].z)) * step(frost[1].x, 50.0);
+}
+const vec3 FROST = vec3(0.90, 0.87, 0.84);   // 塵の混じった二酸化炭素の霜の色（画面の値。目安）
+)"
+
 // 海氷の密接度: 12 か月の地表の色の画像（4 列 × 3 行）の A から、今の月 month（0 が 1 月の中ごろ）の値。px: 1 画素の大きさ（天体の半径 = 1）
 // 極では経度方向の微分が大きく、textureGrad だと隣の月まで混ざるので、段は緯度方向の大きさで決める
 #define MONTHLY_ICE_GLSL R"(
@@ -387,7 +404,7 @@ uniform vec4 mapInfo2;   // x: 撮影されていない所の表面模様の種�
 out vec3 fragObj;
 out vec3 fragNormal;
 out vec3 fragWorld;
-out float fragAlt;   // 地形の高さ km（金星のもやの計算に使う。地形でなければ 0）
+out float fragAlt;   // 地形の高さ km（金星のもやの計算に使う。地形でなければ 0）。火星では季節の霜の量
 out vec3 fragDc;     // 地形の格子の中心（真下の点）から見た点の位置（単位球）。地形でなければ 0
 out float fragShade; // 地形の影: 日なたの割合（地形の格子の頂点で求めて補間する。地形でなければ 1）
 uniform vec3 lightDirObj;  // 本体（自転込み）の座標系での太陽方向
@@ -414,7 +431,7 @@ float terrHeight(vec3 d, float lod) {
     float h01 = terrDecode(texelFetch(texture1, ivec2(x0, y1), 0)), h11 = terrDecode(texelFetch(texture1, ivec2(x1, y1), 0));
     return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
 }
-)" NOISE_GLSL BUMPS_GLSL DETAIL_GLSL R"(
+)" NOISE_GLSL BUMPS_GLSL DETAIL_GLSL MARS_FROST_GLSL R"(
 // 火星の崖（頂点ごとに bodyHeight で決める）: 崖の割合（cliffWall。急な斜面ではクレーターが崩れて残らない）と尾根と溝の振幅（cliffRidgeA）
 float g_cliff = 0.0, g_wall = 0.0;
 float g_craterK = 1.0;   // 地図のある天体のクレーターの多さに掛ける値（mapCraterK。頂点ごとに bodyHeight で決める）
@@ -562,6 +579,17 @@ float vertexShadow(vec3 d, float sp) {
     return lit;
 }
 
+// 火星の季節の霜の量。縁は数百 km〜数十 km の凹凸で乱す（乱れ方は手続き）。フラグメントシェーダで求めると、大きな
+// シェーダがレジスタの上限を超え、霜の無い所まで火星全体が 3 割ほど重くなった（Intel の内蔵 GPU）ので、頂点で求めて補間する
+float vertexFrost(vec3 d) {
+    float lat = mapLat(d);
+    if (abs(lat) < 0.75) return 0.0;
+    float lon = atan(-d.z, d.x);
+    if (marsFrost(lat, lon, -2.6, 0.6) <= 0.0) return 0.0;
+    float n = 0.0, a = 1.3, f = 14.0;
+    for (int i = 0; i < 6; i++) { n += a * (vnoise(d * f + 91.0) * 2.0 - 1.0); a *= 0.6; f *= 2.03; }
+    return marsFrost(lat, lon, n, 0.6) * (1.0 - 0.6 * marsCryptic(lat, lon) * smoothstep(-0.5, 0.6, n));
+}
 void main() {
     vec3 pos = vertexPosition, nrm = vertexNormal;
     fragObj = vertexPosition;
@@ -609,6 +637,7 @@ void main() {
         fragDc = dc;
         fragShade = vertexShadow(d, sp);
     }
+    if (mapInfo.w > 0.0 && int(mapInfo2.x + 0.5) == 3) fragAlt = vertexFrost(normalize(fragObj));
     fragWorld = vec3(matModel * vec4(pos, 1.0));
     fragNormal = normalize(vec3(matNormal * vec4(nrm, 0.0)));
     if (relBeta <= 0.0) {
@@ -824,7 +853,7 @@ float whiteness(vec3 c) {
     return smoothstep(0.55, 0.75, mn) * (1.0 - smoothstep(0.12, 0.25, (mx - mn) / max(mx, 1e-3)));
 }
 
-)" MAPDIR_GLSL NOISE_GLSL BUMPS_GLSL DETAIL_GLSL CLOUD_GLSL R"(
+)" MAPDIR_GLSL NOISE_GLSL BUMPS_GLSL DETAIL_GLSL CLOUD_GLSL MARS_FROST_GLSL R"(
 uniform sampler2D texture7;   // 立体の雲のむら（CLOUD_GLSL）
 uniform vec4 cloudVol;        // 立体の雲: x 1 で描く（2 なら texture8 も使う）, y 辺りの地面の平均の高さ km, z 地球の半径 km, w カメラが雲の下にいる割合
 uniform sampler2D texture8;   // 先に描いた立体の雲の小さい画像（CLOUD_FS）
@@ -2169,7 +2198,13 @@ void main() {
     vec3 base;
     vec4 hgt = vec4(0.0);
     float specMask = 0.0, lights = 0.0, cloud = 0.0;
-    if (kind == 1) hgt = style == 13 ? moonTex(p, o, base) : style == 14 ? mapTex(p, o, base) : rocky(p, style, o, base);
+    if (kind == 1) {
+        hgt = style == 13 ? moonTex(p, o, base) : style == 14 ? mapTex(p, o, base) : rocky(p, style, o, base);
+        if (style == 14 && MAP_STYLE == 3 && fragAlt > 0.0) {   // 火星の季節の霜（量は頂点で求める）。厚さは 1 m ほどなので、下の起伏と明暗は残す
+            vec3 c = FROST * dot(color1, vec3(0.333)) * mapInfo.x;
+            base = mix(base, max(base, c * (0.78 + 0.22 * smoothstep(0.1, 0.8, dot(base, vec3(0.333)) / dot(c, vec3(0.333))))), 0.88 * fragAlt);
+        }
+    }
     else if (kind == 2) {
         base = style == 14 ? gasMap(p, o) : gas(p, style, o);
         // 衝突痕: 黒っぽい芯と、そのまわりの暗い輪（大きな破片の痕で見られた形）
@@ -2600,6 +2635,66 @@ void main() {
         ground = pow(l / max(m, 1e-6), vec3(1.0 / 1.5)) * 0.6 * (1.0 - exp(-pow(m / 820.0, 1.0 / 1.5) * 0.667 / 0.6));
     }
     finalColor = vec4(clamp(mix(ground, space, level.w) * level.x + grain(), 0.0, 1.0), 1.0);
+}
+)";
+
+// 木星と土星のオーロラ（giant_aurora.h）。帯の中心の線からの距離の絵から帯の明るさを求め、高さの分布に沿って視線の上で足す
+static const char* GIANT_AURORA_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform sampler2D texture0;   // 左: 北半球, 右: 南半球（極が中心、縁が余緯度 50°）。r: 帯の線からの距離（0.5 が線の上、外へ正、±5°）, g: 帯に沿ったむら
+uniform vec3 camP;    // 惑星の中心から見たカメラ km（楕円体を球に直した座標）
+uniform vec4 pole;    // 極の向きと、その向きに伸ばす割合
+uniform vec3 sunP;
+uniform vec3 axX;     // 絵の右と上の向き
+uniform vec3 axY;
+uniform vec4 level;   // x: 見える割合, y: 1 画素の長さ km, z: 惑星の半径 km
+uniform vec4 shape;   // x: 一番明るい高さ km, y: 高さの幅 km, z: 帯の幅（標準偏差 km）, w: 帯より極側に広がる淡い光の割合
+uniform vec3 low;     // 天頂から見た帯の真ん中の明るさ S10（下の方と上の方の色）
+uniform vec3 high;
+out vec4 finalColor;
+float grain() { return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }
+float band(vec3 u, float blur) {   // blur: 1 歩・1 画素の長さ km。帯より長い時は、明るさの合計を保って帯を広げる
+    float z = dot(u, pole.xyz), day = dot(u, sunP);
+    if (abs(z) < 0.65 || day > 0.0) return 0.0;
+    float c = acos(min(abs(z), 1.0)) / 0.872665;
+    vec2 q = vec2(dot(u, axX), dot(u, axY));
+    q = q / max(length(q), 1e-6) * c * 0.5 + 0.5;
+    vec2 t = texture(texture0, vec2(clamp(q.x, 0.003, 0.997) * 0.5 + (z < 0.0 ? 0.5 : 0.0), q.y)).rg;
+    float d = (t.r - 0.5) * 10.0 * 0.0174533 * level.z, w = sqrt(shape.z * shape.z + blur * blur);
+    float arc = shape.z / w * exp(-0.5 * d * d / (w * w)) * (0.4 + 1.2 * t.g);
+    return (arc + shape.w * (1.0 - smoothstep(-2.0 * w, 0.0, d))) * (1.0 - smoothstep(-0.15, 0.0, day));
+}
+vec3 eye(vec3 l) {   // 地球のオーロラと同じ: 暗い所では色を感じにくい
+    float m = max(l.r, max(l.g, l.b));
+    return mix(vec3(dot(l, vec3(0.1, 0.85, 0.05))), l, 0.12 + 0.88 * smoothstep(6.4, 9.2, log(max(m, 1.0))));
+}
+float below(float h) { return exp(-exp(-(h - shape.x) / shape.y)); }   // 高さ h より下で出る光の割合
+void main() {
+    vec3 v = normalize(fragDir);
+    vec3 d = normalize(v + pole.xyz * dot(v, pole.xyz) * pole.w);
+    float B = -dot(camP, d), P = length(cross(camP, d)), top = level.z + shape.x + 5.0 * shape.y, r2 = dot(camP, camP);
+    if (P > top || (B < 0.0 && r2 > top * top)) discard;
+    float hs = sqrt((top - P) * (top + P)), t0 = max(B - hs, 0.0), t1 = B + hs, g2 = (level.z - P) * (level.z + P);
+    bool disc = g2 > 0.0 && B > 0.0;
+    if (disc) t1 = max(B - sqrt(g2), 0.0);
+    int n = disc ? 12 : 32;
+    float ds = (t1 - t0) / float(n), h = sqrt(P * P + (t0 - B) * (t0 - B)) - level.z, F = below(h), blur = max(level.y, 0.4 * ds * P / level.z);
+    vec3 light = vec3(0.0);
+    for (int i = 0; i < 32; i++) {
+        if (i >= n) break;
+        float t = t0 + ds * float(i + 1), h1 = sqrt(P * P + (t - B) * (t - B)) - level.z, dh = h1 - h, hm = 0.5 * (h + h1), F1 = below(h1);
+        float y = (hm - shape.x) / shape.y, w = abs(dh) > 0.02 * shape.y ? (F1 - F) / dh : exp(-y - exp(-y)) / shape.y;
+        if (w * ds > 1e-4) light += w * ds * band((camP + d * (t - 0.5 * ds)) / (level.z + hm), blur) * mix(low, high, smoothstep(0.0, 3.0, y));
+        h = h1;
+        F = F1;
+    }
+    light = eye(light);
+    float y = max(light.r, max(light.g, light.b));
+    if (y < 1.0) discard;
+    // 明るさの物差しは宇宙から見た地球のオーロラと同じ
+    vec3 c = pow(light / y, vec3(1.0 / 1.5)) * 0.3 * (1.0 - exp(-pow(y / 820.0, 1.0 / 1.5) * 0.667 / 0.3)) + 0.5 * (1.0 - exp(-light / 13000.0 / 0.5));
+    finalColor = vec4(clamp(c * level.x + grain(), 0.0, 1.0), 1.0);
 }
 )";
 
@@ -3161,11 +3256,11 @@ in vec2 fragTexCoord;
 uniform sampler2D texture0;
 uniform sampler2D texture1;   // 地球: 陸と海（地表のシェーダの earthData。b が陸、r が標高、a が海氷）
 uniform sampler2D texture2;   // 地球: 12 か月の地表の色と海氷（A）
-uniform vec4 miniCenter;   // x: 中心の緯度, y: 中心の経度（東経が正、rad）, z: 球の直径（画素）, w: 1 なら地球、2 以上なら海氷も今の月（w - 2）で描く
+uniform vec4 miniCenter;   // x: 中心の緯度, y: 中心の経度（東経が正、rad）, z: 球の直径（画素）, w: 1 なら地球、2 以上なら海氷も今の月（w - 2）で描く。負なら火星
 uniform vec3 miniTint;     // 白黒の地図は天体の色で着色
 uniform vec4 miniSun;      // xyz: 天体の座標系での太陽の向き, w: 薄明の幅（太陽高度の sin）
 out vec4 finalColor;
-)" MONTHLY_ICE_GLSL R"(
+)" MONTHLY_ICE_GLSL MARS_FROST_GLSL R"(
 void main() {
     vec2 q = vec2(fragTexCoord.x * 2.0 - 1.0, 1.0 - fragTexCoord.y * 2.0);   // 右が東、上が北
     float r = length(q), aa = 2.0 / miniCenter.z;
@@ -3185,6 +3280,7 @@ void main() {
         vec3 oc = mix(mix(vec3(0.08, 0.24, 0.34), vec3(0.03, 0.07, 0.20), depth), vec3(0.88, 0.91, 0.95), miniCenter.w > 1.5 ? monthlyIce(texture2, uv, miniCenter.w - 2.0, 2.0 * aa) : td.a);
         c = mix(oc, c, smoothstep(0.45, 0.55, td.b));
     }
+    if (miniCenter.w < 0.0) c = mix(c, max(c, FROST), 0.93 * marsFrost(lat, lon, 0.0, 1.0) * (1.0 - 0.4 * marsCryptic(lat, lon)));   // 火星の季節の霜
     // 昼と夜: 地図の緯度は面の向き（地球は測地緯度）なので、その向きと太陽の向きで太陽高度が決まる
     vec3 nrm = vec3(cos(lat) * cos(lon), sin(lat), -cos(lat) * sin(lon));
     float day = smoothstep(-miniSun.w, 0.0, dot(nrm, miniSun.xyz));

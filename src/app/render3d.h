@@ -2418,6 +2418,8 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 #include "reentry.h"  // 大気圏突入の光
 #include "skyglow.h"
 #include "aurora.h"
+#include "giant_aurora.h"
+#include "marsfrost.h"
 #include "clouds.h"
 #include "lightning.h"
 
@@ -2598,6 +2600,11 @@ static void DrawBodies(App& app) {
             // 火星: 熱慣性（texture3。mapInfo2.w が 1 の時だけ使う）
             bool ti = it.i == B_MARS && app.marsTi.id;
             if (ti) app.mat.maps[MATERIAL_MAP_ROUGHNESS].texture = app.marsTi;
+            if (it.i == B_MARS) {
+                float fr[2][4];
+                MarsFrost(app, fr);
+                PlanetUniform(app, app.locFrost, fr, SHADER_UNIFORM_VEC4, 2);
+            }
             float info2[4] = {(float)d.style, shift, m.liquid ? 1.0f : 0.0f, ti ? 1.0f : 0.0f};
             PlanetUniform(app, app.locMapInfo, info, SHADER_UNIFORM_VEC4);
             PlanetUniform(app, app.locMapInfo2, info2, SHADER_UNIFORM_VEC4);
@@ -2731,6 +2738,7 @@ static void DrawBodies(App& app) {
         if (it.i == B_EARTH) DrawClouds(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
         if (it.i == B_EARTH) DrawLightning(app, s);
         if (it.i == B_EARTH) DrawAirglow(app, true), DrawAurora(app, true);
+        if (it.i == B_JUPITER || it.i == B_SATURN) DrawGiantAurora(app, it.i);
     }
 }
 
@@ -3501,6 +3509,8 @@ static void DrawProbes(App& app) {
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         if (pm == PM_APOLLO_CM && mission >= 0) pm = ApolloCmLook(APOLLO_MISSIONS[mission], app.tDays);
         if (pm == PM_ORION_CM && mission >= 0) pm = ArtemisCmLook(APOLLO_MISSIONS[mission], app.tDays);
+        if (mission >= 0 && (pm == PM_CM_SPLASH || pm == PM_ORION_SPLASH))   // 着水した司令船: 波に揺れる（着水から 4 秒かけて揺れ始める）
+            FloatOnSea(app, b.pos, ApolloSmooth((app.tDays - ApolloLastShapeT(APOLLO_MISSIONS[mission])) * 86400 / 4), &q, &model);
         // 大気圏突入: まわりの光で機体を照らし、機体を描いた後に光を重ねる
         EntryShape entryS;
         EntryHeat entryQ;

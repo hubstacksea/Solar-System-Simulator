@@ -1575,7 +1575,7 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
     BodyFixedAxes(b, &X, &Z);
     V3 r = ShipWorld(app) - b.pos, o(Dot(r, X), Dot(r, b.pole), Dot(r, Z));
     float ctr[4] = {(float)(MapLatDeg(d, o) * DEG), (float)std::atan2(-o.z, o.x), 0,
-                    !earth ? 0.0f : app.earthMonths.id ? 2.0f + EarthMonth(app.tDays) : 1.0f};
+                    bi == B_MARS ? -1.0f : !earth ? 0.0f : app.earthMonths.id ? 2.0f + EarthMonth(app.tDays) : 1.0f};
     const Cam& c = app.cam;
     float D = std::min(150.0f, c.H * 0.24f), x = 10, y = top;
     if (app.touchUI) {   // 指で操作する時は、左のボタンの列とパネルの下のボタンの段を避ける
@@ -1590,6 +1590,11 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
     SetShaderValue(app.miniShader, app.locMiniCenter, ctr, SHADER_UNIFORM_VEC4);
     SetShaderValue(app.miniShader, app.locMiniTint, &tint, SHADER_UNIFORM_VEC3);
     SetShaderValue(app.miniShader, app.locMiniSun, sun, SHADER_UNIFORM_VEC4);
+    if (bi == B_MARS) {
+        float fr[2][4];
+        MarsFrost(app, fr);
+        SetShaderValueV(app.miniShader, app.locMiniFrost, fr, SHADER_UNIFORM_VEC4, 2);
+    }
     if (earth) SetShaderValueTexture(app.miniShader, app.locMiniData, app.earthData);
     if (earth && app.earthMonths.id) SetShaderValueTexture(app.miniShader, app.locMiniMonths, app.earthMonths);
     DrawTexturePro(tex, {0, 0, (float)tex.width, (float)tex.height}, {x, y, D, D}, {0, 0}, 0, WHITE);

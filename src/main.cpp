@@ -725,6 +725,7 @@ int main(int argc, char** argv) {
     LoadBodyMaps(app);
     app.locMapInfo = PlanetLoc(app, "mapInfo");
     app.locMapInfo2 = PlanetLoc(app, "mapInfo2");
+    app.locFrost = PlanetLoc(app, "frost");
     app.locMapLatK = PlanetLoc(app, "mapLatK");
     app.locOppB0 = PlanetLoc(app, "oppB0");
     app.locEarthLit = PlanetLoc(app, "earthLit");
@@ -741,6 +742,7 @@ int main(int argc, char** argv) {
     app.locMiniSun = GetShaderLocation(app.miniShader, "miniSun");
     app.locMiniData = GetShaderLocation(app.miniShader, "texture1");
     app.locMiniMonths = GetShaderLocation(app.miniShader, "texture2");
+    app.locMiniFrost = GetShaderLocation(app.miniShader, "frost");
     app.locSkyUp = GetShaderLocation(app.skyShader, "up");
     app.locSkySun = GetShaderLocation(app.skyShader, "sunDir");
     app.locSkyBeta = GetShaderLocation(app.skyShader, "beta");
@@ -754,6 +756,7 @@ int main(int argc, char** argv) {
     LoadSkyGlow(app);
     LoadEclipseLimb();
     LoadAurora(app);
+    LoadGiantAurora(app);
     if (app.showClouds) LoadClouds();
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
@@ -1298,6 +1301,7 @@ int main(int argc, char** argv) {
     UnloadEclipseLimb();
     UnloadClouds();
     UnloadAurora(app);
+    UnloadGiantAurora(app);
     UnloadLightning();
     UnloadShader(app.plumeShader);
     UnloadShader(app.entryShader);

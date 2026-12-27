@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.34.0 (2026-12-27)
+
+- The polar caps of Mars now change with the seasons. Carbon dioxide frost spreads in winter, and only the permanent ice remains in summer. The size while shrinking comes from Mars Reconnaissance Orbiter images; the size while spreading, the ragged edge and the colour are estimates.
+- Added the auroras of Jupiter and Saturn, bands of light around the poles on the night side. The shape of Jupiter's bands comes from Juno observations; the average brightness, Jupiter's colour and the unevenness are estimates.
+- Apollo and Orion capsules that have splashed down now tilt and bob slightly with the waves (how they respond is an estimate).
+- Fixed: the Earth's auroral band did not turn with the ground, so it looked equally close at every longitude. It now appears close from Canada, near the magnetic pole, and distant from Siberia.
+
 ## 3.33.1 (2026-12-27)
 
 - Fixed the atmospheric entry speed of the spacecraft returning to Earth. Across the nine Apollo flights and Artemis I and II it ranged from 9.7 to 11.7 km/s; it now matches the recorded speed of about 11.0 km/s. The time, place and peak deceleration from entry to parachute opening now follow the records without stretching time (Artemis II peaks at about 4.6 g, above the 3.9 g reported in the news)

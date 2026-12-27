@@ -1203,6 +1203,13 @@ static double ApolloShapeChange(const ApolloMission& m, int from, int to) {
     }
     return NAN;
 }
+// 司令船の最後の形になった時刻（着水）
+static double ApolloLastShapeT(const ApolloMission& m) {
+    double t = NAN;
+    for (int k = 0; k < m.shapeCount; k++)
+        if (m.shapes[k].vehicle == 0) t = ApolloT(m, m.shapes[k].get);
+    return t;
+}
 // 機械船を切り離した時刻（13 号は月着陸船とつながったまま切り離した。stack に true）。無ければ NaN
 static double ApolloSmSepT(const ApolloMission& m, bool* stack = nullptr) {
     double t = ApolloShapeChange(m, PM_APOLLO_CSM, PM_APOLLO_CM);

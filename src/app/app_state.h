@@ -228,6 +228,10 @@ struct App {
     Shader auroraShader{};               // オーロラ（aurora.h）
     Texture2D auroraTex{};
     int locAurora[8]{};
+    Shader giantAuroraShader{};          // 木星と土星のオーロラ（giant_aurora.h）
+    Texture2D giantAuroraTex[2]{};
+    int locGiantAurora[9]{};
+    int locFrost = -1, locMiniFrost = -1;   // 火星の季節の霜（marsfrost.h）
     Shader plumeShader{};                 // イオの噴煙（plumes.h）
     int locPlume[8] = {};
     Shader entryShader{};                 // 大気圏突入の光（reentry.h）

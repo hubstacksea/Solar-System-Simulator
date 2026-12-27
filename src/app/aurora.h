@@ -569,13 +569,15 @@ static void DrawAurora(App& app, bool afterEarth) {
     if (std::asin(std::min(1.0, std::fabs(Dot(rel, b.pole)) / r)) + reach < 40 * DEG) return;
     double vis = app.faintSky * std::min(1.0, (120 - px) / 40);
     if (vis < 0.01) return;
-    V3 sun = Norm(app.B[B_SUN].pos - b.pos), east = b.ez * -1;   // east: 東経 90°
+    V3 X, Z, sun = Norm(app.B[B_SUN].pos - b.pos);
+    BodyFixedAxes(b, &X, &Z);   // 地面と一緒に回る軸（帯は磁気の極を囲むので、地理の経度に合わせる）
+    V3 east = Z * -1;   // 東経 90°
     // 季節: 太陽の黄経（春分点から）
     V3 n(0, 1, 0), eq = Norm(Cross(b.pole, n));
     double season = std::atan2(Dot(sun, Cross(n, eq)), Dot(sun, eq)) / (PI / 2) + 5;   // 冬至で 4（= 0）
-    UpdateAuroraMap(app, V3(Dot(sun, b.ex), Dot(sun, east), Dot(sun, b.pole)), std::fmod(season, 4.0));
+    UpdateAuroraMap(app, V3(Dot(sun, X), Dot(sun, east), Dot(sun, b.pole)), std::fmod(season, 4.0));
     double k = R / (R - 21.385);   // 楕円体を球にする座標（DrawAirglow と同じ）
-    Vector3 of = ToF(rel + b.pole * (Dot(rel, b.pole) * (k - 1))), sd = ToF(sun), ax = ToF(b.ex), ay = ToF(east);
+    Vector3 of = ToF(rel + b.pole * (Dot(rel, b.pole) * (k - 1))), sd = ToF(sun), ax = ToF(X), ay = ToF(east);
     float pole[4] = {(float)b.pole.x, (float)b.pole.y, (float)b.pole.z, (float)(k - 1)};
     double up = std::max(0.0, std::min(1.0, (alt - 15) / 45));   // 0: 地上の物差し, 1: 宇宙の物差し
     float lv[4] = {(float)vis, (float)px, (float)R, (float)up};
