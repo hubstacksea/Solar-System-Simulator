@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.38.1 (2026-12-28)
+
+- Corrected spacecraft paths close to planets. The trajectory points were 10 minutes apart, which put many spacecraft a few km to about 40 km off around closest approach. Passes of Earth, Venus, Mercury, Mars and other planets now use points every minute, bringing most spacecraft to within about 0.5 km of JPL Horizons
+- Corrected Hayabusa2's Earth swingby of December 2015. For about 5 hours around closest approach the Horizons points stray up to about 680 km from the path gravity allows, so that stretch now follows gravity. The closest altitude becomes 3,089 km, matching JAXA's announcement (about 3,090 km)
+- Corrected Europa Clipper's path just after launch, which was up to about 185 km off during the engine burn. A 50 km jump in the Horizons trajectory is spread over about 10 minutes (the path there is an estimate)
+
 ## 3.38.0 (2026-12-27)
 
 - SLIM's voyage now begins with the launch of H-IIA flight 47 from Tanegashima's Pad 1, shown continuously until the X-ray observatory XRISM and then SLIM separate, with a two-storey fairing, a model of XRISM and nine captioned scenes. Event times are the measured (preliminary) values; altitudes and speeds are estimated from the plan for flight 30 (Hitomi), which flew to the same orbit

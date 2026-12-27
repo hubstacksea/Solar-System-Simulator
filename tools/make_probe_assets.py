@@ -374,7 +374,9 @@ SEAM_REPAIRS = {
     "Juno": [("Jupiter", "2016-06-01", "2028-09-01", 10)],
     "Rosetta": [("Earth", "2004-03-02 09:40", "2004-03-10", 10), ("Earth", "2005-02-25", "2005-03-15", 10),
                 ("Mars", "2007-02-15", "2007-03-10", 10), ("Earth", "2009-11-05", "2009-11-25", 10)],
-    "Hayabusa2": [("Earth", "2015-11-25", "2015-12-12", 10), ("Earth", "2020-11-28", "2020-12-12", 10)],
+    # 2015 年 12 月 3 日の地球最接近の前後 約 5 時間は、Horizons の点が粗いものの補間らしく、重力の道から最大 約 680 km 外れる
+    # （外れる前と後の点どうしは、重力だけで 0.4 km 以内でつながる）。その間を重力の道に置き換える
+    "Hayabusa2": [("Earth", "2015-11-25", "2015-12-12", 10, {"rebuild": [("2015-12-03 07:10", "2015-12-03 12:00")]}), ("Earth", "2020-11-28", "2020-12-12", 10)],
     "OSIRIS-REx": [("Earth", "2016-09-09 00:00", "2016-09-14", 10)],
     "James Webb Space Telescope": [("Earth", "2021-12-25 13:10", "2031-12-20", 60)],
     "BepiColombo": [("Venus", "2020-10-05", "2020-10-25", 10), ("Mercury", "2026-09-01", "2027-04-10", 10)],
@@ -1394,6 +1396,100 @@ def repaired_center_source(work, cmd, spec, base=None):
     return query, tr
 
 
+# 最接近の前後の点を細かくする時の重力定数 km^3/s^2（惑星と月。小天体は重力が弱く、粗い点でもずれない）
+CLOSE_GM = {1: 22031.868, 2: 324858.592, 3: 398600.435, 4: 42828.37, 5: 126686531.9, 6: 37931206.2, 7: 5793951.3, 8: 6835099.5, 9: 869.6, 10: 4902.80}
+
+
+def window_tol(body, tol, p):
+    """天体からの相対位置で持つ区間を間引く時の許容の誤差 km（遠い所は距離の 10 万分の 1）"""
+    return max(tol or (0.05 if body in SMALL or body >= 54 else 0.5), 1e-5 * math.sqrt(sum(x * x for x in p)))
+
+
+def refine_close(work, cmd, planet, pts, tol, name):
+    """天体のすぐそばを速く通る所は、10〜20 分ごとの点の間をエルミート補間で結ぶと数 km〜数十 km ずれる。隣り合う点の両端から
+    2 体の軌道で進めた真ん中の位置と比べて、許容の誤差の 0.3 倍を超える所だけ、Horizons の 1 分ごとの点を足す。直した軌跡
+    （元の Horizons と違う所）には、両端の点での差を直線で割り振って足す"""
+    t = np.array([x[0] for x in pts])
+    P, V = np.array([x[1] for x in pts], float), np.array([x[2] for x in pts], float)
+    h = np.diff(t) * 86400
+    mu = CLOSE_GM[planet]
+
+    def forward(r, v, dt, n=24):
+        d = (dt / n)[:, None]
+        acc = lambda q: -mu * q / np.linalg.norm(q, axis=1)[:, None] ** 3
+        for _ in range(n):
+            a1 = acc(r)
+            v2 = v + a1 * d / 2
+            a2 = acc(r + v * d / 2)
+            v3 = v + a2 * d / 2
+            a3 = acc(r + v2 * d / 2)
+            v4 = v + a3 * d
+            a4 = acc(r + v3 * d)
+            r, v = r + d / 6 * (v + 2 * v2 + 2 * v3 + v4), v + d / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
+        return r
+    a, b = forward(P[:-1], V[:-1], h / 2), forward(P[1:], V[1:], -h / 2)
+    mid = (P[:-1] + P[1:]) / 2 + h[:, None] * (V[:-1] - V[1:]) / 8
+    err, gap = np.linalg.norm(mid - (a + b) / 2, axis=1), np.linalg.norm(a - b, axis=1)
+    lim = 0.3 * np.array([tol(q, None) for q in P[:-1]])
+    bad = np.where((err > lim) & (h > 61))[0]
+    if not len(bad):
+        return pts
+    add, skipped, filled, i = [], [], 0, 0
+    while i < len(bad):
+        j = i
+        while j + 1 < len(bad) and t[bad[j + 1]] - t[bad[j] + 1] < 0.25:   # 6 時間より近い所は一度に取る
+            j += 1
+        raw = horizons(work, cmd, PLANETS[planet][0], t[bad[i]] + J2000, t[bad[j] + 1] + J2000 + 1 / 1440, "1m")
+        rt = np.array([x[0] for x in raw])
+        # 元のデータの解の継ぎ目（1 分の間だけ位置が跳ぶ）: 跳びを、その前の粗い点からの間に割り振る
+        rp, rv, rh = np.array([x[1] for x in raw]), np.array([x[2] for x in raw]), np.diff(rt) * 86400
+        jump = rp[1:] - rp[:-1] - (rv[1:] + rv[:-1]) / 2 * rh[:, None]
+        miss = np.linalg.norm(jump, axis=1)
+        for k in range(1, len(miss) - 1):
+            if miss[k] > 15 and max(miss[k - 1], miss[k + 1]) < 0.1 * miss[k]:
+                k0 = int(np.searchsorted(rt, t[int(np.searchsorted(t, rt[k] + 0.3 / 1440)) - 1] - 0.3 / 1440))
+                if k - k0 < 3:
+                    continue
+                T = rt[k + 1] - rt[k0]
+                for q in range(k0, k + 1):
+                    u = (rt[q] - rt[k0]) / T
+                    rp[q] += jump[k] * smooth(u)
+                    rv[q] += jump[k] * dsmooth(u) / (T * 86400)
+                print("    close: %s seam of %.1f km at %.4f spread over %.0f min" % (name, miss[k], rt[k], T * 1440), flush=True)
+        raw = [(x, tuple(p), tuple(v)) for x, p, v in zip(rt, rp, rv)]
+
+        def at(x):
+            k = min(max(int(np.searchsorted(rt, x)) - 1, 0), len(rt) - 2)
+            dt = (x - rt[k]) * 86400
+            r0, v0, r1, v1 = (np.array(raw[q][w]) for q in (k, k + 1) for w in (1, 2))
+            u, H = dt / ((rt[k + 1] - rt[k]) * 86400), (rt[k + 1] - rt[k]) * 86400
+            return np.array(hermite(r0, v0, r1, v1, rt[k], rt[k + 1], x)), v0 + (v1 - v0) * u
+        for m in bad[i:j + 1]:
+            (r0, v0), (r1, v1) = at(t[m]), at(t[m + 1])
+            d0, d1, e0, e1 = P[m] - r0, P[m + 1] - r1, V[m] - v0, V[m + 1] - v1
+            new = []
+            for x, r, v in raw[int(np.searchsorted(rt, t[m] + 0.3 / 1440)):int(np.searchsorted(rt, t[m + 1] - 0.3 / 1440))]:
+                w = (x - t[m]) / (t[m + 1] - t[m])
+                new.append((x, tuple(np.array(r) + d0 + (d1 - d0) * w), tuple(np.array(v) + e0 + (e1 - e0) * w)))
+            # 足す点が、両端から進めた 2 つの道のそばにあること（外れた点や継ぎ目を持ち込まない）
+            off = np.linalg.norm(at((t[m] + t[m + 1]) / 2)[0] + (d0 + d1) / 2 - (a[m] + b[m]) / 2)
+            # 元の Horizons のままの所は、衛星のそばや噴射で 2 体の道から外れていてよい（桁の違う外れだけ除く）
+            same = max(np.linalg.norm(d0), np.linalg.norm(d1)) < 0.02
+            if off < 0.5 + 1.5 * (err[m] + gap[m]) if same else np.linalg.norm(d1 - d0) < 0.5 + 0.2 * err[m] and off < 0.5 + 0.2 * err[m] + gap[m]:
+                add += new
+            elif gap[m] < 0.3 + 0.1 * err[m]:   # 直した軌跡で元の点が使えない所は、両端からの重力の道を混ぜたものを足す
+                x = np.array([q[0] for q in new])
+                q = [kepler_blend(P[m], V[m], P[m + 1], V[m + 1], t[m], t[m + 1], x + e / 86400, mu) for e in (-0.5, 0.0, 0.5)]
+                add += [(float(x[k]), tuple(q[1][k]), tuple(q[2][k] - q[0][k])) for k in range(len(x))]
+                filled += 1
+            else:
+                skipped.append((round(float(t[m]), 4), round(float(err[m]), 1), round(float(np.linalg.norm(d1 - d0)), 1), round(float(off), 1), round(float(gap[m]), 1)))
+        i = j + 1
+    print("    close: %s near body %d: %d of %d gaps refined (%d by gravity), +%d points, worst was %.1f km%s" % (
+        name, planet, len(bad) - len(skipped), len(h), filled, len(add), err.max(), "; left as is (t, error, difference of the ends, off, gap) %s" % skipped[:12] if skipped else ""), flush=True)
+    return sorted(pts + add)
+
+
 def soi(idx):
     _, a, m, *radius = PLANETS[idx]
     return radius[0] if radius else a * AU * (m / MSUN) ** 0.4
@@ -1595,6 +1691,8 @@ def main():
                 while e + 1 < len(rel) and inside[e + 1]:
                     e += 1
                 pts = rel[k:e + 1]
+                if planet in CLOSE_GM and not opts.get("kepler") and "home" not in opts:
+                    pts = refine_close(work, cmd, planet, pts, lambda p, _: window_tol(planet, opts.get("tol"), p), name)
                 ends = [tuple(hel[i][1][j] - rel[i][1][j] for j in range(3)) for i in (k, e)]
                 windows.append((planet, pts, ends, (opts.get("kepler"), opts.get("tol"))))
                 starts.setdefault((name, planet), pts[0][0])
@@ -1647,10 +1745,9 @@ def main():
                 d = decimate(pts, lambda p, t: 0.05 if any(a <= t <= b for a, b in fine_spans)
                              else popts.get("helio_tol") or max(50.0, 2e-7 * math.sqrt(sum(x * x for x in p))))
             else:   # 小惑星・彗星のそばは数 km まで近づくので細かく（50 m）
-                floor = tol or (0.05 if body in SMALL or body >= 54 else 0.5)
                 # 打ち上げの道（地球のそばで噴射する）は 10 m まで
                 d = decimate(pts, lambda p, t: 0.01 if launch_end and t < launch_end else
-                             max(floor, 1e-5 * math.sqrt(sum(x * x for x in p))), mu)
+                             window_tol(body, tol, p), mu)
             e0, e1 = ends if ends else ((0, 0, 0), (0, 0, 0))
             if body == "fixed":   # 地球固定の区間: 天体の番号に 0x20000 を足す（点は地球固定座標）
                 blob += struct.pack("<i6dI", 3 | 0x20000, *e0, *e1, len(d))
