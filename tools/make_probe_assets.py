@@ -234,10 +234,12 @@ PROBES += [
         (3, "1999-02-07 21:40", "1999-02-15", "10m"), (3, "2001-01-08", "2001-01-22", "5m"),
         (56, "2002-11-01", "2002-11-04", "1m"), (57, "2003-12-30", "2004-01-05", "1m"),
         # 地球帰還: Horizons は、カプセルを放した後の進路変更の噴射とスイングバイが計画に近い解のままで、1 月 16 日 01:16 に
-        # 286 km 跳ぶ。1 月 14 日 05:02 から 16 日 14:00 までは、JPL が後でまとめた確定版（NAIF にある。噴射の実績と、
-        # スイングバイの後にセーフモードで起きた小さな噴射 4 回を含む）を使う
-        (3, "2006-01-08", "2006-01-22", "5m", {"states": "stardust_return.txt"}), (3, "2009-01-07", "2009-01-21", "5m"),
-        (58, "2011-02-12", "2011-02-18", "1m")]),
+        # 286 km 跳ぶ。1 月 14 日 05:02 からは、JPL が後でまとめた確定版（NAIF にある。噴射の実績と、スイングバイの後に
+        # セーフモードで起きた小さな噴射 4 回を含む）を使う。延長ミッションの間も、Horizons は予測や計画のままの所が多く、確定版と
+        # 最大 約 25.6 万 km ずれる（2010 年 6 月）ので、最後の噴射（2011 年 3 月 24 日）の後まで確定版にする
+        (3, "2006-01-08", "2006-01-22", "5m", {"states": "stardust_return.txt"}),
+        (3, "2009-01-13", "2009-01-17", "5m", {"states": "stardust_next.txt"}),
+        (58, "2011-02-14", "2011-02-16 12:00", "1m", {"states": "stardust_next.txt"})], {"helio_states": "stardust_next.txt"}),
     # ディープ・インパクト（2005 年 7 月 4 日に衝突機をテンペル第 1 彗星に当て、そばを通った。延長ミッション EPOXI で地球
     # スイングバイを 3 回して、2010 年 11 月 4 日にハートレー第 2 彗星のそばを通った。軌跡は 2013 年 8 月の通信の途絶まで）。
     # 衝突機は 7 月 3 日 06:00 UTC に切り離した後の軌跡（本体はその 15 分ほど後に軌道を変えた）。Horizons の衝突機の軌跡は
@@ -398,8 +400,7 @@ SEAM_REPAIRS = {
     "NEAR Shoemaker": [("Eros", "1998-12-20", "1998-12-27", 2, {"burn_seams": ["1998-12-20 22:06"]})],
     # 打ち上げ直後: データの 2 点目（21:50）と 3 点目の間で 365 km 跳ぶ。始まりの 2 点を、22:00 から過去へ戻した道に
     # （21:55 より前のデータは、打ち上げ前の計画の値。NAIF の sdu_l_1999.bsp の説明）
-    "Stardust": [("Earth", "1999-02-07 21:40", "1999-02-15", 10, {"head": "1999-02-07 22:00"}), 
-                 ("Earth", "2009-01-07", "2009-01-21", 5)],
+    "Stardust": [("Earth", "1999-02-07 21:40", "1999-02-15", 10, {"head": "1999-02-07 22:00"})],
     # テンペル第 1 彗星のそば: 衝突機を切り離した後の本体の進路変更の噴射（データでは 06:14 から）の途中の 06:16 と 06:17 の間で、
     # 解が噴射の後のものに替わって 131 km 跳ぶ。06:13〜06:27 を、噴射の前と後の重力の道を混ぜたもの（噴射の形は推定）に置き換える。
     # 7 月 7 日 0 時（彗星のそばの区間の終わり）でも 81 km 跳ぶので、窓をその先まで取る
@@ -1407,29 +1408,41 @@ def repaired_center_source(work, cmd, spec, base=None):
 CLOSE_GM = {1: 22031.868, 2: 324858.592, 3: 398600.435, 4: 42828.37, 5: 126686531.9, 6: 37931206.2, 7: 5793951.3, 8: 6835099.5, 9: 869.6, 10: 4902.80}
 
 
-def replace_states(path, rel, hel):
-    """天体中心の軌跡 rel のうち、表（tools/ の中。時刻 TDB、位置 km、速度 km/s）の期間を表の点に置き換える。表の始まりの前 1 日と
-    終わりの後 6 時間で、元の軌跡との差（数 km）をなめらかに消す。hel は同じ時刻の太陽中心の軌跡"""
+def read_states(path, center=None):
+    """確定版の軌跡の表（tools/ の中。時刻 TDB、位置 km、速度 km/s）を読む。center があれば、行の頭の中心の天体の番号
+    （0 は太陽）で選ぶ"""
     rows = []
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), encoding="utf-8") as f:
         for line in f:
             if line.strip() and line[0] != "#":
-                d, h, *x = line.split()
-                x = [float(c) for c in x]
-                rows.append((jd_of(d + " " + h) - J2000, tuple(x[:3]), tuple(x[3:])))
+                x = line.split()
+                if len(x) == 9 and int(x.pop(0)) != center:
+                    continue
+                v = [float(c) for c in x[2:]]
+                rows.append((jd_of(x[0] + " " + x[1]) - J2000, tuple(v[:3]), tuple(v[3:])))
+    return rows
 
+
+def track_at(track, times, t):
+    """点の間を補間した位置と速度（times は track の時刻）"""
+    k = min(max(bisect.bisect_right(times, t) - 1, 0), len(track) - 2)
+    a, b = track[k], track[k + 1]
+    e = 0.5 / 86400
+    q = [np.array(hermite(a[1], a[2], b[1], b[2], a[0], b[0], t + c)) for c in (-e, 0.0, e)]
+    return q[1], q[2] - q[0]
+
+
+def replace_states(rows, rel, hel):
+    """天体中心の軌跡 rel のうち、表の期間を表の点 rows に置き換える。表の始まりの前 1 日と終わりの後 6 時間で、元の軌跡との差
+    （数 km）をなめらかに消す。hel は同じ時刻の太陽中心の軌跡"""
     times = [x[0] for x in rel]
 
-    def at(track, t):   # 位置と速度（track は rel と同じ時刻）
-        k = min(max(bisect.bisect_right(times, t) - 1, 0), len(track) - 2)
-        a, b = track[k], track[k + 1]
-        e = 0.5 / 86400
-        q = [np.array(hermite(a[1], a[2], b[1], b[2], a[0], b[0], t + c)) for c in (-e, 0.0, e)]
-        return q[1], q[2] - q[0]
+    def at(track, t):
+        return track_at(track, times, t)
     t0, t1 = rows[0][0], rows[-1][0]
     body = [(t, tuple(np.subtract(p, a)), tuple(np.subtract(v, b))) for (t, a, b), (_, p, v) in zip(rel, hel)]   # 天体の太陽中心の位置
     d0, d1 = (np.subtract(rows[k][1], at(rel, rows[k][0])[0]) for k in (0, -1))
-    print("    states: %s, %d points, joins the data with %.2f km and %.2f km" % (path, len(rows), np.linalg.norm(d0), np.linalg.norm(d1)), flush=True)
+    print("    states: %d points, joins the data with %.2f km and %.2f km" % (len(rows), np.linalg.norm(d0), np.linalg.norm(d1)), flush=True)
     out = []
     for t, p, v in rel:
         if t0 - 0.5 / 1440 < t < t1 + 0.5 / 1440:
@@ -1663,6 +1676,13 @@ def main():
         helio = helio_of(jd0, jd1, COARSE_BY_PROBE.get(name, COARSE))
         windows = []   # (惑星番号, 相対位置の点, 始まりと終わりの惑星の位置)
         fine_helio = []
+        hstates = read_states(popts["helio_states"], 0) if "helio_states" in popts else []   # ここから後の太陽中心は確定版の表から
+        htimes = [x[0] for x in hstates]
+        if hstates:
+            # 表の点は粗いので、間を 8 つに分けた点も足す（間引く時に、点の間のずれも見るように。噴射の前後で 750 km ずれた）
+            mid = [(t, *(tuple(c) for c in track_at(hstates, htimes, t)))
+                   for a, b in zip(htimes, htimes[1:]) for t in (a + (b - a) * k / 8 for k in range(1, 8))]
+            helio = [x for x in helio if x[0] < htimes[0]] + sorted(hstates + mid)
         fine_spans = []   # 太陽中心の区間も細かく持つ範囲
         for a, b, step in popts.get("fine", []):
             ja, jb = max(jd0, jd_of(a)), min(jd1, jd_of(b))
@@ -1693,7 +1713,14 @@ def main():
                 rel = sorted({round(x[0] * 1440): x for x in rel + r2}.values())
                 hel = sorted({round(x[0] * 1440): x for x in hel + h2}.values())
             if "states" in opts:
-                rel, hel = replace_states(opts["states"], rel, hel)
+                rows = read_states(opts["states"], planet)
+                if rows[0][0] <= rel[0][0] and rows[-1][0] >= rel[-1][0]:   # 窓の全部が確定版
+                    rel = [x for x in rows if rel[0][0] - 1e-9 <= x[0] <= rel[-1][0] + 1e-9]
+                    hel = [(x[0], (0.0,) * 3, (0.0,) * 3) for x in rel]   # 下で確定版の太陽中心の位置に
+                else:
+                    rel, hel = replace_states(rows, rel, hel)
+            if hstates:   # 太陽中心も確定版の所
+                hel = [(x[0], *(tuple(c) for c in track_at(hstates, htimes, x[0]))) if x[0] >= htimes[0] else x for x in hel]
             if "tail" in opts:   # 終わりの前を 1 分ごとに足す（同じ時刻の点は一つに）
                 je = jd_of(opts["until"]) if "until" in opts else jb   # 1 分ごとの点が終わりの時刻に乗るよう、終わりから数える
                 # （問い合わせの時刻は 0.1 秒単位に丸めるので、終わりの点が落ちないよう 30 秒先まで頼んで、終わりより後は捨てる）
@@ -1737,7 +1764,7 @@ def main():
                 while e + 1 < len(rel) and inside[e + 1]:
                     e += 1
                 pts = rel[k:e + 1]
-                if planet in CLOSE_GM and not opts.get("kepler") and "home" not in opts:
+                if planet in CLOSE_GM and not opts.get("kepler") and "home" not in opts and not (hstates and pts[0][0] >= htimes[0]):
                     pts = refine_close(work, cmd, planet, pts, lambda p, _: window_tol(planet, opts.get("tol"), p), name)
                 ends = [tuple(hel[i][1][j] - rel[i][1][j] for j in range(3)) for i in (k, e)]
                 windows.append((planet, pts, ends, (opts.get("kepler"), opts.get("tol"))))

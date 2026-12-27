@@ -1,5 +1,5 @@
 {
-"probes_sha256": "b9a3b2c7d1e6b62fbfdb4b0c93deba860fd1df123db8e9acf4b76bb6f6a7610b",
+"probes_sha256": "1585db056c7fb0f3a40404a2b3c650b5286e1ef73b7916bf36dbd5e35b5c1373",
 "accel_max": 100.0,
 "blends": [
 {
@@ -1850,17 +1850,6 @@
 "window": 43320.0,
 "dt": 120.0,
 "accel": 2.295
-},
-{
-"probe": "Stardust",
-"center": "Earth",
-"mu": 398600.435,
-"t0": 3300.871527778,
-"t1": 3301.371527778,
-"offset": 73.550266,
-"window": 43200.0,
-"dt": 300.0,
-"accel": 0.015
 },
 {
 "probe": "Deep Impact",

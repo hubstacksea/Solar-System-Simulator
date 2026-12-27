@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.38.3 (2026-12-28)
+
+- Stardust's path after its return to Earth in January 2006 now follows the final trajectory reconstructed by JPL's navigation team. Much of the JPL Horizons data there was still predictions and plans, up to about 256,000 km from the reconstruction (June 2010). The difference is now at most about 81 km in cruise and about 0.6 km close to Earth in the 2009 swingby
+- Stardust's closest approach to Comet Tempel 1 (15 February 2011) is now 182 km instead of 203 km, close to the announced 181 km
+- Stardust's trajectory now runs to 30 April 2011 and includes the final burn of 24 March that used up its propellant. After that it keeps orbiting the Sun on the orbit left by that burn (an estimate)
+
 ## 3.38.2 (2026-12-28)
 
 - Stardust's return to Earth (January 2006) now follows the final trajectory reconstructed by JPL's navigation team; the JPL Horizons data used before was a prediction there. The largest difference from the reconstruction falls from about 38 km to about 6.6 km (near Earth, from about 7 km to about 0.5 km). The small thruster firings after the flyby are included

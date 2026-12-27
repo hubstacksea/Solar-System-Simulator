@@ -21,6 +21,7 @@ Horizons の、比べる相手の天体（下の「中心」）からの位置�
 """
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -211,6 +212,8 @@ def main():
     for k, ((code, cen), js) in enumerate(sorted(need.items(), key=lambda x: str(x[0]))):
         print("  horizons %s from %s (%d times) %d/%d" % (code, cen, len(js), k + 1, len(need)), flush=True)
         hz[(code, cen)] = horizons(work, code, sorted(js), cen)
+    # 太陽中心を確定版の表から作った探査機（スターダスト）は、表の期間は表の位置と比べる（Horizons は予測や計画のまま）
+    states = {p[0]: p[5]["helio_states"] for p in MP.PROBES if len(p) > 5 and "helio_states" in p[5]}
     samples = []
     for name, kind, code, t, cn, cc in full:
         j = jd[t]
@@ -223,6 +226,12 @@ def main():
         if a <= j <= b:
             m = hz[(301, 399)][j]
             p = tuple(p[i] - m[i] for i in range(3))
+        if kind == "probe" and name in states:
+            tab = MP.read_states(states[name], seg[(t, name)][0])
+            if tab and tab[0][0] <= j - J2000 <= tab[-1][0]:
+                x, y, z = MP.track_at(tab, [r[0] for r in tab], j - J2000)[0]
+                e = math.radians(84381.448 / 3600)   # 表は黄道座標
+                p = (x, y * math.cos(e) - z * math.sin(e), y * math.sin(e) + z * math.cos(e))
         ref = [round(x, 6) for x in p]
         samples.append({"body": name, "kind": kind, "t": t, "jd": j, "center": cn, "ref": ref})
         if kind == "planet" and name in BODY_CENTER_YEARS:   # 系の重心と比べる
