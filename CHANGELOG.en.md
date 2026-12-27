@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.38.2 (2026-12-28)
+
+- Stardust's return to Earth (January 2006) now follows the final trajectory reconstructed by JPL's navigation team; the JPL Horizons data used before was a prediction there. The largest difference from the reconstruction falls from about 38 km to about 6.6 km (near Earth, from about 7 km to about 0.5 km). The small thruster firings after the flyby are included
+- Corrected OSIRIS-REx's path just after launch. The first 8 hours or so followed the pre-launch plan; they are now traced back by gravity from the orbit determined by tracking, cutting the largest difference from about 16 km to about 1.3 km
+
 ## 3.38.1 (2026-12-28)
 
 - Corrected spacecraft paths close to planets. The trajectory points were 10 minutes apart, which put many spacecraft a few km to about 40 km off around closest approach. Passes of Earth, Venus, Mercury, Mars and other planets now use points every minute, bringing most spacecraft to within about 0.5 km of JPL Horizons

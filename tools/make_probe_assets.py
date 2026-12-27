@@ -23,6 +23,7 @@
 使い方: python3 tools/make_probe_assets.py <作業ディレクトリ> [出力先=assets]
 （Horizons の結果を作業ディレクトリにキャッシュする。初回は数百 MB を取得し数十分かかる。2 体の軌道で補う区間に NumPy を使う）
 """
+import bisect
 import hashlib
 import json
 import math
@@ -232,7 +233,10 @@ PROBES += [
     ("Stardust", -29, "1999-02-07 21:40", "2011-03-13", [
         (3, "1999-02-07 21:40", "1999-02-15", "10m"), (3, "2001-01-08", "2001-01-22", "5m"),
         (56, "2002-11-01", "2002-11-04", "1m"), (57, "2003-12-30", "2004-01-05", "1m"),
-        (3, "2006-01-08", "2006-01-22", "5m"), (3, "2009-01-07", "2009-01-21", "5m"),
+        # 地球帰還: Horizons は、カプセルを放した後の進路変更の噴射とスイングバイが計画に近い解のままで、1 月 16 日 01:16 に
+        # 286 km 跳ぶ。1 月 14 日 05:02 から 16 日 14:00 までは、JPL が後でまとめた確定版（NAIF にある。噴射の実績と、
+        # スイングバイの後にセーフモードで起きた小さな噴射 4 回を含む）を使う
+        (3, "2006-01-08", "2006-01-22", "5m", {"states": "stardust_return.txt"}), (3, "2009-01-07", "2009-01-21", "5m"),
         (58, "2011-02-12", "2011-02-18", "1m")]),
     # ディープ・インパクト（2005 年 7 月 4 日に衝突機をテンペル第 1 彗星に当て、そばを通った。延長ミッション EPOXI で地球
     # スイングバイを 3 回して、2010 年 11 月 4 日にハートレー第 2 彗星のそばを通った。軌跡は 2013 年 8 月の通信の途絶まで）。
@@ -377,7 +381,9 @@ SEAM_REPAIRS = {
     # 2015 年 12 月 3 日の地球最接近の前後 約 5 時間は、Horizons の点が粗いものの補間らしく、重力の道から最大 約 680 km 外れる
     # （外れる前と後の点どうしは、重力だけで 0.4 km 以内でつながる）。その間を重力の道に置き換える
     "Hayabusa2": [("Earth", "2015-11-25", "2015-12-12", 10, {"rebuild": [("2015-12-03 07:10", "2015-12-03 12:00")]}), ("Earth", "2020-11-28", "2020-12-12", 10)],
-    "OSIRIS-REx": [("Earth", "2016-09-09 00:00", "2016-09-14", 10)],
+    # 07:00 より前のデータは打ち上げ前の計画の道（NAIF の orx_160908_231024_pgaa3_day06m60_v1.bsp）で、軌道決定の解はその後から
+    # （orx_160909_171201_170830_od023_v1.bsp）。07:00 に 22 km 跳ぶので、計画の部分を、決定した軌道から過去へ戻した道に
+    "OSIRIS-REx": [("Earth", "2016-09-09 00:00", "2016-09-14", 10, {"head": "2016-09-09 07:10"})],
     "James Webb Space Telescope": [("Earth", "2021-12-25 13:10", "2031-12-20", 60)],
     "BepiColombo": [("Venus", "2020-10-05", "2020-10-25", 10), ("Mercury", "2026-09-01", "2027-04-10", 10)],
     "Europa Clipper": [("Earth", "2024-10-14 16:20", "2024-10-21", 10)],
@@ -391,7 +397,8 @@ SEAM_REPAIRS = {
     # Horizons の軌跡では 22:06 TDB の点で、速度が重力のほかに 9.3 m/s 変わり、同時に解が切り替わって位置が 12 km 跳ぶ
     "NEAR Shoemaker": [("Eros", "1998-12-20", "1998-12-27", 2, {"burn_seams": ["1998-12-20 22:06"]})],
     # 打ち上げ直後: データの 2 点目（21:50）と 3 点目の間で 365 km 跳ぶ。始まりの 2 点を、22:00 から過去へ戻した道に
-    "Stardust": [("Earth", "1999-02-07 21:40", "1999-02-15", 10, {"head": "1999-02-07 22:00"}), ("Earth", "2006-01-08", "2006-01-22", 5),
+    # （21:55 より前のデータは、打ち上げ前の計画の値。NAIF の sdu_l_1999.bsp の説明）
+    "Stardust": [("Earth", "1999-02-07 21:40", "1999-02-15", 10, {"head": "1999-02-07 22:00"}), 
                  ("Earth", "2009-01-07", "2009-01-21", 5)],
     # テンペル第 1 彗星のそば: 衝突機を切り離した後の本体の進路変更の噴射（データでは 06:14 から）の途中の 06:16 と 06:17 の間で、
     # 解が噴射の後のものに替わって 131 km 跳ぶ。06:13〜06:27 を、噴射の前と後の重力の道を混ぜたもの（噴射の形は推定）に置き換える。
@@ -1400,6 +1407,43 @@ def repaired_center_source(work, cmd, spec, base=None):
 CLOSE_GM = {1: 22031.868, 2: 324858.592, 3: 398600.435, 4: 42828.37, 5: 126686531.9, 6: 37931206.2, 7: 5793951.3, 8: 6835099.5, 9: 869.6, 10: 4902.80}
 
 
+def replace_states(path, rel, hel):
+    """天体中心の軌跡 rel のうち、表（tools/ の中。時刻 TDB、位置 km、速度 km/s）の期間を表の点に置き換える。表の始まりの前 1 日と
+    終わりの後 6 時間で、元の軌跡との差（数 km）をなめらかに消す。hel は同じ時刻の太陽中心の軌跡"""
+    rows = []
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), encoding="utf-8") as f:
+        for line in f:
+            if line.strip() and line[0] != "#":
+                d, h, *x = line.split()
+                x = [float(c) for c in x]
+                rows.append((jd_of(d + " " + h) - J2000, tuple(x[:3]), tuple(x[3:])))
+
+    times = [x[0] for x in rel]
+
+    def at(track, t):   # 位置と速度（track は rel と同じ時刻）
+        k = min(max(bisect.bisect_right(times, t) - 1, 0), len(track) - 2)
+        a, b = track[k], track[k + 1]
+        e = 0.5 / 86400
+        q = [np.array(hermite(a[1], a[2], b[1], b[2], a[0], b[0], t + c)) for c in (-e, 0.0, e)]
+        return q[1], q[2] - q[0]
+    t0, t1 = rows[0][0], rows[-1][0]
+    body = [(t, tuple(np.subtract(p, a)), tuple(np.subtract(v, b))) for (t, a, b), (_, p, v) in zip(rel, hel)]   # 天体の太陽中心の位置
+    d0, d1 = (np.subtract(rows[k][1], at(rel, rows[k][0])[0]) for k in (0, -1))
+    print("    states: %s, %d points, joins the data with %.2f km and %.2f km" % (path, len(rows), np.linalg.norm(d0), np.linalg.norm(d1)), flush=True)
+    out = []
+    for t, p, v in rel:
+        if t0 - 0.5 / 1440 < t < t1 + 0.5 / 1440:
+            continue
+        d, u, span = (d0, 1 - (t0 - t), 1.0) if t < t0 else (d1, 1 - (t - t1) / 0.25, -0.25)
+        out.append((t, tuple(np.add(p, d * smooth(u))), tuple(np.add(v, d * dsmooth(u) / (span * 86400)))))
+    out = sorted(out + rows)
+    res = []
+    for t, p, v in out:
+        q, w = at(body, t)
+        res.append((t, tuple(np.add(p, q)), tuple(np.add(v, w))))
+    return out, res
+
+
 def window_tol(body, tol, p):
     """天体からの相対位置で持つ区間を間引く時の許容の誤差 km（遠い所は距離の 10 万分の 1）"""
     return max(tol or (0.05 if body in SMALL or body >= 54 else 0.5), 1e-5 * math.sqrt(sum(x * x for x in p)))
@@ -1648,6 +1692,8 @@ def main():
                 assert all(math.dist(x[1], raw[round(x[0] * 1440)]) < 0.001 for x in rel if round(x[0] * 1440) in raw), name
                 rel = sorted({round(x[0] * 1440): x for x in rel + r2}.values())
                 hel = sorted({round(x[0] * 1440): x for x in hel + h2}.values())
+            if "states" in opts:
+                rel, hel = replace_states(opts["states"], rel, hel)
             if "tail" in opts:   # 終わりの前を 1 分ごとに足す（同じ時刻の点は一つに）
                 je = jd_of(opts["until"]) if "until" in opts else jb   # 1 分ごとの点が終わりの時刻に乗るよう、終わりから数える
                 # （問い合わせの時刻は 0.1 秒単位に丸めるので、終わりの点が落ちないよう 30 秒先まで頼んで、終わりより後は捨てる）
