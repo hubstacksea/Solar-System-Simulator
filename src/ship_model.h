@@ -431,6 +431,12 @@ enum ProbeModel {
     // はやぶさ2・あかつきを打ち上げた H-IIA ロケット（H2A202・4S 型。原点は探査機の中心、-Z が前）: 発射台の機体、SRB-A を切り離した後、
     // フェアリングを捨てた後、第 2 段。切り離した部品: SRB-A 1 本（+Y の側）、フェアリングの半分（+X の側）、第 1 段。太陽電池をたたんだ探査機
     PM_H2A, PM_H2A_CORE, PM_H2A_CORE_OPEN, PM_H2A_STAGE2, PM_H2A_SRB, PM_H2A_FAIRING, PM_H2A_STAGE1, PM_HAYABUSA2_STOWED, PM_AKATSUKI_STOWED,
+    // チャンドラヤーン 3 号を打ち上げた LVM3: 発射台の機体、S200 を切り離した後、フェアリングを捨てた後、C25 と探査機だけ。切り離した部品: S200 2 本、
+    // フェアリングの 2 枚、L110
+    PM_LVM3, PM_LVM3_CORE, PM_LVM3_CORE_OPEN, PM_LVM3_C25, PM_LVM3_S200, PM_LVM3_S200B, PM_LVM3_FAIRING, PM_LVM3_L110,
+    // マンガルヤーンを打ち上げた PSLV-XL: 発射台の機体、地上で点火した 4 本を切り離した後、6 本とも切り離した後、第 2 段から上、フェアリングを捨てた後、
+    // 第 3 段から上、第 4 段。切り離した部品: 補助ロケット、第 1 段、フェアリングの半分、第 2 段、第 3 段。太陽電池とアンテナをたたんだ探査機
+    PM_PSLV, PM_PSLV_AIRLIT, PM_PSLV_CORE, PM_PSLV_S2, PM_PSLV_S2_OPEN, PM_PSLV_S3, PM_PSLV_PS4, PM_PSLV_STRAP, PM_PSLV_PS1, PM_PSLV_FAIRING, PM_PSLV_PS2, PM_PSLV_PS3, PM_MOM_STOWED,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -1470,6 +1476,14 @@ inline std::vector<std::vector<Vector2>> GlyphLines(char c) {
     case '2': return {{{0, 0.8f}, {r, 1}, {w - r, 1}, {w, 0.86f}, {w, 0.62f}, {0, 0}, {w, 0}}};
     case '6': return {{{w, 0.9f}, {w - r, 1}, {r, 1}, {0, 1 - r}, {0, r}, {r, 0}, {w - r, 0}, {w, r}, {w, 0.42f}, {w - r, 0.56f}, {0, 0.5f}}};
     case '7': return {{{0, 1}, {w, 1}, {0.25f, 0}}};
+    case '3': return {{{0, 0.86f}, {r, 1}, {w - r, 1}, {w, 0.86f}, {w, 0.64f}, {w - r, 0.52f}, {0.25f, 0.52f}}, {{w - r, 0.52f}, {w, 0.38f}, {w, 0.14f}, {w - r, 0}, {r, 0}, {0, 0.14f}}};
+    case '4': return {{{w * 0.75f, 0}, {w * 0.75f, 1}, {0, 0.3f}, {w, 0.3f}}};
+    case '5': return {{{w, 1}, {0.05f, 1}, {0, 0.55f}, {w - r, 0.6f}, {w, 0.44f}, {w, 0.16f}, {w - r, 0}, {r, 0}, {0, 0.14f}}};
+    case 'C': return {{{w, 0.86f}, {w - r, 1}, {r, 1}, {0, 1 - r}, {0, r}, {r, 0}, {w - r, 0}, {w, 0.14f}}};
+    case 'L': return {{{0, 1}, {0, 0}, {w, 0}}};
+    case 'M': return {{{0, 0}, {0, 1}, {w / 2, 0.35f}, {w, 1}, {w, 0}}};
+    case 'R': return {{{0, 0}, {0, 1}, {w - r, 1}, {w, 0.86f}, {w, 0.6f}, {w - r, 0.46f}, {0, 0.46f}}, {{w * 0.45f, 0.46f}, {w, 0}}};
+    case 'V': return {{{0, 1}, {w / 2, 0}, {w, 1}}};
     }
     return {};
 }
@@ -2682,6 +2696,7 @@ inline void H2Srb(ShipMeshBuilder& mb, float a) {
         mb.Tube({n.x * (H2A_SRB_R - 0.55f) + t.x * 1.14f * e, n.y * (H2A_SRB_R - 0.55f) + t.y * 1.14f * e, H2Z(3.6f)}, {n.x * 1.62f + t.x * 1.22f * e, n.y * 1.62f + t.y * 1.22f * e, H2Z(4.2f)}, 0.08f, 12, metal, SM_PAINT);
     }
 }
+#include "india_rockets.h"
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
 const float CSS_HUB = -2.7f, CSS_PORT = 1.4f, CSS_CORE_WING = CSS_HUB + 4.7f, CSS_LAB_WING = CSS_PORT + 16.9f;
@@ -5926,8 +5941,18 @@ inline void MomParts(ShipMeshBuilder& mb, int model) {
         mb.Lathe({0.62f, 0, -h - 0.50f}, F, {{0, 0.05f}, {0.16f, 0.05f}, {0.40f, 0.12f}, {0.40f, 0.108f}, {0.18f, 0.04f}}, 26, {198, 152, 70, 255}, SM_METAL);
         mb.Box({0.62f, 0, -h - 0.45f}, {0.09f, 0.09f, 0.05f}, metal, SM_METAL);
     }
-    // 高利得アンテナ（裏は断熱材）。+X の面の下の端のヒンジで開く
+    // 高利得アンテナ（裏は断熱材）。+X の面の下の端のヒンジで開く（打ち上げの時は面に沿って立てる）
     {
+        if (model == PM_MOM_STOWED) {
+            const Vector3 c = {h + 0.12f, 0, -0.45f};
+            mb.Dish(c, {-1, 0, 0}, 1.10f, 0.26f, {206, 208, 212, 255}, SM_PAINT);
+            mb.Lathe(c, {1, 0, 0}, {{-0.05f, 1.095f}, {-0.05f, 1.112f}, {0.012f, 1.108f}, {0.10f, 0.96f}, {0.19f, 0.64f}, {0.25f, 0.30f}, {0.27f, 0}}, 64, foil, SM_METAL);
+            for (int e = -1; e <= 1; e += 2) {
+                mb.Box({h + 0.05f, 0.42f * e, h - 0.10f}, {0.05f, 0.06f, 0.10f}, dark, SM_METAL);
+                mb.Strut({h + 0.06f, 0.42f * e, h - 0.10f}, {c.x + 0.25f, 0.30f * e, c.z + 0.6f}, 0.030f, dark, SM_METAL);
+                mb.Strut({c.x + 0.25f, 0.30f * e, c.z + 0.6f}, {c.x + 0.30f, 0.30f * e, c.z - 0.5f}, 0.022f, dark, SM_METAL);
+            }
+        } else {
         const Vector3 c = {2.02f, 0, h - 0.10f};
         mb.Dish(c, F, 1.10f, 0.26f, {206, 208, 212, 255}, SM_PAINT);
         mb.Revolve(c.x, c.y, {{c.z - 0.004f, 1.088f}, {c.z - 0.012f, 1.108f}, {c.z + 0.05f, 1.112f}, {c.z + 0.05f, 1.095f}}, 64, foil, SM_METAL);
@@ -5936,10 +5961,13 @@ inline void MomParts(ShipMeshBuilder& mb, int model) {
             mb.Strut({h + 0.05f, 0.42f * e, h - 0.03f}, {c.x - 0.55f, 0.30f * e, c.z + 0.31f}, 0.030f, dark, SM_METAL);
             mb.Strut({c.x - 0.55f, 0.30f * e, c.z + 0.31f}, {c.x + 0.45f, 0.30f * e, c.z + 0.31f}, 0.022f, dark, SM_METAL);
         }
+        }
         // 給電部は本体の側から皿を見下ろす（位置は目安）
         mb.Box({h + 0.06f, 0, -0.34f}, {0.06f, 0.10f, 0.08f}, metal, SM_METAL);
         mb.Lathe({h + 0.13f, 0, -0.30f}, Vector3Normalize({0.80f, 0, 1}), {{0, 0.05f}, {0.08f, 0.05f}, {0.22f, 0.10f}, {0.22f, 0.09f}}, 22, dark, SM_METAL);
     }
+    if (model == PM_MOM_STOWED)   // 太陽電池 3 枚は -X の面に重ねてたたむ（面の間は推定）
+        for (int k = 0; k < 3; k++) SolarPanel(mb, {-h - 0.07f - 0.045f * k, 0, 0.02f}, {0, 0, 0.90f}, {0, 0.70f, 0}, 18, 8, cell, {40, 40, 44, 255});
     // 観測装置（+Y の面）: カラーカメラ MCC、メタンの MSM、熱赤外の TIS。上の面の近くに MENCA、LAP
     mb.Box({0.42f, h + 0.02f, -0.18f}, {0.24f, 0.015f, 0.46f}, dark, SM_METAL);
     mb.Box({0.40f, h + 0.09f, -0.48f}, {0.08f, 0.06f, 0.08f}, silver, SM_METAL);
@@ -7739,6 +7767,7 @@ inline Mesh GenProbeMesh(int model) {
         HayabusaParts(mb, model);
         break;
     case PM_MOM:
+    case PM_MOM_STOWED:
     case PM_MOM_WING:
         MomParts(mb, model);
         break;
@@ -7802,6 +7831,46 @@ inline Mesh GenProbeMesh(int model) {
     case PM_H2A_SRB: H2Srb(mb, PI / 2); break;
     case PM_H2A_FAIRING: H2Fairing(mb, true); break;
     case PM_H2A_STAGE1: H2Stage1(mb); break;
+    case PM_LVM3:
+    case PM_LVM3_CORE:
+    case PM_LVM3_CORE_OPEN:
+    case PM_LVM3_C25:
+        LvmC25(mb);
+        if (model == PM_LVM3_C25) break;
+        LvmL110(mb);
+        if (model != PM_LVM3_CORE_OPEN) LvmFairing(mb, false);
+        if (model == PM_LVM3) {
+            LvmS200(mb, IND_SW, "ISRO");
+            LvmS200(mb, IND_NE, "INDIA");
+        }
+        break;
+    case PM_LVM3_S200: LvmS200(mb, IND_SW, "ISRO"); break;
+    case PM_LVM3_S200B: LvmS200(mb, IND_NE, "INDIA"); break;
+    case PM_LVM3_FAIRING: LvmFairing(mb, true); break;
+    case PM_LVM3_L110: LvmL110(mb); break;
+    case PM_PSLV:
+    case PM_PSLV_AIRLIT:
+    case PM_PSLV_CORE:
+    case PM_PSLV_S2:
+    case PM_PSLV_S2_OPEN:
+    case PM_PSLV_S3:
+    case PM_PSLV_PS4:
+        PslvPs4(mb);
+        if (model == PM_PSLV_PS4) break;
+        PslvPs3(mb);
+        if (model == PM_PSLV_S3) break;
+        PslvPs2(mb);
+        if (model == PM_PSLV_S2_OPEN) break;
+        PslvFairing(mb, false);
+        if (model == PM_PSLV_S2) break;
+        PslvPs1(mb);
+        for (int k = model == PM_PSLV ? 0 : model == PM_PSLV_AIRLIT ? 4 : 6; k < 6; k++) PslvStrap(mb, PslvStrapAngle(k));
+        break;
+    case PM_PSLV_STRAP: PslvStrap(mb, 0); break;
+    case PM_PSLV_PS1: PslvPs1(mb); break;
+    case PM_PSLV_FAIRING: PslvFairing(mb, true); break;
+    case PM_PSLV_PS2: PslvPs2(mb); break;
+    case PM_PSLV_PS3: PslvPs3(mb); break;
     case PM_MMX:
     case PM_MMX_STOWED:
     case PM_MMX_WING:

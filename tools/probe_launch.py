@@ -51,6 +51,23 @@ LAUNCHES = {
                      coast=(392.0, 410.0), seco=692.0, join=752.0, seam="2010-05-21 01:00", vertical=8.0, hold=120.0, origin=0.0445,
                      burn2=(1357.0, 1585.0), sep=1649.0, park=(304.0, 300.0), marks=[(397, 138.9, 29.6), (689, 155.5, 26.5)], late=40.0,
                      accel0=0.0090),
+    # LVM3-M4 と PSLV-C25。表は ISRO の打ち上げ資料の計画値。公開されている軌跡が最後の噴射の直後から始まるので、injection が噴射を過去へ
+    # たどる。burn: 最後の段の噴射、thrust・isp・mass: その推力 kN・比推力 s・燃え終わりの重さ t の目安、coast の始まり: 下の段の燃え終わり、
+    # plan: 噴射の前の表の行（合わせる目標）、
+    # pace: 表の時刻に掛ける比（公開されている軌跡は計画の表より 約 8 秒先を進んでいて、表の速さで進む道のりと合う比にした）。発射台の位置は OpenStreetMap の地図から
+    "Chandrayaan-3": dict(pad=(13.71985, 80.23045), liftoff="2023-07-14 09:05:17", tt_utc=69.184, azimuth=107.0,
+                          rows=[(108.10, 44.668, 1.788), (127.00, 62.171, 1.969), (194.96, 114.805, 2.560)],
+                          coast=(305.0, 307.96), seco=305.0, join=965.0, pace=0.9875, seam="2023-07-14 09:23", vertical=8.0, hold=120.0, origin=0.03683,
+                          burn=(307.96, 954.42), thrust=195.0, isp=443.0, mass=9.3,
+                          plan=[(307.96, 176.573, 4.621), (305.56, 175.352, 4.623)], accel0=0.0055),
+    # 25 秒の行（高さ 2.67 km、秒速 0.612 km）は、その前の道の形が分からないので合わせない（作った道は 3.1 km、0.608 km）。
+    # 打ち上げの時刻は分までしか公表されていない（09:08 UTC）。秒は、公開されている軌跡と表の道のりが合うように決めた推定
+    "Mars Orbiter Mission": dict(pad=(13.73332, 80.23476), liftoff="2013-11-05 09:08:30", tt_utc=67.184, azimuth=104.0,
+                                 rows=[(70.04, 23.554, 1.43418), (92.04, 39.704, 2.02436), (112.75, 57.678, 2.38767),
+                                       (117.95, 61.955, 2.41546), (201.75, 113.169, 3.62469), (264.74, 132.311, 5.37933)],
+                                 coast=(378.0, 2100.5), seco=378.0, join=440.0, seam="2013-11-05 09:55", vertical=4.0, hold=120.0, origin=0.0402,
+                                 burn=(2100.5, 2619.72), thrust=14.6, isp=308.0, mass=2.27,
+                                 plan=[(2100.5, 271.317, 7.64204), (583.6, 194.869, 7.73088)], accel0=0.0080),
 }
 # 第 2 段 LE-5B-2 の推力 kN と比推力 s（真空中。打上げ計画書の表）
 LE5B_THRUST, LE5B_ISP = 137.0, 448.0
@@ -336,15 +353,98 @@ def upper_stage(L, j0, fetch, log):
     return res
 
 
+def injection(L, j0, fetch, log):
+    """公開されている軌跡の始まりから、重力だけで最後の噴射の終わりへ、噴射（推力と比推力が一定で、向きは地平からの角度が時間に対して直線で
+    変わる）を通って下の段の燃え終わりまで、過去へたどる（ICRF）。未知数: 燃え終わりの重さ、推力、向き。合わせるのは表の高さと速さ、
+    発射台から打ち上げの方位へ引いた大円からのずれ。返り値は upper_stage と同じ"""
+    from scipy.optimize import least_squares
+    jseam = jd(L["seam"])
+    first = fetch(jseam, jseam + 2 / 1440, 2)[0]
+    tseam = (jseam - j0) * 86400
+    on, off = L["burn"]
+    c0 = L["coast"][0]
+    pad = geodetic(*L["pad"])
+    pad /= np.linalg.norm(pad)
+    e = np.cross([0, 0, 1.0], pad)
+    e /= np.linalg.norm(e)
+    a = L["azimuth"] * DEG
+    side = np.cross(pad, e * math.sin(a) + np.cross(pad, e) * math.cos(a))
+
+    def move(s, t0, t1, step, push, out=None):
+        """t0 から過去の t1 へ。整数秒の点を out に入れる"""
+        t = t0
+        while t - t1 > 1e-9:
+            nt = max(t1, math.ceil(t / step - 1e-9) * step - step)
+            h = nt - t
+            f = lambda q, x: np.concatenate([x[3:], accel(x[:3]) + (push(q, x) if push else 0.0)])
+            k1 = f(t, s)
+            k2 = f(t + h / 2, s + k1 * h / 2)
+            k3 = f(t + h / 2, s + k2 * h / 2)
+            k4 = f(nt, s + k3 * h)
+            s = s + (k1 + 2 * k2 + 2 * k3 + k4) * h / 6
+            t = nt
+            if out is not None and abs(t - round(t)) < 1e-9:
+                out[int(round(t))] = (s[:3], s[3:])
+        return s
+    res = {}
+    end = move(np.concatenate([ecl_to_icrf(first[1]), ecl_to_icrf(first[2])]), tseam, off, 1.0, None, res)
+
+    def push(x):
+        flow = x[1] / (L["isp"] * 9.80665e-3)
+
+        def f(t, s):
+            r, v = s[:3], s[3:]
+            u = (t - on) / (off - on)
+            p, y = (x[2] + (x[3] - x[2]) * u) * DEG, (x[4] + (x[5] - x[4]) * u) * DEG
+            h = np.cross(r, v)
+            h /= np.linalg.norm(h)
+            w = r / np.linalg.norm(r)
+            d = (np.cross(h, w) * math.cos(p) + w * math.sin(p)) * math.cos(y) + h * math.sin(y)
+            return x[1] / (x[0] * 1000 + flow * (off - t)) * d
+        return f
+
+    def miss(x):
+        s = move(end, off, on, 10.0, push(x))
+        t, o = on, []
+        for tp, h, vi in L["plan"]:
+            s = move(s, t, tp, 10.0, None)
+            t = tp
+            o += [(altitude(s[:3]) - h) / 0.3, (np.linalg.norm(s[3:]) - vi) / 0.003]
+        s = move(s, t, c0, 10.0, None)
+        M, _ = fixed_rot(j0 + c0 / 86400)
+        q = M.T @ s[:3]
+        return np.array(o + [math.asin(np.dot(q, side) / np.linalg.norm(q)) * 6378 / 15, (x[0] / L["mass"] - 1) / 0.08,
+                             (x[1] / L["thrust"] - 1) / 0.03, (x[3] - x[2]) / 40, x[4] / 20, x[5] / 20])
+    best = None
+    for g in ((25.0, -10.0), (0.0, 0.0)):
+        q = least_squares(miss, [L["mass"], L["thrust"], g[0], g[1], 0.0, 0.0], x_scale=[1, L["thrust"] * 0.05, 10, 10, 5, 5])
+        if best is None or q.cost < best.cost:
+            best = q
+    x = best.x
+    log("   launch: last burn traced back: %.2f t at cutoff, %.1f kN, pitch %.1f..%.1f, yaw %.1f..%.1f deg; cost %.2f" % (*x, best.cost))
+    s = move(end, off, on, 1.0, push(x), res)
+    log("   launch: at ignition alt %.2f km, %.4f km/s (plan %.2f, %.4f)" % ((altitude(s[:3]), np.linalg.norm(s[3:])) + L["plan"][0][1:]))
+    move(s, on, c0, 1.0, None, res)
+    return res
+
+
 def build(name, fetch, log=print):
     """fetch(jd0, jd1, 間の数) → [(J2000 からの日数, 位置, 速度)]（地球中心の黄道座標 J2000, km, km/s、Horizons）。
     返り値: (地球固定の点 [(日数, 位置, 速度)], 地球中心の黄道座標の点 [(日数, 位置, 速度)])。時刻は TDB"""
-    L = LAUNCHES[name]
+    L = dict(LAUNCHES[name])
+    if "pace" in L:
+        k = L["pace"]
+        for a in ("rows", "plan"):
+            L[a] = [(t * k, h, v) for t, h, v in L[a]]
+        L["burn"] = tuple(t * k for t in L["burn"])
+        L["coast"] = (float(round(L["coast"][0] * k)), L["coast"][1] * k)
+        L["seco"] = L["coast"][0]
     _tt_utc[0] = L.get("tt_utc", TT_UTC)
     j0 = jd(L["liftoff"]) + _tt_utc[0] / 86400   # 打ち上げ（TDB）
     T1, TJ = L["seco"], L["join"]
-    if "burn2" in L:   # 第 1 段の燃焼停止から後は組み立てた道。下で補間するのは燃焼停止まで
-        res = upper_stage(L, j0, fetch, log)
+    traced = "burn2" in L or "burn" in L
+    if traced:   # 第 1 段の燃焼停止から後は組み立てた道。下で補間するのは燃焼停止まで
+        res = (upper_stage if "burn2" in L else injection)(L, j0, fetch, log)
         pre = [(j0 - J2000 + k / 86400, tuple(float(q) for q in ap.icrf_to_ecl(res[k][0])), tuple(float(q) for q in ap.icrf_to_ecl(res[k][1])))
                for k in sorted(res) if k >= TJ]
         T1 = L["coast"][0]
@@ -401,7 +501,7 @@ def build(name, fetch, log=print):
     path = Path(pad_u, east * math.sin(az) + np.cross(pad_u, east) * math.cos(az), up1, vh1 / np.linalg.norm(vh1), R0)
     h1 = float(np.linalg.norm(rf1)) - ell_radius(up1)
     log("   launch: %s alt %.1f km, ground speed %.3f km/s, inertial %.3f km/s, path %.0f km" % (
-        "MECO" if "burn2" in L else "SECO1", h1, np.linalg.norm(vf1), np.linalg.norm(coast[0][2]), path.L))
+        "MECO" if traced else "SECO1", h1, np.linalg.norm(vf1), np.linalg.norm(coast[0][2]), path.L))
 
     def unit_at(s):
         return path.unit(min(path.L, max(0.0, s)))
@@ -431,7 +531,7 @@ def build(name, fetch, log=print):
     corr = {t: 0.0 for t, _, _ in knots}
     mid = 0.0   # 最後の行と終わりの真ん中の速さの、直線からの差（"burn2" のある時。軽くなるほど加速が強まるので、ふつう負になる）
     tilt = [0.0] * (len(knots) + 1)   # 行の間ごとの上昇角の補正（"burn2" のある時。積分した高さが表に合うように）
-    for it in range(30 if "burn2" in L else 12):
+    for it in range(30 if traced else 12):
         vg = []
         for t, h, vi in knots:
             vi = vi + corr[t]
@@ -442,11 +542,11 @@ def build(name, fetch, log=print):
         vt = [0.0] + [r[0] for r in knots] + [T1]
         vv_ = [0.0] + vg + [float(np.linalg.norm(vf1))]
         # 速さは、推力の無い間（表の行の速さを直線でつなぐ）とその前後で別々に補間する（燃焼停止と点火で加速度が切り替わる）
-        c0, c1 = L["coast"] if "burn2" not in L else (T1, T1 + 1)
+        c0, c1 = L["coast"] if not traced else (T1, T1 + 1)
         ia = [k for k in range(len(vt)) if vt[k] <= c0]
         ic = [k for k in range(len(vt)) if vt[k] >= c1]
         xa, ya = [vt[k] for k in ia], [vv_[k] for k in ia]
-        if "burn2" in L:
+        if traced:
             xa.insert(-1, (xa[-2] + xa[-1]) / 2)
             ya.insert(-1, (ya[-2] + ya[-1]) / 2 + mid)
         fa = ap.pchip(xa, ya, [L.get("accel0")] + [None] * (len(xa) - 1))
@@ -465,20 +565,20 @@ def build(name, fetch, log=print):
             gv.append(math.asin(max(-1.0, min(1.0, (hb - ha) / max(pl(tb) - pl(ta), 1e-9)))) + tilt[len(gv) - 2])
         gt.append(T1)
         gv.append(math.atan2(float(np.dot(vf1, up1)), float(np.linalg.norm(vh1))))
-        for k in range(1, len(gv)):
+        for k in range(1, len(gv) - (1 if "burn" in L else 0)):   # 逆にたどった道の始まりは、水平から少し上がり直していてもよい
             gv[k] = min(gv[k], gv[k - 1])
         order = sorted(range(len(gt)), key=lambda k: gt[k])
         gt, gv = [gt[k] for k in order], [gv[k] for k in order]
         gf = ap.pchip(gt, gv, [0.0] + [None] * (len(gt) - 1))
         gg = np.array([gf(t) if t > L["vertical"] else math.pi / 2 for t in grid])
         hh = h0 + integ(vv * np.sin(gg))
-        if "burn2" in L:
+        if traced:
             for k in range(len(tilt)):
                 got = float(np.interp(kt[k + 1], grid, hh) - np.interp(kt[k], grid, hh))
                 tilt[k] += 0.5 * (kh[k + 1] - kh[k] - got) / (pl(kt[k + 1]) - pl(kt[k]))
         dd = integ(vv * np.cos(gg) * R0 / (R0 + hh))   # 地表に沿った道のり（高い所の横の速さは地表では縮む）
         herr, derr = h1 - hh[-1], path.L - dd[-1]
-        if "burn2" in L:
+        if traced:
             mid += derr / (0.55 * (T1 - knots[-1][0]))
         # 地点までの道のりとの差は、進んだ道のりの割合のなめらかな関数で割り振る（始まりと燃焼停止で速さを変えず、戻らない）
         x = dd / dd[-1]
@@ -495,7 +595,7 @@ def build(name, fetch, log=print):
             corr[t] += vi - float(np.linalg.norm(M @ ((pos(t + 0.5) - pos(t - 0.5))) + dM @ pos(t)))
     hf = lambda t: float(np.interp(t, grid, hh))
     sf = lambda t: float(np.interp(t, grid, dd))
-    if "burn2" in L:
+    if traced:
         log("   launch: the speed halfway from the last row to the end is %.3f km/s from the straight line" % mid)
     log("   launch: integration missed the SECO1 altitude by %.1f km and the downrange by %.1f km" % (herr, derr))
     assert np.all(np.diff(dd) >= -1e-9), "downrange goes back"
@@ -509,7 +609,7 @@ def build(name, fetch, log=print):
             continue
         uu = unit_at(sf(k))
         out.append((float(k), uu * (ell_radius(uu) + hf(k))))
-    if "burn2" not in L:
+    if not traced:
         # 推力の無い間は重力だけの道に: 燃焼停止の状態から重力だけで点火まで進め、点火の時の組み立てた道とのずれ（位置と速度）は、
         # 点火から第 1 回の燃焼停止までの間に 3 次式で 0 へ戻す
         c0, c1 = L["coast"]

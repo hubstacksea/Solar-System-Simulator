@@ -91,7 +91,8 @@ static const VoyageGoal VOYAGE_GOALS[] = {
 // 打ち上げ（ロケットが発射台を離れた）時刻 "YYYYMMDDhhmm[ss]"（UTC）。公開されている軌跡は、ロケットから離れた後の
 // 数十分〜2 日後から始まるので、旅の出発のカードにこの時刻を出し、「出発から」もここから数える。
 // 出典: JPL Horizons の各探査機の説明。無いものと Horizons の日付が違うボイジャー 1 号（9 月 6 日）は NASA の NSSDCA・
-// ミッションのページ（ガリレオ・ユリシーズはスペースシャトルの発射の時刻）
+// ミッションのページ（ガリレオ・ユリシーズはスペースシャトルの発射の時刻）。マンガルヤーンの秒は推定
+// （分までしか公表されていない。tools/probe_launch.py）
 struct ProbeLaunch { const char* probe; const char* t; };
 static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"Pioneer 10", "197203030149"}, {"Pioneer 11", "197304060211"},
@@ -107,7 +108,7 @@ static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"Lucy", "202110160934"}, {"DART", "20211124062102"},
     {"James Webb Space Telescope", "202112251220"}, {"JUICE", "202304141214"},
     {"Psyche", "20231013141943"}, {"Hera", "202410071452"},
-    {"Mars Orbiter Mission", "201311050908"}, {"Tianwen-1", "202007230441"}, {"Chandrayaan-3", "202307140905"},
+    {"Mars Orbiter Mission", "20131105090830"}, {"Tianwen-1", "202007230441"}, {"Chandrayaan-3", "20230714090517"},
     {"SLIM", "20230906234211"}, {"Akatsuki", "20100520215822"},
     {"Venus Express", "20051109033334"}, {"MMX", "20261019194103"},
     {"Europa Clipper", "202410141606"},
@@ -301,9 +302,80 @@ static const VoyageScene VOYAGE_SCENES[] = {
      "In its last 90 minutes it steered itself three times, watching the nucleus with its own camera, and struck at 10.3 km/s.\nThe fine dust thrown up showed the surface was covered in powdery material (the trajectory data stops about 3 km short of the surface)"},
     // マンガルヤーン・チャンドラヤーン 3 号の噴射の時刻は、軌跡の加速度から 2 体の重力の分を引いた残りが表れた時（ISRO の
     // 発表の時刻と 1 分以内で合う）
+    // マンガルヤーンの打ち上げ: 時刻・高度・慣性速度は ISRO の打ち上げ資料の表（計画）。打ち上げの秒は推定。切り離しの場面は 3 秒前から
+    {"Mars Orbiter Mission", 1, "20131105090830", "Earth", nullptr, 0, "シュリーハリコータから打ち上げ", "Liftoff from Sriharikota",
+     "2013 年 11 月 5 日 14:38（インド時間）、PSLV ロケット C25 号機がサティシュ・ダワン宇宙センターの第 1 射点から上がった。\n"
+     "全長 44.4 m。固体の第 1 段と補助ロケット 4 本で離昇し、約 25 秒後に残りの 2 本も点く。東南東（方位角 104°）へ飛ぶ\n"
+     "（打ち上げの秒と、探査機が離れるまでの細かい道は、公表されている高さ・速さと計算から作った推定）",
+     "At 14:38 India time on 5 November 2013, PSLV-C25 lifted off from the First Launch Pad at the Satish Dhawan Space Centre.\n"
+     "It stood 44.4 m tall. Its solid first stage and four strap-ons lit on the pad, the other two about 25 s later; it flew east-southeast, azimuth 104°\n"
+     "(the exact second of liftoff and the detailed path until separation are estimates computed from published altitudes and speeds)"},
+    {"Mars Orbiter Mission", 1, "20131105090937", "Earth", nullptr, 0, "補助ロケットを切り離す", "Strap-on separation",
+     "地上で点火した補助ロケット 4 本を、打ち上げの 1 分 10 秒後に切り離した（高さ 約 24 km、秒速 1.4 km）。\n"
+     "空中で点火した 2 本は 1 分 32 秒後に離れる（どの 2 本が後から点くかと、離れていく動きは推定）",
+     "The four strap-ons lit on the ground were dropped 1 min 10 s after liftoff (about 24 km up, at 1.4 km/s).\n"
+     "The two lit in flight follow at 1 min 32 s (which two light later, and the way they all drift away, are estimates)"},
+    {"Mars Orbiter Mission", 1, "20131105091019", "Earth", nullptr, 0, "第 1 段を切り離す", "First stage separation",
+     "1 分 53 秒後、燃え尽きた第 1 段を切り離した（高さ 約 58 km、秒速 2.4 km）。\n"
+     "すぐに第 2 段のヴィカースエンジンが点く。常温で保存できる液体の燃料を使う",
+     "At 1 min 53 s the spent first stage was dropped (about 58 km up, at 2.4 km/s).\n"
+     "The second stage's Vikas engine, which burns liquid propellants storable at room temperature, lit at once"},
+    {"Mars Orbiter Mission", 1, "20131105091148", "Earth", nullptr, 0, "フェアリングを開く", "Fairing separation",
+     "3 分 22 秒後、高さ 約 113 km で、探査機を包んでいた直径 3.2 m のフェアリングを 2 つに割って捨てた。\n"
+     "アンテナと太陽電池は、まだたたんである（割れて離れていく動きと、たたみ方の細部は推定）",
+     "At 3 min 22 s, about 113 km up, the 3.2 m wide fairing around the spacecraft split in two and fell away.\n"
+     "Its antenna and solar panels were still folded (how the halves drift away and the folding details are estimates)"},
+    {"Mars Orbiter Mission", 1, "20131105091251", "Earth", nullptr, 0, "第 2 段を切り離す", "Second stage separation",
+     "4 分 25 秒後、高さ 約 132 km、秒速 5.4 km で第 2 段を切り離した。固体の第 3 段が点き、2 分ほどで\n"
+     "秒速 7.7 km まで加速する（第 3 段が燃え終わる時刻は推定）",
+     "At 4 min 25 s, about 132 km up and at 5.4 km/s, the second stage was dropped. The solid third stage lit and in\n"
+     "about two minutes took it to 7.7 km/s (when the third stage burned out is an estimate)"},
+    {"Mars Orbiter Mission", 1, "20131105091810", "Earth", nullptr, 0, "第 3 段を切り離す", "Third stage separation",
+     "9 分 44 秒後、高さ 約 195 km で第 3 段を切り離した。ここから 25 分あまり、エンジンを噴かずに飛ぶ。\n"
+     "ふつうの PSLV は 約 20 分で衛星を離すが、火星へ向かう道に合う場所で最後の噴射をするため、今回は長く待つ",
+     "At 9 min 44 s, about 195 km up, the third stage was dropped. It then coasted for over 25 minutes without thrust,\n"
+     "(most PSLV flights release their satellites within about 20 minutes) so that the last burn came at the right place for Mars"},
+    {"Mars Orbiter Mission", 1, "20131105094327", "Earth", nullptr, 0, "第 4 段の噴射", "Fourth stage burn",
+     "35 分後、太平洋の上空で第 4 段の 2 基のエンジンを点け、8 分 39 秒かけて秒速 9.8 km まで加速した。\n"
+     "目標は高さ 250 × 23,500 km の長円の軌道",
+     "At 35 min, over the Pacific, the two engines of the fourth stage lit and burned for 8 min 39 s, reaching 9.8 km/s.\n"
+     "The target was an elliptical orbit 250 by 23,500 km high"},
+    {"Mars Orbiter Mission", 1, "20131105095244", "Earth", nullptr, 0, "マンガルヤーンを分離", "Mangalyaan separates",
+     "44 分 17 秒後、高さ 約 380 km で探査機が第 4 段から離れ、地球を回る長円の軌道に入った。\n"
+     "ここからは公開されている軌跡（離れた後の向きの変え方と、アンテナと太陽電池を開く時刻は推定）",
+     "At 44 min 17 s, about 380 km up, the spacecraft separated from the fourth stage into an elliptical orbit around Earth.\n"
+     "From here the trajectory is the published one (how it turns afterwards and when it opens its antenna and panels are estimates)"},
     {"Mars Orbiter Mission", 1, "20131130191900", "Earth", nullptr, 0, "火星へ向かう噴射", "Burn for Mars",
      "地球を回りながら、近地点でエンジンを噴くたびに遠地点を高さ 約 19 万 km まで上げてきた。11 月 30 日 19:19 UTC\n（インド時間 12 月 1 日 0:49）から 23 分の 6 回目の噴射で、地球を離れて火星へ向かう道に乗った",
      "Circling Earth, it had raised its apogee to about 190,000 km with a burn at each perigee. A sixth burn of 23 minutes\nfrom 19:19 UTC on 30 November (00:49 on 1 December in India) sent it away from Earth on the way to Mars"},
+    // チャンドラヤーン 3 号の打ち上げ: 高度と慣性速度は ISRO の打ち上げ資料の表（計画）、時刻はその 0.9875 倍（launch.h）。切り離しの場面は 3 秒前から
+    {"Chandrayaan-3", 1, "20230714090517", "Earth", nullptr, 0, "シュリーハリコータから打ち上げ", "Liftoff from Sriharikota",
+     "2023 年 7 月 14 日 14:35:17（インド時間）、LVM3 ロケット 4 号機がサティシュ・ダワン宇宙センターの第 2 射点から上がった。\n"
+     "全長 43.5 m、インドで一番強いロケット。大きな固体ロケット S200 2 本だけで離昇し、東南東（方位角 107°）へ飛ぶ\n"
+     "（探査機が離れるまでの細かい道は、公表されている高さ・速さと計算から作った推定）",
+     "At 14:35:17 India time on 14 July 2023, LVM3-M4 lifted off from the Second Launch Pad at the Satish Dhawan Space Centre.\n"
+     "India's most powerful rocket, 43.5 m tall, left the pad on its two big S200 solid boosters alone, flying east-southeast, azimuth 107°\n"
+     "(the detailed path until separation is an estimate computed from published altitudes and speeds)"},
+    {"Chandrayaan-3", 1, "20230714090719", "Earth", nullptr, 0, "S200 を切り離す", "S200 booster separation",
+     "燃え尽きた S200 2 本を、打ち上げの 約 2 分 5 秒後に切り離した（高さ 約 62 km、秒速 2.0 km）。\n"
+     "その 約 19 秒前から、真ん中の L110 のヴィカースエンジン 2 基が燃え始めている（離れていく動きは推定）",
+     "The two spent S200s were dropped about 2 min 5 s after liftoff (about 62 km up, at 2.0 km/s).\n"
+     "The two Vikas engines of the L110 core had lit about 19 s earlier (the way the boosters drift away is an estimate)"},
+    {"Chandrayaan-3", 1, "20230714090826", "Earth", nullptr, 0, "フェアリングを開く", "Fairing separation",
+     "約 3 分 13 秒後、高さ 約 115 km で、探査機を包んでいた直径 5 m のフェアリングを 2 つに割って捨てた。\n"
+     "中には、推進モジュールの上に着陸機ヴィクラムを重ねた姿で載っている（離れていく動きは推定）",
+     "At about 3 min 13 s, some 115 km up, the 5 m wide fairing around the spacecraft split in two and fell away.\n"
+     "Inside, the Vikram lander sat on top of the propulsion module (how the halves drift away is an estimate)"},
+    {"Chandrayaan-3", 1, "20230714091016", "Earth", nullptr, 0, "L110 を切り離す", "L110 core separation",
+     "約 5 分 2 秒後、高さ 約 175 km、秒速 4.6 km で L110 を切り離した。\n"
+     "続いて、液体水素と液体酸素で動く C25 の CE-20 エンジンが点き、11 分近く噴き続ける",
+     "At about 5 min 2 s, some 175 km up and at 4.6 km/s, the L110 core was dropped.\n"
+     "The CE-20 engine of the C25 upper stage, burning liquid hydrogen and oxygen, then lit and ran for nearly 11 minutes"},
+    {"Chandrayaan-3", 1, "20230714092111", "Earth", nullptr, 0, "チャンドラヤーン 3 号を分離", "Chandrayaan-3 separates",
+     "約 15 分 57 秒後、探査機が C25 から離れ、高さ 約 170 × 36,500 km の長円の軌道に入った。\n"
+     "ここからは公開されている軌跡（離れた後の向きの変え方は推定）",
+     "At about 15 min 57 s the spacecraft separated from the C25 into an elliptical orbit about 170 by 36,500 km high.\n"
+     "From here the trajectory is the published one (how it turns afterwards is an estimate)"},
     {"Chandrayaan-3", 1, "20230731183300", "Earth", nullptr, 0, "月へ向かう噴射", "Burn for the Moon",
      "2 週間あまり地球を回りながら、エンジンを噴くたびに遠地点を 3.6 万 km から 12.7 万 km まで上げてきた。\n7 月 31 日 18:33 UTC（インド時間 8 月 1 日 0:03）から 約 20 分、近地点で噴いて月へ向かう道に乗った",
      "For over two weeks it circled Earth, raising its apogee from 36,000 to 127,000 km with each burn.\nFrom 18:33 UTC on 31 July (00:03 on 1 August in India) a burn of about 20 minutes at perigee sent it toward the Moon"},

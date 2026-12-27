@@ -1755,13 +1755,16 @@ static V3 PadLift(V3 f, V3 pad, double km) {
     if (x <= 0 || Len(d - u * h) > 20) return V3();
     return u * (km * x * x * (3 - 2 * x));
 }
-// 探査機の打ち上げの道の始まり f（時刻 t）の発射場。吉信第2射点（北緯 30.4009° 東経 130.9756°）と、その 約 200 m 東の第1射点。
+// 探査機の打ち上げの道の始まり f（時刻 t）の発射場。吉信第2射点（北緯 30.4009° 東経 130.9756°）と、その 約 200 m 東の第1射点、
+// インドのシュリーハリコータの第2射点と第1射点。
 // 無ければ -1。第1射点の点検塔は 2010 年の写真にあり、2014 年の写真には無い（撤去の時期は推定）
 static int PadProbeKind(V3 f, double t) {
     auto far = [&](double lat, double lon) {
         lat = std::atan(std::tan(lat * DEG) * 0.99330562), lon *= DEG;
         return Len(Norm(f) - V3(std::cos(lat) * std::cos(lon), std::cos(lat) * std::sin(lon), std::sin(lat))) * 6378;
     };
+    if (far(13.71985, 80.23045) < 0.3) return PAD_SLP;
+    if (far(13.73332, 80.23476) < 0.3) return PAD_FLP;
     if (far(30.400813, 130.977748) < 0.1) return t < 4500 ? PAD_LP1T : PAD_LP1;
     return far(30.400938, 130.97564) < 1 ? PAD_TNSC : -1;
 }

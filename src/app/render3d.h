@@ -3069,6 +3069,26 @@ static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
         if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2)) out[n++] = {0, 0, H2Z(H2A_LE5_EXIT), 0.82f, 1};
         return n;
     }
+    if (l.rocket == 2) {   // LVM3: S200 2 本、L110 のヴィカース 2 基（非対称ジメチルヒドラジンと四酸化二窒素。淡い炎）、C25 の CE-20
+        if (s >= 0 && s < l.srbOut)
+            for (float a : {IND_NE, IND_SW}) out[n++] = {cosf(a) * LVM_S200_R, sinf(a) * LVM_S200_R, LvZ(0.0f), 1.5f, 0};
+        if (s >= LVM3_L110_ON && s < l.meco)
+            for (float a : {IND_SE, IND_NW}) out[n++] = {cosf(a) * LVM_VIKAS_R * 0.95f, sinf(a) * LVM_VIKAS_R * 0.95f, LvZ(LVM_VIKAS_EXIT), 0.74f, 2};
+        if (s >= l.seli1 && s < l.seco1) out[n++] = {0, 0, LvZ(LVM_CE20_EXIT), 0.92f, 1};
+        return n;
+    }
+    if (l.rocket == 3) {   // PSLV: 第 1 段と補助ロケット（固体）、第 2 段のヴィカース、第 3 段（固体）、第 4 段の 2 基
+        if (s >= 0 && s < l.meco) out[n++] = {0, 0, PsZ(0.0f), 1.15f, 0};
+        for (int k = 0; k < 6; k++) {
+            const float a = PslvStrapAngle(k);
+            if (k < 4 ? s >= 0 && s < l.srbOut : s >= PSLV_AIR_ON && s < PSLV_AIR_OFF) out[n++] = {cosf(a) * PSLV_SO_R, sinf(a) * PSLV_SO_R, PsZ(0.0f), 0.5f, 0};
+        }
+        if (s >= PSLV_PS2_ON && s < PSLV_PS2_OFF) out[n++] = {0, 0, PsZ(PSLV_PS2_EXIT), 0.86f, 2};
+        if (s >= l.seli1 && s < l.seco1) out[n++] = {0, 0, PsZ(PSLV_PS3_EXIT), 0.45f, 0};
+        if (s >= l.seli2 && s < l.seco2)
+            for (int e = -1; e <= 1; e += 2) out[n++] = {-sinf(IND_SE) * PSLV_PS4_X * e, cosf(IND_SE) * PSLV_PS4_X * e, PsZ(PSLV_PS4_EXIT), 0.27f, 2};
+        return n;
+    }
     if (s >= 0 && s < l.srbOut) {
         for (int k = 0; k < 4; k++)
             if (s < (k % 2 == 0 ? l.srb1 : l.srb2))
@@ -3083,7 +3103,8 @@ static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
 static double LaunchPlumeFade(const LaunchDef& l, double s) {
     const double edges[] = {0, l.srbOut, l.meco, l.seli1, l.seco1, l.seli2, l.seco2};
     double d = 1e9;
-    for (double e : edges) d = std::min(d, std::fabs(s - e));
+    for (double e : edges)
+        if (l.rocket < 2 || (e != l.srbOut && !(l.rocket == 2 && e == l.meco))) d = std::min(d, std::fabs(s - e));   // LVM3・PSLV は、その時もほかのエンジンが噴いている
     return std::max(0.25, std::min(1.0, d / 0.4));
 }
 // 打ち上げのロケットの噴射を描く（機体のモデル行列の中で）

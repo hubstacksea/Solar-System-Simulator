@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.37.0 (2026-12-27)
+
+- The voyages of Chandrayaan-3 and Mangalyaan now begin with their launches. The LVM3 and PSLV rockets lift off from the Second and First Launch Pads of India's Satish Dhawan Space Centre at Sriharikota, drop their boosters, fairing and stages in turn, and release the spacecraft. Times, altitudes and speeds are planned values from ISRO's launch brochures; the fine path between them and the second of Mangalyaan's liftoff, among other details, are estimates
+- Added captions for the launch scenes of both voyages (five for Chandrayaan-3, eight for Mangalyaan)
+
 ## 3.36.0 (2026-12-27)
 
 - The voyages of Hayabusa2 (2014) and Akatsuki (2010) now begin with their launches from the Tanegashima Space Center. An H-IIA rises from Yoshinobu Launch Pad 1, and seven captioned scenes follow the booster, fairing and first stage separations, the parking orbit, the second stage's second burn and the spacecraft's separation
