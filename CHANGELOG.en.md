@@ -4,6 +4,15 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.40.0 (2026-12-29)
+
+- The dunes of Mars are redrawn with the direction and spacing measured from real images. Until now every dune field had the same stripes, 300 m apart and in the same directions
+  - Direction and spacing were measured at about 5,700 places in a global satellite mosaic (CTX, NASA/JPL/MSSS/The Murray Lab), and the roughly 4,500 reliable ones are used. The long rows around the north pole and the widely spaced dunes on crater floors now look different from place to place
+  - The dunes have sharp crests, with a gentle upwind side and a steep downwind side
+  - Their height (6% of the spacing), which side is downwind and the position of each individual dune are estimates. Scattered crescent dunes are also drawn as connected rows, and where two sets of crests overlap the direction can differ from the main crests. The dunes are drawn by shading only, so they do not show in the outline of the horizon
+- Rendering is hardly any slower (the differences on the PC tested are within measurement noise)
+- Removed a description of the old Earth dunes, dropped in 3.39.0, that was still in the README
+
 ## 3.39.0 (2026-12-28)
 
 - The dunes of Earth's deserts are redrawn from real data. Until now every desert had the same stripes in the same directions, placed by guessing from the colors of the map

@@ -1015,35 +1015,24 @@ float craterFloorMean(float density, float F0, float worn) {
     return s;
 }
 
-// 砂の波（さざ波・砂丘）: 決まった 2 つの向きの波を、場所ごとにゆっくり変わる重みで混ぜる（向きそのものを場所で変えると、
-// 細かい波の位相が乱れるため）。断面は風下側が急な非対称。峰は数波長ごとに曲がり、高さは峰の曲がりと同じノイズでむらにする。
-// 大小 2 つの波（さざ波と砂丘）をまとめて求める。F1, F2: 波数（単位球の長さあたり、波長 = 2π / F）、k1, k2: 傾きの大きさ
-// （値の傾きは最大でこの 1.6 倍ほど）
-vec4 sandWaves(vec3 p, float F1, float k1, float F2, float k2, vec3 o) {
-    float m = smoothstep(0.45, 0.55, vnoise(p * 6.0 + o + 3.0));   // 向きの切り替わりは狭く（重なると格子に見える）
-    vec4 bend = noised(p * (F2 * 0.05) + o);   // 峰の曲がり（大きい波の約 3 波長ごと。小さい波も同じ曲がりで重さを抑える）
-    vec4 s = vec4(0.0);
-    for (int j = 0; j < 2; j++) {
-        float F = j == 0 ? F1 : F2, w = lodW(F * 0.16);
-        if (w <= 0.0) continue;
-        float amp = (j == 0 ? k1 : k2) * w * (0.3 + 1.4 * bend.x);
-        for (int k = 0; k < 2; k++) {
-            vec3 a = normalize(k == 0 ? vec3(0.8, 0.15, 0.58) : vec3(-0.3, 0.2, 0.93));
-            float ph = dot(p, a) * F + bend.x * 5.0 * F / F2;   // 峰は大小の波で同じ距離だけずれる
-            float h = sin(ph) + 0.3 * sin(2.0 * ph), dh = cos(ph) + 0.6 * cos(2.0 * ph);
-            s += (k == 0 ? m : 1.0 - m) * amp * vec4(h / F, dh * (a + bend.yzw * 0.25));
-        }
-    }
-    return s;
+// 火星の砂の細かい波（間隔 25 m。砂丘の背に乗る。大きな砂丘は duneTile）。F: 波数、k: 傾きの大きさ
+vec4 sandRipples(vec3 p, float F, float k, vec3 o) {
+    float w = lodW(F * 0.16);
+    if (w <= 0.0) return vec4(0.0);
+    vec4 b = noised(p * (F * 0.05) + o);
+    vec3 a = normalize(vec3(0.8, 0.15, 0.58));
+    float ph = dot(p, a) * F + b.x * 5.0;
+    return k * w * (0.3 + 1.4 * b.x) * vec4((sin(ph) + 0.3 * sin(2.0 * ph)) / F, (cos(ph) + 0.6 * cos(2.0 * ph)) * (a + b.yzw * 0.25));
 }
 
-// 地球の砂丘: 向き・間隔・高さの地図から求めた起伏を、カメラの周りだけ地面に固定したタイルに描きためた画像（texture9。dunes.h）
+// 地球と火星の砂丘: 向き・間隔・高さの地図から求めた起伏を、カメラの周りだけ地面に固定したタイルに描きためた画像（texture9。dunes.h）
 uniform sampler2D texture9;
+uniform vec2 duneK;       // x: 天体の半径 m, y: 地図の間隔の下限 m
 uniform vec4 duneP;       // x: 1 なら近くに砂丘がある, yz: カメラの真下の、面の座標
 uniform vec3 duneA, duneU, duneV;
 uniform vec4 duneR[2];   // 段ごとに、描き終えた範囲の半径 m（粗い段ほど広い）
 vec4 duneTile(vec2 uv, float L) {
-    vec2 c = uv * (6378137.0 / 5.0 / exp2(L)), t = floor(c / 128.0);
+    vec2 c = uv * (duneK.x / 5.0 / exp2(L)), t = floor(c / 128.0);
     vec2 at = vec2(mod(L, 3.0), floor(L / 3.0)) * 1040.0 + mod(t, 8.0) * 130.0 + 1.0 + (c - t * 128.0);
     return textureLod(texture9, at / 3120.0, 0.0);
 }
@@ -1053,8 +1042,8 @@ vec4 earthDunes(vec3 p, float far) {
     vec3 m = mapDir(p), f = vec3(dot(m, duneA), dot(m, duneU), dot(m, duneV));
     if (f.x < 0.3) return vec4(0.0);
     vec2 uv = f.yz / f.x, dd = abs(uv - duneP.yz);
-    float d = max(dd.x, dd.y) * 6378137.0;
-    float lv = clamp(max(log2(max(d, 1.0) / 960.0), log2(max(fw * 0.7, far * 0.35) * 6378137.0 / 5.0)), 0.0, 7.0), L = floor(lv);
+    float d = max(dd.x, dd.y) * duneK.x;
+    float lv = clamp(max(log2(max(d, 1.0) / 960.0), log2(max(fw * 0.7, far * 0.35) * duneK.x / 5.0)), 0.0, 7.0), L = floor(lv);
     float n = dot(step(duneR[0], vec4(d)), vec4(1.0)) + dot(step(duneR[1], vec4(d)), vec4(1.0));   // まだ描いていない段の数
     if (n > 7.5) return vec4(0.0);
     float i = max(L, n), ri = duneR[int(i) / 4][int(i) % 4];
@@ -1865,7 +1854,7 @@ vec4 mapTex(vec3 p, vec3 o, out vec3 base) {
         float fm = cov > 0.0 ? 0.25 * (1.0 - g_ice) * craterFloorMean(0.35 * kC, 260.0, craterWorn(st)) : 0.0;
         mot *= (1.0 - 0.25 * clamp(g_floor, 0.0, 1.0) * (1.0 - g_ice)) / (1.0 - fm);
         mot *= (1.0 - 0.18 * step(1e-10, mat.x)) / (1.0 - 0.18 * (rock > 0.0 ? bouldersArea(Rm / 20.0, bc) : 0.0));
-        if (sand > 0.0) mat += sandWaves(p, 6.2832 * Rm / 25.0, 0.1, 6.2832 * Rm / 300.0, 0.35, o + 61.0) * sand;
+        if (sand > 0.0) mat += sandRipples(p, 6.2832 * Rm / 25.0, 0.1, o + 61.0) * sand;
         mot *= 1.0 + 0.08 * fbmL(p, 2000.0, 14, 0.55, o + 83.0);
         if (cliff > 0.0) {   // 地層の縞（隣の層と境目の 2 割でなじませる。段と同じく細かすぎる所は消す）
             float t = strataT(hd, p, o), i = floor(t);
@@ -2295,7 +2284,7 @@ void main() {
     } else seaK = 0.0;
 
     float pFar = length(fwidth(p));
-    if (style == 31 && duneP.x > 0.5 && specMask < 0.5) {   // 砂丘。抱える値の少ないここで足す（地表の計算の中に入れると、砂丘の無い所まで遅くなる）
+    if (duneP.x > 0.5 && specMask < 0.5) {   // 砂丘。抱える値の少ないここで足す（地表の計算の中に入れると、砂丘の無い所まで遅くなる）
         vec4 du = earthDunes(p, pFar);
         vec3 e = normalize(vec3(p.z, 0.0, -p.x));
         hgt.yzw += (e * du.y + cross(p, e) * du.z) * 0.65;
@@ -2747,9 +2736,10 @@ float lodW(float f) { return 1.0 - smoothstep(0.15, 0.5, f * fw); }
 // 地球の砂丘: 標高の実測（90 m）から求めた向き・間隔・高さの地図（texture9）に従う列。場所ごとの平面波を複素数で混ぜ、位相を
 // 断面の形に直す（向きや間隔が場所で変わっても途切れず、列の合流や終わりが自然にできる）
 uniform sampler2D texture9;
+uniform vec2 duneK;       // x: 天体の半径 m, y: 地図の間隔の下限 m
 // S: 平面波を置く間隔 m、sc: 間隔に掛ける倍率、da: 向きのずれ、jit: 向きのばらつき。戻り値 xy: 複素数の値, zw: 位相の勾配（東・北）
 vec4 duneWave(vec3 p, float la, float lo, float S, float sc, float lmin, float da, float jit, int salt) {
-    const float R = 6378137.0;
+    float R = duneK.x;
     float y = la * R / S, fy = fract(y), wy = smoothstep(0.0, 1.0, fy);
     vec2 G = vec2(0.0), gr = vec2(0.0), gi = vec2(0.0);
     for (int r = 0; r < 2; r++) {
@@ -2761,8 +2751,8 @@ vec4 duneWave(vec3 p, float la, float lo, float S, float sc, float lmin, float d
             vec4 d = textureLod(texture9, vec2(oc / 6.2831853 + 0.5, 0.5 - lc / 3.14159265), 0.0);
             vec2 e = d.rg * 2.0 - 1.0004;
             ivec3 id = ivec3(int(i), int(j), salt);
-            float th = 0.5 * atan(e.y, e.x) + da + (hash1(id) - 0.5) * jit * (1.15 - min(length(e) * 1.15, 1.05));
-            float k = 6.2831853 / max(250.0 * exp2(d.b * 5.0) * sc, lmin) * (0.93 + 0.14 * hash1(id + ivec3(0, 0, 13)));
+            float th = (duneK.y < 200.0 ? 1.0 : 0.5) * atan(e.y, e.x) + da + (hash1(id) - 0.5) * jit * (1.15 - min(length(e) * 1.15, 1.05));
+            float k = 6.2831853 / max(duneK.y * exp2(d.b * 5.0) * sc, lmin) * (0.93 + 0.14 * hash1(id + ivec3(0, 0, 13)));
             vec3 q3 = (p - vec3(cl * co, sl, -cl * so)) * R;
             vec2 q = vec2(dot(q3, vec3(-so, 0.0, -co)), dot(q3, vec3(-sl * co, cl, sl * so)));
             vec2 kv = k * vec2(cos(th), sin(th));
@@ -2779,12 +2769,21 @@ vec3 duneRidge(vec4 g, float sharp) {
     float h = pow(u, sharp);
     return vec3(h, -0.5 * sharp * pow(max(u, 1e-3), sharp - 1.0) * s * g.zw) * k;
 }
+// 火星の砂丘の断面: 風上はなだらか、風下（位相の進む側）は幅 f の急な斜面で、峰は鋭い
+vec3 duneSlip(vec4 g, float f, float e) {
+    float a = length(g.xy), u = fract(atan(g.y, g.x) / 6.2831853), k = smoothstep(0.05, 0.4, a), t = u / (1.0 - f);
+    float h = t < 1.0 ? t * t * (3.0 - 2.0 * t) * 0.6 + 0.4 * t : (1.0 - u) / f;
+    // 斜面の境目は、画素の段が見えないよう幅 e だけなだらかに（e: 画素の大きさ / 間隔）
+    float w = smoothstep(-e, e, u + f - 1.0) * (1.0 - smoothstep(-e, e, u - 1.0)) + 1.0 - smoothstep(-e, e, u);
+    float tt = clamp(t, 0.0, 1.0), d = mix((3.6 * tt * (1.0 - tt) + 0.4) / (1.0 - f), -1.0 / f, w);
+    return vec3(h, d / 6.2831853 * g.zw) * k;
+}
 // 砂丘の起伏。戻り値 x: 高さ m, yz: 傾き（東・北）, w: 砂丘の割合。tone: 峰の明るさのむら（平均 0）
 vec4 earthDunes(vec3 p, float la, float lo, vec2 uv, vec3 o, out float tone) {
-    const float R = 6378137.0;
+    float R = duneK.x;
     tone = 0.0;
     vec4 d = textureLod(texture9, uv, 0.0);
-    float H = d.a * d.a * 300.0, on = smoothstep(1.0, 4.0, H), lam = 250.0 * exp2(d.b * 5.0), coh = length(d.rg * 2.0 - 1.0004);
+    float H = d.a * d.a * 300.0, on = smoothstep(1.0, 4.0, H), lam = duneK.y * exp2(d.b * 5.0), coh = length(d.rg * 2.0 - 1.0004);
     float w1 = lodW(R / lam * 1.5);
     if (on <= 0.0 || w1 <= 0.0) return vec4(0.0, 0.0, 0.0, on);
     vec4 b = noised(p * (R / 2300.0) + o);   // 峰の蛇行と、高さのむら
@@ -2792,13 +2791,28 @@ vec4 earthDunes(vec3 p, float la, float lo, vec2 uv, vec3 o, out float tone) {
     vec3 r = vec3(0.0);
     float far = smoothstep(0.55, 0.75, coh);   // よくそろった長い列は、平面波を広い間隔で置く
     vec3 q = p + b.yzw * (0.10 * lam / R * bent);
-    if (far < 1.0) r += (1.0 - far) * duneRidge(duneWave(q, la, lo, 3000.0, 1.0, 300.0, 0.0, 1.2, 3), 1.7);
-    if (far > 0.0) r += far * duneRidge(duneWave(q, la, lo, 11000.0, 1.0, 300.0, 0.0, 0.5, 5), 1.9);
-    float star = 1.0 - smoothstep(0.25, 0.6, coh);
-    if (star > 0.0) {   // そろっていない所は、別の向きの峰が重なり、塊や星の形になる
-        vec3 t = duneRidge(duneWave(p + b.yzw * (0.22 * lam / R), la, lo, 1900.0, 1.6, 300.0, 1.1, 2.6, 11), 1.0);
-        float m = mix(1.0, 0.45 + 0.9 * t.x, star);
-        r = vec3(r.x * m, r.yz * m + r.x * t.yz * (0.9 * star));
+    if (duneK.y < 200.0) {   // 火星: 峰は間隔の 2 倍ほどごとに三日月形に曲がる
+        float n = log2(lam / 125.0), var, i = floor(n), F = R / (260.0 * exp2(i));
+        float m = n - i;
+        vec4 c1 = noised(p * F + o * 3.0), c2 = noised(p * F * 0.5 + o * 3.0);
+        vec4 c = vec4(mix(c1.x, c2.x, m), (c1.yzw * (1.0 - m) + c2.yzw * 0.5 * m) * F / R);
+        var = 0.12 + 1.76 * smoothstep(0.2, 0.8, noised(p * F * 0.8 + o * 5.0).x);
+        b.x = (var / 1.15 - 0.65) / 0.7;   // 下の amp が H × var になる
+        q = p + b.yzw * (0.06 * lam / R);
+        vec4 g = duneWave(q, la, lo, lam < 700.0 ? 3000.0 : 7000.0, 1.0, duneK.y, 0.0, 0.35, 3);
+        float A = 6.2831853 * (0.6 + 1.3 * clamp(1.0 - coh, 0.0, 0.7)), t = A * (c.x - 0.5);   // 峰の位置を左右に揺らす
+        g.xy = vec2(g.x * cos(t) - g.y * sin(t), g.x * sin(t) + g.y * cos(t));
+        g.zw += A * vec2(dot(c.yzw, vec3(-sin(lo), 0.0, -cos(lo))), dot(c.yzw, vec3(-sin(la) * cos(lo), cos(la), sin(la) * sin(lo))));
+        r = duneSlip(g, clamp(max(2.5 * fw * R / lam, H / lam * 1.6 * var), 0.03, 0.5), clamp(2.2 * fw * R / lam, 0.002, 0.2));   // 崩れる角度は同じなので、高い所ほど急斜面が広い
+    } else {
+        if (far < 1.0) r += (1.0 - far) * duneRidge(duneWave(q, la, lo, 3000.0, 1.0, 300.0, 0.0, 1.2, 3), 1.7);
+        if (far > 0.0) r += far * duneRidge(duneWave(q, la, lo, 11000.0, 1.0, 300.0, 0.0, 0.5, 5), 1.9);
+        float star = 1.0 - smoothstep(0.25, 0.6, coh);
+        if (star > 0.0) {   // そろっていない所は、別の向きの峰が重なり、塊や星の形になる
+            vec3 t = duneRidge(duneWave(p + b.yzw * (0.22 * lam / R), la, lo, 1900.0, 1.6, 300.0, 1.1, 2.6, 11), 1.0);
+            float m = mix(1.0, 0.45 + 0.9 * t.x, star);
+            r = vec3(r.x * m, r.yz * m + r.x * t.yz * (0.9 * star));
+        }
     }
     float amp = H * (0.65 + 0.7 * b.x) * 1.15 * w1;
     r *= amp;

@@ -4,9 +4,11 @@ struct DuneTiles {
     static const int N = 8, T = 128, LV = 8, SIDE = 3120;
     unsigned fbo = 0, tex = 0;
     Shader fs{};
-    int l[6]{}, g[6]{};
-    Image map{};
-    Texture2D mapTex{};
+    int l[7]{}, g[7]{};
+    Image maps[2]{}, map{};   // 地球・火星。map, mapTex は今の天体のもの
+    Texture2D mapTexs[2]{}, mapTex{};
+    int body = -1;
+    double R = 6378137.0;
     int face = -1;
     bool on = false;
     V3 A, U, V;
@@ -21,16 +23,19 @@ static DuneTiles g_dn;
 // 起動時（ブラウザ版は地図が届いた時）に読む。向き・間隔・高さの地図は tools/make_dune_asset.py
 static void LoadDunes(App& app) {
     DuneTiles& D = g_dn;
-    if (D.fbo || !EarthDunesPng().data) return;
-    D.map = LoadImageFromMemory(".png", EarthDunesPng().data, (int)EarthDunesPng().size);
-    if (!D.map.data) return;
-    D.mapTex = LoadTextureFromImage(D.map);
-    SetTextureFilter(D.mapTex, TEXTURE_FILTER_BILINEAR);
+    if (D.fbo || !EarthDunesPng().data || !MarsDunesPng().data) return;
+    D.maps[0] = LoadImageFromMemory(".png", EarthDunesPng().data, (int)EarthDunesPng().size);
+    D.maps[1] = LoadImageFromMemory(".png", MarsDunesPng().data, (int)MarsDunesPng().size);
+    for (int k = 0; k < 2; k++) {
+        if (!D.maps[k].data) return;
+        D.mapTexs[k] = LoadTextureFromImage(D.maps[k]);
+        SetTextureFilter(D.mapTexs[k], TEXTURE_FILTER_BILINEAR);
+    }
     D.fs = LoadShaderFromMemory(GlslForPlatform(DUNE_VS).c_str(), GlslForPlatform(DUNE_FS).c_str());
-    const char* F[6] = {"org", "vp", "duneA", "duneU", "duneV", "texture9"};
-    for (int k = 0; k < 6; k++) D.l[k] = GetShaderLocation(D.fs, F[k]);
-    const char* G[6] = {"duneP", "texture9", "duneA", "duneU", "duneV", "duneR"};
-    for (int k = 0; k < 6; k++) D.g[k] = PlanetLoc(app, G[k]);
+    const char* F[7] = {"org", "vp", "duneA", "duneU", "duneV", "texture9", "duneK"};
+    for (int k = 0; k < 7; k++) D.l[k] = GetShaderLocation(D.fs, F[k]);
+    const char* G[7] = {"duneP", "texture9", "duneA", "duneU", "duneV", "duneR", "duneK"};
+    for (int k = 0; k < 7; k++) D.g[k] = PlanetLoc(app, G[k]);
     D.tex = rlLoadTexture(nullptr, D.SIDE, D.SIDE, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1);
     for (int p : {RL_TEXTURE_MAG_FILTER, RL_TEXTURE_MIN_FILTER}) rlTextureParameters(D.tex, p, RL_TEXTURE_FILTER_LINEAR);
     for (int p : {RL_TEXTURE_WRAP_S, RL_TEXTURE_WRAP_T}) rlTextureParameters(D.tex, p, RL_TEXTURE_WRAP_CLAMP);
@@ -42,16 +47,15 @@ static void UnloadDunes() {
     if (!D.fbo) return;
     rlUnloadFramebuffer(D.fbo);
     rlUnloadTexture(D.tex);
-    UnloadTexture(D.mapTex);
-    UnloadImage(D.map);
+    for (int k = 0; k < 2; k++) UnloadTexture(D.mapTexs[k]), UnloadImage(D.maps[k]);
     UnloadShader(D.fs);
     D = {};
 }
 // 地球を描く直前に、読む画像と位置をシェーダへ渡す
-static void DuneUniforms(App& app, bool earth) {
+static void DuneUniforms(App& app, int body) {
     const DuneTiles& D = g_dn;
     if (!D.fbo) return;
-    bool on = earth && D.on;
+    bool on = body == D.body && D.on;
     float p[4] = {on ? 1.0f : 0.0f, (float)D.cu, (float)D.cv, 0};
     const int slot = 12;   // 立体の雲の画像（11）の次
     PlanetUniform(app, D.g[0], p, SHADER_UNIFORM_VEC4);
@@ -61,6 +65,8 @@ static void DuneUniforms(App& app, bool earth) {
     PlanetUniform(app, D.g[2], &a, SHADER_UNIFORM_VEC3);
     PlanetUniform(app, D.g[3], &u, SHADER_UNIFORM_VEC3);
     PlanetUniform(app, D.g[4], &v, SHADER_UNIFORM_VEC3);
+    float K[2] = {(float)D.R, D.body == B_MARS ? 125.0f : 250.0f};
+    PlanetUniform(app, D.g[6], K, SHADER_UNIFORM_VEC2);
     PlanetUniform(app, D.g[5], D.ready, SHADER_UNIFORM_VEC4, 2);
     rlActiveTextureSlot(slot);
     rlEnableTexture(D.tex);
@@ -80,11 +86,15 @@ static bool DuneSandAt(double u, double v) {
 }
 
 // カメラの周りのタイルのうち、足りないものを 1 コマに 8 枚まで描き足す
-static void UpdateDunes(App& app) {
+static void UpdateDunes(App& app, int body) {
     DuneTiles& D = g_dn;
-    D.on = false;
     if (!D.fbo) return;
-    const Body& b = app.B[B_EARTH];
+    const Body& b = app.B[body];
+    if (body != D.body) {   // 近いほうの天体だけ
+        if (Len(app.cam.pos - b.pos) - b.d.radius > 1500) return;
+        D.body = body, D.map = D.maps[body == B_MARS], D.mapTex = D.mapTexs[body == B_MARS], D.R = b.d.radius * 1000, D.face = D.anyFace = -1;
+    }
+    D.on = false;
     V3 r = app.cam.pos - b.pos;
     double cw = std::cos(b.spin), sw = std::sin(b.spin), R = b.d.radius, alt = Len(r) - R;
     if (alt > 1500) return;
@@ -114,7 +124,7 @@ static void UpdateDunes(App& app) {
     }
     D.cu = Dot(m, D.U) / Dot(m, D.A), D.cv = Dot(m, D.V) / Dot(m, D.A);
     // いちばん粗い段の範囲に砂丘が無ければ、何も描かない
-    auto tile = [&](int L) { return 5.0 * (1 << L) * D.T / 6378137.0; };
+    auto tile = [&](int L) { return 5.0 * (1 << L) * D.T / D.R; };
     double w7 = tile(7) * 4.5;
     bool& any = D.any;
     if (D.anyFace != D.face || std::max(std::fabs(D.cu - D.au), std::fabs(D.cv - D.av)) > w7 * 0.05) {   // 動いた時だけ調べ直す
@@ -156,6 +166,8 @@ static void UpdateDunes(App& app) {
                 SetShaderValue(D.fs, D.l[2], &a, SHADER_UNIFORM_VEC3);
                 SetShaderValue(D.fs, D.l[3], &u, SHADER_UNIFORM_VEC3);
                 SetShaderValue(D.fs, D.l[4], &v, SHADER_UNIFORM_VEC3);
+                float K[2] = {(float)D.R, body == B_MARS ? 125.0f : 250.0f};
+                SetShaderValue(D.fs, D.l[6], K, SHADER_UNIFORM_VEC2);
             }
             float vp[2] = {(float)((L % 3) * 1040 + (int)(i & 7) * 130), (float)((L / 3) * 1040 + (int)(j & 7) * 130)};
             float org[3] = {(float)(i * D.T - 1), (float)(j * D.T - 1), (float)(t / D.T)};
@@ -171,7 +183,7 @@ static void UpdateDunes(App& app) {
             D.key[L][s] = (j + (1LL << 30)) << 32 | (i + (1LL << 30));
         }
         if (n < todo.size()) ok = std::min(ok, todo[n].first);
-        float want = (float)(ok * t * 6378137.0), step = (float)(0.25 * t * 6378137.0);
+        float want = (float)(ok * t * D.R), step = (float)(0.25 * t * D.R);
         D.ready[L] = std::min(want, D.ready[L] + step);
     }
     for (int L = 0; L < std::min(minL, D.LV - 1); L++) D.ready[L] = 0;

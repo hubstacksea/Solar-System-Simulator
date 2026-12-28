@@ -2463,7 +2463,8 @@ static void DrawBodies(App& app) {
         if (under)   // 層の下からは、すぐ上の層の殻も切り取らない
             nearKm = std::min(nearKm, std::max(0.05, (std::max(d.radius + hw->top, dist + 1) * 0.9998 - dist) * nearK));
         nearKm = std::max(nearKm, dist * 1e-7);
-        if (it.i == B_EARTH) UpdateDunes(app), MarchClouds(app);
+        if (it.i == B_EARTH || it.i == B_MARS) UpdateDunes(app, it.i);
+        if (it.i == B_EARTH) MarchClouds(app);
         SetPassProjection(c, nearKm * s, (dist + b.outer) * s * 1.01);
         ClearDepth();
 
@@ -2570,7 +2571,7 @@ static void DrawBodies(App& app) {
             rlActiveTextureSlot(0);
         }
         PlanetUniform(app, app.locCloudVol, cv, SHADER_UNIFORM_VEC4);
-        DuneUniforms(app, it.i == B_EARTH);
+        DuneUniforms(app, it.i);
         // 実データのある天体はシェーダの texture0 / texture1 に割り当てる
         if (d.style == S_EARTH && app.earthTex) {
             style = S_EARTH_TEX;
