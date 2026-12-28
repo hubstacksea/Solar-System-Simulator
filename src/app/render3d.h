@@ -603,11 +603,15 @@ static Texture2D LoadRingTexture(const RingSet& rs) {
 }
 
 // 環のシェーダの値: x 表の内側 km, y 表の幅 km, z 海王星のアダムズ環の弧の位置 rad（弧が無ければ -1）
-static void SetRingInfo(App& app, const RingSet& rs) {
+// 海王星のアダムズ環の弧の位置 rad（無ければ -1）
+static float RingArc(const App& app, const RingSet& rs) {
     float arc = -1;
     if (rs.arcs) arc = (float)(std::fmod(820.1185 * app.tDays, 360.0) * DEG);   // 弧は環と同じ周期で回る（位置は目安）
     if (arc < -0.5f && rs.arcs) arc += (float)(2 * PI);
-    float info[4] = {(float)rs.inner, (float)(rs.outer - rs.inner), arc, rs.thin ? 1.0f : 0.0f};
+    return arc;
+}
+static void SetRingInfo(App& app, const RingSet& rs) {
+    float info[4] = {(float)rs.inner, (float)(rs.outer - rs.inner), RingArc(app, rs), rs.thin ? 1.0f : 0.0f};
     PlanetUniform(app, app.locRingInfo, info, SHADER_UNIFORM_VEC4);
 }
 
@@ -2423,6 +2427,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 #include "marsfrost.h"
 #include "clouds.h"
 #include "lightning.h"
+#include "ringice.h"  // 近くの環と氷の粒
 #include "dunes.h"    // 地球の砂丘
 
 static void DrawBodies(App& app) {
@@ -2737,6 +2742,7 @@ static void DrawBodies(App& app) {
             rlDisableBackfaceCulling();
             DrawPlanetMesh(app, app.ringMesh[ri], BodyMatrix(b, rel * s, d.radius * s, d.radius * s, 0));
             rlEnableBackfaceCulling();
+            if (!rv.on) DrawRingIce(app, b, rs, app.ringTex[ri], rel, nearKm, Lobj);
         }
         if (!rv.on) DrawPlumes(app, it.i);
         if (it.i == B_EARTH) DrawClouds(app, nearKm * s, (dist + b.outer) * s * 1.01, s);

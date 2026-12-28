@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.41.0 (2026-12-29)
+
+- Inside Saturn's rings, or within a few hundred metres of them, the individual blocks of ice that make up the rings now appear. Until now the rings were only a flat sheet
+  - The range of particle sizes (a few millimetres to about 11 m) and the mix of large and small follow observations for the C ring, B ring, Cassini Division and A ring, in a layer about 10 m thick. The A ring and part of the B ring also show streaks about 60 m apart (self-gravity wakes)
+  - The positions and shapes of the particles and the layout of the streaks are estimates. The particles are drawn as if they circled Saturn together with your ship, those smaller than about 6 cm are drawn as haze, and the ship does not collide with them
+  - Drawing is heavier inside the rings (about 0.1 s per frame at 1280×720 on integrated graphics). More than a few kilometres away nothing changes
+- Fixed the near side of the rings of Saturn, Uranus and Neptune being cut away when the camera was within or right above the rings (Jupiter's rings are unchanged: they are brightened 100,000 times to be seen from afar, and in reality cannot be seen up close)
+
 ## 3.40.0 (2026-12-29)
 
 - The dunes of Mars are redrawn with the direction and spacing measured from real images. Until now every dune field had the same stripes, 300 m apart and in the same directions

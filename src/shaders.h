@@ -368,6 +368,19 @@ float monthlyIce(sampler2D t, vec2 uv, float month, float px) {
 }
 )"
 
+#define RING_ARC_GLSL R"(// 海王星のアダムズ環の弧（勇気・自由・平等・友愛。弧の並びと長さは目安）。弧のある所で τ を何倍にするか
+float adamsArcs(vec2 q, float arc) {
+    float a = degrees(mod(atan(q.y, q.x) - arc + 6.2831853, 6.2831853));
+    float k = 0.0;
+    k += 1.0 - smoothstep(1.0, 2.0, abs(a - 2.0));     // 勇気
+    k += 1.0 - smoothstep(2.0, 3.0, abs(a - 11.0));    // 自由
+    k += 1.0 - smoothstep(1.0, 2.0, abs(a - 19.0));    // 平等
+    k += 1.0 - smoothstep(0.5, 1.5, abs(a - 23.0));
+    k += 1.0 - smoothstep(4.0, 6.0, abs(a - 33.0));    // 友愛
+    return 1.0 + 30.0 * k;
+}
+)"
+
 static const char* PLANET_VS = R"(
 #version 330
 in vec3 vertexPosition;
@@ -1663,18 +1676,7 @@ float ringDensity(float rkm) {
     return (u <= 0.0 || u >= 1.0) ? 0.0 : v;
 }
 
-// 海王星のアダムズ環の弧（勇気・自由・平等・友愛。弧の並びと長さは目安）。弧のある所で τ を何倍にするか
-float adamsArcs(vec3 q) {
-    float a = degrees(mod(atan(q.z, q.x) - ringInfo.z + 6.2831853, 6.2831853));
-    float k = 0.0;
-    k += 1.0 - smoothstep(1.0, 2.0, abs(a - 2.0));     // 勇気
-    k += 1.0 - smoothstep(2.0, 3.0, abs(a - 11.0));    // 自由
-    k += 1.0 - smoothstep(1.0, 2.0, abs(a - 19.0));    // 平等
-    k += 1.0 - smoothstep(0.5, 1.5, abs(a - 23.0));
-    k += 1.0 - smoothstep(4.0, 6.0, abs(a - 33.0));    // 友愛
-    return 1.0 + 30.0 * k;
-}
-
+)" RING_ARC_GLSL R"(
 // 他の天体の影（日食・月食・衛星の影）。太陽の視半径を考えて本影と半影を分ける
 // red: 大気のある天体の本影の深さ（月食の赤銅色に使う）
 float occShadow(vec3 P, vec3 L, out float red) {
@@ -2147,7 +2149,7 @@ void main() {
             a *= 0.6; f *= 2.7;
         }
         d *= 0.85 + 0.3 * ringlets;
-        if (ringInfo.z > -0.5 && abs(rkm - 62932.0) < 60.0) d = 1.0 - exp(log(1.0 - min(d, 0.99)) * adamsArcs(fragObj));
+        if (ringInfo.z > -0.5 && abs(rkm - 62932.0) < 60.0) d = 1.0 - exp(log(1.0 - min(d, 0.99)) * adamsArcs(fragObj.xz, ringInfo.z));
         if (ringInfo.w > 0.5) {
             // 細い環は遠くで画素の中に薄まって消えるので、表の 1 目盛りより画素が大きいほど濃くする（写真で細い線に見えるように）
             float spread = clamp(fwidth(rkm) / (ringInfo.y / 4096.0), 1.0, 64.0);
@@ -3332,6 +3334,205 @@ void main() {
     float b2 = back * (1.0 - a);
     float v = pow(pow(b2, 2.2) + I, 0.4545) - b2;
     finalColor = vec4(vec3(0.92, 0.96, 1.0) * v, a);
+}
+)";
+
+// 惑星の環を近くから見た時の描き方（ringice.h）と、土星の環の氷の粒。粒を大きさの倍ごとに 8 つの組に分け、組ごとの格子を視線でたどる
+static const char* RINGICE_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform sampler2D texture0;   // 環の不透明度
+uniform vec3 axX;
+uniform vec3 axY;
+uniform vec3 axZ;
+uniform vec4 camP;       // 環の座標でのカメラ: x, z は km、y は面からの高さ m、w は 1 画素の角度
+uniform vec3 sunL;
+uniform vec3 fwd;
+uniform vec4 ringInfo;   // x: 表の内側 km, y: 表の幅 km, z: 平らな環を描く範囲の手前の端 km, w: 土星の半径 km
+uniform vec3 c1;
+uniform vec3 c2;
+uniform ivec3 cellBase[8];
+uniform vec3 cellFrac[8];
+uniform float share[8];  // 組ごとの、光をさえぎる割合
+uniform vec4 wake;       // xy: ウェイクを横切る向き, z: 強さ
+uniform vec4 wakeBase;
+uniform vec4 opt;        // x: 1 なら細い環を濃くする（天王星・海王星）, y: 海王星の弧の位置 rad（無ければ -1）, z: 1 なら氷の粒を描く
+out vec4 finalColor;
+)" NOISE_GLSL RING_ARC_GLSL R"(
+float fw;
+float g_tau;             // 面に垂直な光学的厚さ
+float lodW(float f) { return 1.0 - smoothstep(0.15, 0.5, f * fw); }
+int layers(int k) { return k < 2 ? 1 : k == 2 ? 2 : k == 3 ? 3 : k == 4 ? 4 : k == 5 ? 6 : k == 6 ? 10 : 16; }
+float cellSize(int k) { return k == 0 ? 24.0 : 10.0 / float(layers(k)); }
+float topR(int k) { return 8.0 / float(1 << k); }
+
+// 平らな環（PLANET_FS の kind 4）と同じ濃さ
+float density(float rkm, float d, float spread, vec2 q) {
+    float u = (rkm - ringInfo.x) / ringInfo.y;
+    if (u <= 0.0 || u >= 1.0) return 0.0;
+    float n = 0.0, a = 0.5, f = 0.03;
+    for (int i = 0; i < 9; i++) {
+        float w = lodW(f * ringInfo.w);
+        if (w <= 0.0) break;
+        n += a * w * vnoise(vec3(rkm * f, 0.0, float(i) * 3.1));
+        a *= 0.6; f *= 2.7;
+    }
+    d *= 0.85 + 0.3 * n;
+    if (opt.y > -0.5 && abs(rkm - 62932.0) < 60.0) d = 1.0 - exp(log(1.0 - min(d, 0.99)) * adamsArcs(q, opt.y));
+    if (opt.x > 0.5) d = 1.0 - exp(log(1.0 - min(d, 0.99)) * pow(spread, 0.75));
+    return d;
+}
+// ウェイクの濃淡（平均 1）。p: カメラからの位置 m
+float wakeAt(vec2 p, float t) {
+    if (wake.z <= 0.0) return 1.0;
+    float w = 1.0 - smoothstep(0.08, 0.35, t * camP.w / 55.0);
+    if (w <= 0.0) return 1.0;
+    vec2 q = wakeBase.zw + vec2(dot(p, wake.xy) / 55.0, dot(p, vec2(-wake.y, wake.x)) / 260.0);
+    vec2 g = floor(q), f = q - g; f = f * f * (3.0 - 2.0 * f);
+    ivec3 i = ivec3(ivec2(wakeBase.xy) + ivec2(g), 77);
+    float n = mix(mix(hash1(i), hash1(i + ivec3(1, 0, 0)), f.x), mix(hash1(i + ivec3(0, 1, 0)), hash1(i + ivec3(1, 1, 0)), f.x), f.y);
+    return mix(1.0, 0.25 + 1.5 * smoothstep(0.15, 0.85, n), w * wake.z);
+}
+float occupy(int k) {
+    float s = cellSize(k), a = topR(k) * 0.72;
+    return min(0.85, g_tau * share[k] * s * s / (float(layers(k)) * 3.1416 * a * a));
+}
+float drawFar(int k) { return topR(k) * 0.72 / camP.w / 1.4; }   // 半径が 1.4 画素になる距離
+
+// 組 k の粒に当たるか。o, d: カメラからの位置 m と向き
+float vnoiseAt(vec3 x, ivec3 o) { vec3 f = floor(x); return noisedAt(ivec3(f) + o, x - f).x; }
+bool march(int k, vec3 o, vec3 d, float t0, float t1, int steps, bool shadowRay, inout float best, inout vec3 N, inout float seed) {
+    float s = cellSize(k), half_ = 0.5 * s * float(layers(k)), y0 = camP.y + o.y;
+    float a = (-half_ - y0) / d.y, b = (half_ - y0) / d.y;
+    t0 = max(t0, min(a, b)); t1 = min(min(t1, max(a, b)), best);
+    if (t0 >= t1) return false;
+    float p = occupy(k);
+    if (p < 1e-4) return false;
+    vec3 g0 = cellFrac[k] + o / s, dg = d / s, g = g0 + dg * (t0 + 1e-3 * s);
+    vec3 c = floor(g), st = sign(d), inv = 1.0 / max(abs(dg), vec3(1e-9));
+    vec3 tm = ((c + max(st, 0.0)) - g0) * st * inv;
+    int ny = layers(k);
+    for (int i = 0; i < steps; i++) {
+        ivec3 id = cellBase[k] + ivec3(c);
+        if (id.y >= 0 && id.y < ny) {
+            uint h = hashu(id * 8 + ivec3(k, 0, 0));
+            float r0 = float(h & 1023u) / 1023.0;
+            if (r0 < p * 1.85) {
+                float r1 = float((h >> 10) & 1023u) / 1023.0, r2 = float((h >> 20) & 1023u) / 1023.0;
+                uint h2 = h * 747796405u + 2891336453u; h2 ^= h2 >> 15;
+                float r3 = float(h2 & 1023u) / 1023.0, r4 = float((h2 >> 10) & 1023u) / 1023.0, r5 = float((h2 >> 20) & 1023u) / 1023.0;
+                float rad = topR(k) * exp2(-r1), room = max(0.5 * s - rad * 1.0, 0.0);
+                vec3 ctr = (c + 0.5 - cellFrac[k]) * s + (vec3(r2, r3, r4) - 0.5) * 2.0 * room * vec3(1.0, k == 0 ? 0.5 : 1.0, 1.0);
+                float dist = length(ctr);
+                rad = min(rad, max(dist - 1.5, 0.0) * 0.7);   // カメラにぶつかる粒は、中に入らないよう縮める
+                if (r0 < p * wakeAt(ctr.xz, dist) && (shadowRay || dist < drawFar(k) * (0.6 + 0.4 * r5))) {
+                    // 少しつぶれた、向きのばらばらな楕円体
+                    vec3 ax = normalize(vec3(r5, r3, r2) - 0.5 + 1e-3);
+                    float sq = 0.35 * r4;
+                    vec3 oc = o - ctr, e = d + ax * dot(d, ax) * sq, q = oc + ax * dot(oc, ax) * sq;
+                    float A = dot(e, e), B = dot(q, e), C = dot(q, q) - rad * rad, D = B * B - A * C;
+                    if (D > 0.0) {
+                        float t = (-B - sqrt(D)) / A;
+                        if (rad > 6.0 * dist * camP.w && !shadowRay) {   // 大きく見える粒はでこぼこの形に
+                            ivec3 o3 = ivec3(h & 4095u);
+                            for (int j = 0; j < 3; j++) {
+                                vec3 m = normalize(q + e * t) * 1.7 + 8.0;
+                                float R2 = rad * (0.72 + 0.28 * vnoiseAt(m, o3)); 
+                                D = B * B - A * (dot(q, q) - R2 * R2);
+                                if (D <= 0.0) break;
+                                t = (-B - sqrt(D)) / A;
+                            }
+                            if (D <= 0.0) t = -1.0;
+                        }
+                        if (t > t0 && t < best) {
+                            best = t;
+                            vec3 n = q + e * t;
+                            N = normalize(n + ax * dot(n, ax) * sq); seed = r5 + float(k);
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        float tn = min(tm.x, min(tm.y, tm.z));
+        if (tn > t1) return false;
+        if (tm.x <= tn) { c.x += st.x; tm.x += inv.x; }
+        else if (tm.y <= tn) { c.y += st.y; tm.y += inv.y; }
+        else { c.z += st.z; tm.z += inv.z; }
+    }
+    return false;
+}
+
+void main() {
+    vec3 v = normalize(fragDir), d = vec3(dot(v, axX), dot(v, axY), dot(v, axZ));
+    if (abs(d.y) < 1e-6) d.y = d.y < 0.0 ? -1e-6 : 1e-6;
+    float a = (-5.0 - camP.y) / d.y, b = (5.0 - camP.y) / d.y, t0 = max(min(a, b), 0.0), t1 = max(a, b);
+    // 濃さを読む所: 層に入った所。層の中からは、見通せる距離（約 20 m）の先
+    float tm = t0 > 0.0 ? 0.5 * (t0 + t1) : min(0.5 * t1, 20.0), far = ringInfo.z * 1000.0 / max(dot(v, fwd), 0.05);
+    vec2 q = camP.xz + d.xz * tm * 0.001;
+    // 微分を使う読み方は、画素を捨てる前に行う
+    float rkm = length(q), dt = texture(texture0, vec2(clamp((rkm - ringInfo.x) / ringInfo.y, 0.0, 1.0), 0.5)).r;
+    float spread = clamp(fwidth(rkm) / (ringInfo.y / 4096.0), 1.0, 64.0);
+    if (t1 <= 0.0 || tm > far) discard;
+    fw = max(tm, 1.0) * 0.001 * camP.w / ringInfo.w / clamp(abs(d.y), 0.02, 1.0);
+    float D = density(rkm, dt, spread, q);
+    if (D <= 0.002) discard;
+    g_tau = -log(1.0 - min(D, 0.993));
+
+    vec3 L = normalize(sunL), P = vec3(q.x, camP.y * 0.001, q.y) / ringInfo.w;
+    float sb = dot(P, L), sh = sb * sb - dot(P, P) + 1.0;
+    float shadow = (sh > 0.0 && (-sb - sqrt(sh)) > 0.0) ? 0.06 : 1.0;
+    vec3 base = mix(c2, c1, D) * shadow;
+    float lit = 0.2 + 0.8 * pow(abs(L.y), 0.35);
+
+    // 粒。大きい組から調べ、見つけた所より手前だけを次の組で調べる
+    float best = 1e9, seed = 0.0;
+    vec3 N = vec3(0.0);
+    if (opt.z > 0.5) for (int k = 0; k < 7; k++) march(k, vec3(0.0), d, max(t0 - 8.0, 0.0), drawFar(k), 80, false, best, N, seed);
+    bool hit = best < 1e8;
+
+    // 画素より細かい粒の霧。best より手前だけ
+    float te = min(best, t1), od = 0.0, rest = 1.0;
+    float wk = wakeAt(d.xz * tm, tm);
+    if (opt.z > 0.5) for (int k = 0; k < 7; k++) {
+        float s = cellSize(k), rk = topR(k) * 0.72, sk = occupy(k) * float(layers(k)) * 3.1416 * rk * rk / (s * s) / g_tau;
+        rest -= sk;
+        od += sk * max(0.0, te - max(t0, drawFar(k) * 0.8));
+    }
+    od = (od + rest * max(0.0, te - t0)) * 0.1;
+    float A = 1.0 - exp(-g_tau * wk * min(od, 33.0));
+    vec3 col = base * lit;
+    if (hit) {
+        vec3 p = d * best;
+        // 表面の細かい凹凸（組の大きさに合わせた 2 段）
+        float s = topR(int(seed)) * 0.3;
+        vec3 pl = N * topR(int(seed)) * 0.7;   // 粒と一緒の座標（カメラが動いても模様が流れない）
+        if (best * camP.w < s * 0.7) {
+            ivec3 o = ivec3(fract(seed) * 1000.0);
+            float s0 = s * 2.4;
+            vec3 n0 = noisedAt(ivec3(floor(pl / s0)) + o, fract(pl / s0)).yzw;
+            N = normalize(N - 0.3 * n0);
+            vec3 n1 = noisedAt(ivec3(floor(pl / s)) + o, fract(pl / s)).yzw, n2 = noisedAt(ivec3(floor(pl * 3.1 / s)) + o, fract(pl * 3.1 / s)).yzw;
+            N = normalize(N - 0.3 * n1 - 0.25 * n2 * (1.0 - smoothstep(0.1, 0.3, best * camP.w * 3.1 / s)));
+        }
+        float ndl = max(dot(N, L), 0.0), y = camP.y + p.y;
+        float od2 = g_tau * wk * max(0.0, (sign(L.y) * 5.0 - y) / L.y) * 0.1, vis = 0.0;
+        if (ndl > 0.0) {
+            float sb2 = 1e9, sd = 0.0; vec3 sn = vec3(0.0);
+            bool blocked = false;
+            for (int k = 0; k < 4 && !blocked; k++) blocked = march(k, p + N * 0.02 * topR(int(seed)), L, 0.0, 40.0, 7, true, sb2, sn, sd);
+            vis = blocked ? 0.0 : exp(-od2 * 0.35);
+        }
+        vec3 toS = -normalize(vec3(q.x, 0.0, q.y));
+        float amb = 0.16 + 0.12 * exp(-od2) + 0.08 * max(dot(N, toS), 0.0);
+        amb *= 0.8 + 0.4 * dot(N, normalize(L + toS * 0.5));
+        vec3 cp = base * (1.25 * ndl * vis + amb) * (0.85 + 0.3 * fract(seed * 7.31));
+        // 遠い粒は霧と同じ明るさに寄せる
+        cp = mix(cp, base * lit, 0.6 * smoothstep(0.4, 1.0, best / drawFar(int(seed))));
+        col = mix(cp, col, A);
+        A = 1.0;
+    }
+    finalColor = vec4(col, A * mix(0.97, 1.0, hit ? 1.0 : 0.0));
 }
 )";
 

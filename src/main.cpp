@@ -762,6 +762,7 @@ int main(int argc, char** argv) {
     LoadGiantAurora(app);
     LoadLaunchPad();
     if (app.showClouds) LoadClouds();
+    LoadRingIce();
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
     app.terrainMesh = GenTerrainGrid(TERRAIN_RINGS, TERRAIN_SLICES);
@@ -1304,6 +1305,7 @@ int main(int argc, char** argv) {
     UnloadSkyGlow(app);
     UnloadEclipseLimb();
     UnloadClouds();
+    UnloadRingIce();
     UnloadAurora(app);
     UnloadGiantAurora(app);
     UnloadLaunchPad();
