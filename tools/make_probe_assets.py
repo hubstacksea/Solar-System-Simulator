@@ -117,11 +117,12 @@ PROBES = [
         (3, "1989-10-19 01:40", "1989-10-25", "10m"), (2, "1990-01-25", "1990-02-25", "10m"),
         (3, "1990-11-25", "1990-12-20", "10m"), (3, "1992-11-25", "1992-12-20", "10m"),
         (43, "1991-10-27", "1991-11-01", "2m"), (44, "1993-08-26", "1993-08-31", "2m"),
-        (5, "1995-09-01", "2003-09-21 18:56", "20m", {"tail": 60, "impact": 5})], {"fine": [("1995-07-12", "1995-07-16", "10m")]}),
+        (5, "1995-09-01", "2003-09-21 18:56", "20m", {"tail": 60, "impact": 5})], {"fine": [("1995-07-12", "1995-07-16", "10m")], "helio_states": "states_galileo.txt", "resume": ["2002-12-02 11:00"]}),
     ("Cassini", -82, "1997-10-15 09:40", "2017-09-15 10:31", [
         (3, "1997-10-15 09:40", "1997-10-25", "10m"), (2, "1998-04-10", "1998-05-10", "10m"),
         (2, "1999-06-10", "1999-07-10", "10m"), (3, "1999-08-05", "1999-08-30", "10m"),
-        (5, "2000-11-01", "2001-02-28", "10m"), (6, "2004-03-01", "2017-09-15 10:31", "20m", {"tail": 60, "until": "2017-09-15 10:32", "impact": 6})]),
+        (5, "2000-11-01", "2001-02-28", "10m"), (6, "2004-03-01", "2017-09-15 10:31", "20m", {"tail": 60, "until": "2017-09-15 10:32", "impact": 6})],
+     {"helio_states": "states_cassini.txt", "resume": ["2004-05-13 15:00"]}),
     ("New Horizons", -98, "2006-01-19 20:00", "2049-12-31", [
         (3, "2006-01-19 20:00", "2006-01-25", "10m"), (5, "2007-01-15", "2007-04-15", "10m"),
         (9, "2015-06-15", "2015-08-15", "10m")]),
@@ -139,15 +140,16 @@ PROBES = [
     ("Rosetta", -226, "2004-03-02 09:40", "2016-09-30 10:39", [
         (3, "2004-03-02 09:40", "2004-03-10", "10m"), (3, "2005-02-25", "2005-03-15", "10m"),
         (4, "2007-02-15", "2007-03-10", "10m"), (3, "2007-11-05", "2007-11-25", "10m"),
-        (3, "2009-11-05", "2009-11-25", "10m"), (37, "2014-08-06 09:00", "2016-09-30 10:39", "10m", {"tail": 60, "until": "2016-09-30 10:40:40"})]),
+        (3, "2009-11-05", "2009-11-25", "10m"), (37, "2014-08-06 09:00", "2016-09-30 10:39", "10m", {"tail": 60, "until": "2016-09-30 10:40:40"})],
+     {"helio_states": "states_rosetta.txt", "resume": ["2010-12-31 09:40"]}),
     ("Hayabusa2", -37, "2014-12-03 06:20", "2027-03-04", [
         (3, "2014-12-03 06:20", "2014-12-12", "10m"), (3, "2015-11-25", "2015-12-12", "10m"),
         (38, "2018-06-27 09:00", "2019-11-13 01:00", "1h", {"home": 20.0}), (3, "2020-11-28", "2020-12-12", "10m"),
         (52, "2026-07-03", "2026-07-08", "2m")],
      # 打ち上げは tools/probe_launch.py（公開されている軌跡は、ロケットから離れた後から）
-     # 打ち上げの後の地球のそばで、軌道決定の解の継ぎ目（12 月 5 日・9 日の 0 時）で位置が 約 2,000 km 跳ぶ。下の「壊れた軌跡を
-     # 直す」で直す（重力は地球・月・太陽）
-     {"launch": True, "repair": {"center": 399, "mu": 398600.435, "name": "Earth", "third": [(301, 4902.800), (10, 1.32712440018e11)], "range": ("2014-12-03 06:20", "2014-12-12")}}),
+     # 2014 年 12 月 4 日から 2023 年 8 月は、JAXA の確定版の表から（Horizons は、軌道決定の解の継ぎ目で跳び、イオンエンジンで
+     # 飛ぶ間は最大 約 89 万 km ずれる）
+     {"launch": True, "helio_states": "states_hayabusa2.txt", "resume": ["2018-06-26 06:20", "2023-08-24 06:20"], "states_fade": 0.25}),
     ("OSIRIS-REx", -64, "2016-09-09 00:00", "2030-03-22", [
         (3, "2016-09-09 00:00", "2016-09-14", "10m"), (3, "2017-09-15", "2017-09-29", "10m"),
         # ベンヌのそばは半径 約 1 km の軌道を数時間おきの点で持つので、2 m まで細かく
@@ -250,7 +252,8 @@ PROBES += [
         (3, "2005-01-12 19:30", "2005-01-20", "10m"), (58, "2005-07-01", "2005-07-07", "1m"),
         (3, "2007-12-24", "2008-01-07", "5m"), (3, "2008-12-22", "2009-01-05", "5m"), (3, "2010-06-20", "2010-07-04", "5m"),
         (59, "2010-11-01", "2010-11-08", "1m")],
-     {"fine": [("2005-07-03 05:30", "2005-07-03 07:00", "1m"), ("2005-07-03 07:00", "2005-07-05", "10m")]}),
+     {"fine": [("2005-07-03 05:30", "2005-07-03 07:00", "1m"), ("2005-07-03 07:00", "2005-07-05", "10m")],
+      "helio_states": "states_deep_impact.txt", "resume": ["2009-02-25 19:30", "2010-04-04 19:30"]}),
     ("Deep Impact Impactor", -70, "2005-07-03 06:01", "2005-07-04 05:45:39", [
         (58, "2005-07-01", "2005-07-04 05:45:38", "1m", {"align": "Deep Impact", "tail": 10, "until": "2005-07-04 05:45:38"})],
      {"via": 58, "fine": [("2005-07-03 06:01", "2005-07-03 07:00", "1m"), ("2005-07-03 07:00", "2005-07-05", "10m")]}),
@@ -349,7 +352,7 @@ PROBES += [
     # SEAM_REPAIRS で直す
     ("Venus Express", -248, "2005-11-09 05:10", "2014-11-27 23:50", [
         (3, "2005-11-09 05:10", "2005-11-16", "10m"),
-        (2, "2006-04-05", "2014-11-27 23:50", "10m", {"kepler": 324858.592, "tol": 2.0})]),
+        (2, "2006-04-05", "2014-11-27 23:50", "10m", {"kepler": 324858.592, "tol": 2.0})], {"helio_states": "states_venus_express.txt", "resume": ["2006-04-10 07:20"]}),
     # MMX（JAXA の火星衛星探査機。2026 年 10 月 20 日 4:41:03（日本時間。19 日 19:41:03 UTC）に H3 ロケット 10 号機で打ち上げ、
     # 約 1 時間 11 分後に分離。2027 年 8 月に火星に着き、フォボスの試料を 2031 年に持ち帰る予定）。軌跡は JAXA の軌道決定の解で、
     # 2026 年 12 月 6 日までは追跡による決定、その後は予測。データは 2027 年 1 月 16 日まで（2026 年 12 月 8 日に改められたもの。
@@ -378,18 +381,14 @@ SEAM_REPAIRS = {
     "New Horizons": [("Jupiter", "2007-01-15", "2007-04-15", 10)],
     "Parker Solar Probe": [("Venus", "2018-09-25", "2018-10-12", 10)],
     "Juno": [("Jupiter", "2016-06-01", "2028-09-01", 10)],
-    "Rosetta": [("Earth", "2004-03-02 09:40", "2004-03-10", 10), ("Earth", "2005-02-25", "2005-03-15", 10),
-                ("Mars", "2007-02-15", "2007-03-10", 10), ("Earth", "2009-11-05", "2009-11-25", 10)],
-    # 2015 年 12 月 3 日の地球最接近の前後 約 5 時間は、Horizons の点が粗いものの補間らしく、重力の道から最大 約 680 km 外れる
-    # （外れる前と後の点どうしは、重力だけで 0.4 km 以内でつながる）。その間を重力の道に置き換える
-    "Hayabusa2": [("Earth", "2015-11-25", "2015-12-12", 10, {"rebuild": [("2015-12-03 07:10", "2015-12-03 12:00")]}), ("Earth", "2020-11-28", "2020-12-12", 10)],
+    "Rosetta": [("Earth", "2004-03-02 09:40", "2004-03-10", 10)],
     # 07:00 より前のデータは打ち上げ前の計画の道（NAIF の orx_160908_231024_pgaa3_day06m60_v1.bsp）で、軌道決定の解はその後から
     # （orx_160909_171201_170830_od023_v1.bsp）。07:00 に 22 km 跳ぶので、計画の部分を、決定した軌道から過去へ戻した道に
     "OSIRIS-REx": [("Earth", "2016-09-09 00:00", "2016-09-14", 10, {"head": "2016-09-09 07:10"})],
     "James Webb Space Telescope": [("Earth", "2021-12-25 13:10", "2031-12-20", 60)],
     "BepiColombo": [("Venus", "2020-10-05", "2020-10-25", 10), ("Mercury", "2026-09-01", "2027-04-10", 10)],
     "Europa Clipper": [("Earth", "2024-10-14 16:20", "2024-10-21", 10)],
-    # 2006 年 4 月 9 日（金星に着く 1 日半前）に巡航の解から金星を回る間の解へ替わる所で 10,600 km 跳ぶ
+    # 2006 年 4 月 9 日（金星に着く 1 日半前）に巡航の解から金星を回る間の解へ替わる所で 10,600 km 跳ぶ（その前は確定版の表になる）
     "Venus Express": [("Earth", "2005-11-09 05:10", "2005-11-16", 10), ("Venus", "2006-04-05", "2014-11-27 23:50", 10)],
     "MMX": [("Earth", "2026-10-19 20:54:10", "2026-10-27", 10)],
     "Hera": [("Didymos", "2026-07-20", "2027-01-12 23:00", 10)],
@@ -1423,6 +1422,17 @@ def read_states(path, center=None):
     return rows
 
 
+def read_spans(path):
+    """表の中の、確定版に置き換える期間（"# span 始まり 終わり" の行）。無ければ、表の始まりから後のすべて"""
+    out = []
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("# span "):
+                x = line.split()
+                out.append((jd_of(x[2] + " " + x[3]) - J2000, jd_of(x[4] + " " + x[5]) - J2000))
+    return out or [(read_states(path, 0)[0][0], math.inf)]
+
+
 def track_at(track, times, t):
     """点の間を補間した位置と速度（times は track の時刻）"""
     k = min(max(bisect.bisect_right(times, t) - 1, 0), len(track) - 2)
@@ -1432,8 +1442,8 @@ def track_at(track, times, t):
     return q[1], q[2] - q[0]
 
 
-def replace_states(rows, rel, hel):
-    """天体中心の軌跡 rel のうち、表の期間を表の点 rows に置き換える。表の始まりの前 1 日と終わりの後 6 時間で、元の軌跡との差
+def replace_states(rows, rel, hel, fade=1.0):
+    """天体中心の軌跡 rel のうち、表の期間を表の点 rows に置き換える。表の始まりの前 fade 日と終わりの後 6 時間で、元の軌跡との差
     （数 km）をなめらかに消す。hel は同じ時刻の太陽中心の軌跡"""
     times = [x[0] for x in rel]
 
@@ -1447,7 +1457,7 @@ def replace_states(rows, rel, hel):
     for t, p, v in rel:
         if t0 - 0.5 / 1440 < t < t1 + 0.5 / 1440:
             continue
-        d, u, span = (d0, 1 - (t0 - t), 1.0) if t < t0 else (d1, 1 - (t - t1) / 0.25, -0.25)
+        d, u, span = (d0, 1 - (t0 - t) / fade, fade) if t < t0 else (d1, 1 - (t - t1) / 0.25, -0.25)
         out.append((t, tuple(np.add(p, d * smooth(u))), tuple(np.add(v, d * dsmooth(u) / (span * 86400)))))
     out = sorted(out + rows)
     res = []
@@ -1676,13 +1686,34 @@ def main():
         helio = helio_of(jd0, jd1, COARSE_BY_PROBE.get(name, COARSE))
         windows = []   # (惑星番号, 相対位置の点, 始まりと終わりの惑星の位置)
         fine_helio = []
-        hstates = read_states(popts["helio_states"], 0) if "helio_states" in popts else []   # ここから後の太陽中心は確定版の表から
+        hstates = read_states(popts["helio_states"], 0) if "helio_states" in popts else []   # 太陽中心を確定版の表から取る所
         htimes = [x[0] for x in hstates]
+        hspans = read_spans(popts["helio_states"]) if hstates else []
+        fade = popts.get("states_fade", 1.0)
+        joins = []   # 期間の両端での、確定版と Horizons の差（始まりの前 fade 日と終わりの後 6 時間で、なめらかに消す）
+        for a, b in hspans:
+            if b < math.inf:
+                joins += [(t, w, np.subtract(track_at(hstates, htimes, t)[0], hz("10", t + J2000, t + J2000 + 1 / 1440, "1m")[0][1]))
+                          for t, w in ((a, fade), (b, -0.25))]
+                print("    states: %.2f .. %.2f, joins the data with %.2f km and %.2f km" % (
+                    a, b, *(np.linalg.norm(x[2]) for x in joins[-2:])), flush=True)
+
+        def in_span(t):
+            return any(a <= t <= b for a, b in hspans)
+
+        def official(x):   # 太陽中心の点 x を、確定版の期間では確定版の表のものに
+            if in_span(x[0]):
+                return (x[0], *(tuple(c) for c in track_at(hstates, htimes, x[0])))
+            for t, w, d in joins:
+                u = 1 - (t - x[0]) / w
+                if 0 < u < 1:
+                    x = (x[0], tuple(np.add(x[1], d * smooth(u))), tuple(np.add(x[2], d * dsmooth(u) / (w * 86400))))
+            return x
         if hstates:
             # 表の点は粗いので、間を 8 つに分けた点も足す（間引く時に、点の間のずれも見るように。噴射の前後で 750 km ずれた）
             mid = [(t, *(tuple(c) for c in track_at(hstates, htimes, t)))
-                   for a, b in zip(htimes, htimes[1:]) for t in (a + (b - a) * k / 8 for k in range(1, 8))]
-            helio = [x for x in helio if x[0] < htimes[0]] + sorted(hstates + mid)
+                   for a, b in zip(htimes, htimes[1:]) if in_span((a + b) / 2) for t in (a + (b - a) * k / 8 for k in range(1, 8))]
+            helio = sorted([official(x) for x in helio if not in_span(x[0])] + hstates + mid)
         fine_spans = []   # 太陽中心の区間も細かく持つ範囲
         for a, b, step in popts.get("fine", []):
             ja, jb = max(jd0, jd_of(a)), min(jd1, jd_of(b))
@@ -1712,15 +1743,16 @@ def main():
                 assert all(math.dist(x[1], raw[round(x[0] * 1440)]) < 0.001 for x in rel if round(x[0] * 1440) in raw), name
                 rel = sorted({round(x[0] * 1440): x for x in rel + r2}.values())
                 hel = sorted({round(x[0] * 1440): x for x in hel + h2}.values())
-            if "states" in opts:
-                rows = read_states(opts["states"], planet)
-                if rows[0][0] <= rel[0][0] and rows[-1][0] >= rel[-1][0]:   # 窓の全部が確定版
-                    rel = [x for x in rows if rel[0][0] - 1e-9 <= x[0] <= rel[-1][0] + 1e-9]
+            rows = read_states(opts["states"], planet) if "states" in opts else [
+                x for x in (read_states(popts["helio_states"], planet) if hstates else []) if rel[0][0] - 1e-6 <= x[0] <= rel[-1][0] + 1e-6]
+            if rows:
+                if rows[0][0] <= rel[0][0] + 1e-6 and rows[-1][0] >= rel[-1][0] - 1e-6:   # 窓の全部が確定版
+                    rel = [x for x in rows if rel[0][0] - 1e-6 <= x[0] <= rel[-1][0] + 1e-6]
                     hel = [(x[0], (0.0,) * 3, (0.0,) * 3) for x in rel]   # 下で確定版の太陽中心の位置に
                 else:
-                    rel, hel = replace_states(rows, rel, hel)
+                    rel, hel = replace_states(rows, rel, hel, fade)
             if hstates:   # 太陽中心も確定版の所
-                hel = [(x[0], *(tuple(c) for c in track_at(hstates, htimes, x[0]))) if x[0] >= htimes[0] else x for x in hel]
+                hel = [official(x) if in_span(x[0]) or not rows else x for x in hel]
             if "tail" in opts:   # 終わりの前を 1 分ごとに足す（同じ時刻の点は一つに）
                 je = jd_of(opts["until"]) if "until" in opts else jb   # 1 分ごとの点が終わりの時刻に乗るよう、終わりから数える
                 # （問い合わせの時刻は 0.1 秒単位に丸めるので、終わりの点が落ちないよう 30 秒先まで頼んで、終わりより後は捨てる）
@@ -1764,7 +1796,7 @@ def main():
                 while e + 1 < len(rel) and inside[e + 1]:
                     e += 1
                 pts = rel[k:e + 1]
-                if planet in CLOSE_GM and not opts.get("kepler") and "home" not in opts and not (hstates and pts[0][0] >= htimes[0]):
+                if planet in CLOSE_GM and not opts.get("kepler") and "home" not in opts and not (hstates and in_span(pts[0][0]) and in_span(pts[-1][0])):
                     pts = refine_close(work, cmd, planet, pts, lambda p, _: window_tol(planet, opts.get("tol"), p), name)
                 ends = [tuple(hel[i][1][j] - rel[i][1][j] for j in range(3)) for i in (k, e)]
                 windows.append((planet, pts, ends, (opts.get("kepler"), opts.get("tol"))))
@@ -1811,15 +1843,23 @@ def main():
             segs.insert(0, ("fixed", launch_fixed, None, (None, None)))
         blob += struct.pack("<32sI", name.encode()[:31], len(segs))
         total = 0
+        resume = [jd_of(x) - J2000 for x in popts.get("resume", [])]
+
+        def thin(pts, tol, mu=None):
+            """間引く。確定版の期間の後は、resume の時刻（前の版の点の時刻）から間引き直して、前の版と同じ点にする"""
+            cut = [min(range(len(pts)), key=lambda i: abs(pts[i][0] - t)) for t in resume if pts[0][0] < t < pts[-1][0]]
+            assert all(min(abs(pts[k][0] - t) for t in resume) < 1 / 1440 for k in cut), name
+            cut = [0] + cut + [len(pts) - 1]
+            return [x for a, b in zip(cut, cut[1:]) for x in decimate(pts[a:b + 1], tol, mu)[:-1]] + [pts[-1]]
         for body, pts, ends, (mu, tol) in segs:
             if body == "fixed":   # 打ち上げの地球固定の区間は 5 m まで
-                d = decimate(pts, lambda p, t: 0.005)
+                d = thin(pts, lambda p, t: 0.005)
             elif body == 0:   # 細かく持つ範囲は 50 m まで
-                d = decimate(pts, lambda p, t: 0.05 if any(a <= t <= b for a, b in fine_spans)
+                d = thin(pts, lambda p, t: 0.05 if any(a <= t <= b for a, b in fine_spans)
                              else popts.get("helio_tol") or max(50.0, 2e-7 * math.sqrt(sum(x * x for x in p))))
             else:   # 小惑星・彗星のそばは数 km まで近づくので細かく（50 m）
                 # 打ち上げの道（地球のそばで噴射する）は 10 m まで
-                d = decimate(pts, lambda p, t: 0.01 if launch_end and t < launch_end else
+                d = thin(pts, lambda p, t: 0.01 if launch_end and t < launch_end else
                              window_tol(body, tol, p), mu)
             e0, e1 = ends if ends else ((0, 0, 0), (0, 0, 0))
             if body == "fixed":   # 地球固定の区間: 天体の番号に 0x20000 を足す（点は地球固定座標）
@@ -1834,6 +1874,8 @@ def main():
             print("   %-8s %s .. %s  %6d -> %5d" % ("Sun" if body == 0 else "fixed" if body == "fixed" else "body %d" % body,
                                                    round(pts[0][0], 2), round(pts[-1][0], 2), len(pts), len(d)))
         print("  points", total, flush=True)
+        # 確定版の期間の中の継ぎ目の直しは、表の点に替わったので記録に残さない
+        BLENDS[:] = [b for b in BLENDS if not (b["probe"] == name and in_span((b["t0"] + b["t1"]) / 2))]
     for name, cmd, k in VSOP_FIX:
         blob += vsop_fix_track(work, name, cmd, k)
     blob += moon_fix_track(work)

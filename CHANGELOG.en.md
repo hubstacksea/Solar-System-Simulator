@@ -4,6 +4,17 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.38.4 (2026-12-28)
+
+- For six spacecraft, the periods in which the JPL Horizons data was still a prediction or strayed from the real path now follow the reconstructed trajectories published by NAIF. The largest previous errors are in parentheses
+  - Hayabusa2: December 2014 – June 2018 and November 2019 – August 2023 (about 890,000 km, January 2017)
+  - Rosetta: February 2005 – December 2010 (about 14,000 km). Its closest approach to Mars in 2007, which came about 14 minutes early, is also corrected
+  - Venus Express: November 2005 – April 2006 (about 10,000 km)
+  - Cassini: March 2001 – May 2004 (about 6,300 km)
+  - Deep Impact: December 2008 – February 2009 and October 2009 – March 2010 (about 1,700 km)
+  - Galileo: January – November 2002 (about 650 km)
+- The difference from the reconstructions is now about 50–260 km in orbit around the Sun and about one part in 100,000 of the distance near planets. Joins between reconstructions (up to about 660 km) are smoothed, so the path across them is an estimate
+
 ## 3.38.3 (2026-12-28)
 
 - Stardust's path after its return to Earth in January 2006 now follows the final trajectory reconstructed by JPL's navigation team. Much of the JPL Horizons data there was still predictions and plans, up to about 256,000 km from the reconstruction (June 2010). The difference is now at most about 81 km in cruise and about 0.6 km close to Earth in the 2009 swingby
