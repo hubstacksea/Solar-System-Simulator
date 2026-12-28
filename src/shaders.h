@@ -1037,6 +1037,34 @@ vec4 sandWaves(vec3 p, float F1, float k1, float F2, float k2, vec3 o) {
     return s;
 }
 
+// 地球の砂丘: 向き・間隔・高さの地図から求めた起伏を、カメラの周りだけ地面に固定したタイルに描きためた画像（texture9。dunes.h）
+uniform sampler2D texture9;
+uniform vec4 duneP;       // x: 1 なら近くに砂丘がある, yz: カメラの真下の、面の座標
+uniform vec3 duneA, duneU, duneV;
+uniform vec4 duneR[2];   // 段ごとに、描き終えた範囲の半径 m（粗い段ほど広い）
+vec4 duneTile(vec2 uv, float L) {
+    vec2 c = uv * (6378137.0 / 5.0 / exp2(L)), t = floor(c / 128.0);
+    vec2 at = vec2(mod(L, 3.0), floor(L / 3.0)) * 1040.0 + mod(t, 8.0) * 130.0 + 1.0 + (c - t * 128.0);
+    return textureLod(texture9, at / 3120.0, 0.0);
+}
+// 戻り値 x: 峰の明るさのむら（平均 0）, yz: 傾き / 0.65（東・北）, w: 砂丘の割合
+// far: 1 画素が覆う長さ（単位球。地平線の近くでは奥行きの向きに長い）
+vec4 earthDunes(vec3 p, float far) {
+    vec3 m = mapDir(p), f = vec3(dot(m, duneA), dot(m, duneU), dot(m, duneV));
+    if (f.x < 0.3) return vec4(0.0);
+    vec2 uv = f.yz / f.x, dd = abs(uv - duneP.yz);
+    float d = max(dd.x, dd.y) * 6378137.0;
+    float lv = clamp(max(log2(max(d, 1.0) / 960.0), log2(max(fw * 0.7, far * 0.35) * 6378137.0 / 5.0)), 0.0, 7.0), L = floor(lv);
+    float n = dot(step(duneR[0], vec4(d)), vec4(1.0)) + dot(step(duneR[1], vec4(d)), vec4(1.0));   // まだ描いていない段の数
+    if (n > 7.5) return vec4(0.0);
+    float i = max(L, n), ri = duneR[int(i) / 4][int(i) % 4];
+    float w = max(i == L ? smoothstep(0.3, 1.0, lv - L) : 0.0, smoothstep(0.8, 1.0, d / ri));
+    vec4 c = duneTile(uv, i);
+    if (w > 0.0) c = mix(c, i < 6.5 ? duneTile(uv, i + 1.0) : vec4(0.5, 0.5, 0.5, 0.0), w);
+    c.rgb = c.rgb * 2.0 - 1.00392;
+    return c;
+}
+
 // 平行な筋（尾根・溝）の 1 組: 向き n に垂直な面に沿う筋（球面では n を軸とする小円で、近くではほぼ直線）。F: 筋の間隔の
 // 逆数（単位球の長さあたり）。間隔ごとに frac の割合だけ置き、bend（0..1。lineBend の値）で ゆるく曲げる。kind 0: 二重の
 // 尾根（2 本の尾根の間に溝）、1: 尾根と溝が交互に並ぶ。値は vec4(高さ 0..1, p についての勾配)
@@ -1598,10 +1626,8 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
     float fLo = dw > 0.0 ? mix(detB.y, detD.y, det2Weight(uv, l2)) / (2.0 * PI) : 0.0;
     if (land > 0.0) h += mix(dw < 1.0 ? fbmD(p, 700.0, 18, 0.5, o) * rough : vec4(0.0),
                              dw > 0.0 ? earthBumps(p, s, max(hm, 0.0), fw, fLo, city > 0.5 ? 5 : farm > 0.5 ? 7 : 16, o) : vec4(0.0), dw) * land;
-    // 地表の色から素材を推定して細かい起伏を足す（土地被覆の実測ではなく色からの推定）: 明るい黄褐色は砂（砂丘 波長 120 m・800 m）、
-    // 暗い緑は森（樹冠 約 8 m と 4 m の凹凸。くぼみは暗い）、白い所は雪と氷（風に沿って伸びた風紋 約 20 m と 5 m）
+    // 地表の色から素材を推定して細かい起伏を足す（土地被覆の実測ではなく色からの推定）: 森（樹冠 約 8 m と 4 m の凹凸。くぼみは暗い）、白い所は雪と氷（風に沿って伸びた風紋 約 20 m と 5 m）
     if (land > 0.0) {
-        float sand = smoothstep(0.38, 0.5, lum) * smoothstep(0.1, 0.2, tc.r - tc.b) * (1.0 - g_ice);
         float forest = (1.0 - smoothstep(0.16, 0.26, lum)) * smoothstep(-0.03, 0.02, tc.g - tc.r);
         forest *= (1.0 - farm) * (1.0 - city);
         if (city + farm > 0.0) {
@@ -1615,8 +1641,6 @@ vec4 earthTex(vec3 p, vec3 o, float ndlG, out vec3 base, out float specMask, out
                         (town ? 1.0 : farm / max(1.0 - city, 0.3)) * land * (1.0 - smoothstep(100.0, 200.0, px)));
         }
         vec4 m = vec4(0.0);
-        if (sand > 0.0)
-            m += sandWaves(p, 6.2832 * R / 120.0, 0.12, 6.2832 * R / 800.0, 0.35, o + 61.0) * sand;
         if (forest > 0.0) {
             vec4 cr = canopy(p, R / 8.0, o * 0.61);
             m += cr * (0.5 * forest);
@@ -2270,6 +2294,13 @@ void main() {
         hgt.yzw = mix(hgt.yzw, sg, seaK * specMask);
     } else seaK = 0.0;
 
+    float pFar = length(fwidth(p));
+    if (style == 31 && duneP.x > 0.5 && specMask < 0.5) {   // 砂丘。抱える値の少ないここで足す（地表の計算の中に入れると、砂丘の無い所まで遅くなる）
+        vec4 du = earthDunes(p, pFar);
+        vec3 e = normalize(vec3(p.z, 0.0, -p.x));
+        hgt.yzw += (e * du.y + cross(p, e) * du.z) * 0.65;
+        base *= 1.0 + 0.16 * du.x;
+    }
     // 高さの勾配で法線を揺らす（球面の接線成分だけ使う）
     vec3 gt = hgt.yzw - p * dot(hgt.yzw, p);
     vec3 n0 = normalize(mat3(matNormal) * p);
@@ -2695,6 +2726,100 @@ void main() {
     // 明るさの物差しは宇宙から見た地球のオーロラと同じ
     vec3 c = pow(light / y, vec3(1.0 / 1.5)) * 0.3 * (1.0 - exp(-pow(y / 820.0, 1.0 / 1.5) * 0.667 / 0.3)) + 0.5 * (1.0 - exp(-light / 13000.0 / 0.5));
     finalColor = vec4(clamp(c * level.x + grain(), 0.0, 1.0), 1.0);
+}
+)";
+
+// 砂丘のタイルを描く（dunes.h）
+static const char* DUNE_VS = R"(
+#version 330
+in vec3 vertexPosition;
+void main() { gl_Position = vec4(vertexPosition.xy, 0.0, 1.0); }
+)";
+static const char* DUNE_FS = R"(
+#version 330
+out vec4 finalColor;
+uniform vec3 org;      // xy: タイルの左下の画素の番号, z: 1 画素の大きさ（面の座標）
+uniform vec2 vp;       // タイルの画像の中の位置
+uniform vec3 duneA, duneU, duneV;
+)" NOISE_GLSL R"(
+float fw;
+float lodW(float f) { return 1.0 - smoothstep(0.15, 0.5, f * fw); }
+// 地球の砂丘: 標高の実測（90 m）から求めた向き・間隔・高さの地図（texture9）に従う列。場所ごとの平面波を複素数で混ぜ、位相を
+// 断面の形に直す（向きや間隔が場所で変わっても途切れず、列の合流や終わりが自然にできる）
+uniform sampler2D texture9;
+// S: 平面波を置く間隔 m、sc: 間隔に掛ける倍率、da: 向きのずれ、jit: 向きのばらつき。戻り値 xy: 複素数の値, zw: 位相の勾配（東・北）
+vec4 duneWave(vec3 p, float la, float lo, float S, float sc, float lmin, float da, float jit, int salt) {
+    const float R = 6378137.0;
+    float y = la * R / S, fy = fract(y), wy = smoothstep(0.0, 1.0, fy);
+    vec2 G = vec2(0.0), gr = vec2(0.0), gi = vec2(0.0);
+    for (int r = 0; r < 2; r++) {
+        float j = floor(y) + float(r), lc = j * S / R, cl = max(cos(lc), 0.02), n = max(1.0, floor(6.2831853 * R * cl / S)), x = lo / 6.2831853 * n;
+        float wx = smoothstep(0.0, 1.0, fract(x)), sl = sin(lc);
+        for (int c = 0; c < 2; c++) {
+            float i = floor(x) + float(c), oc = i / n * 6.2831853, co = cos(oc), so = sin(oc);
+            i = mod(i, n);
+            vec4 d = textureLod(texture9, vec2(oc / 6.2831853 + 0.5, 0.5 - lc / 3.14159265), 0.0);
+            vec2 e = d.rg * 2.0 - 1.0004;
+            ivec3 id = ivec3(int(i), int(j), salt);
+            float th = 0.5 * atan(e.y, e.x) + da + (hash1(id) - 0.5) * jit * (1.15 - min(length(e) * 1.15, 1.05));
+            float k = 6.2831853 / max(250.0 * exp2(d.b * 5.0) * sc, lmin) * (0.93 + 0.14 * hash1(id + ivec3(0, 0, 13)));
+            vec3 q3 = (p - vec3(cl * co, sl, -cl * so)) * R;
+            vec2 q = vec2(dot(q3, vec3(-so, 0.0, -co)), dot(q3, vec3(-sl * co, cl, sl * so)));
+            vec2 kv = k * vec2(cos(th), sin(th));
+            float ph = dot(q, kv) + 6.2831853 * hash1(id + ivec3(0, 0, 7)), w = (r == 0 ? 1.0 - wy : wy) * (c == 0 ? 1.0 - wx : wx);
+            vec2 z = w * vec2(cos(ph), sin(ph));
+            G += z; gr -= kv * z.y; gi += kv * z.x;
+        }
+    }
+    return vec4(G, (G.x * gi - G.y * gr) / max(dot(G, G), 0.02));
+}
+// 断面: 峰が細く谷が広い。戻り値 x: 0〜1 の高さ, yz: 勾配（1/m）
+vec3 duneRidge(vec4 g, float sharp) {
+    float a = length(g.xy), c = g.x / max(a, 1e-4), s = g.y / max(a, 1e-4), u = 0.5 + 0.5 * c, k = smoothstep(0.05, 0.4, a);
+    float h = pow(u, sharp);
+    return vec3(h, -0.5 * sharp * pow(max(u, 1e-3), sharp - 1.0) * s * g.zw) * k;
+}
+// 砂丘の起伏。戻り値 x: 高さ m, yz: 傾き（東・北）, w: 砂丘の割合。tone: 峰の明るさのむら（平均 0）
+vec4 earthDunes(vec3 p, float la, float lo, vec2 uv, vec3 o, out float tone) {
+    const float R = 6378137.0;
+    tone = 0.0;
+    vec4 d = textureLod(texture9, uv, 0.0);
+    float H = d.a * d.a * 300.0, on = smoothstep(1.0, 4.0, H), lam = 250.0 * exp2(d.b * 5.0), coh = length(d.rg * 2.0 - 1.0004);
+    float w1 = lodW(R / lam * 1.5);
+    if (on <= 0.0 || w1 <= 0.0) return vec4(0.0, 0.0, 0.0, on);
+    vec4 b = noised(p * (R / 2300.0) + o);   // 峰の蛇行と、高さのむら
+    float bent = clamp(1.3 - coh, 0.15, 1.0);
+    vec3 r = vec3(0.0);
+    float far = smoothstep(0.55, 0.75, coh);   // よくそろった長い列は、平面波を広い間隔で置く
+    vec3 q = p + b.yzw * (0.10 * lam / R * bent);
+    if (far < 1.0) r += (1.0 - far) * duneRidge(duneWave(q, la, lo, 3000.0, 1.0, 300.0, 0.0, 1.2, 3), 1.7);
+    if (far > 0.0) r += far * duneRidge(duneWave(q, la, lo, 11000.0, 1.0, 300.0, 0.0, 0.5, 5), 1.9);
+    float star = 1.0 - smoothstep(0.25, 0.6, coh);
+    if (star > 0.0) {   // そろっていない所は、別の向きの峰が重なり、塊や星の形になる
+        vec3 t = duneRidge(duneWave(p + b.yzw * (0.22 * lam / R), la, lo, 1900.0, 1.6, 300.0, 1.1, 2.6, 11), 1.0);
+        float m = mix(1.0, 0.45 + 0.9 * t.x, star);
+        r = vec3(r.x * m, r.yz * m + r.x * t.yz * (0.9 * star));
+    }
+    float amp = H * (0.65 + 0.7 * b.x) * 1.15 * w1;
+    r *= amp;
+    tone = (r.x / max(H, 1.0) - 0.38 * w1) * on;
+    float w2 = lodW(R / 110.0 * 1.5);
+    if (w2 > 0.0) {   // 大きな砂丘の背に乗る小さな砂丘（間隔 約 60〜180 m。90 m の標高には写らないので推定）
+        float l2 = clamp(lam / 8.0, 60.0, 180.0);
+        vec3 t = duneRidge(duneWave(p + noised(p * (R / 260.0) + o).yzw * (16.0 / R), la, lo, 330.0, 0.125, 60.0, 0.45, 2.4, 17), 1.2);
+        r += t * (l2 / 42.0 * w2 * (0.25 + 0.75 * smoothstep(0.05, 0.5, r.x / max(H, 1.0))));
+    }
+    r.yz *= 0.65 / max(0.65, length(r.yz));   // 砂の崩れる角（約 33°）より急にしない
+    return vec4(r * on, on);
+}
+
+void main() {
+    vec2 c = (org.xy + gl_FragCoord.xy - vp) * org.z;
+    vec3 p = normalize(duneA + duneU * c.x + duneV * c.y);
+    fw = org.z * 0.7;   // 画面側で遠いほど粗い段に混ぜるので、ここでは消し過ぎない
+    float la = atan(p.y, length(p.xz)), lo = atan(-p.z, p.x), tone;
+    vec4 d = earthDunes(p, la, lo, vec2(lo / 6.2831853 + 0.5, 0.5 - la / 3.14159265), vec3(61.0), tone);
+    finalColor = vec4(vec3(clamp(tone, -1.0, 1.0), d.yz / 0.65) * 0.5 + 0.50196, d.w);
 }
 )";
 

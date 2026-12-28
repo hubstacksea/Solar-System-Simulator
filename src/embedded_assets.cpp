@@ -30,6 +30,7 @@ INCBIN(g_earth_data_png, "earth_data.png")
 INCBIN(g_earth_months_jpg, "earth_months.jpg")
 INCBIN(g_earth_ice_png, "earth_ice.png")
 INCBIN(g_earth_lightning_png, "earth_lightning.png")
+INCBIN(g_earth_dunes_png, "earth_dunes.png")
 INCBIN(g_earth_clouds_jpg, "earth_clouds.jpg")
 INCBIN(g_earth_detail_bin, "earth_detail.bin")
 INCBIN(g_moon_detail_bin, "moon_detail.bin")
@@ -75,6 +76,7 @@ EmbeddedFile EarthDataPng() { return {g_earth_data_png, (size_t)(g_earth_data_pn
 EmbeddedFile EarthIcePng() { return {g_earth_ice_png, (size_t)(g_earth_ice_png_end - g_earth_ice_png)}; }
 EmbeddedFile EarthMonthsJpg() { return {g_earth_months_jpg, (size_t)(g_earth_months_jpg_end - g_earth_months_jpg)}; }
 EmbeddedFile EarthLightningPng() { return {g_earth_lightning_png, (size_t)(g_earth_lightning_png_end - g_earth_lightning_png)}; }
+EmbeddedFile EarthDunesPng() { return {g_earth_dunes_png, (size_t)(g_earth_dunes_png_end - g_earth_dunes_png)}; }
 EmbeddedFile EarthCloudsJpg() { return {g_earth_clouds_jpg, (size_t)(g_earth_clouds_jpg_end - g_earth_clouds_jpg)}; }
 EmbeddedFile EarthDetailBin() { return {g_earth_detail_bin, (size_t)(g_earth_detail_bin_end - g_earth_detail_bin)}; }
 EmbeddedFile MoonDetailBin() { return {g_moon_detail_bin, (size_t)(g_moon_detail_bin_end - g_moon_detail_bin)}; }

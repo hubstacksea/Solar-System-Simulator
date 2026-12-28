@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.39.0 (2026-12-28)
+
+- The dunes of Earth's deserts are redrawn from real data. Until now every desert had the same stripes in the same directions, placed by guessing from the colors of the map
+  - Dunes appear where a worldwide classification made from satellite images (GSDP30) has them. Deserts that looked flat, such as the Simpson and Great Sandy Deserts, now have their rows of dunes, and the false stripes on plains without dunes are gone
+  - Their direction, spacing and height follow about 55,000 measurements, one about every 11 km, from real elevations (Copernicus DEM, 90 m spacing)
+  - The position of each individual dune and the small dunes riding on large ones are estimates. The dunes are drawn by shading only, so they do not show in the outline of the horizon. Dunes missing from the classification, such as small coastal ones, are not drawn
+- The relief of the dunes is drawn once into images fixed to the ground and reused, so rendering is hardly any slower (at most about 2% on the PC tested)
+
 ## 3.38.4 (2026-12-28)
 
 - For six spacecraft, the periods in which the JPL Horizons data was still a prediction or strayed from the real path now follow the reconstructed trajectories published by NAIF. The largest previous errors are in parentheses
