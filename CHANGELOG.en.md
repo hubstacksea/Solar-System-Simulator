@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.45.0 (2026-12-30)
+
+- Added the air along the edge of the Earth as seen from space: a rim fading from white to blue by day, and a twilight band from orange to blue around sunset and sunrise. The light scattered by sunlit air and the sunlight lost to air and ozone are computed (the brightness of the band, the strength of multiply scattered light and the amount of aerosol are rough choices)
+- Fixed the background staying bright grey after sunset at altitudes of 40-90 km, left over from 3.44.1
+- Retook 8 gallery pictures and the approach to the Earth in the introduction video
+
 ## 3.44.1 (2026-12-29)
 
 - Fixed the background turning a flat bright grey in space and on the Moon just after the Sun set behind the edge of the Earth or Moon, and just before it rose. The zodiacal light close to the Sun is hundreds of times brighter than the Milky Way and saturated on the shared scale. It is now dimmed as if eyes had adapted to its brightest part above the edge, leaving a soft glow on the side of the Sun. Views with the Sun more than 30° behind the edge (a rough choice) and the night sky from the ground are unchanged

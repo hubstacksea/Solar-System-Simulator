@@ -278,7 +278,7 @@ static void UpdateFaintSky(App& app, double dt) {
 
 // 黄道光の露出（1: 天の川と同じ物差し）。太陽のすぐ近くの黄道光は天の川の何百倍も明るく、同じ物差しでは一面が頭打ちの灰色に
 // なる。太陽を隠す天体の縁のすぐ上に見える一番明るい所に目が慣れるとして、それが離角 30° の明るさを超える分だけ暗くする
-// （30° は見た目で決めた目安。太陽が縁から 30° より奥にあれば 1）。大気の中では縁の近くの光が空気で弱まるので、変えない
+// （30° は見た目で決めた目安。太陽が縁から 30° より奥にあれば 1）。濃い大気の中では縁の近くの光が空気で弱まるので、変えない
 static double ZodiExposure(const App& app) {
     V3 ds = app.B[B_SUN].pos - app.cam.pos;
     double depth = 0;   // 太陽が天体の縁からどれだけ奥にあるか（度）
@@ -291,7 +291,11 @@ static double ZodiExposure(const App& app) {
         depth = std::max(depth, (std::asin(std::min(1.0, b.d.radius / L)) - AngleBetween(ds, db)) / DEG);
     }
     double k = std::min(1.0, std::pow(std::max(depth, 0.27) / 30, 2.337));   // ZodiInnerS10 と同じ指数
-    return std::pow(k, 1 - InAir(app));
+    double density = 0, sunEl;
+    V3 up;
+    CameraAtmosphere(app, &density, &up, &sunEl);
+    double thin = std::max(0.0, std::min(1.0, std::log(std::max(density, 1e-9) / 0.1) / std::log(0.1)));   // 地球では高度 20 km で 0、39 km で 1
+    return std::pow(k, thin * thin * (3 - 2 * thin));
 }
 
 // 黄道光。天の川の次、星より前に描く

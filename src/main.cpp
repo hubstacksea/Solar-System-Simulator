@@ -757,6 +757,7 @@ int main(int argc, char** argv) {
     LoadPlumes(app);
     LoadReentry(app);
     LoadSkyGlow(app);
+    LoadLimbAir(app);
     LoadEclipseLimb();
     LoadAurora(app);
     LoadNlc(app);
@@ -1307,6 +1308,7 @@ int main(int argc, char** argv) {
     UnloadShader(app.shader);
     UnloadShader(app.skyShader);
     UnloadSkyGlow(app);
+    UnloadLimbAir(app);
     UnloadEclipseLimb();
     UnloadClouds();
     UnloadRingIce();

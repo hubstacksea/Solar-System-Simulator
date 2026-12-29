@@ -2586,6 +2586,87 @@ void main() {
 }
 )";
 
+// 宇宙から見た地球の縁の空気の層（limbair.h）: 視線に沿って、日が当たる空気が散らす光を足す（レイリー散乱・エーロゾル、オゾンの吸収）。
+// 頂点ごとに計算する。頂点の xy: 縁に沿った向き, z: 視線が一番低くなる高さ km
+static const char* AIRLIMB_VS = R"(
+#version 330
+in vec3 vertexPosition;
+uniform mat4 mvp;
+uniform vec3 camP;    // 地球の中心から見たカメラ km（楕円体を球に直した座標）
+uniform vec4 pole;    // 極の向きと、球の座標から元の向きへ戻す割合
+uniform vec3 sunP;
+uniform vec4 level;   // x: 見える割合, y: 露出, z: 地球の半径 km
+uniform vec3 axE;     // カメラの真下の向きに垂直な 2 つの向き
+uniform vec3 axF;
+out vec4 vCol;        // 画面の色（アルファを掛けたもの）と、後ろの光を遮る割合
+out vec3 vDir;
+out float vTau;
+const vec3 RAY = vec3(0.05, 0.10, 0.22), OZ = vec3(0.025, 0.022, 0.002);   // 天頂方向の光学的厚さ（650・550・450 nm）
+const float AER = 0.10, HR = 8.0, HA = 1.3, TOP = 80.0, ZO = 22.0;         // エーロゾル、高さの目盛り、オゾンの層の高さ（目安）
+float chap(float x, float mu) { float c = sqrt(1.5707963 * x); return c / ((c - 1.0) * mu + 1.0); }   // 斜めの空気の量（チャップマン関数の近似）
+// 半径 r から太陽の向き（天頂角の余弦 mu）へ抜けるまでの空気の量（天頂方向の全量 = 1）
+float column(float r, float mu, float H) {
+    float R = level.z;
+    if (mu >= 0.0) return exp(-(r - R) / H) * chap(r / H, mu);
+    float p = r * sqrt(max(1.0 - mu * mu, 0.0));
+    return max(2.0 * exp(-max(p - R, -2.0 * H) / H) * chap(p / H, 0.0) - exp(-(r - R) / H) * chap(r / H, -mu), 0.0);
+}
+float ozone(float r, float mu) {
+    float ro = level.z + ZO, p = r * sqrt(max(1.0 - mu * mu, 0.0));
+    float m = 1.0 / sqrt(max(1.0 - p * p / (ro * ro), 0.0) + 0.004), above = smoothstep(ZO - 9.0, ZO + 9.0, r - level.z);
+    return m * (mu >= 0.0 ? 1.0 - above : (1.0 - smoothstep(ZO - 4.0, ZO + 9.0, p - level.z)) * (1.0 + above));
+}
+void main() {
+    float R = level.z, L = length(camP), h = vertexPosition.z, P = R + h, sn, cs;
+    if (P < L) { sn = P / L; cs = sqrt((L - P) * (L + P)) / L; }
+    else { float a = (P - L) / TOP * 0.45; sn = cos(a); cs = -sin(a); P = L * sn; }   // 層の中から見上げる向き
+    vec3 d = camP / L * -cs + (axE * vertexPosition.x + axF * vertexPosition.y) * sn;
+    float B = L * cs, rt = R + TOP, q = sqrt(max((rt - P) * (rt + P), 0.0)), t0 = max(B - q, 0.0), t1 = max(B + q, t0), w = 1.0;
+    if (h < 0.0) {   // 地面に当たる視線: 縁の近くだけ重ねる（内側の青みは惑星のシェーダにある）
+        float g = sqrt(-h * (2.0 * R + h));
+        t1 = max(B - g, t0);
+        w = 1.0 - smoothstep(0.0, 0.22, g / R);
+    }
+    const int N = 16;
+    float dt = (t1 - t0) / float(N), ct = dot(d, sunP);
+    float pr = 0.1875 * (1.0 + ct * ct), pa = 0.1275 / pow(1.49 - 1.4 * ct, 1.5);   // 散らす向き（エーロゾルは前へ強い）
+    vec3 tau = vec3(0.0), sum = vec3(0.0);
+    for (int i = 0; i < N; i++) {
+        vec3 x = camP + d * (t0 + (float(i) + 0.5) * dt);
+        float r = length(x), z = max(r - R, 0.0), mu = dot(x, sunP) / r, zo = (z - ZO) / 8.0;
+        vec3 br = RAY * exp(-z / HR) / HR;
+        float ba = AER * exp(-z / HA) / HA;
+        vec3 ext = (br + ba + OZ * exp(-zo * zo) / 14.18) * dt;
+        float lit = mu >= 0.0 ? 1.0 : smoothstep(-1.0, 3.0, r * sqrt(max(1.0 - mu * mu, 0.0)) - R);   // 地球の影
+        vec3 ts = RAY * column(r, mu, HR) + AER * column(r, mu, HA) + OZ * ozone(r, mu);
+        // 何度も散らされた光（強さは写真の昼の縁の白さに合わせた目安）
+        vec3 ms = (0.27 * smoothstep(-0.10, 0.45, mu) + 0.3 * smoothstep(0.1, 0.6, mu)) * exp(-(RAY * 0.3 + OZ * 0.6) * min(1.0 / (max(mu, 0.0) + 0.06), 12.0));
+        sum += ((br * pr + ba * pa) * lit * exp(-ts - tau - 0.5 * ext) + (br + ba) * ms * exp(-0.3 * tau - 0.15 * ext)) * dt;
+        tau += ext;
+    }
+    float y = max(sum.r, max(sum.g, sum.b)), s = 1.0 - exp(-1.25 * pow(y * level.y, 0.62));   // 明るい所はなめらかに頭打ち
+    vCol = vec4(sqrt(sum / max(y, 1e-9)) * s, 1.0 - dot(exp(-tau), vec3(0.3333))) * w * level.x;
+    vTau = tau.g;
+    vDir = d + pole.xyz * dot(d, pole.xyz) * pole.w;
+    gl_Position = mvp * vec4(normalize(vDir) * 1e5, 1.0);
+}
+)";
+static const char* AIRLIMB_FS = R"(
+#version 330
+in vec4 vCol;
+in vec3 vDir;
+in float vTau;
+uniform vec3 sunP;
+out vec4 finalColor;
+void main() {
+    // 太陽はとても明るいので、空気で弱まっても円盤は白く写る
+    float sa = degrees(acos(clamp(dot(normalize(vDir), sunP), -1.0, 1.0)));
+    float a = vCol.a * mix(smoothstep(0.3, 2.5, sa), 1.0, clamp(vTau / 6.0, 0.0, 1.0));
+    float g = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;   // 階調の縞を消す
+    finalColor = vec4(clamp(vCol.rgb + g * step(0.002, vCol.a), 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+)";
+
 // 地球のオーロラ（aurora.h）。磁気の極を囲む普通の日の帯の明るさ（天頂 キロレイリー）の絵を、高さの分布（緑の線は 115 km で最も明るい。
 // 赤い線は 240 km。上へ長く尾を引く形で、厚さは目安）に沿って視線の上で足す。明るさは大気光と同じ単位（S10）と露出
 static const char* AURORA_FS = R"(

@@ -2428,6 +2428,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 #include "plumes.h"   // エンケラドゥスの噴水とイオの噴煙
 #include "reentry.h"  // 大気圏突入の光
 #include "skyglow.h"
+#include "limbair.h"
 #include "aurora.h"
 #include "nlc.h"
 #include "giant_aurora.h"
@@ -2756,7 +2757,7 @@ static void DrawBodies(App& app) {
         if (it.i == B_MARS) DrawMarsVeil(app, rel), DrawMarsDevils(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
         if (it.i == B_EARTH) DrawClouds(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
         if (it.i == B_EARTH) DrawLightning(app, s);
-        if (it.i == B_EARTH) DrawAirglow(app, true), DrawNlc(app, true), DrawAurora(app, true);
+        if (it.i == B_EARTH) DrawLimbAir(app), DrawAirglow(app, true), DrawNlc(app, true), DrawAurora(app, true);
         if (it.i == B_JUPITER || it.i == B_SATURN) DrawGiantAurora(app, it.i);
     }
 }
