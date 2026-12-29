@@ -768,8 +768,29 @@ static void SetFrameLock(App& app, bool on, bool toast) {
     if (toast) Toast(app, T(on ? UI_FRAME_LOCK_ON : UI_FRAME_LOCK_OFF));
 }
 
+#if defined(__EMSCRIPTEN__)
+// 共有リンク・ブックマーク・前回の続きで置いた場所（ブラウザ版だけ）。地表の形（地図・細かい標高・小天体の形）は後から届くので、
+// 届く前の仮の地面に押し上げられたままにならないよう、自機が動くまでは毎フレーム元の場所から置き直す
+static void HoldPlaced(App& app) {
+    Placed& h = app.placed;
+    if (!h.on) return;
+    if (!PlacedUnmoved(app)) {
+        h.on = false;
+        return;
+    }
+    const Body& b = app.B[h.ref];
+    V3 X, Z;
+    BodyFixedAxes(b, &X, &Z);
+    SetShipWorld(app, b.pos + X * h.want.x + b.pole * h.want.y + Z * h.want.z);
+    if (h.ref == B_EARTH) ClearSkyHere(app);   // 山の上かどうかも、標高が届いてから分かる
+}
+#endif
+
 static void UpdateShip(App& app, double dt) {
     Ship& s = app.ship;
+#if defined(__EMSCRIPTEN__)
+    HoldPlaced(app);
+#endif
     if (app.physics && !app.autopilot && app.warpT < 0) {
         int oldRef = s.ref;
         IntegrateShip(app, dt);
@@ -791,6 +812,9 @@ static void UpdateShip(App& app, double dt) {
         double rs = SurfaceRadius(b, dir) + MinAltitude(b);
         if (d < rs) SetShipWorld(app, b.pos + dir * rs);
     }
+#if defined(__EMSCRIPTEN__)
+    if (app.placed.on) app.placed.last = BodyFixedPos(app.B[app.placed.ref], ShipWorld(app));
+#endif
     UpdateReferenceFrame(app);
 }
 

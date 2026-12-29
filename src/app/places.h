@@ -14,6 +14,12 @@ static void BodyFixedAxes(const Body& b, V3* X, V3* Z) {
     *Z = b.ex * sn + b.ez * cs;
 }
 
+static V3 BodyFixedPos(const Body& b, V3 world) {
+    V3 X, Z, rel = world - b.pos;
+    BodyFixedAxes(b, &X, &Z);
+    return V3(Dot(rel, X), Dot(rel, b.pole), Dot(rel, Z));
+}
+
 struct Bookmark {
     int body = -1;
     V3 pos, fwd, up;   // 天体固定座標
@@ -95,6 +101,14 @@ static void SaveBookmark(App& app) {
     Toast(app, msg);
 }
 
+// ApplyBookmark で置いた所から、自機がまだ動いていないか（ブラウザ版の HoldPlaced）
+static bool PlacedUnmoved(const App& app) {
+    const Placed& h = app.placed;
+    const Ship& s = app.ship;
+    return h.on && !app.physics && !app.autopilot && (app.warpT < 0 || app.warpJumped) && !app.voyageOn && s.speed == 0 && !s.thrusting && s.ref == h.ref &&
+           Len(BodyFixedPos(app.B[h.ref], ShipWorld(app)) - h.last) <= 1e-6;
+}
+
 // ワープの瞬間に呼ぶ: ブックマークの位置・向きへ移す
 static void ApplyBookmark(App& app, const Bookmark& bm) {
     const Body& b = app.B[bm.body];
@@ -108,6 +122,9 @@ static void ApplyBookmark(App& app, const Bookmark& bm) {
     app.target = bm.body;
     UpdateReferenceFrame(app);
     ClearSkyHere(app);
+#if defined(__EMSCRIPTEN__)
+    app.placed = {true, bm.body, bm.pos, bm.pos};
+#endif
 }
 
 // ---------------------------------------------------------------- 共有リンク

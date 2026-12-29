@@ -41,12 +41,20 @@ struct VoyageStep {
     double followFrom = 0;
 };
 
+// 置いた場所（ブラウザ版の HoldPlaced）: 基準天体・置きたい位置・最後に置けた位置（天体固定座標）
+struct Placed {
+    bool on = false;
+    int ref = 0;
+    V3 want, last;
+};
+
 struct App {
     std::vector<Body> B;
     Sky sky;
     int skyMode = 0;  // 0: 星のみ, 1: 星座線, 2: 星座線と名前
     AsteroidBelt belt;
     bool showClouds = true;     // 地球の低空の立体の雲（clouds.h）
+    Placed placed;
     bool clearSkyOn = false;    // 空を見るために地上へ移った時（ClearSkyHere）、その場所のまわりの空を晴れにする
     V3 clearSky;                // その場所（地球と一緒に回る座標 km）
     bool showAsteroids = true;  // 小惑星帯などの粒（軌道表示 O が有効な時に表示）

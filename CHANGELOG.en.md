@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.42.1 (2026-12-29)
+
+- Browser version: fixed share links to low-lying places, such as Gale crater on Mars or the southern far side of the Moon, putting your ship several kilometres too high. The ship was pushed up by the provisional ground used until the terrain data arrives, and stayed there. Also fixed the linked position shifting by up to about 200 m when the finer elevation data arrives
+
 ## 3.42.0 (2026-12-29)
 
 - The amount of dust in the Martian air now changes with the date and the place. From January 2006 to February 2021 it follows spacecraft observations combined with an atmosphere model (OpenMARS). In the global dust storms of July 2007 and June-July 2018 the markings almost vanish from space, and on the ground the sky turns a dark reddish brown. Other dates use the seasonal average of years without a global storm.

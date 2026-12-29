@@ -877,6 +877,10 @@ static void ApplyPolar(App& app, int i, PolarBuild& b) {
 // いる自機は地表からの高さを保つ（降りた所で読み込みが終わっても、浮いたり埋まったりしない）
 template <class F>
 static void KeepAltitude(App& app, int bi, F apply) {
+    if (app.placed.ref == bi && PlacedUnmoved(app)) {   // 共有リンクなどで置いた所は、高度ではなく位置を保つ（HoldPlaced）
+        apply();
+        return;
+    }
     const Body& body = app.B[bi];
     V3 rel = ShipWorld(app) - body.pos;
     double d = Len(rel);
