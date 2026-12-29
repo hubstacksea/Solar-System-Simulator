@@ -1756,7 +1756,7 @@ static V3 PadLift(V3 f, V3 pad, double km) {
     return u * (km * x * x * (3 - 2 * x));
 }
 // 探査機の打ち上げの道の始まり f（時刻 t）の発射場。吉信第2射点（北緯 30.4009° 東経 130.9756°）と、その 約 200 m 東の第1射点、
-// インドのシュリーハリコータの第2射点と第1射点。
+// インドのシュリーハリコータの第2射点と第1射点、ケープカナベラルの発射施設 41。
 // 無ければ -1。第1射点の点検塔は 2010 年の写真にあり、2014 年の写真には無い（撤去の時期は推定）
 static int PadProbeKind(V3 f, double t) {
     auto far = [&](double lat, double lon) {
@@ -1765,6 +1765,7 @@ static int PadProbeKind(V3 f, double t) {
     };
     if (far(13.71985, 80.23045) < 0.3) return PAD_SLP;
     if (far(13.73332, 80.23476) < 0.3) return PAD_FLP;
+    if (far(28.58339, -80.58288) < 0.3) return PAD_LC41;   // ケープカナベラルの発射施設 41（ボイジャー）
     if (far(30.400813, 130.977748) < 0.1) return t < 4500 ? PAD_LP1T : t < 7000 ? PAD_LP1 : PAD_LP1X;
     return far(30.400938, 130.97564) < 1 ? PAD_TNSC : -1;
 }

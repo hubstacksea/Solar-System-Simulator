@@ -90,10 +90,10 @@ static bool PadFrameOfBody(const App& app, int body, PadFrame* f) {
 static double PadSmooth(double a, double b, double x) { return ApolloSmooth((x - a) / (b - a)); }
 
 // エンジンの強さ: サターン V は 8.9 秒前から。SLS と H3・H-IIA は、液体のエンジンが先に点き（RS-25 は 6.4 秒前から、LE-9 と LE-7A は推定）、
-// 固体ロケットは離昇と同時。LVM3 と PSLV は固体ロケットだけで離昇する
+// 固体ロケットは離昇と同時。LVM3・PSLV・タイタン IIIE は固体ロケットだけで離昇する
 static double PadEngine(int kind, double T) {
     if (kind < PAD_SLS) return T < -8.9 || T > 170 ? 0 : PadSmooth(-8.9, -6.2, T);
-    if (PadIndia(kind)) return T < -0.15 || T > (kind == PAD_SLP ? 123 : 108) ? 0 : PadSmooth(-0.15, 0.3, T);
+    if (PadSolid(kind)) return T < -0.15 || T > (kind == PAD_LC41 ? 119 : kind == PAD_SLP ? 123 : 108) ? 0 : PadSmooth(-0.15, 0.3, T);
     const double end = kind == PAD_SLS ? 126 : kind == PAD_LP1 || kind == PAD_LP1X ? 93 : kind == PAD_LP1T ? 114 : 110;
     if (T < -6.4 || T > end) return 0;
     return 0.10 * PadSmooth(-6.4, -4, T) + 0.90 * PadSmooth(-0.15, 0.3, T);
@@ -128,10 +128,11 @@ static double PadSunHidden(const App& app, V3 toSun, double rs) {
         std::vector<Box> boxes;
         if (f.kind == PAD_LP1T) boxes.push_back({V3(16, 0, -10.5), V3(38, 66, 10.5)});
         if (f.kind == PAD_FLP) boxes.push_back({V3(-118, 0, -118), V3(-80, 76, -80)});   // 45° 回った整備塔の、外接より小さい箱
+        if (f.kind == PAD_LC41) boxes.push_back({V3(-18, 0, -1.5), V3(-7, 57, 4.5)});   // へその緒の塔
         if (PadYoshinobu1(f.kind))
             for (int e = -1; e <= 1; e += 2) boxes.push_back({V3(8.8, 10, e * 9.5 - 2.3), V3(13.6, 38, e * 9.5 + 2.3)});
         // ロケット: 噴射口からの長さと半径 m（サターン V は上の細い段も）
-        const double len = f.kind < PAD_SLS ? 67 : f.kind == PAD_SLS ? 62 : f.kind == PAD_TNSC ? 60 : PadIndia(f.kind) ? 43 : f.model == PM_H2D ? 55 : 51, rad = f.kind < PAD_SLS ? 5.0 : f.kind == PAD_SLS ? 4.2 : f.kind == PAD_TNSC ? 2.6 : f.kind == PAD_FLP ? 1.5 : 2.0;
+        const double len = f.kind < PAD_SLS ? 67 : f.kind == PAD_SLS ? 62 : f.kind == PAD_TNSC ? 60 : f.kind == PAD_LC41 ? 49 : PadIndia(f.kind) ? 43 : f.model == PM_H2D ? 55 : 51, rad = f.kind < PAD_SLS ? 5.0 : f.kind == PAD_SLS ? 4.2 : f.kind == PAD_TNSC ? 2.6 : f.kind == PAD_FLP ? 1.5 : 2.0;
         const V3 x = Norm(std::fabs(s.y) < 0.9 ? Cross(s, V3(0, 1, 0)) : Cross(s, V3(1, 0, 0))), y = Cross(s, x);
         auto rod = [&](V3 d, double l0, double l1, double r) {   // 視線と、軸の線分との最も近い距離
             const V3 up = f.axis * -1.0, w = eye - f.rocket;
@@ -171,7 +172,8 @@ static void PadCamera(const PadFrame& f, V3* eye, V3* target) {
     static const View V[PAD_KINDS - 1] = {{V3(196, 7, 62), V3(134, 5, 32), -8, 76, 62, 44}, {V3(150, 7, 128), V3(112, 5, 76), -8, 72, 58, 40}, {V3(34, 5, 122), V3(20, 3.5, 88), 0, 38, 31, 27},
                               {V3(-120, 6, 30), V3(-86, 4, 22), 0, 36, 29, 25}, {V3(-128, 6, 30), V3(-92, 4, 22), 0, 42, 32, 25},
                               {V3(-120, 6, 30), V3(-86, 4, 22), 0, 38, 29, 27},   // 第1射点の 2023 年（上の PadKind の順）
-                              {V3(86, 6, 92), V3(60, 4, 65), 0, 40, 30, 22}, {V3(34, 6, 104), V3(26, 4, 74), 0, 34, 26, 20}};
+                              {V3(86, 6, 92), V3(60, 4, 65), 0, 40, 30, 22}, {V3(34, 6, 104), V3(26, 4, 74), 0, 34, 26, 20},
+                              {V3(54, 6, 82), V3(37, 4, 57), 0, 39, 30, 24}};
     const View& v = V[f.kind < PAD_SLS ? 0 : f.kind - 1];
     const double T = f.T, a = PadSmooth(-22, -7, T);
     *eye = v.a + (v.b - v.a) * a;

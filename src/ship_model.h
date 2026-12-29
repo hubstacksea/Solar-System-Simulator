@@ -268,7 +268,6 @@ public:
     }
 
     // from 番目より後に足した頂点をずらす
-    size_t Count() const { return pos.size(); }
     // from より後の頂点を左右に返す（面の向きも直す）
     void MirrorX(size_t from) {
         for (size_t i = from; i < pos.size(); i++) pos[i].x = -pos[i].x, nrm[i].x = -nrm[i].x;
@@ -279,6 +278,12 @@ public:
     void ScaleXY(size_t from, float k) { for (size_t i = from; i < pos.size(); i++) { pos[i].x *= k; pos[i].y *= k; nrm[i] = Vector3Normalize({nrm[i].x, nrm[i].y, nrm[i].z * k}); } }
     void Shift(size_t from, Vector3 d) { for (size_t i = from; i < pos.size(); i++) pos[i] = Vector3Add(pos[i], d); }
 
+    size_t Count() const { return pos.size(); }
+    // 頂点 v0 から後ろを、点 h のまわりに y 軸で回す（+X を +Z へ角度 a）
+    void TurnFrom(size_t v0, Vector3 h, float a) {
+        auto turn = [&](Vector3 q) { return Vector3{q.x * cosf(a) - q.z * sinf(a), q.y, q.x * sinf(a) + q.z * cosf(a)}; };
+        for (size_t i = v0; i < pos.size(); i++) pos[i] = Vector3Add(h, turn(Vector3Subtract(pos[i], h))), nrm[i] = turn(nrm[i]);
+    }
     Mesh Build() {
         // 平らな面は、頂点の並びを法線の向きに合わせる（シェーダーは並びで表裏を決めるので、逆だと明るさが裏返る）
         for (size_t i = 0; i + 2 < idx.size(); i += 3) {
@@ -440,6 +445,10 @@ enum ProbeModel {
     // SLIM と XRISM を打ち上げた H-IIA（H2A202・4/4D-LC 型）: 発射台の機体、SRB-A を切り離した後、上のフェアリングを捨てた後、第 2 段から上、
     // XRISM が離れた後、下のフェアリングを開いた後。切り離した部品: 上と下のフェアリングの半分、下のフェアリングの上の円すい、XRISM
     PM_H2D, PM_H2D_CORE, PM_H2D_CORE_OPEN, PM_H2D_S2X, PM_H2D_S2L, PM_H2D_S2, PM_H2D_FAIRING, PM_H2D_LOWER, PM_H2D_CONE, PM_XRISM,
+    // ボイジャーを打ち上げたタイタン IIIE・セントール（titan_rocket.h）: 発射台の機体、固体ロケットを離した後、第 1 段を離した後、フェアリングを
+    // 捨てた後、セントールだけ、推進モジュールだけ。切り離した部品（固体ロケット 1 本、フェアリングの半分、第 1 段、第 2 段、空のセントール）と、
+    // ブームをたたんだボイジャー
+    PM_TITAN, PM_TITAN_CORE, PM_TITAN_S2, PM_TITAN_S2_OPEN, PM_TITAN_CENTAUR, PM_TITAN_PM, PM_TITAN_SRM, PM_TITAN_FAIRING, PM_TITAN_STAGE1, PM_TITAN_STAGE2, PM_TITAN_CENTAUR_EMPTY, PM_VOYAGER_STOWED,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -2701,6 +2710,8 @@ inline void H2Srb(ShipMeshBuilder& mb, float a) {
 }
 #include "h2a_dual.h"
 #include "india_rockets.h"
+inline void ThrusterPod(ShipMeshBuilder& mb, Vector3 c, float s, const std::vector<Vector3>& dirs, Color body);
+#include "titan_rocket.h"
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
 const float CSS_HUB = -2.7f, CSS_PORT = 1.4f, CSS_CORE_WING = CSS_HUB + 4.7f, CSS_LAB_WING = CSS_PORT + 16.9f;
@@ -4001,7 +4012,8 @@ inline void NewHorizonsParts(ShipMeshBuilder& mb) {
 
 // ボイジャー 1・2 号: -Z が直径 3.7 m のアンテナ、+X が科学機器のブーム、+Y が 13 m の磁力計ブーム、-X が RTG。ブームの並びと各機器の位置は
 // JPL の図から読んだもの、細かい部品の形と寸法、10 m のアンテナ 2 本の正確な向きは目安
-inline void VoyagerParts(ShipMeshBuilder& mb) {
+// stow: 打ち上げの時の形。科学機器と RTG のブームは付け根で折れて後ろ（+Z）へ、磁力計のマストは筒の中、10 m のアンテナは巻いてある
+inline void VoyagerParts(ShipMeshBuilder& mb, bool stow = false) {
     const Color white = {230, 229, 222, 255}, blk = {36, 36, 40, 255}, grey = {146, 149, 156, 255}, dark = {60, 62, 68, 255}, louver = {180, 184, 192, 255},
                 gold = {214, 172, 72, 255}, foil = {176, 140, 62, 255}, glass = {10, 10, 14, 255};
     const Vector3 F = {0, 0, -1}, A = {0, 0, 1};
@@ -4083,6 +4095,12 @@ inline void VoyagerParts(ShipMeshBuilder& mb) {
             }
         }
     };
+    // たたむ: 足した部分を、付け根 h のまわりに後ろ（+Z）へ倒す
+    size_t v0 = mb.Count();
+    auto fold = [&](Vector3 h, float a) {
+        if (stow) mb.TurnFrom(v0, h, a);
+        v0 = mb.Count();
+    };
     // 科学機器のブーム（+X）: 低エネルギー粒子・宇宙線・プラズマの計測器と、先の首振り台
     const float bz = 0.42f;
     truss({0.92f, 0, bz}, {3.0f, 0, bz + 0.12f}, 0.19f, 0.12f, 7);
@@ -4110,6 +4128,7 @@ inline void VoyagerParts(ShipMeshBuilder& mb) {
     mb.Box({c.x + 0.12f, -0.02f, c.z + 0.12f}, {0.07f, 0.08f, 0.24f}, blk, SM_METAL);
     mb.Box({c.x + 0.12f, -0.02f, c.z + 0.365f}, {0.05f, 0.05f, 0.006f}, glass, SM_GLASS);
     scope(c.x + 0.12f, -0.74f, c.z - 0.12f, c.z + 0.22f, 0.075f, dark);
+    fold({1.05f, 0, bz}, 84 * DEG2RAD);
     // RTG のブーム（-X）: 縦に並んだ 3 基（各 直径 40 cm、長さ 51 cm）と、外側を支える枠
     const Vector3 r0 = {-1.62f, 0, bz + 0.06f}, rd = Vector3Normalize({-1, 0, 0.12f});
     truss({-0.92f, 0, bz}, r0, 0.26f, 0.15f, 3);
@@ -4125,15 +4144,16 @@ inline void VoyagerParts(ShipMeshBuilder& mb) {
         mb.Strut({-1.75f, 0.15f * e, bz + 0.52f}, {-0.95f, 0.2f * e, za}, 0.013f, louver, SM_METAL);
     }
     mb.Strut({-1.75f, -0.15f, bz + 0.52f}, {-1.75f, 0.15f, bz + 0.52f}, 0.013f, louver, SM_METAL);
+    fold({-1.05f, 0, bz}, -84 * DEG2RAD);
     // 磁力計のブーム（+Y、13 m）: 収納筒、三角断面のマスト、低磁場の磁力計（中ほどと先）、付け根の高磁場の磁力計 2 台
     mb.Lathe({0, 0.88f, 0.34f}, {0, 1, 0}, {{0, 0.13f}, {0.03f, 0.15f}, {0.5f, 0.15f}, {0.54f, 0.17f}, {0.58f, 0.17f}}, 24, louver, SM_METAL);
-    MastBoom(mb, {0, 1.45f, 0.34f}, {0, 13.9f, 0.34f}, 0.11f, 72, 0.007f, louver);
-    for (float y : {7.4f, 13.95f}) mb.Box({0, y, 0.34f}, {0.075f, 0.075f, 0.075f}, white, SM_PAINT);
+    if (!stow) MastBoom(mb, {0, 1.45f, 0.34f}, {0, 13.9f, 0.34f}, 0.11f, 72, 0.007f, louver);
+    if (!stow) for (float y : {7.4f, 13.95f}) mb.Box({0, y, 0.34f}, {0.075f, 0.075f, 0.075f}, white, SM_PAINT);
     for (int e = 0; e < 2; e++) mb.Box({0.24f - 0.03f * e, 1.0f + 0.4f * e, 0.34f}, {0.05f, 0.05f, 0.05f}, white, SM_PAINT);
     // 電波・プラズマ波の 10 m のアンテナ 2 本（直角の V 字。付け根は磁力計ブームと RTG の間）
     const Vector3 pb = at(145, 0.98f, 0, za - 0.02f);
     mb.Box(pb, {0.09f, 0.09f, 0.07f}, dark, SM_METAL);
-    for (float g : {110.0f, 200.0f}) {
+    if (!stow) for (float g : {110.0f, 200.0f}) {
         const Vector3 d = Vector3Normalize({cosf(g * DEG2RAD), sinf(g * DEG2RAD), 0.12f});
         mb.Tube(Vector3Add(pb, Vector3Scale(d, 0.05f)), Vector3Add(pb, Vector3Scale(d, 10.0f)), 0.0065f, 6, grey, SM_METAL);
     }
@@ -7874,6 +7894,11 @@ inline Mesh GenProbeMesh(int model) {
     case PM_LVM3_S200B: LvmS200(mb, IND_NE, "INDIA"); break;
     case PM_LVM3_FAIRING: LvmFairing(mb, true); break;
     case PM_LVM3_L110: LvmL110(mb); break;
+    case PM_TITAN: case PM_TITAN_CORE: case PM_TITAN_S2: case PM_TITAN_S2_OPEN: case PM_TITAN_CENTAUR: case PM_TITAN_PM:
+    case PM_TITAN_SRM: case PM_TITAN_FAIRING: case PM_TITAN_STAGE1: case PM_TITAN_STAGE2: case PM_TITAN_CENTAUR_EMPTY:
+        TitanParts(mb, model);
+        break;
+    case PM_VOYAGER_STOWED: VoyagerParts(mb, true); break;
     case PM_PSLV:
     case PM_PSLV_AIRLIT:
     case PM_PSLV_CORE:

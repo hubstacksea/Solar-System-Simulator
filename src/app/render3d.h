@@ -3106,6 +3106,19 @@ static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
             for (int e = -1; e <= 1; e += 2) out[n++] = {-sinf(IND_SE) * PSLV_PS4_X * e, cosf(IND_SE) * PSLV_PS4_X * e, PsZ(PSLV_PS4_EXIT), 0.27f, 2};
         return n;
     }
+    if (l.rocket == 5) {   // タイタン IIIE: 固体ロケット 2 本、LR87 の 2 つと LR91（ヒドラジン系と四酸化二窒素）、セントールの RL10 2 基、推進モジュール（固体）
+        const TitanTimes& c = TitanOf(l);
+        const float cx = cosf(TIT_N), cy = sinf(TIT_N);
+        if (s >= 0 && s < l.srbOut)
+            for (int e = -1; e <= 1; e += 2) out[n++] = {cx * (TIT_SRM_R + 0.1f) * e, cy * (TIT_SRM_R + 0.1f) * e, TiZ(0.0f), 1.4f, 0};
+        if (s >= c.s1on && s < l.meco)
+            for (int e = -1; e <= 1; e += 2) out[n++] = {-cy * TIT_LR87_Y * e, cx * TIT_LR87_Y * e, TiZ(TIT_LR87_EXIT), 0.62f, 2};
+        if (s >= l.stage1 && s < c.s2off) out[n++] = {0, 0, TiZ(TIT_LR91_EXIT), 0.82f, 2};
+        if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2))
+            for (int e = -1; e <= 1; e += 2) out[n++] = {-cy * TIT_RL10_X * e, cx * TIT_RL10_X * e, TiZ(TIT_RL10_EXIT), 0.50f, 1};
+        if (s >= c.pmOn && s < c.pmOff) out[n++] = {0, 0, TiZ(TIT_PM_EXIT), 0.36f, 0};
+        return n;
+    }
     if (s >= 0 && s < l.srbOut) {
         for (int k = 0; k < 4; k++)
             if (s < (k % 2 == 0 ? l.srb1 : l.srb2))
@@ -3122,6 +3135,8 @@ static double LaunchPlumeFade(const LaunchDef& l, double s) {
     double d = 1e9;
     for (double e : edges)
         if (l.rocket < 2 || l.H2a() || (e != l.srbOut && !(l.rocket == 2 && e == l.meco))) d = std::min(d, std::fabs(s - e));   // LVM3・PSLV は、その時もほかのエンジンが噴いている
+    if (l.rocket == 5)
+        for (double e : {TitanOf(l).s2off, TitanOf(l).pmOn, TitanOf(l).pmOff}) d = std::min(d, std::fabs(s - e));
     return std::max(0.25, std::min(1.0, d / 0.4));
 }
 // 打ち上げのロケットの噴射を描く（機体のモデル行列の中で）

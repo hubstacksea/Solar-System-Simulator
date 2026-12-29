@@ -2,7 +2,7 @@
 // MIT License (LICENSE を参照) — https://github.com/hubstacksea/Solar-System-Simulator
 #pragma once
 // 探査機を打ち上げたロケット: MMX（H3 ロケット 10 号機、H3-24L）、はやぶさ2・あかつき・SLIM（H-IIA ロケット 26・17・47 号機、H2A202）、
-// チャンドラヤーン 3 号（LVM3-M4）、マンガルヤーン（PSLV-C25、XL 型）。軌跡は探査機の軌跡の始まりの打ち上げの区間
+// チャンドラヤーン 3 号（LVM3-M4）、マンガルヤーン（PSLV-C25、XL 型）、ボイジャー 1 号・2 号（タイタン IIIE・セントール）。軌跡は探査機の軌跡の始まりの打ち上げの区間
 // （tools/probe_launch.py。発射台から第 2 段の第 1 回の燃焼停止までは JAXA の飛行計画）。ここでは時刻に応じたロケットの形、
 // 向き、噴射、切り離した部品の動きを決める。
 // 時刻は打ち上げからの秒（JAXA「H3 ロケット 10 号機による火星衛星探査機（MMX）の打上げについて」の表 2 の計画の値。
@@ -13,7 +13,7 @@ struct LaunchDef {
     const char* probe;    // 探査機の英語名
     const char* liftoff;  // 打ち上げ "YYYYMMDDhhmmss"（UTC）
     double srbOut, srb1, srb2, fairing, meco, stage1, seli1, seco1, seli2, seco2, sep;
-    int rocket = 0;       // 0: H3、1: H-IIA、2: LVM3、3: PSLV-XL、4: H-IIA（衛星 2 機の 4/4D-LC 型フェアリング）
+    int rocket = 0;       // 0: H3、1: H-IIA、2: LVM3、3: PSLV-XL、4: H-IIA（衛星 2 機の 4/4D-LC 型フェアリング）、5: タイタン IIIE・セントール
     bool H2a() const { return rocket == 1 || rocket == 4; }
 };
 static const LaunchDef LAUNCHES[] = {
@@ -30,12 +30,21 @@ static const LaunchDef LAUNCHES[] = {
     // 燃焼の終わり（燃焼時間 約 50 秒）と切り離し、srb2: 空中で点火した 2 本の切り離し、meco・stage1: 第 1 段の燃焼の終わり（推定）と切り離し、
     // seli1〜seco1: 第 3 段の燃焼（終わりは推定）、seli2〜seco2: 第 4 段の燃焼
     {"Mars Orbiter Mission", "20131105090830", 50, 70, 92.04, 201.75, 108, 112.75, 265.94, 378, 2100.5, 2619.72, 2656.72, 3},
+    // タイタン IIIE・セントール: 実績の時刻（1 号は飛行データ報告書 TC-6、2 号は JPL Publication 83-53）。srb1・srb2: 固体ロケットの切り離し、
+    // meco・stage1: 第 1 段の停止と切り離し（同時に第 2 段が点く）、seli・seco: セントールの 2 回の噴射、sep: 推進モジュールの切り離し。
+    // 第 2 段と推進モジュールの時刻は TITAN_TIMES
+    {"Voyager 1", "19770905125601", 118, 123.2, 123.2, 272.2, 262.2, 262.2, 484.6, 594.0, 3199.8, 3535.3, 4445.0, 5},
+    {"Voyager 2", "19770820142944", 117, 121.9, 121.9, 267.0, 254.9, 254.9, 480.0, 580.6, 3149.7, 3487.7, 4397.0, 5},
 };
+// タイタン IIIE の残りの時刻: 第 1 段の点火（固体ロケットの燃え終わる前）、第 2 段の停止と切り離し、セントールとの分離、推進モジュールの噴射
+struct TitanTimes { double s1on, s2off, s2jett, centaur, pmOn, pmOff; };
+static const TitanTimes TITAN_TIMES[2] = {{112.1, 469.9, 474.1, 3705.2, 3722.2, 3767.3}, {110.7, 462.7, 468.4, 3657.7, 3673.7, 3715.7}};
 // LVM3 の L110 の点火（S200 の燃焼の途中）。PSLV の空中で点火する補助ロケットの燃焼、第 2 段の点火と切り離し、第 3 段の切り離し
 static const double LVM3_L110_ON = 106.75, PSLV_AIR_ON = 25.04, PSLV_AIR_OFF = 75, PSLV_PS2_ON = 112.95, PSLV_PS2_OFF = 264.74, PSLV_PS3_OFF = 583.6;
 // H-IIA 47 号機: XRISM の分離（実測値）と、SLIM を覆う下のフェアリングを開く時刻（公開されていないので、XRISM の分離の 1 分後と推定）
 static const double H2D_XRISM_SEP = 849, H2D_LOWER_OPEN = 909;
 static const int LAUNCH_COUNT = (int)(sizeof LAUNCHES / sizeof LAUNCHES[0]);
+static const TitanTimes& TitanOf(const LaunchDef& l) { return TITAN_TIMES[std::strcmp(l.probe, "Voyager 2") == 0]; }
 static double LaunchT0(const LaunchDef& l) {
     return ParseDateDigits(std::string(l.liftoff, 12)) + std::atoi(l.liftoff + 12) / 86400.0;
 }
@@ -53,6 +62,10 @@ static int LaunchModel(const LaunchDef& l, double s) {
     if (l.rocket == 4) return s < l.srb1 ? PM_H2D : s < l.fairing ? PM_H2D_CORE : s < l.stage1 ? PM_H2D_CORE_OPEN : s < H2D_XRISM_SEP ? PM_H2D_S2X : s < H2D_LOWER_OPEN ? PM_H2D_S2L : PM_H2D_S2;
     if (l.rocket == 2) return s < l.srb1 ? PM_LVM3 : s < l.fairing ? PM_LVM3_CORE : s < l.stage1 ? PM_LVM3_CORE_OPEN : PM_LVM3_C25;
     if (l.rocket == 3) return s < l.srb1 ? PM_PSLV : s < l.srb2 ? PM_PSLV_AIRLIT : s < l.stage1 ? PM_PSLV_CORE : s < l.fairing ? PM_PSLV_S2 : s < PSLV_PS2_OFF ? PM_PSLV_S2_OPEN : s < PSLV_PS3_OFF ? PM_PSLV_S3 : PM_PSLV_PS4;
+    if (l.rocket == 5) {
+        const TitanTimes& c = TitanOf(l);
+        return s < l.srb1 ? PM_TITAN : s < l.stage1 ? PM_TITAN_CORE : s < l.fairing ? PM_TITAN_S2 : s < c.s2jett ? PM_TITAN_S2_OPEN : s < c.centaur ? PM_TITAN_CENTAUR : PM_TITAN_PM;
+    }
     if (s < l.srb1) return PM_H3;
     if (s < l.srb2) return PM_H3_2SRB;
     if (s < l.fairing) return PM_H3_CORE;
@@ -60,8 +73,9 @@ static int LaunchModel(const LaunchDef& l, double s) {
     return PM_H3_STAGE2;
 }
 // 太陽電池をたたんだ探査機の形と、ロケットの中での向き（底をロケットの底（+Z）へ。MMX は +Y が主エンジンの側。はやぶさ2 と
-// あかつき、チャンドラヤーン 3 号、マンガルヤーンは初めから +Z が底。SLIM は頭の輪で載り、エンジン（+Z）が上）
+// あかつき、チャンドラヤーン 3 号、マンガルヤーン、ボイジャーは初めから +Z が底。SLIM は頭の輪で載り、エンジン（+Z）が上）
 static int LaunchPayload(const LaunchDef& l) {
+    if (l.rocket == 5) return PM_VOYAGER_STOWED;
     if (l.rocket == 4) return PM_SLIM;
     if (l.rocket >= 2) return l.rocket == 2 ? PM_CH3_STACK : PM_MOM_STOWED;
     return l.rocket == 0 ? PM_MMX_STOWED : std::strcmp(l.probe, "Akatsuki") == 0 ? PM_AKATSUKI_STOWED : PM_HAYABUSA2_STOWED;
@@ -115,6 +129,11 @@ static void LaunchFrame(int model, double* mid, double* half) {
     case PM_PSLV_S2_OPEN: *mid = 10.0; *half = 11.2; return;
     case PM_PSLV_S3: *mid = 4.3; *half = 5.7; return;
     case PM_PSLV_PS4: *mid = 1.5; *half = 3.2; return;
+    case PM_TITAN: case PM_TITAN_CORE: *mid = 17.1; *half = 24.4; return;              // フェアリングの先 -7.3 m から機体の底 +41.5 m
+    case PM_TITAN_S2: *mid = 8.0; *half = 15.3; return;                                // LR91 の噴射口 +23.2 m まで
+    case PM_TITAN_S2_OPEN: *mid = 10.7; *half = 12.5; return;                          // ボイジャーの上の端 -1.7 m から
+    case PM_TITAN_CENTAUR: *mid = 5.3; *half = 7.1; return;                            // RL10 の噴射口 +12.4 m まで
+    case PM_TITAN_PM: *mid = 0.9; *half = 3.4; return;
     default: *mid = 0; *half = 0; return;
     }
 }
@@ -187,6 +206,19 @@ static std::vector<LaunchPart> LaunchParts(const LaunchDef& l) {
         v.push_back({PM_PSLV_PS2, PSLV_PS2_OFF, 60, 0, V3(0, 0, PsZ(27.0f)), V3(0, 0, 1.5), V3(1, 0, 0), 0.5});
         v.push_back({PM_PSLV_PS3, PSLV_PS3_OFF, 120, 0, V3(0, 0, PsZ(33.0f)), V3(0, 0, 1), V3(1, 0, 0), 0.5});
         v.push_back({PM_PSLV_PS4, l.sep, 300, 0, V3(0, 0, PsZ(37.4f)), V3(0, 0, 0.5), V3(1, 0, 0), 0.2});
+        return v;
+    }
+    if (l.rocket == 5) {   // タイタン IIIE: 離れ方はほかの機体と同じ推定。推進モジュールは秒速 0.5 m で後ろへ
+        const TitanTimes& c = TitanOf(l);
+        for (int k = 0; k < 2; k++) {
+            const double a = TIT_N, f = TIT_N + PI / 2;
+            v.push_back({PM_TITAN_SRM, l.srb1, 40, (float)(PI * k), V3(TIT_SRM_R * std::cos(a), TIT_SRM_R * std::sin(a), TiZ(12.0f)), V3(5 * std::cos(a), 5 * std::sin(a), 0), V3(-std::sin(a), std::cos(a), 0), -3});
+            v.push_back({PM_TITAN_FAIRING, l.fairing, 40, (float)(PI * k), V3(1.6 * std::cos(f), 1.6 * std::sin(f), TiZ(TIT_FAIR)), V3(4 * std::cos(f), 4 * std::sin(f), 0), V3(-std::sin(f), std::cos(f), 0), -20});
+        }
+        v.push_back({PM_TITAN_STAGE1, l.stage1, 60, 0, V3(0, 0, TiZ(10.0f)), V3(0, 0, 1.5), V3(1, 0, 0), 0.5});
+        v.push_back({PM_TITAN_STAGE2, c.s2jett, 60, 0, V3(0, 0, TiZ(24.0f)), V3(0, 0, 1.5), V3(1, 0, 0), 0.5});
+        v.push_back({PM_TITAN_CENTAUR_EMPTY, c.centaur, 300, 0, V3(0, 0, TiZ(33.0f)), V3(0, 0, 0.5), V3(1, 0, 0), 0.2});
+        v.push_back({PM_TITAN_PM, l.sep, 300, 0, V3(0, 0, TiZ(39.5f)), V3(0, 0, 0.5), V3(1, 0, 0), 0.2});
         return v;
     }
     const float srbH = H3Z(7.5f);

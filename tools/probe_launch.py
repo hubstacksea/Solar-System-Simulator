@@ -79,6 +79,19 @@ LAUNCHES = {
                                  coast=(378.0, 2100.5), seco=378.0, join=440.0, seam="2013-11-05 09:55", vertical=4.0, hold=120.0, origin=0.0402,
                                  burn=(2100.5, 2619.72), thrust=14.6, isp=308.0, mass=2.27,
                                  plan=[(2100.5, 271.317, 7.64204), (583.6, 194.869, 7.73088)], accel0=0.0080),
+    # ボイジャー（タイタン IIIE・セントール、発射施設 41）。できごとの時刻は実績値（1 号は NASA ルイス研究所の飛行データ報告書 TC-6 の表 4-1、
+    # 2 号は JPL Publication 83-53 の表 3-1）を、固体ロケットの点火からの秒にしたもの。高さと速さは公表されていないので、titan が
+    # 重さと推力から計算する。azimuth: 発射の方位（1 号は報告書の値。2 号は、この頃の打ち上げの決まりの南の限り 108°）、yaw・off: その後に
+    # 南へ曲がる向きと、発射台が待機軌道の面から外れる角度の目安 deg（残りは 2 回目の噴射で面を変える）、park: 待機軌道の高さ km（90 海里）、post: 2 回目の噴射の後の C3 と近地点の高さ（1 号の実績値）、
+    # sep0: 固体ロケットを離す時の対地速度 km/s（同じ型の 1 号機の飛行報告書の実績 4,148 フィート毎秒）
+    "Voyager 1": dict(pad=(28.58339, -80.58288), liftoff="1977-09-05 12:56:01", tt_utc=48.184, azimuth=92.0, titan=True, origin=0.0419, hold=120.0,
+                      events=dict(s1on=112.1, jett=123.2, s1off=262.2, shroud=272.2, s2off=469.9, sep2=474.1, mes1=484.6, meco1=594.0,
+                                  mes2=3199.8, meco2=3535.3, sep=3705.2, pm_on=3722.2, pm_off=3767.3),
+                      sep0=1.265, seam="1977-09-05 14:10", join=654.0, park=166.7, mass=4.25, post=(51.0, 201.0)),
+    "Voyager 2": dict(pad=(28.58339, -80.58288), liftoff="1977-08-20 14:29:44", tt_utc=48.184, azimuth=108.0, titan=True, origin=0.0419, hold=120.0,
+                      events=dict(s1on=110.7, jett=121.9, s1off=254.9, shroud=267.0, s2off=462.7, sep2=468.4, mes1=480.0, meco1=580.6,
+                                  mes2=3149.7, meco2=3487.7, sep=3657.7, pm_on=3673.7, pm_off=3715.7),
+                      sep0=1.265, seam="1977-08-20 15:40", join=640.0, park=166.7, mass=4.25, off=-0.8, yaw=-6.0),
 }
 # 第 2 段 LE-5B-2 の推力 kN と比推力 s（真空中。打上げ計画書の表）
 LE5B_THRUST, LE5B_ISP = 137.0, 448.0
@@ -439,6 +452,289 @@ def injection(L, j0, fetch, log):
     return res
 
 
+def titan(L, j0, fetch, log):
+    """タイタン IIIE・セントール（ボイジャー）: 発射台から、公開されている軌跡の始まりまで（ICRF）。
+
+    後ろ半分は公開されている軌跡の始まりから過去へ: 推進モジュールの噴射（向きは一定）、慣性飛行、セントールの 2 回目の噴射
+    （推力と比推力は一定、向きは地平からの角度が時間に対して直線で変わる）、待機軌道。未知数は噴射の向きと、噴射で増える速さ・重さ。
+    待機軌道の高さ（park）と円に近いこと、1 号は 2 回目の噴射の後の近地点の高さ・C3（post）に合わせる。
+    前半分は発射台から未来へ: 真上へ上がり、固体ロケットの間は迎え角 0（重力で曲がる）、第 1 段から後は、向きが時間に対して直線で変わる
+    推力・重さ・空気の抵抗・地球の重力の運動方程式を解き、待機軌道に入る時の位置と速度に合わせる。できごとの時刻は実績値。
+    重さと推力は公表値（NASA CR-139025 ほか）、無いもの（固体ロケットの推力の時間変化、抵抗係数、段ごとの燃料の重さの細部）は目安。
+    返り値: {打ち上げからの秒: (位置, 速度)}"""
+    from scipy.optimize import least_squares
+    g0 = 9.80665e-3
+    norm = lambda a: math.sqrt(float(np.dot(a, a)))
+
+    def cross(a, b):   # np.cross は小さい配列で遅い
+        a, b = a.tolist(), b.tolist()
+        return np.array([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]])
+    ev = L["events"]
+    jseam = jd(L["seam"])
+    first = fetch(jseam, jseam + 2 / 1440, 2)[0]
+    tseam = (jseam - j0) * 86400
+
+    def step(f, t, s, h):
+        k1 = f(t, s)
+        k2 = f(t + h / 2, s + k1 * h / 2)
+        k3 = f(t + h / 2, s + k2 * h / 2)
+        k4 = f(t + h, s + k3 * h)
+        return s + (k1 + 2 * k2 + 2 * k3 + k4) * h / 6
+
+    def move(s, t0, t1, dt, push=None, out=None):
+        """t0 から t1 へ（過去へも）。dt ごとの切りのよい時刻で刻み、整数秒の点を out に入れる"""
+        t, sg = t0, 1 if t1 > t0 else -1
+        f = lambda q, x: np.concatenate([x[3:6], accel(x[:3]) + (push(q, x) if push else 0.0)])
+        while (t1 - t) * sg > 1e-9:
+            n = (math.floor(t / dt + 1e-9) + 1) * dt if sg > 0 else (math.ceil(t / dt - 1e-9) - 1) * dt
+            nt = min(t1, n) if sg > 0 else max(t1, n)
+            s = step(f, t, s, nt - t)
+            t = nt
+            if out is not None and abs(t - round(t)) < 1e-9:
+                out[int(round(t))] = (s[:3].copy(), s[3:6].copy())
+        return s
+
+    def frame(s):
+        r, v = s[:3], s[3:6]
+        w = r / norm(r)
+        h = cross(r, v)
+        h /= norm(h)
+        return cross(h, w), w, h        # 前、上、軌道面の法線
+
+    # ---- 後ろ半分
+    ISP, THR = 444.0, L.get("centaur", 133.4)          # セントール D-1T: 推力 30,000 ポンド
+    flow = THR / (ISP * g0)
+    res = {}
+    end = move(np.concatenate([ecl_to_icrf(first[1]), ecl_to_icrf(first[2])]), tseam, ev["pm_off"], 1.0, None, res)
+
+    def late(x, dt, out=None):
+        # x: 推進モジュールの増速 km/s と向き（上下・横 deg）、2 回目の噴射の終わりの重さ t、始まりと終わりの向き（上下、横）
+        F, W, N = frame(end)
+        p, y = x[1] * DEG, x[2] * DEG
+        d = (F * math.cos(p) + W * math.sin(p)) * math.cos(y) + N * math.sin(y)
+        T = ev["pm_off"] - ev["pm_on"]
+        ve = 284.0 * g0
+        m0 = math.exp(x[0] / ve)                       # 重さの比。燃料は一定の割合で減る
+        a = lambda t, s: d * ve * (1 - 1 / m0) / T / (1 - (1 - 1 / m0) * (t - ev["pm_on"]) / T)
+        s = move(end, ev["pm_off"], ev["pm_on"], dt / 5 if dt > 1 else 1.0, a, out)
+        s = move(s, ev["pm_on"], ev["meco2"], dt, None, out)
+        q = s
+
+        def b(t, s):
+            F, W, N = frame(s)
+            u = (t - ev["mes2"]) / (ev["meco2"] - ev["mes2"])
+            p, y = (x[4] + (x[5] - x[4]) * u) * DEG, (x[6] + (x[7] - x[6]) * u) * DEG
+            return x[8] * THR / (x[3] * 1000 + x[8] * flow * (ev["meco2"] - t)) * ((F * math.cos(p) + W * math.sin(p)) * math.cos(y) + N * math.sin(y))
+        s = move(s, ev["meco2"], ev["mes2"], dt, b, out)
+        return q, s
+
+    def orbit(s):
+        r, v = s[:3], s[3:6]
+        n = norm(r)
+        E = np.dot(v, v) / 2 - MU_E / n
+        a = -MU_E / 2 / E
+        h = cross(r, v)
+        e = norm(cross(v, h) / MU_E - r / n)
+        return a, e, math.degrees(math.acos(h[2] / norm(h))), 2 * E, a * (1 - e) - EA
+
+    pad = geodetic(*L["pad"], L["origin"])
+
+    u0 = fixed_rot(j0)[0] @ pad
+    u0 /= norm(u0)
+
+    def offplane(s):   # 発射台が軌道面から外れている角度 deg
+        h = cross(s[:3], s[3:6])
+        return math.degrees(math.asin(np.dot(u0, h) / norm(h)))
+    sy = 60 if "off" in L else 10
+
+    def miss(x):
+        q, s = late(x, 10.0)
+        o, a = orbit(q), orbit(s)
+        res = [(a[0] - EA - L["park"]) / 0.5, a[1] / 3e-4, ((a[2] - orbit(end)[2]) / 0.05 if "off" not in L else (offplane(s) - L["off"]) / 0.05),
+               (x[3] - L["mass"]) / 0.15, (x[0] - 1.95) / 0.05, x[1] / 30, x[2] / 5, (x[5] - x[4]) / 60, x[6] / sy, x[7] / sy, (x[8] - 1) / 0.01]
+        if "post" in L:
+            res += [(o[3] - L["post"][0]) / 0.1, (o[4] - L["post"][1]) / 1.0]
+        else:
+            res += [(o[3] - 50.0) / 3.0, (o[4] - 200) / 10]
+        return res
+    best = None
+    for g in ((20.0, -3.0, 2.0), (10.0, 5.0, 5.0)):
+        q = least_squares(miss, [1.95, g[0], 0.0, L["mass"], g[1], g[2], 0.0, 0.0, 1.0], x_scale=[.05, 5, 5, .3, 10, 10, 5, 5, .01], max_nfev=60)
+        if best is None or q.cost < best.cost:
+            best = q
+    x = best.x
+    q, s = late(x, 1.0, res)
+    log("   launch: kick motor %.0f m/s (%.1f, %.1f deg), second Centaur burn %.2f t at cutoff, pitch %.1f..%.1f, yaw %.1f..%.1f, thrust x%.4f; cost %.2f" % (x[0] * 1000, x[1], x[2], *x[3:9], best.cost))
+    log("   launch: after the second burn: C3 %.2f, perigee %.1f km, inclination %.3f" % (orbit(q)[3], orbit(q)[4], orbit(q)[2]))
+    res[int(round(ev["mes2"]))] = res.get(int(round(ev["mes2"])), (s[:3], s[3:6]))
+    k = move(s, ev["mes2"], ev["meco1"], 1.0, None, res)
+    o = orbit(k)
+    log("   launch: parking orbit %.1f x %.1f km, inclination %.3f (built backwards)" % (o[4], o[0] * (1 + o[1]) - EA, o[2]))
+
+    # ---- 前半分
+    T0 = lambda t: fixed_rot(j0 + t / 86400)
+    M, dM = T0(0.0)
+    start = np.concatenate([M @ pad, dM @ pad])
+    pole = M @ np.array([0, 0, 1.0])
+    up = start[:3] / norm(start[:3])
+    east = cross(pole, up)
+    east /= norm(east)
+    az = L["azimuth"] * DEG
+    head = east * math.sin(az) + cross(up, east) * math.cos(az)
+    spin = pole * OMEGA_E
+    n1 = cross(k[:3], k[3:6])
+    n1 /= norm(n1)
+    log("   launch: the pad is %.2f deg off the parking orbit's plane at liftoff" % math.degrees(math.asin(np.dot(up, n1))))
+    mC = x[3] * 1000 + x[8] * flow * (ev["meco2"] - ev["mes2"])          # 待機軌道での重さ kg
+    mC1 = mC + flow * (ev["meco1"] - ev["mes1"]) + 60              # 点火の前（60 kg は待機軌道で使う過酸化水素などの目安）
+    # 液体の段の推力と燃料は TC-6 の報告書の表 7-2 の実測値（519,484 ポンド・257,884 ポンド、99,622 ポンド・66,947 ポンドから残り 約 1 t を引く）
+    F2, Q2, E2 = 443.1, 29400.0, 2720 + 520                        # 第 2 段（空の重さに段間部と残りの燃料の一部を足す）
+    F1, Q1, E1 = 2310.8, 116570.0, 6804
+    SHROUD = 2950.0
+    SRB, SRBE = 2 * 190960.0, 2 * 35000.0                          # 固体ロケット 2 本の燃料と、燃え尽きた重さ
+
+    def srb(t):
+        """固体ロケットの推力の形（真空中。面積で割って使う）"""
+        return float(np.interp(t, [0, 0.3, 2, 20, 55, 95, 104, 112, 118, 123.3], [0, .97, 1.0, 1.03, .88, .76, .72, .34, .06, .0]))
+    tt = np.arange(0, 123.31, 0.05)
+    area = float(np.sum([srb(t) for t in tt]) * 0.05)
+    cum = np.cumsum([srb(t) for t in tt]) * 0.05 / area
+    veS = 266.0 * g0
+
+    def up_run(y, dt, out=None):
+        # y: 倒し始めの角度 deg、推力の比（固体・液体）、第 1 段の始まりと終わりの向き、第 2 段、セントールの向き（上下）、横（第 1 段の終わり、
+        # 第 2 段の終わり、セントールの終わり）
+        kick, ks, kl = y[0], y[1], y[2]
+        P = [(ev["jett"], y[3]), (ev["s1off"], y[4]), (ev["s2off"], y[5]), (ev["meco1"], y[6])]
+        Y = [(ev["jett"], 0.0), (ev["s1off"], y[7]), (ev["s2off"], y[8]), (ev["meco1"], y[9])]
+        f2 = Q2 / (ev["s2off"] - ev["s1off"])
+        m1 = mC1 + SHROUD + E2 + Q2
+        f1 = Q1 / (ev["s1off"] - ev["s1on"])
+        m0 = m1 + E1 + f1 * (ev["s1off"] - ev["s1on"])
+
+        def mass(t):
+            if t < ev["jett"]:
+                return m0 - f1 * max(0.0, t - ev["s1on"]) + SRBE + SRB * (1 - float(np.interp(t, tt, cum)))
+            if t < ev["s1off"]:
+                return m0 - f1 * (t - ev["s1on"])
+            if t < ev["s2off"]:
+                return m1 - (SHROUD if t > ev["shroud"] else 0) - f2 * (t - ev["s1off"])
+            return mC1 - flow * max(0.0, t - ev["mes1"])
+        PIT = 14.0
+
+        def thrust(t):
+            F = 0.0
+            if t < ev["jett"]:
+                F += srb(t) * SRB * veS * ks / area
+            if ev["s1on"] < t < ev["s1off"]:
+                F += F1 * kl
+            if ev["s1off"] <= t < ev["s2off"]:
+                F += F2 * kl
+            if ev["mes1"] <= t < ev["meco1"]:
+                F += THR
+            return F
+
+        def push(t, s):
+            r, v = s[:3], s[3:6]
+            n = norm(r)
+            w = r / n
+            h = n - ell_radius(M.T @ w)
+            vr = v - cross(spin, r)
+            sp = norm(vr)
+            rho = 1.225 * math.exp(-max(h, 0) / 7.6) if h < 80 else 0.0
+            a = np.zeros(3)
+            m = mass(t)
+            if t < ev["jett"]:
+                if t < 8.0 or sp < 1e-4:
+                    d = w
+                elif t < PIT:
+                    e = head - w * np.dot(head, w)
+                    u = (t - 8.0) / (PIT - 8.0)
+                    q = kick * DEG * u * u * (3 - 2 * u)
+                    d = w * math.cos(q) + e / norm(e) * math.sin(q)
+                else:
+                    d = vr / sp
+                Fv = thrust(t) - 101.325 * math.exp(-max(h, 0) / 7.6) * 14.2 * (1 if t < 104 else srb(t))   # 噴射口の出口の面積 m²（2 本）
+            else:
+                f, _, nn = frame(s)
+                p, yw = float(np.interp(t, *zip(*P))) * DEG, float(np.interp(t, *zip(*Y))) * DEG
+                d = (f * math.cos(p) + w * math.sin(p)) * math.cos(yw) + nn * math.sin(yw)
+                Fv = thrust(t)
+            a += d * max(Fv, 0.0) / m
+            if rho > 0 and sp > 1e-4:
+                cd = 0.50 + 0.40 * math.exp(-((sp / 0.33 - 1.2) / 0.5) ** 2)
+                a -= vr / sp * 0.5 * rho * (sp * 1000) ** 2 * cd * 28.0 / m / 1000
+            return a
+        s = start.copy()
+        marks = [0.0, 8.0, PIT, ev["s1on"], ev["jett"], ev["s1off"], ev["shroud"], ev["s2off"], ev["mes1"], ev["meco1"]]
+        at = {}
+        for a, b in zip(marks, marks[1:]):
+            # 境目の時刻は、その区間の側の推力と重さで（刻みで答えが変わらないように）
+            s = move(s, a, b, min(dt, 1.0) if b <= ev["jett"] else dt, lambda q, w, a=a, b=b: push(min(max(q, a + 1e-6), b - 1e-6), w), out)
+            at[b] = s
+            if b == ev["jett"]:
+                vrel = norm(s[3:6] - cross(spin, s[:3]))
+        at["vrel"] = vrel
+        return s, at, (mass, thrust)
+
+    def missu(y, dt=5.0):
+        s, at, _ = up_run(y, dt)
+        return np.concatenate([(s[:3] - k[:3]) / 0.05, (s[3:6] - k[3:6]) / 5e-5,
+                               [(y[1] - 1) / 0.03, (y[2] - 1) / 0.01, (at["vrel"] - L["sep0"]) / 0.02, y[3] / 60, (y[4] - y[3]) / 25, (y[5] - y[4]) / 25, (y[6] - y[5]) / 25, (y[7] - L.get("yaw", 0)) / 15, (y[8] - y[7]) / 15, (y[9] - y[8]) / 15]])
+    best = None
+    for g in ((3.0, 24, 20, 5, 0), (4.5, 20, 12, 8, 0), (6.0, 25, 10, 5, 0)):
+        q = least_squares(missu, [g[0], 1.0, 1.0, *g[1:], L.get("yaw", 0.0), L.get("yaw", 0.0), 0.0], x_scale=[1, .02, .02, 5, 5, 5, 5, 5, 5, 5], max_nfev=40)
+        log("   launch: ascent from kick %.0f: cost %.2f" % (g[0], q.cost))
+        if best is None or q.cost < best.cost:
+            best = q
+        if best.cost < 20:
+            break
+    best = least_squares(missu, best.x, x_scale=[1, .02, .02, 5, 5, 5, 5, 5, 5, 5], max_nfev=5, args=(1.0,))
+    y = best.x
+    out = {}
+    s, at, (mass, thrust) = up_run(y, 1.0, out)
+    log("   launch: ascent: kick %.2f deg, thrust x%.3f (solid) x%.3f (liquid), pitch %.1f %.1f %.1f %.1f, yaw %.1f %.1f %.1f; liftoff mass %.0f t; miss %.3f km %.2f m/s" % (
+        *y, mass(0) / 1000, norm(s[:3] - k[:3]), norm(s[3:6] - k[3:6]) * 1000))
+    del at["vrel"]
+    for t, q in at.items():
+        r, v = q[:3], q[3:6]
+        vr = v - cross(spin, r)
+        w = r / norm(r)
+        M1, _ = T0(t)
+        u = M1.T @ w
+        log("   launch %6.1f s: alt %6.1f km, inertial %.3f km/s, ground %.3f km/s, climb %5.1f deg, %6.2f W %5.2f N, %5.1f t, %.1f m/s2" % (
+            t, altitude(r), norm(v), norm(vr), math.degrees(math.asin(np.dot(vr, w) / max(1e-9, norm(vr)))),
+            -math.degrees(math.atan2(u[1], u[0])), math.degrees(math.asin(u[2])), mass(t - 1e-6) / 1000, thrust(t - 0.5) / mass(t - 0.5) * 1000))
+    res = {t: v for t, v in res.items() if t >= ev["meco1"]}
+    # 残った食い違いは、第 1 段の切り離しから待機軌道までの間で 0 に
+    t1, t2 = ev["s1off"], ev["meco1"]
+    dr, dv = k[:3] - s[:3], k[3:6] - s[3:6]
+    T = t2 - t1
+    for t, (r, v) in out.items():
+        u = (t - t1) / T
+        if u > 0:
+            c, dc = u * u * (3 - 2 * u), 6 * u * (1 - u) / T
+            b, db = T * (u ** 3 - u * u), 3 * u * u - 2 * u
+            r, v = r + dr * c + dv * b, v + dr * dc + dv * db
+        res[t] = (r, v)
+    return res
+
+
+def build_titan(L, j0, fetch, log):
+    res = titan(L, j0, fetch, log)
+    pad = geodetic(*L["pad"], L["origin"])
+    pts = [(-60.0 * k, pad, np.zeros(3)) for k in range(int(L["hold"] // 60), 0, -1)] + [(0.0, pad, np.zeros(3))]
+    for k in range(1, int(L["join"]) + 1):
+        M, dM = fixed_rot(j0 + k / 86400)
+        r, v = res[k]
+        pts.append((float(k), M.T @ r, M.T @ v + dM.T @ r))
+    t0d = j0 - J2000
+    flt = lambda q: tuple(float(c) for c in q)
+    last = max(res)
+    pre = [(t0d + k / 86400, flt(ap.icrf_to_ecl(res[k][0])), flt(ap.icrf_to_ecl(res[k][1]))) for k in range(int(L["join"]), last + 1)]
+    return [(t0d + sec / 86400, flt(p), flt(v)) for sec, p, v in pts], pre
+
+
 def build(name, fetch, log=print):
     """fetch(jd0, jd1, 間の数) → [(J2000 からの日数, 位置, 速度)]（地球中心の黄道座標 J2000, km, km/s、Horizons）。
     返り値: (地球固定の点 [(日数, 位置, 速度)], 地球中心の黄道座標の点 [(日数, 位置, 速度)])。時刻は TDB"""
@@ -452,6 +748,8 @@ def build(name, fetch, log=print):
         L["seco"] = L["coast"][0]
     _tt_utc[0] = L.get("tt_utc", TT_UTC)
     j0 = jd(L["liftoff"]) + _tt_utc[0] / 86400   # 打ち上げ（TDB）
+    if "titan" in L:
+        return build_titan(L, j0, fetch, log)
     T1, TJ = L["seco"], L["join"]
     traced = "burn2" in L or "burn" in L
     if traced:   # 第 1 段の燃焼停止から後は組み立てた道。下で補間するのは燃焼停止まで

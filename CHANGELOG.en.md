@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.43.0 (2026-12-29)
+
+- The voyages of Voyager 1 and 2 now begin with their launches. The Titan IIIE-Centaur lifts off from Cape Canaveral's Launch Complex 41 as it was in 1977. The solid rockets, first stage, fairing, second stage, Centaur and propulsion module separate at the actual times, and Voyager unfolds its stowed booms at the end. Each voyage gains seven launch scenes.
+- Altitudes and speeds during the climb are estimates computed from engine thrust and vehicle weight. Fine dimensions of the launch site and the inclination of Voyager 2's parking orbit are also estimates.
+
 ## 3.42.1 (2026-12-29)
 
 - Browser version: fixed share links to low-lying places, such as Gale crater on Mars or the southern far side of the Moon, putting your ship several kilometres too high. The ship was pushed up by the provisional ground used until the terrain data arrives, and stayed there. Also fixed the linked position shifting by up to about 200 m when the finer elevation data arrives

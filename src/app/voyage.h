@@ -96,7 +96,7 @@ static const VoyageGoal VOYAGE_GOALS[] = {
 struct ProbeLaunch { const char* probe; const char* t; };
 static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"Pioneer 10", "197203030149"}, {"Pioneer 11", "197304060211"},
-    {"Voyager 2", "197708201429"}, {"Voyager 1", "197709051256"},
+    {"Voyager 2", "19770820142944"}, {"Voyager 1", "19770905125601"},
     {"Galileo", "198910181653"}, {"Ulysses", "19901006114715"},
     {"NEAR Shoemaker", "19960217204317"}, {"Cassini", "199710150843"},
     {"Stardust", "19990207210415"}, {"Hayabusa", "200305090429"},
@@ -348,6 +348,81 @@ static const VoyageScene VOYAGE_SCENES[] = {
     {"Mars Orbiter Mission", 1, "20131130191900", "Earth", nullptr, 0, "火星へ向かう噴射", "Burn for Mars",
      "地球を回りながら、近地点でエンジンを噴くたびに遠地点を高さ 約 19 万 km まで上げてきた。11 月 30 日 19:19 UTC\n（インド時間 12 月 1 日 0:49）から 23 分の 6 回目の噴射で、地球を離れて火星へ向かう道に乗った",
      "Circling Earth, it had raised its apogee to about 190,000 km with a burn at each perigee. A sixth burn of 23 minutes\nfrom 19:19 UTC on 30 November (00:49 on 1 December in India) sent it away from Earth on the way to Mars"},
+    // ボイジャーの打ち上げ: 時刻は実績値、高さと速さは tools/probe_launch.py の計算（推定）。切り離しの場面は 3 秒前から
+    {"Voyager 2", 1, "19770820142944", "Earth", nullptr, 0, "発射施設 41 から打ち上げ", "Liftoff from Launch Complex 41",
+     "1977 年 8 月 20 日 14:29:44 UTC、タイタン IIIE・セントール ロケットがケープカナベラルの発射施設 41 から上がった。\n"
+     "全長 48.8 m。2 本の固体ロケットだけで離昇し、東南東（方位角 108°）へ飛ぶ\n"
+     "（探査機がロケットから離れるまでの細かい道は、公表されている時刻と重さ、推力から計算した推定）",
+     "At 14:29:44 UTC on 20 August 1977, a Titan IIIE-Centaur lifted off from Launch Complex 41 at Cape Canaveral.\n"
+     "The 48.8 m tall rocket left the pad on its two solid boosters alone, flying east-southeast, azimuth 108°\n"
+     "(the detailed path until separation is an estimate computed from the published times, weights and thrust)"},
+    {"Voyager 2", 1, "19770820143143", "Earth", nullptr, 0, "固体ロケットを切り離す", "Solid rocket separation",
+     "燃え尽きた固体ロケット 2 本を、約 2 分 2 秒後に切り離した（高さ 約 41 km、秒速 1.7 km。高さと速さは推定）。\n"
+     "その 約 11 秒前から、第 1 段の液体エンジンが燃え始めている",
+     "The two spent solid rockets were dropped about 2 min 2 s after liftoff (about 41 km up, at 1.7 km/s; both are estimates).\n"
+     "The liquid-fuelled first stage had lit about 11 s earlier"},
+    {"Voyager 2", 1, "19770820143356", "Earth", nullptr, 0, "第 1 段とフェアリングを捨てる", "First stage and shroud drop away",
+     "約 4 分 15 秒後、第 2 段が点くと同時に第 1 段を切り離し、その 約 12 秒後に直径 4.3 m のフェアリングを 2 つに割って捨てた。\n"
+     "中には、ブームを後ろへ折りたたんだ ボイジャー 2 号 が載っている（離れていく動きは推定）",
+     "At about 4 min 15 s the second stage lit and the first stage fell away; about 12 s later the 4.3 m wide shroud split in two.\n"
+     "Inside rode Voyager 2 with its booms folded back (how the parts drift away is an estimate)"},
+    {"Voyager 2", 1, "19770820143729", "Earth", nullptr, 0, "セントールに点火", "Centaur takes over",
+     "約 7 分 48 秒後に第 2 段を切り離し、液体水素と液体酸素で動く上段セントールの 2 基のエンジンが点いた。\n"
+     "約 101 秒噴いて、高さ 約 167 km の、地球を回る待機軌道に入った",
+     "The second stage was dropped at about 7 min 48 s, and the two engines of the Centaur upper stage, burning liquid hydrogen and oxygen, lit.\n"
+     "They ran for about 101 s to reach a parking orbit some 167 km up"},
+    {"Voyager 2", 1, "19770820152211", "Earth", nullptr, 0, "木星へ向かう噴射", "The burn for Jupiter",
+     "待機軌道を 約 43 分回った後、インド洋の東の上空でセントールが再び点火した。\n"
+     "5 分半あまりの噴射で、地球の重力を振り切る速さになった",
+     "After about 43 minutes in the parking orbit, the Centaur lit again over the eastern Indian Ocean.\n"
+     "A burn of just over five and a half minutes took it past escape speed"},
+    {"Voyager 2", 1, "19770820153039", "Earth", nullptr, 0, "推進モジュールで最後の加速", "Final kick from the propulsion module",
+     "約 1 時間 1 分後、ボイジャー 2 号 がセントールから離れ、16 秒後に自分の固体モーターに点火した。\n"
+     "42 秒で秒速 約 2 km を足し、木星へ届く速さになった（向きは推定）",
+     "At about 1 h 1 min Voyager 2 left the Centaur, and 16 s later it fired its own solid motor.\n"
+     "In 42 s the motor added about 2 km/s, enough to reach Jupiter (the attitude is an estimate)"},
+    {"Voyager 2", 1, "19770820154258", "Earth", nullptr, 0, "推進モジュールを切り離す", "Propulsion module separation",
+     "燃え尽きた推進モジュールを、約 1 時間 13 分後に切り離した。ここからは公開されている軌跡。\n"
+     "ブームとアンテナはこの頃までに広げている（ここでは切り離しの 2 分後に広げた形になる）",
+     "The spent propulsion module was dropped about 1 h 13 min after liftoff. From here the trajectory is the published one.\n"
+     "The booms and antennas were deployed around this time (here they appear two minutes after the separation)"},
+    {"Voyager 1", 1, "19770905125601", "Earth", nullptr, 0, "発射施設 41 から打ち上げ", "Liftoff from Launch Complex 41",
+     "1977 年 9 月 5 日 12:56:01 UTC、タイタン IIIE・セントール ロケットがケープカナベラルの発射施設 41 から上がった。\n"
+     "全長 48.8 m。2 本の固体ロケットだけで離昇し、ほぼ真東（方位角 92°）へ飛ぶ\n"
+     "（探査機がロケットから離れるまでの細かい道は、公表されている時刻と重さ、推力から計算した推定）",
+     "At 12:56:01 UTC on 5 September 1977, a Titan IIIE-Centaur lifted off from Launch Complex 41 at Cape Canaveral.\n"
+     "The 48.8 m tall rocket left the pad on its two solid boosters alone, flying almost due east, azimuth 92°\n"
+     "(the detailed path until separation is an estimate computed from the published times, weights and thrust)"},
+    {"Voyager 1", 1, "19770905125801", "Earth", nullptr, 0, "固体ロケットを切り離す", "Solid rocket separation",
+     "燃え尽きた固体ロケット 2 本を、約 2 分 3 秒後に切り離した（高さ 約 39 km、秒速 1.8 km。高さと速さは推定）。\n"
+     "その 約 11 秒前から、第 1 段の液体エンジンが燃え始めている",
+     "The two spent solid rockets were dropped about 2 min 3 s after liftoff (about 39 km up, at 1.8 km/s; both are estimates).\n"
+     "The liquid-fuelled first stage had lit about 11 s earlier"},
+    {"Voyager 1", 1, "19770905130020", "Earth", nullptr, 0, "第 1 段とフェアリングを捨てる", "First stage and shroud drop away",
+     "約 4 分 22 秒後、第 2 段が点くと同時に第 1 段を切り離し、その 約 10 秒後に直径 4.3 m のフェアリングを 2 つに割って捨てた。\n"
+     "中には、ブームを後ろへ折りたたんだ ボイジャー 1 号 が載っている（離れていく動きは推定）",
+     "At about 4 min 22 s the second stage lit and the first stage fell away; about 10 s later the 4.3 m wide shroud split in two.\n"
+     "Inside rode Voyager 1 with its booms folded back (how the parts drift away is an estimate)"},
+    {"Voyager 1", 1, "19770905130352", "Earth", nullptr, 0, "セントールに点火", "Centaur takes over",
+     "約 7 分 54 秒後に第 2 段を切り離し、液体水素と液体酸素で動く上段セントールの 2 基のエンジンが点いた。\n"
+     "約 109 秒噴いて、高さ 約 167 km の、地球を回る待機軌道に入った",
+     "The second stage was dropped at about 7 min 54 s, and the two engines of the Centaur upper stage, burning liquid hydrogen and oxygen, lit.\n"
+     "They ran for about 109 s to reach a parking orbit some 167 km up"},
+    {"Voyager 1", 1, "19770905134918", "Earth", nullptr, 0, "木星へ向かう噴射", "The burn for Jupiter",
+     "待機軌道を 約 43 分回った後、インド洋の東の上空でセントールが再び点火した。\n"
+     "5 分半あまりの噴射で、地球の重力を振り切る速さになった",
+     "After about 43 minutes in the parking orbit, the Centaur lit again over the eastern Indian Ocean.\n"
+     "A burn of just over five and a half minutes took it past escape speed"},
+    {"Voyager 1", 1, "19770905135743", "Earth", nullptr, 0, "推進モジュールで最後の加速", "Final kick from the propulsion module",
+     "約 1 時間 2 分後、ボイジャー 1 号 がセントールから離れ、17 秒後に自分の固体モーターに点火した。\n"
+     "45 秒で秒速 約 2 km を足し、木星へ届く速さになった（向きは推定）",
+     "At about 1 h 2 min Voyager 1 left the Centaur, and 17 s later it fired its own solid motor.\n"
+     "In 45 s the motor added about 2 km/s, enough to reach Jupiter (the attitude is an estimate)"},
+    {"Voyager 1", 1, "19770905141003", "Earth", nullptr, 0, "推進モジュールを切り離す", "Propulsion module separation",
+     "燃え尽きた推進モジュールを、約 1 時間 14 分後に切り離した。ここからは公開されている軌跡。\n"
+     "ブームとアンテナはこの頃までに広げている（ここでは切り離しの 2 分後に広げた形になる）",
+     "The spent propulsion module was dropped about 1 h 14 min after liftoff. From here the trajectory is the published one.\n"
+     "The booms and antennas were deployed around this time (here they appear two minutes after the separation)"},
     // チャンドラヤーン 3 号の打ち上げ: 高度と慣性速度は ISRO の打ち上げ資料の表（計画）、時刻はその 0.9875 倍（launch.h）。切り離しの場面は 3 秒前から
     {"Chandrayaan-3", 1, "20230714090517", "Earth", nullptr, 0, "シュリーハリコータから打ち上げ", "Liftoff from Sriharikota",
      "2023 年 7 月 14 日 14:35:17（インド時間）、LVM3 ロケット 4 号機がサティシュ・ダワン宇宙センターの第 2 射点から上がった。\n"

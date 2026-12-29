@@ -494,7 +494,7 @@ static void PadPuffs(const App& app, const PadScene& p, std::vector<PadPuff>* ou
     if (T < -8.7 || T > 150) return;
     const PadDim& dim = PAD_DIM[kind];
     auto rnd = [](int k, int j) { double v = std::sin(k * 127.1 + j * 311.7) * 43758.5453; return v - std::floor(v); };
-    const double hf = p.f.rocketY, glow = p.fire * std::max(0.0, 1 - hf / 700), size = kind == PAD_SLP ? 0.85 : kind >= PAD_TNSC ? 0.72 : 1;
+    const double hf = p.f.rocketY, glow = p.fire * std::max(0.0, 1 - hf / 700), size = kind == PAD_SLP ? 0.85 : kind == PAD_LC41 ? 0.95 : kind >= PAD_TNSC ? 0.72 : 1;
     auto add = [&](V3 at, double r, double tone, double seed, double a, bool trail = false) {
         const double d2 = at.x * at.x + (at.z) * (at.z) + std::pow(std::max(0.0, at.y - std::max(dim.nozzle - 8.0, hf)), 2);
         PadPuff q;
@@ -514,16 +514,17 @@ static void PadPuffs(const App& app, const PadScene& p, std::vector<PadPuff>* ou
     static const Vent VS[] = {{0, 74, 0, 1, 1, 1, 105}, {0, -78, 0, -1, 1, 1, 105}}, VN[] = {{0, -78, 0, -1, 1.35, 1.35, 150}, {0, 74, 0, 1, 0.45, 0.8, 40}},
                       VT[] = {{54, 0, 1, 0, 1.15, 0.85, 120}},
                       VI2[] = {{33, -33, 0.707, -0.707, 1.1, 0.85, 90}, {-33, 33, -0.707, 0.707, 1.1, 0.85, 90}},   // 第2射点・第1射点の溝は北東と南西へ
-                      VI1[] = {{29, -25, 0.753, -0.658, 1.0, 0.8, 85}, {-24, 30, -0.619, 0.785, 1.0, 0.8, 85}};
-    const Vent* V = kind < PAD_SLS ? VS : kind == PAD_SLS ? VN : kind == PAD_SLP ? VI2 : kind == PAD_FLP ? VI1 : VT;
-    const int vents = kind >= PAD_TNSC && !PadIndia(kind) ? 1 : 2;
+                      VI1[] = {{29, -25, 0.753, -0.658, 1.0, 0.8, 85}, {-24, 30, -0.619, 0.785, 1.0, 0.8, 85}},
+                      V41[] = {{30, 5.4, 0.984, 0.177, 1.35, 1.0, 125}, {-12, 14, -0.45, 0.893, 0.7, 0.8, 60}};   // 発射施設 41: 東の口へ多く（写真から）
+    const Vent* V = kind < PAD_SLS ? VS : kind == PAD_SLS ? VN : kind == PAD_SLP ? VI2 : kind == PAD_FLP ? VI1 : kind == PAD_LC41 ? V41 : VT;
+    const int vents = kind >= PAD_TNSC && !PadSolid(kind) ? 1 : 2;
     for (int j = 0; j < vents; j++)
         for (int k = 0; k < V[j].n; k++) {
             const int id = k + j * 500;
             const double u = (k + rnd(id, 0) * 0.8) / V[j].n;
             // 固体ロケットの機体は、点火の前は水の湯気だけで、離昇から 7 秒ほどに集まる
             const double tb = !solid ? -8.5 + 20.5 * u : u < 0.12 ? -5.8 + 5.8 * u / 0.12 : -0.1 + 8.6 * std::pow((u - 0.12) / 0.88, 1.25), a = T - tb;
-            if (a <= 0 || (PadIndia(kind) && tb < -0.1)) continue;
+            if (a <= 0 || (PadSolid(kind) && tb < -0.1)) continue;
             const double pow = (!solid ? std::min(1.0, 0.35 + (tb + 8.5) / 5) * (tb > 7 ? 1 - (tb - 7) / 9 : 1) : tb < -0.1 ? 0.25 : 1 - 0.55 * std::max(0.0, tb - 2) / 6.5) * V[j].power;
             const double run = ((20 + 130 * rnd(id, 1)) * pow * (1 - std::exp(-a / (solid ? 2.0 : 2.6))) + 2.6 * a) * size;
             const double rise = (8 + 5 * rnd(id, 2)) * size * a * (1 - std::exp(-a / 3.5)) * (a > 14 ? 14 / a + (1 - 14 / a) * 0.35 : 1);
@@ -542,7 +543,7 @@ static void PadPuffs(const App& app, const PadScene& p, std::vector<PadPuff>* ou
     for (int k = 0; k < M; k++) {
         const int id = 2000 + k;
         const double u = (k + rnd(id, 0)) / M, tb = !solid ? -7.0 + 19.0 * u : u < 0.15 ? -5.5 + 5.5 * u / 0.15 : 9.0 * std::pow((u - 0.15) / 0.85, 1.2), a = T - tb;
-        if (a <= 0 || (PadIndia(kind) && tb < 0)) continue;
+        if (a <= 0 || (PadSolid(kind) && tb < 0)) continue;
         const double th = 2 * PI * rnd(id, 1), run = (24 + 62 * rnd(id, 2)) * (1 - std::exp(-a / 2.6)) * size, r = (4 + 19 * (1 - std::exp(-a / 5)) + 0.5 * a) * size * (solid && tb < 0 ? 0.6 : 1);
         const double y = dim.base + 2 + r * 0.3 + (3.2 + 3 * rnd(id, 3)) * a * (1 - std::exp(-a / 5));
         const double fade = std::min(1.0, a / 0.6) * (1 - ApolloSmooth((a - 24) / 60)) * (solid && tb < 0 ? 0.5 : 0.80);
@@ -595,10 +596,10 @@ static void DrawPadFire(App& app, const PadScene& p) {
         rlBegin(RL_QUADS);
         const Quaternion pose = PadPose(app, p.f);
         const V3 top = W(p.f.rocket), ax = FromF(Vector3RotateByQuaternion({0, 0, 1}, pose)), rx = FromF(Vector3RotateByQuaternion({1, 0, 0}, pose));
-        // 炎の柱: サターン V・H3・PSLV は 1 本にまとまり、SLS・H-IIA・LVM3 は固体ロケットごとに 2 本
-        const int cols = kind == PAD_SLS || PadYoshinobu1(kind) || kind == PAD_SLP ? 2 : 1;
-        const V3 apart = kind == PAD_SLS ? rx * ART_SRB_X : kind == PAD_SLP ? FromF(Vector3RotateByQuaternion({cosf(IND_NE), sinf(IND_NE), 0}, pose)) * (double)LVM_S200_R : FromF(Vector3RotateByQuaternion({0, 1, 0}, pose)) * (double)H2A_SRB_R;
-        const double half = (kind == PAD_SLS ? 9.5 : kind == PAD_SLP ? 9.0 : kind == PAD_FLP ? 8.6 : kind >= PAD_LP1 ? 7.6 : kind == PAD_TNSC ? 10.5 : 13.5) * 0.001 * (solid && T < -0.15 ? 0.45 : 1);
+        // 炎の柱: サターン V・H3・PSLV は 1 本にまとまり、SLS・H-IIA・LVM3・タイタンは固体ロケットごとに 2 本
+        const int cols = kind == PAD_SLS || PadYoshinobu1(kind) || kind == PAD_SLP || kind == PAD_LC41 ? 2 : 1;
+        const V3 apart = kind == PAD_SLS ? rx * ART_SRB_X : kind == PAD_LC41 ? FromF(Vector3RotateByQuaternion({cosf(TIT_N), sinf(TIT_N), 0}, pose)) * (double)TIT_SRM_R : kind == PAD_SLP ? FromF(Vector3RotateByQuaternion({cosf(IND_NE), sinf(IND_NE), 0}, pose)) * (double)LVM_S200_R : FromF(Vector3RotateByQuaternion({0, 1, 0}, pose)) * (double)H2A_SRB_R;
+        const double half = (kind == PAD_SLS ? 9.5 : kind == PAD_SLP ? 9.0 : kind == PAD_LC41 ? 9.0 : kind == PAD_FLP ? 8.6 : kind >= PAD_LP1 ? 7.6 : kind == PAD_TNSC ? 10.5 : 13.5) * 0.001 * (solid && T < -0.15 ? 0.45 : 1);
         for (int k = 0; k < cols; k++) {
             const V3 at = cols == 2 ? top + apart * ((k ? 1 : -1) * 0.001) : top, mid = at + ax * (len * 0.0004);
             V3 side = Cross(ax, mid);
@@ -617,7 +618,8 @@ static void DrawPadFire(App& app, const PadScene& p) {
         const double floor = halos ? std::max(0.0, 1 - (hf - dim.nozzle) / 130) : 0;
         if (floor > 0) {
             halo(W(V3(0, dim.deck0 - 2, 0)) - c.fwd * 0.014, kind >= PAD_TNSC ? 32 : 46, 0.85 * fw * floor);
-            if (PadIndia(kind))
+            if (kind == PAD_LC41) halo(W(V3(34, 6, 6)), 32, 0.8 * fw * floor);
+            else if (PadIndia(kind))
                 for (int e = -1; e <= 1; e += 2) halo(W(V3(36 * e, 6, -34 * e)), 28, 0.8 * fw * floor);
             else if (kind >= PAD_TNSC) halo(W(V3(60, 6, 0)), 30, 0.8 * fw * floor);
             if (kind < PAD_SLS) halo(W(V3(0, 9, 84)), 40, 0.7 * fw * floor);
