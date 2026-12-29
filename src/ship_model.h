@@ -11,7 +11,7 @@
 #include <array>
 #include <vector>
 
-enum ShipMat { SM_PAINT = 0, SM_METAL = 1, SM_GLASS = 2, SM_NOZZLE = 3, SM_NAVLIGHT = 4, SM_ENGINE = 5 };
+enum ShipMat { SM_PAINT = 0, SM_METAL = 1, SM_GLASS = 2, SM_NOZZLE = 3, SM_NAVLIGHT = 4, SM_ENGINE = 5, SM_PLAIN = 6 };   // SM_PLAIN: 外板の継ぎ目の線が入らない塗装
 
 class ShipMeshBuilder {
 public:
@@ -449,6 +449,10 @@ enum ProbeModel {
     // 捨てた後、セントールだけ、推進モジュールだけ。切り離した部品（固体ロケット 1 本、フェアリングの半分、第 1 段、第 2 段、空のセントール）と、
     // ブームをたたんだボイジャー
     PM_TITAN, PM_TITAN_CORE, PM_TITAN_S2, PM_TITAN_S2_OPEN, PM_TITAN_CENTAUR, PM_TITAN_PM, PM_TITAN_SRM, PM_TITAN_FAIRING, PM_TITAN_STAGE1, PM_TITAN_STAGE2, PM_TITAN_CENTAUR_EMPTY, PM_VOYAGER_STOWED,
+    // ガガーリンのボストーク 1 号（vostok_rocket.h）: 発射台のロケット、補助ロケットを離した後、フェアリングを捨てた後、第 3 段と宇宙船、宇宙船。切り離した部品と、
+    // 機械船を離したカプセル（焦げる前・後・脱出の後・パラシュート）、パラシュートで降りるガガーリンと地面に立つガガーリン
+    PM_VOSTOK_K, PM_VOSTOK_K_CORE, PM_VOSTOK_K_OPEN, PM_VOSTOK_K_S3, PM_VOSTOK, PM_VOSTOK_BOOSTER, PM_VOSTOK_FAIRING, PM_VOSTOK_CORE, PM_VOSTOK_STAGE3, PM_VOSTOK_MODULE,
+    PM_VOSTOK_BALL, PM_VOSTOK_BURNT, PM_VOSTOK_BURNT_OPEN, PM_VOSTOK_DROGUE, PM_VOSTOK_CHUTE, PM_GAGARIN_FALL, PM_GAGARIN_CHUTE, PM_GAGARIN,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -2712,6 +2716,7 @@ inline void H2Srb(ShipMeshBuilder& mb, float a) {
 #include "india_rockets.h"
 inline void ThrusterPod(ShipMeshBuilder& mb, Vector3 c, float s, const std::vector<Vector3>& dirs, Color body);
 #include "titan_rocket.h"
+#include "vostok_rocket.h"
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
 const float CSS_HUB = -2.7f, CSS_PORT = 1.4f, CSS_CORE_WING = CSS_HUB + 4.7f, CSS_LAB_WING = CSS_PORT + 16.9f;
@@ -7894,6 +7899,11 @@ inline Mesh GenProbeMesh(int model) {
     case PM_LVM3_S200B: LvmS200(mb, IND_NE, "INDIA"); break;
     case PM_LVM3_FAIRING: LvmFairing(mb, true); break;
     case PM_LVM3_L110: LvmL110(mb); break;
+    case PM_VOSTOK_K: case PM_VOSTOK_K_CORE: case PM_VOSTOK_K_OPEN: case PM_VOSTOK_K_S3: case PM_VOSTOK: case PM_VOSTOK_BOOSTER: case PM_VOSTOK_FAIRING: case PM_VOSTOK_CORE:
+    case PM_VOSTOK_STAGE3: case PM_VOSTOK_MODULE: case PM_VOSTOK_BALL: case PM_VOSTOK_BURNT: case PM_VOSTOK_BURNT_OPEN: case PM_VOSTOK_DROGUE: case PM_VOSTOK_CHUTE:
+    case PM_GAGARIN_FALL: case PM_GAGARIN_CHUTE: case PM_GAGARIN:
+        VostokParts(mb, model);
+        break;
     case PM_TITAN: case PM_TITAN_CORE: case PM_TITAN_S2: case PM_TITAN_S2_OPEN: case PM_TITAN_CENTAUR: case PM_TITAN_PM:
     case PM_TITAN_SRM: case PM_TITAN_FAIRING: case PM_TITAN_STAGE1: case PM_TITAN_STAGE2: case PM_TITAN_CENTAUR_EMPTY:
         TitanParts(mb, model);

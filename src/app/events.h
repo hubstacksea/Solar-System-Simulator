@@ -583,7 +583,7 @@ static std::vector<AstroEvent> FindProbeEvents(const App& app) {
             ev.dist = f(ev.t);
             out.push_back(ev);
         }
-        if (d.probeEnd && !S.empty() && S.back().body > 0) {
+        if (d.probeEnd && !S.empty() && S.back().body > 0 && !S.front().fixed) {   // 地球固定だけの道（ボストーク 1 号）は着地して終わる
             AstroEvent ev;
             ev.kind = EV_END;
             ev.t = S.back().t.back() - 10.0 / 1440;

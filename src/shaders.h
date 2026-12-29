@@ -3370,7 +3370,7 @@ static const char* ENTRY_FS = R"(
 #version 330
 in vec3 fragDir;           // カメラから見た向き（描画座標）
 uniform vec3 camP;         // カメラの位置（突入の座標, m）
-uniform vec4 shape;        // x 半径 m, y シールドの奥行き, z 後ろの端, w 後ろの端の半径（半径 1）
+uniform vec4 shape;        // x 半径 m, y シールドの奥行き, z 後ろの端, w 後ろの端の半径（半径 1。負なら球形）
 uniform vec3 glow;         // x 明るさ, y 尾の明るさが 1/e になる長さ, z 尾の終わり（半径 1）
 uniform vec3 wall;         // シールドの表面の赤熱
 uniform vec3 capCol;       // 前の空気の色
@@ -3387,36 +3387,41 @@ float noise3(vec3 p) {
     return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+// 前の面の位置（shape.w が負: 球形の機体）
+float front(float r) { return shape.w < 0.0 ? 1.0 - sqrt(max(1.0 - r * r, 0.0)) : shape.y * r * r; }
 // 機体の中か
 bool inside(vec3 p) {
+    if (shape.w < 0.0) return length(p - vec3(0.0, 0.0, 1.0)) < 1.0;
     float r = length(p.xy), z0 = shape.y;
     if (p.z < shape.y * r * r || p.z > shape.z) return false;
     return p.z < z0 ? r < 1.0 : r < mix(1.0, shape.w, (p.z - z0) / (shape.z - z0));
 }
 // 尾の光る所の半径: 縁から後ろの端の少し後ろまで細くくびれ、その後ゆっくり広がる
 float wakeR(float z) {
-    float n = shape.z + 1.0, k = clamp((z - shape.y) / (n - shape.y), 0.0, 1.0);
+    if (shape.w < 0.0 && z < 1.0) return sqrt(max(z * (2.0 - z), 0.0)) + 0.08;   // 球の前の半分に沿う
+    float y0 = shape.y, n = shape.z + 1.0, k = clamp((z - y0) / (n - y0), 0.0, 1.0);
     return z < n ? mix(1.08, 0.50, k * k * (3.0 - 2.0 * k)) : 0.50 * pow(z / n, 0.42);
 }
 vec3 emit(vec3 p) {
-    float r = length(p.xy), z = p.z;
+    float r = length(p.xy), z = p.z, y0 = shape.w < 0.0 ? 0.5 : shape.y, soft = shape.w < 0.0 ? 0.45 : 0.1;
     vec3 e = vec3(0.0);
     // 前の空気の層: 衝撃波（シールドの少し前。縁の外では後ろへ曲がる）と機体の間
-    float q = max(r - 1.0, 0.0), zs = shape.y * min(r * r, 1.0) - 0.07 * (1.0 + 0.8 * r * r) + q * (1.1 + 1.4 * q);
-    float layer = smoothstep(0.0, 0.05, z - zs) * exp(-max(z - shape.y, 0.0) / 0.45) * (1.0 - smoothstep(0.02, 0.42, q));
+    float q = max(r - 1.0, 0.0), zs = front(min(r, 1.0)) - 0.07 * (1.0 + 0.8 * r * r) + q * (1.1 + 1.4 * q);
+    float rho = length(p - vec3(0.0, 0.0, 1.0)) - 1.0;   // 球の表面からの高さ
+    float layer = shape.w < 0.0 ? (1.0 - smoothstep(0.04, 0.12, rho)) * exp(-max(z - y0, 0.0) / 0.45) : smoothstep(0.0, 0.05, z - zs) * exp(-max(z - y0, 0.0) / 0.45) * (1.0 - smoothstep(0.02, 0.42, q));
     e += capCol * layer * 3.6 / (1.0 + 0.12 * glow.x);
     // 縁から後ろへ流れる光の筋と尾
-    if (z > shape.y - 0.1) {
+    if (z > y0 - soft) {
         float R = wakeR(z), back = smoothstep(shape.z - 0.3, shape.z + 2.0, z);
-        float w = mix(0.13, 0.55 * R, back), d = (r - mix(R, 0.0, back)) / w;
+        float w = mix(0.13, 0.55 * R, back), d = (shape.w < 0.0 && z < 1.0 ? rho - 0.08 : r - mix(R, 0.0, back)) / w;
         float body = exp(-d * d);
-        body *= smoothstep(shape.y - 0.1, shape.y + 0.15, z) * pow(1.0 - smoothstep(0.25, 1.0, z / glow.z), 1.5);
+        body *= smoothstep(y0 - soft, y0 + 0.05 + soft, z) * pow(1.0 - smoothstep(0.25, 1.0, z / glow.z), 1.5);
         if (body > 0.004) {
             float flow = clock * 9.0;
             vec2 u = p.xy / max(R, 0.2);
             float s = noise3(vec3(u * 3.4, z * 0.30 - flow)) * 0.6 + noise3(vec3(u * 7.5 + 11.0, z * 0.55 - flow * 1.7)) * 0.4;
             float puff = 0.5 + 0.35 * sin(z * 0.9 - flow * 2.3 + 2.0 * u.x) * sin(z * 0.37 - flow * 1.1 + 1.6 * u.y);
-            float near = exp(-(z - shape.y) / 2.2), far = exp(-z / glow.y);
+            float near = exp(-(z - y0) / 2.2), far = exp(-z / glow.y);
             e += mix(wakeCol, capCol, 0.65 * near) * body * (0.12 + 1.75 * s * s * (0.5 + puff)) * (0.9 * near / (1.0 + 0.45 * glow.x) + 0.42 * far);
         }
     }
@@ -3444,6 +3449,11 @@ void main() {
             // 機体のまわりは細かく、尾の中は太さに合わせて、光の無い所は光の縁の近くまで一度に進む
             float back = max(p.z - shape.z - 0.5, 0.0), R = max(1.75 * wakeR(max(p.z, 0.0)), 1.75 - 0.30 * back);
             float h = clamp(0.065 + 0.03 * back, 0.065, 0.09 * R + 0.02), gap = max(r - R - 0.02 * back, -p.z - 0.3);
+            if (shape.w < 0.0) {   // 球: 光は表面のすぐそばだけなので、そこまで一度に進む
+                float W = wakeR(max(p.z, 0.0));
+                h = clamp(0.075 + 0.08 * back, 0.075, 0.26 * W + 0.02);
+                gap = max(p.z < 1.0 ? length(p - vec3(0.0, 0.0, 1.0)) - 1.42 : r - mix(W + 0.34, 1.4 * W, smoothstep(shape.z - 0.3, shape.z + 2.0, p.z)), -p.z - 0.3);
+            }
             h = min(max(h, 0.75 * gap) * k0, t1 - t);
             k0 = 1.0;
             bool hit = inside(ro + rd * (t + h));
@@ -3456,7 +3466,7 @@ void main() {
             t += h;
             if (hit) {   // 前の面は赤熱している
                 p = ro + rd * t;
-                col += wall * (0.65 + 0.45 * exp(-2.0 * dot(p.xy, p.xy))) * (1.0 - smoothstep(shape.y - 0.02, shape.y + 0.10, p.z));
+                col += wall * (0.65 + 0.45 * exp(-2.0 * dot(p.xy, p.xy))) * (shape.w < 0.0 ? pow(max(1.0 - p.z, 0.0), 1.5) : 1.0 - smoothstep(shape.y - 0.02, shape.y + 0.10, p.z));
                 break;
             }
         }

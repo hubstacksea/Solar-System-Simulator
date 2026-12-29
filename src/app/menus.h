@@ -356,6 +356,9 @@ static void GoToCity(App& app, int k, double elDeg) {
 // 今は飛んでいない探査機（運用終了・打ち上げ前）を選んだ時に移る日時: 到着 → 衝突・運用終了 → 最初のフライバイ → データの中ほど
 static double ProbeVisitTime(const App& app, int i) {
     const BodyDef& d = app.B[i].d;
+    // ボストーク 1 号: 着地の後は地面にいるので、軌道の昼の側を回っている 07:18 UTC へ。カプセルはパラシュートで降りている時へ
+    if (std::strcmp(d.en, "Vostok 1") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 71.0 / 1440;
+    if (std::strcmp(d.en, "Vostok 1 Capsule") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 99.5 / 1440;
     for (int kind : {EV_LANDING, EV_ARRIVE, EV_IMPACT, EV_END, EV_FLYBY})
         for (const AstroEvent& ev : app.probeEvents)
             if (ev.probe == i && ev.kind == kind) return ev.t;

@@ -30,12 +30,13 @@ static double AirAt(const AirTable& a, double h) {
 }
 
 // 突入する機体の形（m）。nose: シールドの先の位置（モデル座標の +Z）、r: 半径、sag: 先から縁までの奥行き、
-// end・rEnd: 後ろの端までの長さとその半径、rn: 加熱の式に使う先の丸みの半径
+// end・rEnd: 後ろの端までの長さとその半径、rn: 加熱の式に使う先の丸みの半径。rEnd が負: 球
 struct EntryShape { double nose, r, sag, end, rEnd, rn; int air; };   // air: 0 地球、1 火星、2 タイタン
 static bool EntryShapeOf(int pm, EntryShape* s) {
     switch (pm) {
     case PM_APOLLO_CM: case PM_CM_CHARRED: *s = {1.95, 1.956, 0.45, 3.15, 0.42, 4.69, 0}; return true;
     case PM_ORION_CM: case PM_ORION_CHARRED: *s = {0.30, 2.51, 0.40, 3.05, 0.82, 6.0, 0}; return true;
+    case PM_VOSTOK: case PM_VOSTOK_BALL: case PM_VOSTOK_BURNT: case PM_VOSTOK_BURNT_OPEN: *s = {1.15, 1.15, 1.15, 2.30, -1.0, 1.15, 0}; return true;
     case PM_EDL_ENTRY: *s = {0.01, 2.25, 0.76, 2.98, 0.72, 1.125, 1}; return true;
     case PM_MER_ENTRY: *s = {-0.07, 1.325, 0.45, 1.42, 0.40, 0.66, 1}; return true;
     case PM_LEG_ENTRY: *s = {-0.19, 1.325, 0.45, 1.42, 0.40, 0.66, 1}; return true;
@@ -77,7 +78,11 @@ static bool EntryHeatOf(const App& app, int i, int pm, EntryShape* s, EntryHeat*
         const V3 rel = b.pos - app.B[k].pos;
         if (Len(rel) > app.B[k].d.radius + 200) return false;
         int ref;
-        V3 vel = ApolloVel(app, i, app.tDays, &ref);
+        V3 vel;
+        if (b.d.apollo < 0) {   // 探査機（ボストーク 1 号）: 軌跡の差分から
+            const double h = 0.5 / 86400;
+            vel = (PosAt(app.B, i, app.tDays + h) - PosAt(app.B, k, app.tDays + h) - PosAt(app.B, i, app.tDays - h) + PosAt(app.B, k, app.tDays - h)) * (1 / (2 * h));
+        } else vel = ApolloVel(app, i, app.tDays, &ref);
         if (ApolloFixedBody(b.d, app.tDays) < 0) vel = vel - ApolloSpinVel(app.B[k], rel);   // 慣性の区間: 地球と回る空気に対する速さへ
         v = Len(vel) / 86.4;
     }

@@ -84,6 +84,10 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "2023 年 8 月 23 日 12:33 UTC ごろ、南緯 69.4° の高地に着陸した。月の南極域への初めての着陸で、インドは\n月に軟着陸した 4 番目の国になった。探査車プラギャンが 約 100 m 走り、地表に硫黄があることを確かめた",
      "Around 12:33 UTC on 23 August 2023 it touched down on the highlands at 69.4° south: the first landing in the Moon's\nsouth polar region, making India the fourth country to soft-land on the Moon. The Pragyan rover drove about 100 m\nand confirmed sulphur in the soil"},
     // SLIM の着地の時刻・場所・姿勢は JAXA と Wikipedia から
+    {"Vostok 1", "196104120753", "Earth", false, "地球へ帰還", "back on Earth", "ガガーリンが着地", "Gagarin lands",
+     "10:53（モスクワ時間）、サラトフ州スメロフカ村の畑に降り立った。打ち上げから 106 分。農婦と孫娘が最初に出会った\n（パラシュートで降りたことは、当時は公表されなかった）",
+     "At 10:53 Moscow time he touched down in a field near Smelovka in the Saratov region, 106 minutes after liftoff.\nA farm woman and her granddaughter were the first to meet him (that he landed by his own parachute was not disclosed then)",
+     "ガガーリンの初飛行", "Gagarin's first flight"},
     {"SLIM", nullptr, "Moon", false, "月", "the Moon", "神酒の海の西に着陸", "Landing west of Mare Nectaris",
      "2024 年 1 月 19 日 15:20 UTC（日本時間 20 日 0:20）、シオリ・クレーターのそばに着陸し、日本は月に軟着陸した 5 番目の国に\nなった。目標の 100 m 以内に降りたが、降りる途中でエンジンのノズルが 1 つ外れ、接地の後に転んで、\nエンジンを上にした逆立ちの姿勢で止まり、太陽電池が西を向いた。\n直前に放した小型ロボット LEV-1・LEV-2（SORA-Q）が月面で動き、LEV-2 が逆立ちした SLIM を撮った",
      "At 15:20 UTC on 19 January 2024 it touched down beside the crater Shioli, making Japan the fifth country to soft-land on\nthe Moon. It came down within 100 m of its target, but lost an engine nozzle on the way, tumbled after touchdown and came\nto rest upside down, engines up, with its solar cells facing west. The small robots LEV-1 and LEV-2 (SORA-Q), released just before, worked on the surface and\nLEV-2 photographed the upturned SLIM"},
@@ -248,6 +252,40 @@ struct VoyageScene {
     const char* textEn;
 };
 static const VoyageScene VOYAGE_SCENES[] = {
+    // ガガーリンのボストーク 1 号。時刻はモスクワ時間（UTC + 3 時間）で説明する。道は公表された軌道・時刻・減速の値から計算した推定
+    {"Vostok 1", 1, "19610412060700", "Earth", nullptr, 0, "「パイェーハリ！（さあ行こう）」", "\"Poyekhali!\" (Off we go!)",
+     "1961 年 4 月 12 日 9:07（モスクワ時間）、バイコヌールからユーリ・ガガーリン（27 歳）を乗せたボストーク 1 号が上がった。\n初めて人が宇宙へ向かう。ロケットは全長 約 38 m（飛行の道は、公表された軌道と時刻から計算した推定。発射台は描いていない）",
+     "At 9:07 Moscow time on 12 April 1961, Vostok 1 lifted off from Baikonur with Yuri Gagarin, aged 27: the first human to head for\nspace. The rocket stood about 38 m tall (the path is an estimate computed from the published orbit and times; the pad is not drawn)"},
+    {"Vostok 1", 1, "19610412060859", "Earth", nullptr, 0, "補助ロケットを切り離す", "Strap-on boosters separate",
+     "1 分 59 秒後、4 本の補助ロケットが燃え尽き、花が開くように離れた。中央の機体は燃え続ける",
+     "At 1 min 59 s the four strap-on boosters burned out and fell away like opening petals. The core burned on"},
+    {"Vostok 1", 1, "19610412060934", "Earth", nullptr, 0, "フェアリングを捨てる", "The fairing opens",
+     "2 分 34 秒後、宇宙船を包むフェアリングが開いた。ガガーリンは足元の丸窓から地球を見た",
+     "At 2 min 34 s the fairing opened, and Gagarin could see the Earth through the round window at his feet"},
+    {"Vostok 1", 1, "19610412061159", "Earth", nullptr, 0, "第 3 段に点火", "The third stage takes over",
+     "4 分 59 秒後、中央の機体を切り離し、第 3 段（ブロック E）が 6 分あまり燃える",
+     "At 4 min 59 s the core dropped away and the third stage, Block E, burned for just over six minutes"},
+    {"Vostok 1", 1, "19610412061828", "Earth", nullptr, 0, "人類初の軌道飛行", "The first human in orbit",
+     "9:18、第 3 段から離れ、高さ 約 180〜330 km の軌道に入った。無重力でも飲み食いし、書き物ができることを確かめた。\n操縦は地上と自動の装置が受け持ち、手動の操作は暗証番号で封じてあった",
+     "At 9:18 Vostok 1 left its third stage in an orbit about 180 to 330 km high. Gagarin ate, drank and wrote in weightlessness.\nAutomatic systems flew the ship; the manual controls were locked behind a code"},
+    {"Vostok 1", 1, "19610412070200", "Earth", nullptr, 0, "軌道のいちばん高い所", "The top of the orbit",
+     "高さ 約 330 km。太平洋の夜を抜け、南大西洋で日の出を迎える",
+     "About 330 km up. After the night over the Pacific, sunrise comes over the South Atlantic"},
+    {"Vostok 1", 1, "19610412072548", "Earth", nullptr, 0, "帰還の逆噴射", "Retrofire",
+     "10:25、アフリカ西岸の沖の上空で約 40 秒噴射し、秒速 132 m 減速した。噴射が終わると、宇宙船は 1 秒に 30° の速さで\n回り始めた（噴射の向きは、着地点に合うように計算した推定）",
+     "At 10:25, off the west coast of Africa, a burn of about 40 s took 132 m/s off its speed. When it ended the ship began to spin\nat 30° per second (the direction of the burn is an estimate, computed to match the landing point)"},
+    {"Vostok 1", 1, "19610412073530", "Earth", nullptr, 0, "機械船がようやく離れる", "The service module finally lets go",
+     "すぐに離れるはずの機械船が電線でつながったままになり、10 分ほど一緒に回りながら落ちた。\n10:35 ごろ、大気の熱で電線が切れてカプセルが自由になった",
+     "The service module should have separated at once but stayed attached by a bundle of wires, and the two tumbled together for\nabout ten minutes until the heat of the atmosphere burned the wires through at about 10:35"},
+    {"Vostok 1", 1, "19610412073930", "Earth", nullptr, 0, "大気圏に突入", "Through the atmosphere",
+     "球形のカプセルは炎に包まれ、ガガーリンは体重の 8 倍ほどの力を受けた。後に「私は火の玉の中にいた」と語っている",
+     "Flames wrapped the round capsule and Gagarin felt about eight times his weight. He later said he had been inside a ball of fire"},
+    {"Vostok 1", 1, "19610412074427", "Earth", nullptr, 0, "高度 7 km で脱出", "Ejecting at 7 km",
+     "カプセルの着地は人には激しすぎるので、高度 7 km でハッチを飛ばし、座席ごと脱出した。\nここからカプセルとガガーリンは別々に降りる（パラシュートの開き方と色は推定）",
+     "The capsule hit the ground too hard for a person, so at 7 km the hatch blew off and he ejected in his seat.\nFrom here he and the capsule came down separately (how the parachutes opened, and their colours, are estimates)"},
+    {"Vostok 1", 1, "19610412074924", "Earth", "Vostok 1 Capsule", 90, "カプセルが着地", "The capsule lands",
+     "空のカプセルは大きなパラシュートで、ガガーリンより先に、約 1.5 km 離れた所に降りた",
+     "The empty capsule came down under its large parachute ahead of Gagarin, about 1.5 km away"},
     {"Ulysses", 2, "19950731070000", "Sun", nullptr, 0, "太陽の北極の上空に", "Over the Sun's north pole",
      "1995 年 7 月 31 日、北緯 80.2° に達した。3 月の近日点のまわりで、南極から北極まで 1 年足らずで駆け抜けた。\n極小期の太陽風は、赤道の近くは遅く、緯度が 約 20° より高い所ではどこでも秒速 約 750 km だった",
      "On 31 July 1995 it reached 80.2° north. Around perihelion in March it swept from the south pole to the north in under a year.\nAt solar minimum the wind was slow near the equator but about 750 km/s everywhere above about 20° latitude"},
@@ -1244,6 +1282,7 @@ static bool VoyageCapable(const App& app, int i) {
     if (d.kind != KIND_PROBE || d.tleN > 0 || d.probe < 0 || d.probe >= (int)g_probes.size()) return false;
     const std::vector<ProbeSeg>& S = g_probes[d.probe].segs;
     const VoyageGoal* g = FindVoyageGoal(d);
+    if (std::strcmp(d.en, "Vostok 1 Capsule") == 0) return false;   // ガガーリンの旅の中で追う
     return !S.empty() && (S.front().body == B_EARTH || (g && g->startTitleJp));
 }
 
@@ -1578,7 +1617,7 @@ static bool VoyageGeo(const App& app) {
     if (app.apolloMission >= 0) return true;
     int i = VoyageMainBody(app);
     const VoyageGoal* g = i >= 0 && app.voyLeg <= 1 ? FindVoyageGoal(app.B[i].d) : nullptr;
-    return g && g->body && std::strcmp(g->body, "Moon") == 0;
+    return g && g->body && (std::strcmp(g->body, "Moon") == 0 || std::strcmp(g->body, "Earth") == 0);
 }
 static int VoyageOrigin(const App& app) { return VoyageGeo(app) ? B_EARTH : B_SUN; }
 
@@ -1849,6 +1888,12 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
             V3 u = Norm(app.B[app.voyProbe].pos - E.pos), f = FromF(Vector3RotateByQuaternion({0, 0, -1}, qr));
             V3 hd = f - u * Dot(f, u);
             hd = Norm(Len(hd) > 0.05 ? hd : Cross(E.pole, u));   // 真上へ上がる間は東
+            if (l.rocket == 6 && sx > l.seli1) {   // ボストーク: 機体は回るので、進む向きから
+                V3 r, v;
+                LaunchState(app, app.voyProbe, app.tDays, &r, &v);
+                v = v - Cross(E.pole * (2 * PI / (E.d.rotPeriod * 86400)), r);
+                hd = Norm(v - u * Dot(v, u) + Norm(Cross(E.pole, u)) * 0.02);
+            }
             V3 L = Norm(Cross(u, hd));                           // 進む向きの右（種子島からは南）から見る。発射場のそばのカメラと同じ側
             L = Norm(L * std::cos(8 * DEG) - u * std::sin(8 * DEG));
             if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {   // 見回している分
@@ -1860,13 +1905,17 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
             s.q = QuaternionSlerp(s.q, ql, (float)w);
             s.local = s.local * (1 - w) + (mid - L * (0.0336 * app.voyLaunchK)) * w;
         }
+        const bool low = l.rocket == 6 && sx > 5000;   // 降りてきたカプセルとガガーリンは小さいので、地面のそばまで下げる
+        app.voyLowCam = low ? 1 : 0;
+        if (l.rocket == 6) s.local = s.local - ShipUp(s) * 0.0025;   // 操縦席の目の高さ（UpdateCamera）の分を引く
         V3 cam = app.B[app.voyProbe].pos + s.local;
         double alt = SurfaceDist(E, cam);
-        if (alt < 0.03) s.local = s.local + Norm(cam - E.pos) * (0.03 - alt);
+        if (!low && alt < 0.03) s.local = s.local + Norm(cam - E.pos) * (0.03 - alt);
         PadCameraBlend(app, app.B[app.voyProbe], s);
         cam = app.B[app.voyProbe].pos + s.local;
         alt = SurfaceDist(E, cam);
-        if (alt < 0.002) s.local = s.local + Norm(cam - E.pos) * (0.002 - alt);
+        const double floorKm = low ? -0.0012 : 0.002;
+        if (alt < floorKm) s.local = s.local + Norm(cam - E.pos) * (floorKm - alt);
     }
     if (app.apolloMission >= 0) {
         // アポロ: 機体の大きさに合わせて離れ、機体の中ほどを見る（ApolloCamFit を UpdateVoyage で滑らかにしたもの）。
@@ -2249,7 +2298,7 @@ static void VoyageSetSpeed(App& app, int speed) {
     app.voySpeed = std::max(0, std::min(2, speed));
     if (app.voySteps.size() < 2) return;
     double days = app.voySteps.back().t - app.voySteps.front().t;
-    app.voyCruise = std::max(app.apolloMission >= 0 ? 0.001 : 0.2, std::min(80.0, days / VOY_CRUISE_WALL_SEC[app.voySpeed])) * 86400.0;
+    app.voyCruise = std::max(app.apolloMission >= 0 || days < 1 ? 0.001 : 0.2, std::min(80.0, days / VOY_CRUISE_WALL_SEC[app.voySpeed])) * 86400.0;
 }
 
 // 旅の名前（延長ミッションはその名前）
@@ -2297,7 +2346,7 @@ static bool StartVoyage(App& app, int i, int leg, int scene, double t) {
     int n = (int)steps.size();
     if (scene < 0) scene = n + scene;
     scene = std::max(0, std::min(n - 1, scene));
-    double start = std::isfinite(t) && t >= t0 && t <= t1 ? t : scene == 0 ? t0 : std::max(t0, steps[scene].t - VOY_SCENE_LEAD_DAYS);
+    double start = std::isfinite(t) && t >= t0 && t <= t1 ? t : scene == 0 ? t0 : std::max(t0, steps[scene].t - (t1 - t0 < 1 ? 20.0 / 86400 : VOY_SCENE_LEAD_DAYS));
     // 前のできごとを跨がないよう、直前のできごとの少しあとより前には戻らない
     if (!std::isfinite(t)) {
         if (scene > 0) start = std::max(start, steps[scene - 1].t + VOY_CARD_LEAD_SEC / 86400.0);
@@ -2749,6 +2798,19 @@ static void VoyageCardText(const App& app, const VoyageStep& st, std::string* ti
             if (st.body == B_MOON) break;
             double launch = VoyageLaunchT(app, VoyageMainBody(app));
             if (!std::isfinite(launch)) break;
+            if (st.t - launch < 1) {   // 1 日に満たない旅（ボストーク 1 号）: 分と、地球を回った距離で
+                double km = 0;
+                V3 prev;
+                for (int k = 0; k <= 400; k++) {
+                    const double t = launch + (st.t - launch) * k / 400;
+                    const V3 p = PosAt(app.B, VoyageMainBody(app), t) - PosAt(app.B, B_EARTH, t);
+                    if (k) km += Len(p - prev);
+                    prev = p;
+                }
+                snprintf(b, sizeof b, T(UI_VOY_SUMMARY_ORBIT), (int)std::lround((st.t - launch) * 1440), Grouped(std::round(km / 100) * 100, 0).c_str());
+                *text += (text->empty() ? "" : "\n") + std::string(b);
+                break;
+            }
             double years = (st.t - launch) / 365.25;   // 延長ミッションの区間も、打ち上げから（スイングバイ・飛行距離も）
             snprintf(b, sizeof b, T(UI_VOY_SUMMARY), years, st.count, app.voyLength / AU_KM);
             *text += (text->empty() ? "" : "\n") + std::string(b);
@@ -3122,7 +3184,9 @@ static void DrawVoyageHud(const App& app) {
         snprintf(b, sizeof b, T(UI_APOLLO_GET), get < 0 ? "-" : "", gs / 3600, gs / 60 % 60, gs % 60, TR(p.d.jp, p.d.en));
     } else {
         int ey = (int)(elapsed / 365.25);
-        snprintf(b, sizeof b, T(UI_VOY_ELAPSED), ey, (int)(elapsed - ey * 365.25));
+        const int es = (int)(elapsed * 86400 + 0.5);
+        if (!app.voySteps.empty() && app.voySteps.back().t - launch < 1) snprintf(b, sizeof b, T(UI_VOY_ELAPSED_MIN), es / 60, es % 60);
+        else snprintf(b, sizeof b, T(UI_VOY_ELAPSED), ey, (int)(elapsed - ey * 365.25));
     }
     Txt(b, x, y, fs, {200, 220, 240, 255}); y += lh;
     std::string rate = VoyageRateText(app);

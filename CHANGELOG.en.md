@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.46.0 (2026-12-30)
+
+- Added a voyage, "Gagarin's first flight": follow Vostok 1 on 12 April 1961 from liftoff at Baikonur, once around the Earth, through the ejection at 7 km, to the separate landings of the capsule and Gagarin, in 106 minutes and 13 scenes. The rocket, spacecraft, capsule, parachutes and Gagarin are 3D models based on published material. No trajectory data is public, so the path is computed to match the published heights, times, braking and landing site (the details of the ascent, the direction of the retrofire, the rotation of the craft, and the colors and opening of the parachutes are among the estimates; the launch pad is not drawn yet)
+- Added Vostok 1 and its descent capsule as targets. The glow of atmospheric entry follows the shape of the spherical capsule
+- Voyages shorter than a day show elapsed time in minutes and seconds and distance in km
+- Added two pictures of Vostok 1 to the gallery
+
 ## 3.45.0 (2026-12-30)
 
 - Added the air along the edge of the Earth as seen from space: a rim fading from white to blue by day, and a twilight band from orange to blue around sunset and sunrise. The light scattered by sunlit air and the sunlight lost to air and ozone are computed (the brightness of the band, the strength of multiply scattered light and the amount of aerosol are rough choices)

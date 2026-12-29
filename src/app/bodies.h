@@ -1890,7 +1890,12 @@ static void BakeProbeFixed(const Body& E) {
             const double h = 0.5 / 86400;
             const int pad = k == 0 && s.body == B_EARTH ? PadProbeKind(s.fp.front(), s.t.front()) : -1;
             const double km = pad >= 0 ? PadLiftKm(s.fp.front(), pad) : 0;
-            auto up = [&](V3 f) { return pad >= 0 ? f + PadLift(f, s.fp.front(), km) : f; };
+            // ボストーク 1 号: 打ち上げの始まり（球の中心は地面から 34.6 m）と着地点（カプセルは半径、ガガーリンは腰の高さ）を、描いた地面に合わせる
+            const bool vos = tr.name.compare(0, 8, "Vostok 1") == 0, ball = vos && tr.name.size() > 8;
+            const V3 vp = s.fp.front(), ve = s.fp.back();
+            // 足した数は、近くで読む細かい標高と、ここで使う粗い標高の差（3 か所で測った値）
+            const double kp = vos && !ball ? 0.0346 + 0.0107 - EarthHeight(vp) : 0, ke = !vos ? 0 : (ball ? 0.00115 + 0.00415 : 0.0009 + 0.0019) - EarthHeight(ve);
+            auto up = [&](V3 f) { return pad >= 0 ? f + PadLift(f, s.fp.front(), km) : vos ? f + PadLift(f, vp, kp) + PadLift(f, ve, ke) : f; };
             for (size_t i = 0; i < s.t.size(); i++) {
                 s.p[i] = at(up(s.fp[i]), s.t[i]);
                 s.v[i] = (at(up(s.fp[i] + s.fv[i] * h), s.t[i] + h) - at(up(s.fp[i] - s.fv[i] * h), s.t[i] - h)) * (0.5 / h);

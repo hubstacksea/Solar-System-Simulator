@@ -110,6 +110,7 @@
     X(ARTEMIS_HEAD, "アルテミス計画: %s", "Artemis program: %s") \
     X(APOLLO_GET, "打ち上げから %s%d:%02d:%02d  %s", "%s%d:%02d:%02d since launch  %s") \
     X(VOY_DATE, "日時 %s", "Date %s") \
+    X(VOY_ELAPSED_MIN, "打ち上げから %d 分 %02d 秒", "%d min %02d s since launch") \
     X(VOY_ELAPSED, "出発から %d 年 %d 日", "%d y %d d since launch") \
     X(VOY_NEXT, "次: %s（あと %s）", "Next: %s (in %s)") \
     X(VOY_DAYS, " 日", " days") \
@@ -138,6 +139,7 @@
     X(VOY_ARRIVED, "%sに到着", "Arrived at %s") \
     X(VOY_REACHED, "%sに到達（最接近）", "Reached %s (closest approach)") \
     X(VOY_IMPACT, "%sに衝突", "Impact on %s") \
+    X(VOY_SUMMARY_ORBIT, "打ち上げから %d 分、飛行距離 約 %s km", "%d minutes since launch, about %s km flown") \
     X(VOY_SUMMARY, "出発から %.1f 年、スイングバイ %d 回、飛行距離 約 %.1f AU", "%.1f years since launch, gravity assists: %d, about %.1f AU flown") \
     X(VOY_KEYS, "Enter / Shift+Enter : 次 / 前の場面   下の棒 : 場面へ   [ ] : 速さ   P : 停止   F2 : リンク   F3 : 全体図   ドラッグ・矢印 : 見回す   Esc : やめる", "Enter / Shift+Enter : next / previous scene   bar below : jump   [ ] : speed   P : pause   F2 : link   F3 : map   drag / arrows : look   Esc : quit") \
     X(VOY_KEYS_DONE, "旅は完了しました   Enter / Esc : 終わる   F2 : この場面のリンク", "Voyage complete   Enter / Esc : finish   F2 : link to this scene") \

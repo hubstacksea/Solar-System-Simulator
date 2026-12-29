@@ -3088,6 +3088,13 @@ static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
         if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2)) out[n++] = {0, 0, H2Z(H2A_LE5_EXIT), 0.82f, 1};
         return n;
     }
+    if (l.rocket == 6) {   // ボストーク: ケロシンと液体酸素。4 つの燃焼室の炎は 1 つにまとめて描く。帰還の逆噴射は TDU-1
+        if (s >= 0 && s < l.meco) out[n++] = {0, 0, VoZ(0.0f), 0.62f, s < l.srb1 ? 0 : 2};
+        if (s >= 0 && s < l.srbOut) for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 2 * k) * VOS_BR, sinf(PI / 2 * k) * VOS_BR, VoZ(0.0f), 0.62f, 0};
+        if (s >= l.seli1 && s < l.seco1) out[n++] = {0, 0, VoZ(27.95f), 0.42f, 2};
+        if (s >= l.seli2 && s < l.seco2) out[n++] = {0, 0, VOS_TDU, 0.28f, 2};
+        return n;
+    }
     if (l.rocket == 2) {   // LVM3: S200 2 本、L110 のヴィカース 2 基（非対称ジメチルヒドラジンと四酸化二窒素。淡い炎）、C25 の CE-20
         if (s >= 0 && s < l.srbOut)
             for (float a : {IND_NE, IND_SW}) out[n++] = {cosf(a) * LVM_S200_R, sinf(a) * LVM_S200_R, LvZ(0.0f), 1.5f, 0};
@@ -3148,7 +3155,7 @@ static void DrawLaunchPlume(const App& app, int i, const LaunchDef& l, Quaternio
     int n = LaunchNozzles(l, s, nz);
     if (n == 0) return;
     const double alt = SurfaceDist(app.B[B_EARTH], app.B[i].pos);
-    DrawPlumeNozzles(rel, q, nz, n, 1, V3(0, 0, 1), LaunchPlumeFade(l, s) * (s < l.srb1 ? 1 - PadFlameW(alt) : 1), alt);
+    DrawPlumeNozzles(rel, q, nz, n, 1, V3(0, 0, 1), LaunchPlumeFade(l, s) * (s < l.srb1 && l.rocket != 6 ? 1 - PadFlameW(alt) : 1), alt);
 }
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない
@@ -3743,7 +3750,12 @@ static void DrawProbes(App& app) {
             for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
         if (apModel >= 0) DrawApolloPlume(app, (int)i, pm, q, rel);
         if (lnModel >= 0) DrawLaunchPlume(app, (int)i, LAUNCHES[lnK], q, rel);
-        if (entry) DrawReentry(app, entryS, entryQ, rel, q);
+        if (entry && lnK >= 0) {   // 球形のカプセル: 光は機体の向きと関係なく、進む向きの前に付く
+            V3 r, v;
+            LaunchState(app, (int)i, app.tDays, &r, &v);
+            v = v - Cross(app.B[B_EARTH].pole * (2 * PI / (app.B[B_EARTH].d.rotPeriod * 86400)), r);
+            DrawReentry(app, entryS, entryQ, rel, QuatFromBasis(Norm(v) * -1.0, Norm(r)));
+        } else if (entry) DrawReentry(app, entryS, entryQ, rel, q);
     }
     if (pads.shared) DrawPadFire(app, pads);
     rlDrawRenderBatchActive();

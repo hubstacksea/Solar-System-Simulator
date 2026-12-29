@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import probes_codec  # noqa: E402（probes.bin を縮める）
 import fit_small_bodies as FS  # noqa: E402（小惑星・彗星の軌跡の Horizons の ID と、軌道要素を合わせた期間）
 import probe_launch  # noqa: E402（打ち上げの道）
+import vostok1_path  # noqa: E402（ボストーク 1 号の道）
 
 UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
 AU = 149597870.7
@@ -1649,7 +1650,7 @@ def main():
     work = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else "assets"
     os.makedirs(work, exist_ok=True)
-    blob = struct.pack("<I", len(PROBES) + len(VSOP_FIX) + 1)
+    blob = struct.pack("<I", len(PROBES) + 2 + len(VSOP_FIX) + 1)   # 2: ボストーク 1 号
     starts = {}   # 探査機ごとの、相対位置で持つ区間の始まり {(名前, 天体番号): 時刻}
     for name, cmd, s0, s1, encounters, *more in PROBES:
         print(name, flush=True)
@@ -1878,6 +1879,7 @@ def main():
         print("  points", total, flush=True)
         # 確定版の期間の中の継ぎ目の直しは、表の点に替わったので記録に残さない
         BLENDS[:] = [b for b in BLENDS if not (b["probe"] == name and in_span((b["t0"] + b["t1"]) / 2))]
+    blob += vostok1_path.blob()   # ガガーリンの飛行（公表されている値から計算した 2 本）
     for name, cmd, k in VSOP_FIX:
         blob += vsop_fix_track(work, name, cmd, k)
     blob += moon_fix_track(work)
