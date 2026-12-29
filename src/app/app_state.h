@@ -236,6 +236,8 @@ struct App {
     Shader auroraShader{};               // オーロラ（aurora.h）
     Texture2D auroraTex{};
     int locAurora[8]{};
+    Shader nlcShader{};                  // 夜光雲（nlc.h）
+    int locNlc[11]{};
     Shader giantAuroraShader{};          // 木星と土星のオーロラ（giant_aurora.h）
     Texture2D giantAuroraTex[2]{};
     int locGiantAurora[9]{};

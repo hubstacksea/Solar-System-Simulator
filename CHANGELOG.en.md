@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.44.0 (2026-12-29)
+
+- Added noctilucent clouds: clouds of ice 83 km up that glow as blue-white streaks near the horizon on summer nights at high latitudes. From space they show just above the edge of the Earth soon after the Sun has set. Their season, latitudes and average brightness follow observations by the AIM satellite (the mean of 2008–2016). Where they are on a given day, their shapes, their drift, and their brightness on screen are estimates
+
 ## 3.43.0 (2026-12-29)
 
 - The voyages of Voyager 1 and 2 now begin with their launches. The Titan IIIE-Centaur lifts off from Cape Canaveral's Launch Complex 41 as it was in 1977. The solid rockets, first stage, fairing, second stage, Centaur and propulsion module separate at the actual times, and Voyager unfolds its stowed booms at the end. Each voyage gains seven launch scenes.

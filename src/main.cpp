@@ -759,6 +759,7 @@ int main(int argc, char** argv) {
     LoadSkyGlow(app);
     LoadEclipseLimb();
     LoadAurora(app);
+    LoadNlc(app);
     LoadGiantAurora(app);
     LoadLaunchPad();
     if (app.showClouds) LoadClouds();
@@ -1188,6 +1189,7 @@ int main(int argc, char** argv) {
             BeginMode3D(sky);
             DrawSkyAtmosphere(app);   // 昼は星を隠す
             DrawAirglow(app, false);
+            DrawNlc(app, false);
             DrawAurora(app, false);
             EndMode3D();
             if (lowRes) rlScalef(rk, rk, 1);
@@ -1310,6 +1312,7 @@ int main(int argc, char** argv) {
     UnloadRingIce();
     UnloadMarsDust();
     UnloadAurora(app);
+    UnloadShader(app.nlcShader);
     UnloadGiantAurora(app);
     UnloadLaunchPad();
     UnloadLightning();

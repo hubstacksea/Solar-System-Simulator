@@ -2674,6 +2674,114 @@ void main() {
 }
 )";
 
+// 夜光雲（nlc.h）。高さ 83 km の薄い層を視線が横切る 1〜2 点で、その場所の雲の濃さと日の当たり方から明るさを求める
+static const char* NLC_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform vec3 camP;
+uniform vec4 pole;
+uniform vec3 sunP;
+uniform vec4 level;   // x: 見える割合, y: 1 画素の長さ km, z: 地球の半径 km, w: 1 地上の物差し 〜 0 宇宙の物差し
+uniform vec3 axX;     // 雲と一緒に流れる経度の軸
+uniform vec3 axY;
+uniform vec2 clim[9]; // 緯度 47.5〜87.5° の出る割合と平均の明るさ 1e-6 /sr
+uniform vec4 drift;   // x: 形を変える時間, y: 夏の半球（1 北, -1 南）, z: 1 画素の角度 rad
+uniform float skyL;   // 空の明るさ log10(cd/m2)
+out vec4 finalColor;
+)" GLOW_GLSL R"(
+float h31(ivec3 p) {
+    uint n = uint(p.x) * 1597334677u ^ uint(p.y) * 3812015801u ^ uint(p.z) * 2798796415u;
+    n = (n ^ (n >> 15)) * 2246822519u;
+    n = (n ^ (n >> 13)) * 3266489917u;
+    return float((n ^ (n >> 16)) >> 8) / 16777216.0;
+}
+float vn(vec3 p) {
+    vec3 i = floor(p), f = p - i;
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    ivec3 c = ivec3(i);
+    return mix(mix(mix(h31(c), h31(c + ivec3(1, 0, 0)), f.x), mix(h31(c + ivec3(0, 1, 0)), h31(c + ivec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h31(c + ivec3(0, 0, 1)), h31(c + ivec3(1, 0, 1)), f.x), mix(h31(c + ivec3(0, 1, 1)), h31(c + ivec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// 波の筋: 波長 w km、向きは場所ごとにゆっくり変わる。山は細く明るい。px: 1 画素の長さ km
+float waves(vec2 q, float ph, float w, float px) {
+    float s = 0.5 + 0.5 * cos(6.2832 * (q.x / w + ph));
+    return mix(0.36, s * s, 1.0 - smoothstep(0.08, 0.25, px / w));
+}
+// 天頂の向きの明るさ（265 nm の 1e-6 /sr）。u: 層を横切る点の向き、px: そこでの 1 画素の長さ km
+float cloud(vec3 u, float px) {
+    float z = dot(u, pole.xyz) * drift.y;
+    if (z < 0.70) return 0.0;
+    float la = clamp((degrees(asin(min(z, 1.0))) - 47.5) / 5.0, 0.0, 7.999);
+    int i = int(la);
+    vec2 cl = mix(clim[i], clim[i + 1], la - float(i));
+    if (cl.x < 0.001) return 0.0;
+    vec3 p = vec3(dot(u, axX), dot(u, axY), z) * 6461.0;
+    vec3 t = vec3(drift.x, drift.x * 0.61, -drift.x * 0.37);
+    // 広がり（数百〜千 km の群れ）: 雑音の順位が出る割合より上の所に雲がある
+    float n = vn(p / 850.0 + t) * 0.55 + vn(p / 330.0 + t * 1.7 + 9.0) * 0.30 + vn(p / 120.0 + t * 3.1 + 31.0) * 0.15;
+    // 上から何割か（雑音の分布を測って合わせた式。出る割合 0.5〜80% で確かめた）
+    float x = (n - 0.5) / 0.1289;
+    if (x > 0.0) x *= 0.905 + 0.0285 * x * x;
+    float a = 1.0 - 1.0 / (1.0 + exp(1.5976 * x + 0.070566 * x * x * x)) / cl.x;
+    if (a <= 0.0) return 0.0;
+    float dens = min(-log(1.0 - min(a, 0.995)), 4.0);      // 明るさは指数分布（平均 1）
+    // 筋: 細長く伸びた薄い膜、大きい帯（波長 約 40 km）、所々の細かい波（約 7 km）
+    vec2 q = vec2(dot(p.xy, vec2(0.8, 0.6)), dot(p, vec3(-0.45, 0.6, 0.66)));
+    float th = 1.6 * (vn(p / 1500.0 + 77.0) - 0.5), cs = cos(th), sn = sin(th);
+    vec2 e = vec2(q.x * cs + q.y * sn, q.y * cs - q.x * sn);
+    float w1 = vn(p / 130.0 + t * 2.0 + 5.0) - 0.5, w2 = vn(p / 45.0 + 57.0 - t * 3.0) - 0.5;
+    e.x += w1 * 60.0 + w2 * 14.0;
+    float veil = vn(vec3(e.x / 34.0, e.y / 190.0, 3.0 + drift.x * 2.0)) * 0.6 + vn(vec3(e.x / 11.0, e.y / 80.0, 8.0 - drift.x * 4.0)) * 0.4;
+    float f1 = 1.0 - smoothstep(4.0, 12.0, px), f2 = 1.0 - smoothstep(1.0, 3.0, px);
+    float thin = vn(vec3(e.x / 3.6, e.y / 30.0, 21.0 + drift.x * 7.0));
+    veil = mix(0.5, veil + (thin - 0.5) * 0.35 * f2, 0.35 + 0.65 * f1);
+    float bandy = smoothstep(0.35, 0.7, vn(p / 210.0 + 41.0 + t)), rip = smoothstep(0.55, 0.75, vn(p / 60.0 + 13.0 + t * 4.0));
+    float big = waves(vec2(e.x, 0.0), drift.x * 1.3, 40.0, px);
+    float fine = waves(vec2(e.y + w2 * 9.0 + 0.15 * e.x, 0.0), drift.x * 5.0, 7.0, px);
+    float s = smoothstep(0.18, 0.85, veil);
+    return cl.y * dens * (0.12 + 1.9 * s * s) * mix(1.0, 0.45 + 1.5 * big, 0.7 * bandy) * mix(1.0, 0.6 + 1.1 * fine, 0.6 * rip);
+}
+float lit(vec3 u) {   // 日の当たり方: 日光が通る一番低い高さ（低いと空気とオゾンに遮られる）
+    float s = dot(u, sunP), g = (level.z + 83.0) * sqrt(max(1.0 - s * s, 0.0)) - level.z;
+    return s > 0.0 ? 1.0 : smoothstep(4.0, 32.0, g);
+}
+void main() {
+    vec3 v = normalize(fragDir);
+    vec3 d = normalize(v + pole.xyz * dot(v, pole.xyz) * pole.w);
+    float B = -dot(camP, d), P = length(cross(camP, d)), hw = max(0.8, level.y * 0.6);
+    float r1 = level.z + 83.0 - hw, r2 = level.z + 83.0 + hw, rc = level.z + 83.0;
+    if (P >= r2) discard;
+    float s2 = sqrt((r2 - P) * (r2 + P)), s1 = P < r1 ? sqrt((r1 - P) * (r1 + P)) : 0.0, sc = P < rc ? sqrt((rc - P) * (rc + P)) : 0.5 * s2;
+    float len = (s2 - s1) / (2.0 * hw), g2 = (level.z - P) * (level.z + P);
+    float T0 = g2 > 0.0 && B > 0.0 ? B - sqrt(g2) : 1e9;
+    float ct = dot(d, sunP), ph = 0.75 * (1.0 + ct * ct) * (1.0 + 0.8 * pow(max(ct, 0.0), 3.0));   // 氷の粒（半径 約 50 nm）は前へやや多く散らす
+    float sum = 0.0, air = P > level.z && B > 0.0 ? 75.0 * exp(-(P - level.z) / 8.5) : 0.0;
+    for (int k = 0; k < 2; k++) {
+        float t = k == 0 ? B - sc : B + sc;
+        if (t <= 0.0 || t > T0) continue;
+        vec3 u = normalize(camP + d * t);
+        float l = lit(u);
+        if (l <= 0.0) continue;
+        float c = cloud(u, t * drift.z * min(len, 12.0));
+        sum += c * l * (k == 1 && level.w < 1.0 ? exp(-0.25 * air) : 1.0);
+    }
+    if (sum <= 0.0) discard;
+    // 可視光（550 nm）の明るさ: 1e-6 /sr × (265/550)^4 × 太陽の照度 128,000 lx = cd/m2
+    float L = sum * len * ph * 1e-6 * 0.0539 * 128000.0;
+    // 地上: 薄明の空と同じく、明るさの対数の差で目立ち方が決まる。強さは写真に合わせた目安。色は、上空のオゾンが赤と黄を吸うので
+    // 青白い（濃い所ほど白い）。地平線の近くでは低い空気で少し黄色くなる
+    float X = airMass(v), z = clamp(1.669 * log(X) / log(10.0) - 0.146, 0.0, 1.0);
+    vec3 thr = exp(-airExt * X * z);
+    float g = 0.85 * (1.0 - exp(-0.55 * log(1.0 + L * thr.g / pow(10.0, skyL))));
+    vec3 warm = pow(thr / max(thr.g, 1e-4), vec3(0.22));
+    vec3 ground = g * mix(vec3(0.42, 0.72, 1.0), vec3(0.80, 0.94, 1.0), g) * warm;
+    float o = 0.6 * (1.0 - exp(-0.10 * log(1.0 + L / 0.02)));
+    vec3 space = o * mix(vec3(0.16, 0.52, 1.0), vec3(0.72, 0.92, 1.0), smoothstep(0.1, 0.5, o));
+    vec3 c = mix(space, ground, level.w) * level.x;
+    finalColor = vec4(clamp(c + grain(), 0.0, 1.0), 1.0);
+}
+)";
+
 // 木星と土星のオーロラ（giant_aurora.h）。帯の中心の線からの距離の絵から帯の明るさを求め、高さの分布に沿って視線の上で足す
 static const char* GIANT_AURORA_FS = R"(
 #version 330
