@@ -150,8 +150,8 @@ static void EarthLight(const App& app, float out[4]) {
 static void LoadSkyGlow(App& app) {
     app.zodiShader = LoadShaderFromMemory(GlslForPlatform(SKY_VS).c_str(), GlslForPlatform(ZODI_FS).c_str());
     app.airglowShader = LoadShaderFromMemory(GlslForPlatform(SKY_VS).c_str(), GlslForPlatform(AIRGLOW_FS).c_str());
-    static const char* Z[] = {"axX", "axY", "axZ", "level", "airUp", "airExt", "hide"};
-    for (int k = 0; k < 7; k++) app.locZodi[k] = GetShaderLocation(app.zodiShader, Z[k]);
+    static const char* Z[] = {"axX", "axY", "axZ", "level", "airUp", "airExt", "hide", "adapt"};
+    for (int k = 0; k < 8; k++) app.locZodi[k] = GetShaderLocation(app.zodiShader, Z[k]);
     static const char* A[] = {"camP", "pole", "sunP", "level", "airUp", "airExt"};
     for (int k = 0; k < 6; k++) app.locAirglow[k] = GetShaderLocation(app.airglowShader, A[k]);
     std::vector<unsigned char> zero(ZODI_N * ZODI_M, 0);
@@ -276,6 +276,24 @@ static void UpdateFaintSky(App& app, double dt) {
     app.faintSky = (float)(t == goal ? target : t * t * (3 - 2 * t));
 }
 
+// 黄道光の露出（1: 天の川と同じ物差し）。太陽のすぐ近くの黄道光は天の川の何百倍も明るく、同じ物差しでは一面が頭打ちの灰色に
+// なる。太陽を隠す天体の縁のすぐ上に見える一番明るい所に目が慣れるとして、それが離角 30° の明るさを超える分だけ暗くする
+// （30° は見た目で決めた目安。太陽が縁から 30° より奥にあれば 1）。大気の中では縁の近くの光が空気で弱まるので、変えない
+static double ZodiExposure(const App& app) {
+    V3 ds = app.B[B_SUN].pos - app.cam.pos;
+    double depth = 0;   // 太陽が天体の縁からどれだけ奥にあるか（度）
+    for (size_t i = 1; i < app.B.size(); i++) {
+        const Body& b = app.B[i];
+        if (b.d.probe >= 0 || b.d.lander >= 0 || b.d.apollo >= 0 || !b.active) continue;
+        V3 db = b.pos - app.cam.pos;
+        double L = Len(db);
+        if (L >= Len(ds)) continue;
+        depth = std::max(depth, (std::asin(std::min(1.0, b.d.radius / L)) - AngleBetween(ds, db)) / DEG);
+    }
+    double k = std::min(1.0, std::pow(std::max(depth, 0.27) / 30, 2.337));   // ZodiInnerS10 と同じ指数
+    return std::pow(k, 1 - InAir(app));
+}
+
 // 黄道光。天の川の次、星より前に描く
 static void DrawZodiacalLight(App& app) {
     if (!app.showMilkyWay || !app.zodiShader.id || GetRelativity(app).on) return;
@@ -298,6 +316,8 @@ static void DrawZodiacalLight(App& app) {
     float lv[4] = {level, ZODI_SPAN, (float)ZODI_POLE_S10, (float)vis};
     SetShaderValue(app.zodiShader, app.locZodi[3], lv, SHADER_UNIFORM_VEC4);
     SetGlowAir(app, app.zodiShader, app.locZodi[4], app.locZodi[5]);
+    float adapt = (float)ZodiExposure(app);
+    SetShaderValue(app.zodiShader, app.locZodi[7], &adapt, SHADER_UNIFORM_FLOAT);
     float hide[4] = {0, 1, 0, 2};   // 一番大きく見える天体（谷や扁平で低い所の分、半径を 2% 小さく見る）
     double big = 0.05;
     for (size_t i = 1; i < app.B.size(); i++) {

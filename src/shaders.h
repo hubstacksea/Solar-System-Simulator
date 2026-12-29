@@ -2492,6 +2492,7 @@ uniform vec3 axX;             // 太陽の向き
 uniform vec3 axY;
 uniform vec3 axZ;             // 塵の面に垂直な向き
 uniform vec4 hide;            // 近くの天体に隠れる向き: xyz 天体の中心の向き, w 視半径の余弦
+uniform float adapt;          // 露出（skyglow.h の ZodiExposure）
 uniform vec4 level;           // x: 比の対数の最大, y: テクスチャの幅, z: 引く光 S10, w: 見える割合
 out vec4 finalColor;
 )" GLOW_GLSL R"(
@@ -2514,7 +2515,7 @@ void main() {
     vec3 light = vec3(1.0, 0.94, 0.85) * s10;
     float lg = log(max(s10 * 1.28, 1.0)) / log(10.0);
     light *= exp(-airExt * airMass(v) * clamp(lg < 2.244 ? 1.407 * lg - 2.692 : 0.527 * lg - 0.715, 0.0, 0.75));
-    float y = max(light.r, max(light.g, light.b)), x = max(y - level.z, 0.0) / 820.0;
+    float y = max(light.r, max(light.g, light.b)), x = max(y - level.z, 0.0) / 820.0 * adapt;
     float s = 0.6 * (1.0 - exp(-pow(x, 1.0 / 1.5) * 0.667 / 0.6)) * level.w;   // 明るい所はなめらかに頭打ち
     finalColor = vec4(s > 0.0 ? clamp(pow(light / max(y, 1e-6), vec3(1.0 / 1.5)) * s + grain(), 0.0, 1.0) : vec3(0.0), 1.0);
 }

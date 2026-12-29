@@ -4,6 +4,10 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.44.1 (2026-12-29)
+
+- Fixed the background turning a flat bright grey in space and on the Moon just after the Sun set behind the edge of the Earth or Moon, and just before it rose. The zodiacal light close to the Sun is hundreds of times brighter than the Milky Way and saturated on the shared scale. It is now dimmed as if eyes had adapted to its brightest part above the edge, leaving a soft glow on the side of the Sun. Views with the Sun more than 30° behind the edge (a rough choice) and the night sky from the ground are unchanged
+
 ## 3.44.0 (2026-12-29)
 
 - Added noctilucent clouds: clouds of ice 83 km up that glow as blue-white streaks near the horizon on summer nights at high latitudes. From space they show just above the edge of the Earth soon after the Sun has set. Their season, latitudes and average brightness follow observations by the AIM satellite (the mean of 2008–2016). Where they are on a given day, their shapes, their drift, and their brightness on screen are estimates
