@@ -1835,6 +1835,7 @@ static void RefreshDeferredAssets(App& app) {
     if (!app.moonRock.id && app.moonTex && MoonRockPng().data) app.moonRock = LoadEmbeddedTexture(MoonRockPng(), ".png");
     if (!app.marsTi.id && !app.maps.empty() && MarsTiPng().data) app.marsTi = LoadEmbeddedTexture(MarsTiPng(), ".png");
     LoadDunes(app);
+    LoadMarsDust();
     if (!app.moonTex && MoonColorJpg().data && MoonDataPng().data) LoadMoonTextures(app);
 }
 

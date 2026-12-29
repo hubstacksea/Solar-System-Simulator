@@ -15,6 +15,7 @@ EmbeddedFile EarthIcePng();     // 地球の月ごとの海氷の密接度 (NSID
 EmbeddedFile EarthMonthsJpg();  // 地球の 12 か月の地表の色 (NASA Blue Marble NG)。形式は tools/make_earth_season_assets.py
 EmbeddedFile EarthLightningPng();   // 地球の場所と月ごとの雷の多さ (NASA LIS/OTD, WGLC)。形式は tools/make_lightning_asset.py
 EmbeddedFile MarsDunesPng();    // 火星の砂丘の向き・間隔・高さ (CTX の画像, USGS)。形式は tools/make_mars_dune_asset.py
+EmbeddedFile MarsDustPng();    // 火星の塵の量 (OpenMARS)。形式は tools/make_mars_dust_asset.py
 EmbeddedFile EarthDunesPng();   // 地球の砂丘の向き・間隔・高さ (Copernicus DEM, GSDP30)。形式は tools/make_dune_asset.py
 EmbeddedFile EarthCloudsJpg();  // 地球の雲 (NASA Blue Marble)
 EmbeddedFile EarthDetailBin();  // 地球の陸の細かい標高 1 分角 (NOAA ETOPO 2022)。形式は tools/make_earth_detail.py

@@ -236,7 +236,7 @@ int main(int argc, char** argv) {
     Options opt = ParseArgs(argc, argv);
     if (opt.checkAssets) {   // データの大きさを出し、足りないものがあれば 1 で終わる
         struct { const char* name; EmbeddedFile f; } files[] = {
-            {"earth_color.jpg", EarthColorJpg()}, {"earth_data.png", EarthDataPng()}, {"earth_months.jpg", EarthMonthsJpg()}, {"earth_ice.png", EarthIcePng()}, {"earth_lightning.png", EarthLightningPng()}, {"earth_dunes.png", EarthDunesPng()}, {"mars_dunes.png", MarsDunesPng()},
+            {"earth_color.jpg", EarthColorJpg()}, {"earth_data.png", EarthDataPng()}, {"earth_months.jpg", EarthMonthsJpg()}, {"earth_ice.png", EarthIcePng()}, {"earth_lightning.png", EarthLightningPng()}, {"earth_dunes.png", EarthDunesPng()}, {"mars_dunes.png", MarsDunesPng()}, {"mars_dust.png", MarsDustPng()},
             {"earth_clouds.jpg", EarthCloudsJpg()}, {"earth_detail.bin", EarthDetailBin()}, {"moon_detail.bin", MoonDetailBin()}, {"mars_detail.bin", MarsDetailBin()}, {"mars_detail2.bin", MarsDetail2Bin()}, {"mars_patches.bin", MarsPatchesBin()}, {"earth_patches.bin", EarthPatchesBin()}, {"moon_patches.bin", MoonPatchesBin()}, {"moon_south.bin", MoonSouthBin()}, {"moon_north.bin", MoonNorthBin()}, {"mars_south.bin", MarsSouthBin()}, {"mars_north.bin", MarsNorthBin()}, {"moon_color.jpg", MoonColorJpg()}, {"moon_data.png", MoonDataPng()},
             {"moon_rock.png", MoonRockPng()}, {"mars_ti.png", MarsTiPng()}, {"place_names.txt", PlaceNamesTxt()},
             {"icon.png", IconPng()}, {"stars.bin", StarsBin()}, {"probes.bin", ProbesBin()}, {"apollo.bin", ApolloBin()}, {"artemis.bin", ArtemisBin()}, {"landers.bin", LandersBin()}, {"sky.txt", SkyTxt()},
@@ -763,6 +763,7 @@ int main(int argc, char** argv) {
     LoadLaunchPad();
     if (app.showClouds) LoadClouds();
     LoadRingIce();
+    LoadMarsDust();
     app.mat.shader = app.shader;
     app.sphere = GenUVSphere(128, 256);
     app.terrainMesh = GenTerrainGrid(TERRAIN_RINGS, TERRAIN_SLICES);
@@ -1167,6 +1168,7 @@ int main(int argc, char** argv) {
             rlScalef(rk, rk, 1);
         }
         ClearBackground({1, 2, 6, 255});
+        UpdateMarsDust(app);
         UpdateExposure(app, (float)dt);
         UpdateFaintSky(app, dt);
         {
@@ -1306,6 +1308,7 @@ int main(int argc, char** argv) {
     UnloadEclipseLimb();
     UnloadClouds();
     UnloadRingIce();
+    UnloadMarsDust();
     UnloadAurora(app);
     UnloadGiantAurora(app);
     UnloadLaunchPad();

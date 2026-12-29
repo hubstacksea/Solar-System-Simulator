@@ -701,6 +701,8 @@ const float AUR_A = 4.0, AUR_W = 0.3, DUST_EXT = 0.15;   // 青い光の強さ�
 const vec3 AUR_C = vec3(0.1, 0.35, 1.0);                 // 青い光の色
 vec3 airSky(vec3 v, vec3 up, vec3 L, float dens, vec3 beta, vec3 mieT, vec3 oz, float vis, float dust) {
     float mu = max(dot(v, up), 0.0), sunEl = dot(L, up), cosT = dot(v, L);
+    float storm = max(dust - 1.0, 0.0) * dens;   // 1 を超える分: いつもより多い塵（季節と砂嵐。marsdust.h）
+    dust = min(dust, 1.0);
     float airV = dens / (mu + 0.06);
     // 地平線近くの太陽の光は、上空の薄い空気を通って散乱する分が多いので、空気の量に上限を付ける。
     // 高い空の光は上空で散乱したもので、太陽の光が通ってきた空気が少ない（夕方でも天頂は赤くならない）
@@ -719,6 +721,15 @@ vec3 airSky(vec3 v, vec3 up, vec3 L, float dens, vec3 beta, vec3 mieT, vec3 oz, 
         float th = acos(clamp(dot(v, c), -1.0, 1.0)), w = AUR_W + 0.6 * max(-sunEl, 0.0);
         float lowA = 1.0 - smoothstep(0.0, 0.5, sunEl);   // 太陽高度 30° より上では目立たない
         mie += sunCol * AUR_C * AUR_A * lowA * exp(-th * th / (w * w)) * (1.0 - exp(-0.5 * airV)) * dust;
+    }
+    if (storm > 0.0) {
+        // 塵が濃いと日光は何度も散らされ、空全体が塵の色で光る。塵は青を吸収するので、濃いほど暗く赤い（2 流近似の透過の
+        // 目安。目の慣れの分だけ弱めてある）。太陽とまわりの光は隠れる
+        vec3 deep = vec3(0.35, 0.243, 0.155) * exp(-storm * vec3(0.05, 0.10, 0.19)) / sqrt(1.0 + 0.17 * storm);
+        deep *= (0.3 + 0.7 * smoothstep(-0.05, 0.6, sunEl)) * (0.75 + 0.25 * mu + 0.5 * pow(g, 4.0) * exp(-0.35 * storm));
+        float hid = exp(-storm * min(1.0 / (max(sunEl, 0.0) + 0.15), 4.0));
+        ray = mix(ray, deep, 1.0 - exp(-storm * 0.5 / (mu + 0.15)));
+        mie *= hid;
     }
     float tEl = sunEl < 0.0 ? sunEl * mix(1.0, DUST_TWILIGHT, dust) : sunEl;
     return 1.0 - exp(-(ray * 3.0 + mie) * twilightLight(tEl, vis));   // 明るい所が白く飛ばないように丸める
@@ -2311,7 +2322,7 @@ void main() {
     if (atmExt.w > 0.0) {
         vec3 tz = exp(-atmExt.xyz);
         gnorm = 1.0 / (1.0 + atmExt.w * atmAlb * (1.0 - tz) / tz);
-        float el = max(ndlG, 0.0) + 0.02 * smoothstep(-0.1 / mix(1.0, DUST_TWILIGHT, atmDust), 0.0, ndlG);   // 日が沈んだ後も薄明の空がしばらく照らす
+        float el = max(ndlG, 0.0) + 0.02 * smoothstep(-0.1 / mix(1.0, DUST_TWILIGHT, min(atmDust, 1.0)), 0.0, ndlG);   // 日が沈んだ後も薄明の空がしばらく照らす
         skyL = atmExt.w * atmAlb * (1.0 - exp(-atmExt.xyz * am)) / tz * el * (0.5 + 0.5 * dot(N, n0)) * sh;
     }
 
@@ -2397,7 +2408,9 @@ void main() {
         float air = atmHaze.x * length(fragWorld) * atmHaze.y / atmHaze.z;
         vec3 v = normalize(fragWorld);
         vec3 sky = airSky(v, camUp, L, atmHaze.x, atmBeta, atmMie, atmOzone, atmHaze.w, atmDust);
-        vec3 T = exp(-(atmBeta + 0.02) * air);
+        float storm = max(atmDust - 1.0, 0.0);
+        col *= mix(vec3(1.0), vec3(1.0, 0.76, 0.52), 1.0 - exp(-0.4 * storm));   // 濃い塵を通った光は青が少ない
+        vec3 T = exp(-(atmBeta + 0.02 + storm) * air);
         col = col * T + sky * (1.0 - T);
     }
     // 大気の中から見た、大気の外の天体: その向きの空気で弱まり（空気の量は Kasten & Young 1989 の式。地平線で天頂の約 38 倍、
@@ -2452,6 +2465,7 @@ out vec4 finalColor;
 void main() {
     vec3 col = airSky(normalize(fragDir), up, sunDir, density, beta, mieTint, ozone, sunVis, dust);
     float a = clamp(max(col.r, max(col.g, col.b)) * 2.5, 0.0, 1.0);
+    a = max(a, 1.0 - exp(-max(dust - 1.0, 0.0) * density / (max(dot(normalize(fragDir), up), 0.0) + 0.1)));   // 濃い塵は星も隠す
     finalColor = vec4(min(col / max(a, 1e-3), vec3(1.0)), a);
 }
 )";
@@ -3629,3 +3643,117 @@ void main() {
     finalColor = vec4(c, 0.7 * (1.0 - smoothstep(1.0 - aa, 1.0 + aa, r)));   // 少し透かして後ろの景色を見せる
 }
 )";
+
+// 宇宙から見た火星の塵（marsdust.h）: いつもの塵（光学的厚さ 0.5。地図の色に含まれる）より多い分を、地面の上に重ねる。
+// 高い山は塵の層の上に出る
+static const char* MARSVEIL_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform sampler2D texture0;
+uniform sampler2D heightMap;
+uniform vec3 axX;
+uniform vec3 axY;
+uniform vec3 axZ;
+uniform vec4 camP;    // 火星と一緒に回る座標でのカメラ（赤道半径 1、球に直したもの）, w: 極の向きに伸ばす割合
+uniform vec3 sunL;
+uniform vec4 opt;     // x 半径 km, y 塵の厚さ km, z 重ねる割合, w 標高の形式
+out vec4 finalColor;
+float hgt(ivec2 i, ivec2 n) {
+    vec4 t = texelFetch(heightMap, ivec2((i.x + n.x) % n.x, clamp(i.y, 0, n.y - 1)), 0);
+    float v = t.r * 65280.0 + t.a * 255.0;
+    return opt.w > 1.5 ? v - 32768.0 : v * 0.5 - 10000.0;
+}
+void main() {
+    vec3 v = normalize(fragDir);
+    vec3 d = vec3(dot(v, axX), dot(v, axY) * camP.w, dot(v, axZ));
+    float len = length(d);
+    d /= len;
+    float b = -dot(camP.xyz, d);
+    vec3 q = camP.xyz + d * max(b, 0.0);   // 上を向く視線は、カメラの所から先
+    float q2 = dot(q, q), h2 = 1.0 - q2, od, mu;
+    vec3 p = q;
+    bool hit = b > 0.0 && h2 > 0.0;
+    if (hit) p = q - d * sqrt(h2);
+    vec3 u = normalize(p);
+    vec2 uv = vec2(atan(-u.z, u.x) / 6.2831853 + 0.5, 0.5 - asin(clamp(u.y, -1.0, 1.0)) / 3.14159265);
+    float a = textureLod(texture0, uv, 0.0).r;
+    float tau = a * a * 14.0, z = 0.0;
+    if (hit) {
+        if (opt.w > 0.5) {
+            ivec2 n = textureSize(heightMap, 0);
+            vec2 x = uv * vec2(n) - 0.5, f = fract(x);
+            ivec2 i = ivec2(floor(x));
+            z = mix(mix(hgt(i, n), hgt(i + ivec2(1, 0), n), f.x), mix(hgt(i + ivec2(0, 1), n), hgt(i + ivec2(1, 1), n), f.x), f.y) * 0.001;
+        }
+        mu = max(-dot(d, u), 0.0);
+        od = max(tau - 0.5, 0.0) * exp(-z / opt.y) / (mu + 0.0228);
+    } else {
+        z = (sqrt(q2) - 1.0) * opt.x;
+        if (z > 90.0) discard;
+        // 縁の視線が通る塵は天頂方向の約 44 倍。カメラが塵の中にいる時は、カメラより先の分だけ
+        float path = b > 0.0 ? 21.9 * (1.0 + tanh(b / 0.0686)) : 1.0 / (dot(d, u) + 0.0457);
+        od = max(tau - 0.5, 0.0) * exp(-max(z, 0.0) / opt.y) * path;
+    }
+    float k = (1.0 - exp(-0.3 * od)) * opt.z;
+    if (k < 0.002) discard;
+    float el = dot(u, sunL), lit = pow(clamp((el + 0.1) / 1.1, 0.0, 1.0), 0.75) * smoothstep(-0.12, 0.08, el);
+    finalColor = vec4(vec3(0.80, 0.545, 0.335) * lit, k);
+}
+)";
+
+// 火星のつむじ風（marsdust.h）: 塵の柱を視線に沿って足す。周りの速い風で塵が巻き上がる中空の柱で、上ほど広がる
+static const char* MARSDEVIL_FS = R"(
+#version 330
+in vec3 fragDir;
+uniform vec3 base;    // 柱の根元（カメラから、km）
+uniform vec3 up;
+uniform vec4 size;    // x 半径 km, y 高さ km, z 強さ
+uniform vec3 sunD;
+uniform vec4 proj;    // x・y 近い面・遠い面, z 1 km の長さ, w 時刻 s
+uniform vec3 fwd;
+uniform vec3 tint;
+uniform float haze;
+uniform float seed;
+out vec4 finalColor;
+float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float vn(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void main() {
+    vec3 v = normalize(fragDir), e = normalize(cross(up, abs(up.x) < 0.9 ? vec3(1, 0, 0) : vec3(0, 1, 0))), n = cross(up, e);
+    vec3 o = vec3(dot(-base, e), dot(-base, up), dot(-base, n)) / size.x, d = vec3(dot(v, e), dot(v, up), dot(v, n));   // 半径を 1 とする
+    float H = size.y / size.x, a = dot(d.xz, d.xz), b = dot(o.xz, d.xz), c = dot(o.xz, o.xz) - 9.0, q = b * b - a * c;
+    if (q <= 0.0) discard;
+    q = sqrt(q);
+    float t0 = max((-b - q) / a, 0.0), t1 = (-b + q) / a;
+    const int N = 32;
+    float dt = (t1 - t0) / float(N), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float od = 0.0, sh = 0.0, zt = 0.0;
+    for (int i = 0; i < N; i++) {
+        float t = t0 + (float(i) + j) * dt;
+        vec3 p = o + d * t;
+        float y = p.y / H;
+        if (y < 0.0 || y > 1.0) continue;
+        p.xz -= vec2(sin(y * 4.0 + seed), cos(y * 3.0 + seed * 1.7)) * 0.35 * y;   // 柱はゆるく曲がる
+        float r = length(p.xz), R = 0.3 + 0.9 * pow(y, 0.7), x = r / R;
+        if (x > 1.6) continue;
+        float an = proj.w * 0.015 / size.x + y * 5.0, cs = cos(an), sn = sin(an);
+        vec3 w = vec3(p.x * cs - p.z * sn, p.y * 0.8 - proj.w * 0.005 / size.x, p.x * sn + p.z * cs);
+        float m = vn(w * vec3(2.6, 1.3, 2.6) + seed) * 0.5 + vn(w * vec3(6.3, 3.1, 6.3) + seed) * 0.32 + vn(w * 13.0 + seed) * 0.18;
+        m = smoothstep(0.25, 0.75, m);
+        float k = (0.4 * exp(-x * x * 1.2) + exp(-(x - 0.75) * (x - 0.75) * 14.0)) * (0.2 + 1.5 * m) * (1.0 - smoothstep(1.1, 1.6, x));
+        k *= (1.0 - smoothstep(0.25 + 0.4 * m, 0.55 + 0.42 * m, y)) * (0.55 + 0.9 * exp(-y * 9.0)) / R;
+        od += k * dt;
+        sh += k * dt * (0.75 + 0.35 * clamp(dot(normalize(vec3(p.x, 0.3, p.z)), vec3(dot(sunD, e), dot(sunD, up), dot(sunD, n))), -1.0, 1.0));
+        zt += k * dt * t;
+    }
+    if (od < 0.004) discard;
+    float z = zt / od * size.x * proj.z * dot(v, fwd);
+    gl_FragDepth = clamp(proj.y / (proj.y - proj.x) * (1.0 - proj.x / max(z, 1e-9)), 0.0, 1.0);
+    finalColor = vec4(tint * sh / od, (1.0 - exp(-od * 0.8 * size.z)) * haze);
+}
+)";
+

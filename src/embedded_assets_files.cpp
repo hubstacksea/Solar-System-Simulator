@@ -52,7 +52,7 @@ static EmbeddedFile Load(const char* name) {
 #if defined(__EMSCRIPTEN__)
 // 後から取得するファイル（CMakeLists.txt の WEB_DEFERRED と同じ）
 static const char* const DEFERRED[] = {"maps.bin", "shapes.bin", "moon_data.png", "moon_color.jpg", "earth_clouds.jpg",
-                                       "asteroids.bin", "earth_months.jpg", "earth_ice.png", "earth_lightning.png", "earth_dunes.png", "mars_dunes.png", "earth_detail.bin", "earth_patches.bin",
+                                       "asteroids.bin", "earth_months.jpg", "earth_ice.png", "earth_lightning.png", "earth_dunes.png", "mars_dunes.png", "mars_dust.png", "earth_detail.bin", "earth_patches.bin",
                                        "moon_rock.png", "mars_ti.png", "place_names.txt"};
 static int g_pending = -1, g_deferredLeft = 0, g_deferredFailed = 0;
 
@@ -98,6 +98,7 @@ EmbeddedFile EarthMonthsJpg() { return Load("earth_months.jpg"); }
 EmbeddedFile EarthLightningPng() { return Load("earth_lightning.png"); }
 EmbeddedFile EarthDunesPng() { return Load("earth_dunes.png"); }
 EmbeddedFile MarsDunesPng() { return Load("mars_dunes.png"); }
+EmbeddedFile MarsDustPng() { return Load("mars_dust.png"); }
 EmbeddedFile EarthCloudsJpg() { return Load("earth_clouds.jpg"); }
 EmbeddedFile EarthDetailBin() { return Load("earth_detail.bin"); }
 EmbeddedFile MoonDetailBin() { return Load("moon_detail.bin"); }

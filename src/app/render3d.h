@@ -2081,14 +2081,16 @@ static double SunCover(const App& app, V3 from) {
 // 地面の照らし方: ext は日光を遮る天頂方向の光学的厚さ（色ごと）、alb は散らす割合（単一散乱アルベド）、down は散らされた光の
 // うち地面へ向かう割合。地球は晴れた日の目安で、レイリー散乱（光学的厚さ 650・550・450 nm で 0.05・0.10・0.22。空の色の beta は
 // 見た目に合わせた値で、これより大きい）にエアロゾル 0.1（色によらない。散らす割合 0.9、前へ強く散らす）を足したもの。火星の塵は光の波長より大きな粒で、日光を色に
-// よらずほぼ同じだけ遮り（光学的厚さ 0.5 は目安。季節と砂嵐で 0.3〜1 以上に変わる）、青い光を吸収する（アルベドは Tomasko
+// よらずほぼ同じだけ遮り（光学的厚さ 0.5 はいつもの目安。季節と砂嵐での変化は marsdust.h）、青い光を吸収する（アルベドは Tomasko
 // ほか 1999 などの目安）。前へ強く散らすので地面へ向かう割合は 0.75 とする
 // dust: 火星の塵（1。空の色・薄明の長さが変わる。shaders.h の AIR_SKY_GLSL）
 struct SkyAtmosphere { int body; double top, H; Vector3 beta, mie, ozone, ext, alb; float down, dust; };
-static const SkyAtmosphere SKY_ATM[] = {
+static SkyAtmosphere SKY_ATM[] = {
     {B_EARTH, 120, 8.5, {0.10f, 0.23f, 0.56f}, {1.0f, 0.95f, 0.9f}, {0.05f, 0.08f, 0.003f}, {0.15f, 0.20f, 0.32f}, {0.93f, 0.95f, 0.97f}, 0.6f, 0},
     {B_MARS, 80, 11.1, {0.16f, 0.11f, 0.07f}, {0.45f, 0.65f, 1.0f}, {0, 0, 0}, {0.5f, 0.5f, 0.5f}, {0.97f, 0.92f, 0.80f}, 0.75f, 1},   // 塵で昼は黄褐色、夕方は太陽のまわりが青白い
 };
+
+static float g_marsStorm = 0;   // 火星のカメラの所の、いつもの塵（0.5）より多い分（marsdust.h）
 
 // 薄明の明るさを決める太陽の高さ（sin）: 火星は上空の塵が光を夜の側まで散らし、薄明が長いので、沈んだ太陽の高さを
 // 0.6 倍する（shaders.h の DUST_TWILIGHT と同じ）
@@ -2235,7 +2237,7 @@ static double ExposureTarget(const App& app) {
 // 露出の倍率を求めて、天体と自機のシェーダに渡す（3D を描く前に毎フレーム。シェーダの expo で掛ける）。空の明るさは見た目に
 // 合わせた値で、明るい空にも目が合うので掛けない
 static void UpdateExposure(App& app, float dt) {
-    double t = ExposureTarget(app);
+    double t = ExposureTarget(app) * std::pow(1 + 0.17 * g_marsStorm, -0.7);   // 火星の砂嵐の下は暗い
     static V3 last(1e300, 0, 0);   // ワープ・共有リンクなどで 1 フレームに 100 km 以上動いた時はすぐ合わせる
     if (Len(app.cam.pos - last) > 100) app.exposure = (float)t;
     else app.exposure += (float)((t - app.exposure) * std::min(1.0, dt * 1.5));   // 目の順応のようにゆっくり
@@ -2427,6 +2429,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 #include "marsfrost.h"
 #include "clouds.h"
 #include "lightning.h"
+#include "marsdust.h"   // 火星の塵の量とつむじ風
 #include "ringice.h"  // 近くの環と氷の粒
 #include "dunes.h"    // 地球の砂丘
 
@@ -2745,6 +2748,7 @@ static void DrawBodies(App& app) {
             if (!rv.on) DrawRingIce(app, b, rs, app.ringTex[ri], rel, nearKm, Lobj);
         }
         if (!rv.on) DrawPlumes(app, it.i);
+        if (it.i == B_MARS) DrawMarsVeil(app, rel), DrawMarsDevils(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
         if (it.i == B_EARTH) DrawClouds(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
         if (it.i == B_EARTH) DrawLightning(app, s);
         if (it.i == B_EARTH) DrawAirglow(app, true), DrawAurora(app, true);

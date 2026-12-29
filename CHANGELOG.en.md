@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.42.0 (2026-12-29)
+
+- The amount of dust in the Martian air now changes with the date and the place. From January 2006 to February 2021 it follows spacecraft observations combined with an atmosphere model (OpenMARS). In the global dust storms of July 2007 and June-July 2018 the markings almost vanish from space, and on the ground the sky turns a dark reddish brown. Other dates use the seasonal average of years without a global storm.
+- Dust devils now appear near the ground on Mars around midday in spring and summer. Their number and diameters follow observations; the place, time and height of each one are estimates.
+
 ## 3.41.0 (2026-12-29)
 
 - Inside Saturn's rings, or within a few hundred metres of them, the individual blocks of ice that make up the rings now appear. Until now the rings were only a flat sheet
