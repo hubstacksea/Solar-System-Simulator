@@ -1756,13 +1756,14 @@ static V3 PadLift(V3 f, V3 pad, double km) {
     return u * (km * x * x * (3 - 2 * x));
 }
 // 探査機の打ち上げの道の始まり f（時刻 t）の発射場。吉信第2射点（北緯 30.4009° 東経 130.9756°）と、その 約 200 m 東の第1射点、
-// インドのシュリーハリコータの第2射点と第1射点、ケープカナベラルの発射施設 41。
+// インドのシュリーハリコータの第2射点と第1射点、ケープカナベラルの発射施設 41、バイコヌールの第1発射場。
 // 無ければ -1。第1射点の点検塔は 2010 年の写真にあり、2014 年の写真には無い（撤去の時期は推定）
 static int PadProbeKind(V3 f, double t) {
     auto far = [&](double lat, double lon) {
         lat = std::atan(std::tan(lat * DEG) * 0.99330562), lon *= DEG;
         return Len(Norm(f) - V3(std::cos(lat) * std::cos(lon), std::cos(lat) * std::sin(lon), std::sin(lat))) * 6378;
     };
+    if (far(45.920278, 63.342222) < 0.3) return PAD_LC1;   // バイコヌールの第1発射場（ボストーク 1 号）
     if (far(13.71985, 80.23045) < 0.3) return PAD_SLP;
     if (far(13.73332, 80.23476) < 0.3) return PAD_FLP;
     if (far(28.58339, -80.58288) < 0.3) return PAD_LC41;   // ケープカナベラルの発射施設 41（ボイジャー）
@@ -1895,7 +1896,7 @@ static void BakeProbeFixed(const Body& E) {
             const V3 vp = s.fp.front(), ve = s.fp.back();
             // 足した数は、近くで読む細かい標高と、ここで使う粗い標高の差（3 か所で測った値）
             const double kp = vos && !ball ? 0.0346 + 0.0107 - EarthHeight(vp) : 0, ke = !vos ? 0 : (ball ? 0.00115 + 0.00415 : 0.0009 + 0.0019) - EarthHeight(ve);
-            auto up = [&](V3 f) { return pad >= 0 ? f + PadLift(f, s.fp.front(), km) : vos ? f + PadLift(f, vp, kp) + PadLift(f, ve, ke) : f; };
+            auto up = [&](V3 f) { return pad >= 0 ? f + PadLift(f, s.fp.front(), km) + (vos ? PadLift(f, ve, ke) : V3()) : vos ? f + PadLift(f, vp, kp) + PadLift(f, ve, ke) : f; };
             for (size_t i = 0; i < s.t.size(); i++) {
                 s.p[i] = at(up(s.fp[i]), s.t[i]);
                 s.v[i] = (at(up(s.fp[i] + s.fv[i] * h), s.t[i] + h) - at(up(s.fp[i] - s.fv[i] * h), s.t[i] - h)) * (0.5 / h);

@@ -3155,7 +3155,7 @@ static void DrawLaunchPlume(const App& app, int i, const LaunchDef& l, Quaternio
     int n = LaunchNozzles(l, s, nz);
     if (n == 0) return;
     const double alt = SurfaceDist(app.B[B_EARTH], app.B[i].pos);
-    DrawPlumeNozzles(rel, q, nz, n, 1, V3(0, 0, 1), LaunchPlumeFade(l, s) * (s < l.srb1 && l.rocket != 6 ? 1 - PadFlameW(alt) : 1), alt);
+    DrawPlumeNozzles(rel, q, nz, n, 1, V3(0, 0, 1), LaunchPlumeFade(l, s) * (s < l.srb1 ? 1 - PadFlameW(alt) : 1), alt);
 }
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない

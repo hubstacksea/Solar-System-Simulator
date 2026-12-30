@@ -107,9 +107,10 @@ the points. The file also holds the
 Horizons trajectory of asteroid 99942 Apophis for 2024–2060 (Earth-centered around its April 2029 Earth encounter). Use of
 NASA data does not imply endorsement by NASA or JPL.
 
-## Launch pads at Sriharikota (src/launch_site_india.h, tools/probe_launch.py)
+## Launch pads at Sriharikota and Baikonur (src/launch_site_india.h, src/launch_site_baikonur.h, tools/probe_launch.py)
 
-The positions of the towers, lightning masts and buildings of the two launch pads, and of the pads themselves, are from
+The positions of the towers, lightning masts and buildings of the two launch pads at Sriharikota, and of the pads themselves,
+and the outline of the flame trench, the platform, the railway tracks and the floodlight towers of Site 1 at Baikonur, are from
 OpenStreetMap: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0
 (https://www.openstreetmap.org/copyright). The shapes were modelled for this project.
 

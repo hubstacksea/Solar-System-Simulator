@@ -254,8 +254,8 @@ struct VoyageScene {
 static const VoyageScene VOYAGE_SCENES[] = {
     // ガガーリンのボストーク 1 号。時刻はモスクワ時間（UTC + 3 時間）で説明する。道は公表された軌道・時刻・減速の値から計算した推定
     {"Vostok 1", 1, "19610412060700", "Earth", nullptr, 0, "「パイェーハリ！（さあ行こう）」", "\"Poyekhali!\" (Off we go!)",
-     "1961 年 4 月 12 日 9:07（モスクワ時間）、バイコヌールからユーリ・ガガーリン（27 歳）を乗せたボストーク 1 号が上がった。\n初めて人が宇宙へ向かう。ロケットは全長 約 38 m（飛行の道は、公表された軌道と時刻から計算した推定。発射台は描いていない）",
-     "At 9:07 Moscow time on 12 April 1961, Vostok 1 lifted off from Baikonur with Yuri Gagarin, aged 27: the first human to head for\nspace. The rocket stood about 38 m tall (the path is an estimate computed from the published orbit and times; the pad is not drawn)"},
+     "1961 年 4 月 12 日 9:07（モスクワ時間）、バイコヌールからユーリ・ガガーリン（27 歳）を乗せたボストーク 1 号が上がった。\n初めて人が宇宙へ向かう。ロケットは全長 約 38 m（飛行の道は、公表された軌道と時刻から計算した推定。発射台の細部と、腕の開く速さも推定）",
+     "At 9:07 Moscow time on 12 April 1961, Vostok 1 lifted off from Baikonur with Yuri Gagarin, aged 27: the first human to head for\nspace. The rocket stood about 38 m tall (the path is an estimate computed from the published orbit and times; pad details are too)"},
     {"Vostok 1", 1, "19610412060859", "Earth", nullptr, 0, "補助ロケットを切り離す", "Strap-on boosters separate",
      "1 分 59 秒後、4 本の補助ロケットが燃え尽き、花が開くように離れた。中央の機体は燃え続ける",
      "At 1 min 59 s the four strap-on boosters burned out and fell away like opening petals. The core burned on"},
@@ -1268,6 +1268,8 @@ static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.
 
 // 探査機 i の打ち上げの時刻: 旅に書いた打ち上げの時刻か、地球から始まる軌跡の始まり。分からなければ NAN
 static double VoyageLaunchT(const App& app, int i) {
+    const int lk = LaunchOf(app, i);
+    if (lk >= 0 && LAUNCHES[lk].rocket == 6) return LaunchT0(LAUNCHES[lk]);   // ボストーク 1 号: 分と秒で数えるので、軌跡の始まり（2 分前）ではなく離昇から
     const BodyDef& d = app.B[i].d;
     double t = ProbeLaunchT(d);
     if (std::isfinite(t)) return t;
@@ -3184,8 +3186,8 @@ static void DrawVoyageHud(const App& app) {
         snprintf(b, sizeof b, T(UI_APOLLO_GET), get < 0 ? "-" : "", gs / 3600, gs / 60 % 60, gs % 60, TR(p.d.jp, p.d.en));
     } else {
         int ey = (int)(elapsed / 365.25);
-        const int es = (int)(elapsed * 86400 + 0.5);
-        if (!app.voySteps.empty() && app.voySteps.back().t - launch < 1) snprintf(b, sizeof b, T(UI_VOY_ELAPSED_MIN), es / 60, es % 60);
+        const int es = (int)std::floor(std::fabs(app.tDays - launch) * 86400 + 0.5);
+        if (!app.voySteps.empty() && app.voySteps.back().t - launch < 1) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LAUNCH : UI_VOY_ELAPSED_MIN), es / 60, es % 60);
         else snprintf(b, sizeof b, T(UI_VOY_ELAPSED), ey, (int)(elapsed - ey * 365.25));
     }
     Txt(b, x, y, fs, {200, 220, 240, 255}); y += lh;

@@ -218,7 +218,8 @@ def tracks():
         return A[keep]
     ob=23.4392911*D; print("thrust (ecliptic)",np.round([th[0],th[1]*math.cos(ob)+th[2]*math.sin(ob),-th[1]*math.sin(ob)+th[2]*math.cos(ob)],5))
     print("eject %s drogue %s main %s capsule lands %s" % tuple(hms(x) for x in (tE,t4,t25,tL)))
-    return [(NAMES[0],thin(main)),(NAMES[1],thin(cap))]
+    m=thin(main); m=np.vstack([[m[0,0]-120,*m[0,1:4],0,0,0],m])   # 発射台で待つ 2 分
+    return [(NAMES[0],m),(NAMES[1],thin(cap))]
 
 
 # 力学時: アプリの ΔT（1961〜1962.25 年の式）

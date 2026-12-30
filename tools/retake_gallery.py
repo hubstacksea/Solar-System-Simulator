@@ -132,8 +132,8 @@ SHOTS = {
     # 離昇の 4 秒後（ケネディ宇宙センター 39A）
     "apollo11_launch": (lambda: ["--frames", "40", "--photo", "2", "--share", "?apollo=11&t=-11125.93606481&p=1"], None),
     # 月の裏を回るところ（地球から最も遠い時）、アルテミス I の月の裏側の上空（最接近）
-    # ボストーク 1 号: 打ち上げの 60 秒後と、大気圏突入（06:07:00 UTC から 5605 秒後）
-    "vostok1_launch": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Vostok%201&t=-14143.244444444&p=1"], None),
+    # ボストーク 1 号: 離昇の 2.9 秒後と、大気圏突入（06:07:00 UTC から 5605 秒後）
+    "vostok1_launch": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Vostok%201&t=-14143.245105324&p=1"], None),
     "vostok1_entry": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Vostok%201&t=-14143.180266204&p=1"], None),
     "artemis2_launch": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=2&scene=2"], None),
     # 大気圏突入の 80 秒ほど後（光が最も強い頃）

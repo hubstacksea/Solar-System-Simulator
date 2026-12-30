@@ -161,15 +161,17 @@ private:
 // 発射場の種類: アポロの頃の 39A・39B、今の 39B（SLS）、種子島の吉信第2射点（H3）、吉信第1射点（H-IIA。2014 年と、点検塔のあった 2010 年と、2023 年。
 // 違うのは点検塔と、柱に書いた号機の番号だけ）、
 // インドのシュリーハリコータの第2射点（LVM3）と第1射点（PSLV）
-enum PadKind { PAD_39A = 0, PAD_39B, PAD_SLS, PAD_TNSC, PAD_LP1, PAD_LP1T, PAD_LP1X, PAD_SLP, PAD_FLP, PAD_LC41, PAD_KINDS };
+enum PadKind { PAD_39A = 0, PAD_39B, PAD_SLS, PAD_TNSC, PAD_LP1, PAD_LP1T, PAD_LP1X, PAD_SLP, PAD_FLP, PAD_LC41, PAD_LC1, PAD_KINDS };
 // まわりの地面からの高さ m: 発射台の立つ面、移動発射台の底、ロケットの噴射口。noz: 機体の座標の原点から噴射口まで
 struct PadDim { float base, deck0, nozzle, noz; };
 static const PadDim PAD_DIM[PAD_KINDS] = {{PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 84.9f}, {0, 3.0f, 7.0f, 50.3f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f},
-                                         {0, 8.6f, 9.3f, 36.83f}, {0, 5.0f, 5.5f, 40.2f}, {0, 5.5f, 6.4f, 41.5f}};
+                                         {0, 8.6f, 9.3f, 36.83f}, {0, 5.0f, 5.5f, 40.2f}, {0, 5.5f, 6.4f, 41.5f}, {-32, -4, -4.8f, 34.6f}};
 inline bool PadIndia(int kind) { return kind == PAD_SLP || kind == PAD_FLP; }
 // 固体ロケットだけで離昇する機体（LVM3・PSLV・タイタン IIIE）の発射場
 inline bool PadSolid(int kind) { return PadIndia(kind) || kind == PAD_LC41; }
 const float TIT_SRM_PAD = 3.10f;   // タイタンの固体ロケットの、機体の軸からの距離（titan_rocket.h の TIT_SRM_R）
+// ケロシンのロケットの発射場（サターン V・ボストーク）
+inline bool PadKero(int kind) { return kind < PAD_SLS || kind == PAD_LC1; }
 inline bool PadYoshinobu1(int kind) { return kind == PAD_LP1 || kind == PAD_LP1T || kind == PAD_LP1X; }
 
 // 動く部品: 付け根 at のまわりに、縦の軸で a0 から a1 へ（打ち上げからの秒 t0〜t1）、横の軸で tilt だけ（s0〜s1）回る
@@ -179,7 +181,7 @@ struct PadPart {
     float a0, a1, t0, t1, tilt, s0, s1;
 };
 struct PadSite {
-    std::vector<Mesh> ground, site, launcher, far;
+    std::vector<Mesh> ground, site, launcher, far, mask;   // mask: 地面に溝がある時の、見えないふた（奥行きだけを描く）
     std::vector<PadPart> parts;
 };
 
@@ -526,11 +528,16 @@ inline void PadMast(PadMeshBuilder& mb) {
 #include "launch_site_now.h"
 #include "launch_site_india.h"
 #include "launch_site_41.h"
+#include "launch_site_baikonur.h"
 
 // vx, vy, vz: 発射台から見た組立棟の場所（m。東・上・南）
 inline PadSite GenPadSite(int kind, float vx, float vy, float vz) {
     PadSite s;
     PadMeshBuilder mb;
+    if (kind == PAD_LC1) {
+        GenPadBaikonur(mb, &s);
+        return s;
+    }
     if (kind == PAD_LC41) {
         GenPad41(mb, &s);
         return s;

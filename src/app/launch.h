@@ -105,22 +105,44 @@ static void LaunchState(const App& app, int i, double t, V3* r, V3* v) {
     *v = (PosAt(app.B, i, t + h) - PosAt(app.B, B_EARTH, t + h) - PosAt(app.B, i, t - h) + PosAt(app.B, B_EARTH, t - h)) * (1.0 / (2 * h * 86400));
 }
 // ボストーク 1 号が第 3 段から離れた後の向き。軌道では向きを保つ装置を使わずゆっくり回り（1 秒に 0.1° は推定）、逆噴射の前に、減速に必要な向き（軌道の
-// 計算から。太陽の反対から 18°）に合わせる。噴射の後は 1 秒に 30° で回る。大気の中では重い側（+Z）が前、パラシュートの下では上を向く
+// 計算から。太陽の反対から 18°）に合わせる。噴射の後は 1 秒に 30° で回る。パラシュートの下では上を向く
+// 大気に入ると、重い側を前にした振り子のように揺れながら回転が弱まり、FALL から 2 分ほどで落ち着く（揺れの周期 25 秒と弱まり方は推定）。
+// 揺れは「風に対する角度」1 つで表すので、何回転していても、向きは途切れずにつながる
+static const double VOS_FALL = 5450;   // 揺れに変わる時刻（高さ 約 95 km）
 static Quaternion VostokPose(const App& app, int i, const LaunchDef& l, double t, double s) {
     const Body& E = app.B[B_EARTH];
+    if (VosCapsule(l) && s > VOS_TIMES.capLand) { s = VOS_TIMES.capLand; t = LaunchT0(l) + s / 86400; }   // 着地した後は、そのままの向き
     V3 r, v;
     LaunchState(app, i, t, &r, &v);
-    const V3 up = Norm(r), vg = v - Cross(E.pole * (2 * PI / (E.d.rotPeriod * 86400)), r), east = Norm(Cross(E.pole, up));
-    if (!VosCapsule(l) && s >= VOS_TIMES.eject) return QuatFromBasis(up, east);
-    double a = 0;
-    if (s < VOS_TIMES.turn) { const double x = VOS_TIMES.turn - s; a = -0.1 * x * x / (x + 120); }
-    if (s > l.seco2) { const double x = s - l.seco2; a = 30 * x * x / (x + 2); }
-    Quaternion q = QuaternionMultiply(QuatFromBasis(EclToRender(-0.79336, -0.56753, -0.22021), Y_UP), QuaternionFromAxisAngle({1, 0, 0}, (float)(std::fmod(a, 360) * DEG)));
-    if (s < VOS_TIMES.module) return q;
-    const double alt = Len(r) - E.d.radius, w = ApolloSmooth((95 - alt) / 25), speed = Len(vg);
-    const V3 back = speed > 1e-6 ? vg * (-1 / speed) : up;
-    const double k = ApolloSmooth((speed - 0.03) / 0.05);   // 遅くなると真上へ
-    return QuaternionSlerp(q, QuatFromBasis(Norm(back * k + up * (1 - k)), east), (float)w);
+    if (!VosCapsule(l) && s >= VOS_TIMES.eject) { const V3 up = Norm(r); return QuatFromBasis(up, Norm(Cross(E.pole, up))); }
+    const V3 F0 = EclToRender(-0.79336, -0.56753, -0.22021);
+    auto spin = [&](double x) {   // 軌道での回転の角度（度）
+        double a = 0;
+        if (x < VOS_TIMES.turn) { const double d = VOS_TIMES.turn - x; a = -0.1 * d * d / (d + 120); }
+        if (x > l.seco2) { const double d = x - l.seco2; a = 30 * d * d / (d + 2); }
+        return std::fmod(a, 360);
+    };
+    const Quaternion q0 = QuatFromBasis(F0, Y_UP);
+    if (s < VOS_FALL) return QuaternionMultiply(q0, QuaternionFromAxisAngle({1, 0, 0}, (float)(spin(s) * DEG)));
+    // 風下（大気に対する速度の反対。パラシュートで遅くなると真上）
+    auto lee = [&](const V3& p, const V3& vel) {
+        const V3 up = Norm(p), vg = vel - Cross(E.pole * (2 * PI / (E.d.rotPeriod * 86400)), p);
+        const double speed = Len(vg), k = ApolloSmooth((speed - 0.03) / 0.05);
+        return speed > 1e-6 ? Norm(vg * (-k / speed) + up * (1 - k)) : up;
+    };
+    const V3 X0 = Norm(Cross(F0, Y_UP)), back = lee(r, v);   // X0: 回転の軸
+    double y = 0;
+    if (s < 5800) {
+        V3 r1, v1;
+        LaunchState(app, i, LaunchT0(l) + VOS_FALL / 86400, &r1, &v1);
+        const V3 b1 = lee(r1, v1), c1 = Norm(b1 - X0 * Dot(b1, X0)), U0 = Cross(X0, Norm(F0));
+        const double a = spin(VOS_FALL) * DEG;
+        const V3 f1 = Norm(F0) * std::cos(a) + U0 * std::sin(a);
+        const double y0 = std::atan2(Dot(f1, Cross(X0, c1)), Dot(f1, c1)), w = 0.25, g = 0.04, x = s - VOS_FALL, y1 = y0 > 1 ? y0 - 2 * PI : y0;
+        y = std::exp(-g * x) * (y1 * std::cos(w * x) + (30 * DEG + g * y1) / w * std::sin(w * x));
+    }
+    const V3 X = Norm(X0 - back * (Dot(X0, back) * ApolloSmooth((s - VOS_FALL) / 150))), c = Norm(back - X * Dot(back, X)), f = c * std::cos(y) + Cross(X, c) * std::sin(y);
+    return QuatFromBasis(f, Cross(X, f));
 }
 // ロケットの向き（-Z が前）: 地面に対して進む向き（発射台では真上）。第 2 段の第 1 回の燃焼の間に、慣性の速度の向きへ移す
 // （大気の外では向きは地面と関係ないので。噴射の間の実際の姿勢の決まりは公開されていないので目安）。上は地球の北へ

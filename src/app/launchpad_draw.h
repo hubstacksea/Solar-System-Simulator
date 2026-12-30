@@ -288,7 +288,7 @@ static void UnloadLaunchPad() {
     UnloadTexture(g_pad.noise);
     for (Shader s : {g_pad.fs, g_pad.depth, g_pad.smoke, g_pad.flame}) UnloadShader(s);
     for (PadSite& s : g_pad.site) {
-        std::vector<std::vector<Mesh>*> all = {&s.ground, &s.site, &s.launcher, &s.far};
+        std::vector<std::vector<Mesh>*> all = {&s.ground, &s.site, &s.launcher, &s.far, &s.mask};
         for (PadPart& a : s.parts) all.push_back(&a.mesh);
         for (auto* v : all) for (Mesh& m : *v) UnloadMesh(m);
     }
@@ -430,8 +430,8 @@ static void DrawLaunchPads(App& app, PadScene* p) {
     const Matrix model = {X.x, Y.x, Z.x, O.x, X.y, Y.y, Z.y, O.y, X.z, Y.z, Z.z, O.z, 0, 0, 0, 1};
     const Vector3 eye = ToF(p->f.ToLocal(c.pos)), sun = ToF(p->sun);
     const double hf = p->f.rocketY;
-    const Vector4 fire = {0, (float)(p->fire * std::max(0.0, 1 - hf / 900) * (1.0 + 0.6 * p->lamps)), (float)std::max(dim.base + 2.0, std::min(hf - 60, 4000.0)), (float)std::max(dim.base + 4.0, hf - 6)};
-    const float groundR = p->f.kind >= PAD_TNSC ? 192.0f : 1200.0f;
+    const Vector4 fire = {0, (float)(p->fire * (p->f.kind == PAD_LC1 ? 0.42 : 1.0) * std::max(0.0, 1 - hf / 900) * (1.0 + 0.6 * p->lamps)), (float)std::max(dim.base + 2.0, std::min(hf - 60, 4000.0)), (float)std::max(dim.base + 4.0, hf - 6)};
+    const float groundR = p->f.kind == PAD_LC1 ? 640.0f : p->f.kind >= PAD_TNSC ? 192.0f : 1200.0f;
     const float lamps = (float)p->lamps, on = shadow ? 1.0f : 0.0f;
     const Shader& f = g_pad.fs;
     SetShaderValue(f, g_pad.l[0], &eye, SHADER_UNIFORM_VEC3);
@@ -445,6 +445,16 @@ static void DrawLaunchPads(App& app, PadScene* p) {
     SetShaderValueMatrix(f, g_pad.l[8], vp);
     SetShaderValue(f, g_pad.l[9], &on, SHADER_UNIFORM_FLOAT);
     SetShaderValue(f, g_pad.l[10], &groundR, SHADER_UNIFORM_FLOAT);
+    if (!s.mask.empty()) {   // 溝のある発射場: まわりの地面の奥行きだけを先に描き、地面の下の溝が手前の地面を透けて見えないように
+        const Vector4 h0 = {0, 0, 0, 0};
+        const float t0 = 0;
+        SetShaderValue(g_pad.depth, g_pad.hingeD, &h0, SHADER_UNIFORM_VEC4);
+        SetShaderValue(g_pad.depth, g_pad.tiltD, &t0, SHADER_UNIFORM_FLOAT);
+        rlDrawRenderBatchActive();
+        rlColorMask(false, false, false, false);
+        for (const Mesh& m : s.mask) DrawMesh(m, g_pad.dmat, model);
+        rlColorMask(true, true, true, true);
+    }
     DrawPadPieces(s, g_pad.mat, g_pad.hingeL, g_pad.tiltL, p->f.T, model, false);
     rlEnableBackfaceCulling();
     if (!p->shared) DrawPadFire(app, *p);
@@ -490,11 +500,11 @@ struct PadPuff { V3 p; float r, heat, tone, seed, a; bool trail; double depth; }
 static void PadPuffs(const App& app, const PadScene& p, std::vector<PadPuff>* out) {
     const double T = p.f.T;
     const int kind = p.f.kind;
-    const bool solid = kind >= PAD_SLS;
+    const bool solid = !PadKero(kind);
     if (T < -8.7 || T > 150) return;
     const PadDim& dim = PAD_DIM[kind];
     auto rnd = [](int k, int j) { double v = std::sin(k * 127.1 + j * 311.7) * 43758.5453; return v - std::floor(v); };
-    const double hf = p.f.rocketY, glow = p.fire * std::max(0.0, 1 - hf / 700), size = kind == PAD_SLP ? 0.85 : kind == PAD_LC41 ? 0.95 : kind >= PAD_TNSC ? 0.72 : 1;
+    const double hf = p.f.rocketY, glow = p.fire * std::max(0.0, 1 - hf / 700), size = kind == PAD_SLP ? 0.85 : kind == PAD_LC41 ? 0.95 : kind == PAD_LC1 ? 0.8 : kind >= PAD_TNSC ? 0.72 : 1;
     auto add = [&](V3 at, double r, double tone, double seed, double a, bool trail = false) {
         const double d2 = at.x * at.x + (at.z) * (at.z) + std::pow(std::max(0.0, at.y - std::max(dim.nozzle - 8.0, hf)), 2);
         PadPuff q;
@@ -512,11 +522,11 @@ static void PadPuffs(const App& app, const PadScene& p, std::vector<PadPuff>* ou
     // 種子島は東の煙道の口。固体ロケットの煙は白く多い
     struct Vent { double x, z, dx, dz, power, wide; int n; };
     static const Vent VS[] = {{0, 74, 0, 1, 1, 1, 105}, {0, -78, 0, -1, 1, 1, 105}}, VN[] = {{0, -78, 0, -1, 1.35, 1.35, 150}, {0, 74, 0, 1, 0.45, 0.8, 40}},
-                      VT[] = {{54, 0, 1, 0, 1.15, 0.85, 120}},
+                      VT[] = {{54, 0, 1, 0, 1.15, 0.85, 120}}, VB[] = {{34, 0, 1, 0, 1.0, 0.8, 130}},
                       VI2[] = {{33, -33, 0.707, -0.707, 1.1, 0.85, 90}, {-33, 33, -0.707, 0.707, 1.1, 0.85, 90}},   // 第2射点・第1射点の溝は北東と南西へ
                       VI1[] = {{29, -25, 0.753, -0.658, 1.0, 0.8, 85}, {-24, 30, -0.619, 0.785, 1.0, 0.8, 85}},
                       V41[] = {{30, 5.4, 0.984, 0.177, 1.35, 1.0, 125}, {-12, 14, -0.45, 0.893, 0.7, 0.8, 60}};   // 発射施設 41: 東の口へ多く（写真から）
-    const Vent* V = kind < PAD_SLS ? VS : kind == PAD_SLS ? VN : kind == PAD_SLP ? VI2 : kind == PAD_FLP ? VI1 : kind == PAD_LC41 ? V41 : VT;
+    const Vent* V = kind < PAD_SLS ? VS : kind == PAD_SLS ? VN : kind == PAD_SLP ? VI2 : kind == PAD_FLP ? VI1 : kind == PAD_LC41 ? V41 : kind == PAD_LC1 ? VB : VT;
     const int vents = kind >= PAD_TNSC && !PadSolid(kind) ? 1 : 2;
     for (int j = 0; j < vents; j++)
         for (int k = 0; k < V[j].n; k++) {
@@ -532,6 +542,11 @@ static void PadPuffs(const App& app, const PadScene& p, std::vector<PadPuff>* ou
             const double r = (7 + 34 * (1 - std::exp(-a / 5.0)) + 0.55 * a) * size * (solid && tb < -0.1 ? 0.6 : 1);
             const double fade = std::min(1.0, a / 0.5) * (1 - ApolloSmooth((a - 34) / 90)) * (solid && tb < -0.1 ? 0.55 : 0.92);
             const double tone = solid ? 0.02 + 0.16 * rnd(id, 4) : 0.25 + 0.65 * rnd(id, 4) * (tb < -2 ? 1.0 : 0.8);
+            if (kind == PAD_LC1) {   // 溝の底から、東へ上りながら。離昇の前の弱い炎では少ない
+                const double q = tb < -3 ? 0.35 : 1;
+                add(V3(V[j].x + run * 1.25, -36 + 36 * std::min(1.0, run / 150) + rise * (0.4 + 0.6 * q) * 0.8 + r * 0.30, wide * 0.55), r * (0.5 + 0.5 * q), tone, rnd(id, 5), fade * q);
+                continue;
+            }
             if (V[j].dx != 0 && V[j].dz != 0) {
                 add(V3(V[j].x + V[j].dx * run - V[j].dz * wide - 2.2 * std::max(0.0, a - 5), 5 * size + rise + r * 0.35, V[j].z + V[j].dz * run + V[j].dx * wide), r, tone, rnd(id, 5), fade);
                 continue;
@@ -539,7 +554,7 @@ static void PadPuffs(const App& app, const PadScene& p, std::vector<PadPuff>* ou
             add(V3(V[j].x + V[j].dx * run + (V[j].dx != 0 ? 0 : wide) - 2.2 * std::max(0.0, a - 5), 5 * size + rise + r * 0.35, V[j].z + V[j].dz * run + (V[j].dx != 0 ? wide : 0)), r, tone, rnd(id, 5), fade);
         }
     // 移動発射台の下と上のまわりを這う煙と、床の水の湯気
-    const int M = solid ? 110 : 84;
+    const int M = kind == PAD_LC1 ? 0 : solid ? 110 : 84;
     for (int k = 0; k < M; k++) {
         const int id = 2000 + k;
         const double u = (k + rnd(id, 0)) / M, tb = !solid ? -7.0 + 19.0 * u : u < 0.15 ? -5.5 + 5.5 * u / 0.15 : 9.0 * std::pow((u - 0.15) / 0.85, 1.2), a = T - tb;
@@ -570,7 +585,7 @@ static void DrawPadFire(App& app, const PadScene& p) {
     const Cam& c = app.cam;
     const double T = p.f.T, hf = p.f.rocketY;
     const int kind = p.f.kind;
-    const bool solid = kind >= PAD_SLS;
+    const bool solid = !PadKero(kind);
     const PadDim& dim = PAD_DIM[kind];
     std::vector<PadPuff> puffs;
     PadPuffs(app, p, &puffs);
@@ -578,7 +593,7 @@ static void DrawPadFire(App& app, const PadScene& p) {
     if (puffs.empty() && fw <= 0) return;
     const V3 o = ViewRel(app, p.f.o);
     auto W = [&](V3 q) { return o + (p.f.e * q.x + p.f.u * q.y + p.f.s * q.z) * 0.001; };
-    const Vector4 ground = {(float)p.f.u.x, (float)p.f.u.y, (float)p.f.u.z, (float)p.f.ToLocal(c.pos).y};
+    const Vector4 ground = {(float)p.f.u.x, (float)p.f.u.y, (float)p.f.u.z, (float)p.f.ToLocal(c.pos).y + (p.f.kind == PAD_LC1 ? 44.0f : 0.0f)};
     SetPassProjection(c, p.near, p.far);
     rlEnableDepthTest();
     rlDisableDepthMask();
@@ -599,7 +614,7 @@ static void DrawPadFire(App& app, const PadScene& p) {
         // 炎の柱: サターン V・H3・PSLV は 1 本にまとまり、SLS・H-IIA・LVM3・タイタンは固体ロケットごとに 2 本
         const int cols = kind == PAD_SLS || PadYoshinobu1(kind) || kind == PAD_SLP || kind == PAD_LC41 ? 2 : 1;
         const V3 apart = kind == PAD_SLS ? rx * ART_SRB_X : kind == PAD_LC41 ? FromF(Vector3RotateByQuaternion({cosf(TIT_N), sinf(TIT_N), 0}, pose)) * (double)TIT_SRM_R : kind == PAD_SLP ? FromF(Vector3RotateByQuaternion({cosf(IND_NE), sinf(IND_NE), 0}, pose)) * (double)LVM_S200_R : FromF(Vector3RotateByQuaternion({0, 1, 0}, pose)) * (double)H2A_SRB_R;
-        const double half = (kind == PAD_SLS ? 9.5 : kind == PAD_SLP ? 9.0 : kind == PAD_LC41 ? 9.0 : kind == PAD_FLP ? 8.6 : kind >= PAD_LP1 ? 7.6 : kind == PAD_TNSC ? 10.5 : 13.5) * 0.001 * (solid && T < -0.15 ? 0.45 : 1);
+        const double half = (kind == PAD_SLS ? 9.5 : kind == PAD_SLP ? 9.0 : kind == PAD_LC41 ? 9.0 : kind == PAD_FLP ? 8.6 : kind == PAD_LC1 ? 7.4 : kind >= PAD_LP1 ? 7.6 : kind == PAD_TNSC ? 10.5 : 13.5) * 0.001 * (solid && T < -0.15 ? 0.45 : 1);
         for (int k = 0; k < cols; k++) {
             const V3 at = cols == 2 ? top + apart * ((k ? 1 : -1) * 0.001) : top, mid = at + ax * (len * 0.0004);
             V3 side = Cross(ax, mid);
@@ -618,7 +633,8 @@ static void DrawPadFire(App& app, const PadScene& p) {
         const double floor = halos ? std::max(0.0, 1 - (hf - dim.nozzle) / 130) : 0;
         if (floor > 0) {
             halo(W(V3(0, dim.deck0 - 2, 0)) - c.fwd * 0.014, kind >= PAD_TNSC ? 32 : 46, 0.85 * fw * floor);
-            if (kind == PAD_LC41) halo(W(V3(34, 6, 6)), 32, 0.8 * fw * floor);
+            if (kind == PAD_LC1) halo(W(V3(30, -22, 0)), 40, 0.8 * fw * floor);
+            else if (kind == PAD_LC41) halo(W(V3(34, 6, 6)), 32, 0.8 * fw * floor);
             else if (PadIndia(kind))
                 for (int e = -1; e <= 1; e += 2) halo(W(V3(36 * e, 6, -34 * e)), 28, 0.8 * fw * floor);
             else if (kind >= PAD_TNSC) halo(W(V3(60, 6, 0)), 30, 0.8 * fw * floor);
