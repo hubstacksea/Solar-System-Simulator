@@ -1702,6 +1702,11 @@ static std::string VoyageTargetName(const App& app, int i, int leg, int body) {
 static void ApolloCamFit(const App& app, double* k, double* mid) {
     int mission, vehicle;
     int model = ApolloVehicleOf(app, app.voyProbe, &mission, &vehicle) ? ApolloModel(APOLLO_MISSIONS[mission], vehicle, app.tDays) : PM_APOLLO_CSM;
+    if (model == PM_APOLLO_CM || model == PM_CM_DROGUE || model == PM_ORION_CM || model == PM_ORION_DROGUE) {   // 傘が開く前から離れ始める（画面に収まるように）
+        const bool art = IsArtemis(APOLLO_MISSIONS[mission]);
+        const int next = ApolloModel(APOLLO_MISSIONS[mission], vehicle, app.tDays + (art ? 3.0 : 1.5) / 86400);
+        if (next == PM_CM_DROGUE || next == PM_CM_MAIN || next == PM_ORION_DROGUE || next == PM_ORION_MAIN) model = next;
+    }
     double outer = model >= 0 ? app.probeOuter[model] : 0.006;
     *mid = model == PM_SATURN_V || model == PM_APOLLO_LM || model == PM_LM_JETT || model == PM_LM_ASCENT ? outer * 0.45 : 0.0;
     ArtemisFrame(app, model, mid, &outer);   // アルテミスの形は原点が上の端（司令船の底）なので、真ん中は後ろ（負）
@@ -2262,6 +2267,30 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
             slow(ApolloT(m, e.keys[0].get));
             slow(ApolloT(m, e.keys[e.keyCount - 1].get));
             if (app.tDays > t0 - EVA_FADE / day && app.tDays < t1 + EVA_FADE / day) rate = std::min(rate, EVA_RATE);
+        }
+    }
+    {   // パラシュート: 出す 3 秒前から開き切るまで時間等倍で、その前後も場面と同じようにゆっくりに
+        auto chute = [&](double t, double len) {
+            const double d = (app.tDays - t) * day, x = d < -3 ? -3 - d : d > len ? d - len : 0;
+            rate = std::min(rate, std::max(1.0, x / VOY_RAMP_SEC));
+        };
+        if (app.apolloMission >= 0) {
+            const ApolloMission& m = APOLLO_MISSIONS[app.apolloMission];
+            const bool art = IsArtemis(m);
+            const double td = ApolloShapeChange(m, art ? PM_ORION_CM : PM_APOLLO_CM, art ? PM_ORION_DROGUE : PM_CM_DROGUE);
+            const double tm = ApolloShapeChange(m, art ? PM_ORION_DROGUE : PM_CM_DROGUE, art ? PM_ORION_MAIN : PM_CM_MAIN);
+            if (std::isfinite(td)) chute(td, art ? 18 : 12);
+            if (std::isfinite(tm)) chute(tm, art ? 21 : 14);
+        } else if (const int k = LaunchOf(app, app.voyProbe); k >= 0 && LAUNCHES[k].rocket == 6) {
+            const double t0 = LaunchT0(LAUNCHES[k]);
+            const auto& v = VOS_TIMES;
+            if (VosCapsule(LAUNCHES[k])) {
+                chute(t0 + v.drogue / day, 3);
+                chute(t0 + v.chute / day, 6);
+            } else {
+                chute(t0 + v.gChute / day, 5);
+                chute(t0 + v.gLand / day, 9);
+            }
         }
     }
     if (app.apolloMission >= 0)   // 月面の宇宙飛行士: 始まりと終わりの前後もゆっくりに

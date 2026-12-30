@@ -92,7 +92,7 @@ static double ArtemisProxGap(double s) {
 static int ArtemisCmLook(const ApolloMission& m, double t) {
     const double td = ApolloShapeChange(m, PM_ORION_CM, PM_ORION_DROGUE);
     if (!std::isfinite(td) || t < td - (ArtemisProx(m) ? 450 : 830) / 86400.0) return PM_ORION_CM;
-    return t < td ? PM_ORION_CHARRED : PM_ORION_SPLASH;
+    return t < td - 1.6 / 86400 ? PM_ORION_CHARRED : t < td ? PM_ORION_BARE : PM_ORION_SPLASH;   // 前の覆いは 1.6 秒前に捨てる（APEX_LEAD）
 }
 
 // オリオンの向き（ApolloPose から）: 普段は後ろを太陽へ（NASA の説明の「尾を太陽へ」の姿勢）。手動操縦の試験の間は、離れた時の向きを保ち（上段も同じ向きのまま）、離れて 4 分後から 3 分で
@@ -236,6 +236,7 @@ static double ArtemisSepView(const App& app, int mission, double t, ApolloPieces
         o->parts.push_back(ArtemisPlace(PM_ESM_SPENT, p, q0, V3(0, 0, 2.5), QuaternionFromAxisAngle({1, 0, 0}, (float)(2 * DEG * s))));
         return p + aft * 0.0025;
     });
+    CmChutePieces(app, c, m, PM_ORION_CM, PM_ORION_DROGUE, PM_ORION_MAIN, PM_ORION_APEX, t, out);
     // 着水で切り離した主パラシュート（支点は司令船の上の端、傘の真ん中まで 70 m）
     best = ApolloChuteRelease(app, c, smodel(PM_ORION_MAIN, PM_ORION_CM), PM_ORION_MAIN, PM_ORION_CM, PM_MAIN_CHUTES, ORION_CHUTE_TIP, 70, t, best, out);
     return best;

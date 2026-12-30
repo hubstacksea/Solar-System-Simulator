@@ -3327,18 +3327,104 @@ static void VeneraPieces(const App& app, int i, double s, std::vector<ApolloPiec
         for (int k = 0; k < 5; k++) out->push_back({PM_VEN_GROUND + k, o, g});
     }
 }
+// 着陸機の向き（-Z が上）: 前面シールドを進む向きへ（パラシュートは後ろへなびく）。地表に対して秒速 200 m より遅くなると上を天頂へ
+// 向けていく（秒速 100 m で真上。パラシュートは風と一緒に流れるので、遅い時は地表に対する速さの向きを使わない）
+static void LanderAim(const App& app, int i, int pm, double t, V3 pos, V3* up, V3* aim, V3* hint) {
+    const int li = app.B[i].d.lander, k = LanderWorld(app.B, li);
+    *up = Norm(pos - (t == app.tDays ? app.B[k].pos : PosAt(app.B, k, t)));
+    const V3 v = LanderVelocity(app.B, li, t);
+    double sp = Len(v) * 1000, f = std::max(0.0, std::min(1.0, (sp - 100) / 100));
+    *aim = *up * (1 - f * f * (3 - 2 * f)) - (sp > 0 ? v * (1.0 / Len(v)) : V3()) * (f * f * (3 - 2 * f));
+    *hint = app.B[k].pole;
+    const bool rover = pm == PM_MARS_ROVER || pm == PM_MSL_STOWED || pm == PM_MSL_LANDED || pm == PM_M20_ROVER || pm == PM_M20_STOWED || pm == PM_M20_LANDED;
+    const V3 dd = rover || pm == PM_MER_ROVER ? LanderDriveDir(app.B, li, t) : V3();
+    if (Len(dd) > 0) *hint = Cross(dd, *up);   // ローバーの前（+X）を走ってきた向きへ（+Y = 前 × 天頂）
+}
+// 着陸機の傘を出してからの秒（傘が開く途中を描く形だけ。開き切った後の形は対象にしない）
+static double LanderChuteAge(const LanderDef& L, int pm, double s) {
+    if (L.kind == LK_HUYGENS) return pm == PM_HUYGENS_STAB ? s - 1521 : s - 623;
+    return s - L.ev[0];
+}
+// 火星の着陸機・ホイヘンスから離れていく部品: 後ろの覆い、前面シールド、背面カバーと傘、主パラシュート、スカイクレーンの降下段。落ちる速さは、重さと
+// 大きさからの目安。形の座標は離れる前の機体と同じ
+static void LanderPieces(const App& app, int i, double s, std::vector<ApolloPiece>* out) {
+    const LanderDef& L = LANDERS[app.B[i].d.lander];
+    const int w = LanderWorld(app.B, app.B[i].d.lander);
+    const double* e = L.ev;
+    if (L.kind == LK_VENERA || s < (L.kind == LK_HUYGENS ? 623 : e[1]) || s > (L.kind == LK_HUYGENS ? 1600 : 60)) return;
+    auto at = [&](double x) { return L.t0 + x / 86400; };
+    auto pose = [&](double x) {
+        V3 up, aim, hint;
+        LanderAim(app, i, -1, at(x), PosAt(app.B, i, at(x)), &up, &aim, &hint);
+        return QuatFromBasis(aim, hint);
+    };
+    auto part = [&](int pm, double x0, double show, double vt, double tau, double spin, double lift = 0, double up = 0) {
+        const double x = s - x0;
+        if (x < 0 || x > show) return;
+        const Quaternion q = pose(x0 - 0.01);
+        ApolloPiece p = {pm, AirDrift(app, i, w, at(x0), app.tDays, vt, tau, up), QuaternionMultiply(q, QuaternionFromAxisAngle({1, 0, 0}, (float)(spin * DEG * x)))};
+        if (lift != 0) p.pos = p.pos + FromF(Vector3RotateByQuaternion({0, 0, (float)(-lift * 0.001)}, q));
+        out->push_back(p);
+    };
+    switch (L.kind) {
+    case LK_HUYGENS: {
+        part(PM_HUYGENS_COVER, 623, 40, 15, 3, 0);
+        part(PM_HUYGENS_SHIELD, 653, 60, -18, 5, 3);
+        const double x = s - 1521;
+        if (x >= 0 && x < 60) out->push_back(LooseChute(PM_HUYGENS_MAIN, AirDrift(app, i, w, at(1521), app.tDays, 6, 1.5), pose(1521 - 0.01), x));
+        return;
+    }
+    case LK_SKYCRANE: {
+        const bool m20 = L.lower > 7.15;
+        part(PM_EDL_SHIELD, e[1], 60, 105, 25, 2);
+        part(m20 ? PM_EDL_SHELL_CHUTE_M20 : PM_EDL_SHELL_CHUTE, e[2], 60, 35, 2.5, 0);
+        // 降下段: 着地の 0.7 秒後にひもを切り、6 秒の噴射で北西へ傾いて上がり、弧を描いて約 650 m 先に落ちる（NASA の公表の「約 650 m」に合わせた推定。向きは目安）
+        if (s >= 0) {
+            const Body& b = app.B[i];
+            const V3 up = Norm(b.pos - app.B[w].pos), east = Norm(Cross(app.B[w].pole, up)), dir = Norm(Cross(up, east) - east), go = Norm(up + dir);
+            const double y = std::max(0.0, s - 0.7), y1 = std::min(y, 6.0), y2 = y - y1, a = 7;
+            const V3 d = go * (0.5 * a * y1 * y1 + a * 6 * y2) - up * (0.5 * 3.71 * y2 * y2);
+            V3 u2, aim, hint;
+            LanderAim(app, i, m20 ? PM_M20_LANDED : PM_MSL_LANDED, app.tDays, b.pos, &u2, &aim, &hint);
+            const V3 at0 = b.pos + up * ((ROVER_DECK + L.lower) * 0.001) + d * 0.001;
+            if (y2 > 0 && SurfaceDist(app.B[w], at0) < 0.001) return;
+            const Quaternion tilt = QuaternionFromAxisAngle(ToF(Cross(up, dir)), (float)(35 * DEG * ApolloSmooth((s - 0.5) / 1.8)));
+            const Quaternion q = QuaternionMultiply(tilt, QuatFromBasis(aim, hint));
+            out->push_back({PM_DESCENT_STAGE, at0, q});
+            const float len = (float)L.lower + 0.22f;   // 切れたひもは降下段に付いて行く
+            out->push_back({PM_BRIDLES, at0 + FromF(Vector3RotateByQuaternion({0, 0, len * 0.001f}, q)), q, {1, 1, len}});
+        }
+        return;
+    }
+    case LK_AIRBAG:   // 背面カバーは、ひもを切った後もロケットの残りの力で上へ離れる
+        part(PM_MER_SHIELD, e[1], 60, 95, 15, 3);
+        part(PM_MER_SHELL_CHUTE, -3, 45, 15, 4, 0, 21.30, 18);
+        return;
+    default:
+        part(PM_LEG_SHIELD, e[1], 60, 95, 15, 3);
+        part(PM_LEG_SHELL_CHUTE, e[2], 60, 20, 2, 0);
+        return;
+    }
+}
 #include "launchpad_draw.h"
 static void DrawProbes(App& app) {
+    static const int locCut = GetShaderLocation(app.shipShader, "chuteCut"), locLift = GetShaderLocation(app.shipShader, "chuteLift");
+    auto setCut = [&](Vector4 cut, float lift) {
+        SetShaderValue(app.shipShader, locCut, &cut, SHADER_UNIFORM_VEC4);
+        SetShaderValue(app.shipShader, locLift, &lift, SHADER_UNIFORM_FLOAT);
+    };
     const Cam& c = app.cam;
     PadScene pads;   // 発射場は機体より先に描き、そばにいる機体と奥行きを共有する。煙はその後
     DrawLaunchPads(app, &pads);
-    auto meshAt = [&](int pm, V3 pos, Quaternion q, Vector3 sc, float rot) {
+    auto meshAt = [&](int pm, V3 pos, Quaternion q, Vector3 sc, float rot, Vector4 cut = {0, 1, 1, 0}) {
         V3 rel = ViewRel(app, pos);
         Matrix s = MatrixMultiply(MatrixMultiply(MatrixRotateZ(-rot), MatrixScale(0.001f * sc.x, 0.001f * sc.y, 0.001f * sc.z)), MatrixRotateZ(rot));
         Matrix model = MatrixMultiply(MatrixMultiply(s, QuaternionToMatrix(q)),
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         rlDisableBackfaceCulling();
+        if (cut.w > 0) setCut(cut, 0);
         DrawMesh(app.probeMesh[pm], app.shipMat, model);
+        if (cut.w > 0) setCut({0, 1, 1, 0}, 0);
         rlEnableBackfaceCulling();
     };
     // いちばん手前の物までの距離の半分（奥行きの手前の限り。広い範囲の物を 1 つの奥行きで描く時に、奥行きの細かさを保つ）
@@ -3400,6 +3486,17 @@ static void DrawProbes(App& app) {
         LaunchPiecesAt(app, lnBody[k], app.tDays, &ps);
         for (const ApolloPiece& p : ps) (Len(p.pos - app.B[lnBody[k]].pos) < 0.3 ? lnNear[k] : tdeFar).push_back(p);
     }
+    // 着陸機から離れていく部品
+    std::map<int, std::vector<ApolloPiece>> ldNear;
+    for (size_t i = 0; i < app.B.size(); i++) {
+        if (app.B[i].d.lander < 0 || !app.B[i].active) continue;
+        std::vector<ApolloPiece> ps;
+        LanderPieces(app, (int)i, (app.tDays - LANDERS[app.B[i].d.lander].t0) * 86400, &ps);
+        for (const ApolloPiece& p : ps) {
+            if (Len(p.pos - app.B[i].pos) < 0.2) ldNear[(int)i].push_back(p);
+            else tdeFar.push_back(p);
+        }
+    }
     for (const ApolloPiece& p : tdeFar) {
         V3 rel = ViewRel(app, p.pos);
         double dist = Len(rel), size = std::max(0.01, (double)app.probeOuter[p.pm] * 1.1);
@@ -3415,7 +3512,7 @@ static void DrawProbes(App& app) {
         SetShaderValue(app.shipShader, app.locEngColor, &zero, SHADER_UNIFORM_VEC3);
         SetShaderValue(app.shipShader, app.locEngGlow, &off, SHADER_UNIFORM_FLOAT);
         SetShaderValue(app.shipShader, app.locNavBlink, &off, SHADER_UNIFORM_FLOAT);
-        meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
+        meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot, p.cut);
     }
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
@@ -3454,6 +3551,7 @@ static void DrawProbes(App& app) {
             VeneraPieces(app, (int)i, venS, &venPs);
             if (!venPs.empty()) near = &venPs;
         }
+        if (const auto it = ldNear.find((int)i); it != ldNear.end()) near = &it->second;
         // 人工衛星: 機体の大きさ（ISS は中心から端まで 57 m。20 m のままだと、近くから見て奥の端が切れる）
         if (b.d.tleN > 0) size = std::max(size, b.outer * 1.1);
         if (near)
@@ -3653,18 +3751,8 @@ static void DrawProbes(App& app) {
         if (pm == PM_BEPICOLOMBO && app.tDays >= BEPICOLOMBO_MTM_SEPARATION) pm = app.tDays < BEPICOLOMBO_MIO_SEPARATION ? PM_BEPICOLOMBO_MCS : PM_BEPICOLOMBO_MPO;
         V3 ldUp;
         if (ldModel >= 0) {
-            // 着陸機: 前面シールドを進む向きへ（パラシュートは後ろへなびく）。地表に対して秒速 200 m より遅くなると上を天頂へ
-            // 向けていく（秒速 100 m で真上。パラシュートは風と一緒に流れるので、遅い時は地表に対する速さの向きを使わない）
             pm = ldModel;
-            int k = LanderWorld(app.B, b.d.lander);
-            ldUp = Norm(b.pos - app.B[k].pos);
-            V3 v = LanderVelocity(app.B, b.d.lander, app.tDays);
-            double sp = Len(v) * 1000, f = std::max(0.0, std::min(1.0, (sp - 100) / 100));
-            aim = ldUp * (1 - f * f * (3 - 2 * f)) - (sp > 0 ? v * (1.0 / Len(v)) : V3()) * (f * f * (3 - 2 * f));
-            upHint = app.B[k].pole;
-            const bool rover = pm == PM_MARS_ROVER || pm == PM_MSL_STOWED || pm == PM_MSL_LANDED || pm == PM_M20_ROVER || pm == PM_M20_STOWED || pm == PM_M20_LANDED;
-            V3 dd = rover || pm == PM_MER_ROVER ? LanderDriveDir(app.B, b.d.lander, app.tDays) : V3();
-            if (Len(dd) > 0) upHint = Cross(dd, ldUp);   // ローバーの前（+X）を走ってきた向きへ（+Y = 前 × 天頂）
+            LanderAim(app, (int)i, pm, app.tDays, b.pos, &ldUp, &aim, &upHint);
         }
         if (pm == PM_VENERA) {   // ベネラ 9 号の母船: 太陽電池を太陽へ。長い軸は黄道の北へ（目安）
             aim = app.B[B_SUN].pos - b.pos;
@@ -3706,7 +3794,22 @@ static void DrawProbes(App& app) {
         rlDisableBackfaceCulling();
         // 15〜17 号: 科学機器室の扉を捨てた後は、口の開いた機械船と中の機器
         const int bay = mission >= 0 && app.tDays >= ApolloSimDoorT(APOLLO_MISSIONS[mission]) ? ApolloBayModel(pm) : -1;
+        // パラシュートが開く途中と、スピリットの着陸機をひもで吊り下ろす途中（10 秒。NASA の資料の目安）
+        Vector4 cut = {0, 1, 1, 0};
+        float lift = 0;
+        if (ldModel >= 0 && !ven) {
+            const LanderDef& L = LANDERS[b.d.lander];
+            const double ls = (app.tDays - L.t0) * 86400;
+            cut = ChuteOpening(pm, LanderChuteAge(L, pm, ls));
+            if (pm == PM_MER_BRIDLE && ls < L.ev[2] + 10) {
+                lift = (float)(20.22 * (1 - ApolloSmooth((ls - L.ev[2]) / 10)));
+                cut = {-5, 1, 1, 1};
+            }
+        } else if (apModel >= 0 && mission >= 0) cut = ChuteOpening(pm, ApolloShapeAge(APOLLO_MISSIONS[mission], pm, app.tDays));
+        else if (lnModel >= 0) cut = ChuteOpening(pm, VostokChuteAge(pm, lnS));
+        if (cut.w > 0) setCut(cut, lift);
         DrawMesh(app.probeMesh[bay >= 0 ? bay : pm], app.shipMat, model);
+        if (cut.w > 0) setCut({0, 1, 1, 0}, 0);
         if (bay >= 0) DrawMesh(app.probeMesh[ApolloSimModel(APOLLO_MISSIONS[mission], app.tDays)], app.shipMat, model);
         if (dsUp >= 0) {   // 降下段（ローバーの上面の上）と、吊り下げている間の吊りひも
             V3 at = rel + ldUp * ((ROVER_DECK + dsUp) * 0.001);
@@ -3851,7 +3954,7 @@ static void DrawProbes(App& app) {
         if (lnModel >= 0 && LaunchPayloadSeen(LAUNCHES[lnK], lnS))   // フェアリングを捨てた後は中の探査機が見える
             meshAt(LaunchPayload(LAUNCHES[lnK]), b.pos, QuaternionMultiply(q, LaunchPayloadRot(LAUNCHES[lnK])), {1, 1, 1}, 0);
         if (near)
-            for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
+            for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot, p.cut);
         if (apModel >= 0) DrawApolloPlume(app, (int)i, pm, q, rel);
         if (lnModel >= 0) DrawLaunchPlume(app, (int)i, LAUNCHES[lnK], q, rel);
         if (entry && lnK >= 0) {   // 球形のカプセル: 光は機体の向きと関係なく、進む向きの前に付く

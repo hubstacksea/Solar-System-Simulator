@@ -1230,7 +1230,7 @@ static const double SMSEP_TURN0 = 600, SMSEP_TURN = 240, SMSEP_BACK = 420, SMSEP
 static int ApolloCmLook(const ApolloMission& m, double t) {
     const double td = ApolloShapeChange(m, PM_APOLLO_CM, PM_CM_DROGUE);
     if (!std::isfinite(td) || t < td - 450.0 / 86400) return PM_APOLLO_CM;
-    return t < td ? PM_CM_CHARRED : PM_CM_SPLASH;
+    return t < td - 1.6 / 86400 ? PM_CM_CHARRED : PM_CM_SPLASH;   // 先端の覆いは 1.6 秒前に捨てる（APEX_LEAD）
 }
 
 // 月を回る軌道で上昇段を切り離した時刻（無ければ NaN）
@@ -1949,7 +1949,8 @@ static bool ApolloTdeAt(const App& app, int mission, ApolloTdeView* v) {
 // 場面に描く、機体から離れていく部品（月着陸船を引き出す手順の第3段とアダプターの板、切り離したサターンの段）と、
 // 機体と部品が入るカメラの見方
 // scale: 形の座標の軸ごとの倍率（x・y は形の z 軸のまわりに scaleRot ラジアン回した向きで）
-struct ApolloPiece { int pm; V3 pos; Quaternion q; Vector3 scale = {1, 1, 1}; float scaleRot = 0; };
+// cut: 傘の側だけを縮める・描く（{z0, xy の倍率, z の倍率, 0 なし・1 縮める・2 傘の側だけ描く}。src/app/chutes.h）
+struct ApolloPiece { int pm; V3 pos; Quaternion q; Vector3 scale = {1, 1, 1}; float scaleRot = 0; Vector4 cut = {0, 1, 1, 0}; };
 struct ApolloPieces {
     std::vector<ApolloPiece> parts;
     Quaternion axis;    // 横から見る時の軸の向き（-Z が前）
@@ -1960,6 +1961,7 @@ struct ApolloPieces {
     bool pair = false;  // 司令船と月着陸船の見方（どちらを追っている時も使う）
     V3 look;            // その見方で見る向き（長さ 0 なら、日の当たる側から横に見る）
 };
+#include "chutes.h"
 
 // 切り離したサターンの段の、地球の重力だけでの動き（切り離した瞬間の軌跡の位置と速度から、4 次のルンゲ・クッタで）。
 // 第1段は 67 km の高さで秒速 2.8 km と空気が薄く、離れていく間（数十秒）の空気の抵抗は第2段の加速に比べて小さいので
@@ -2137,6 +2139,46 @@ static bool ApolloEvaCmp(const ApolloMission& m, double t, ApolloEvaPose* pose, 
 // 同じ）。tO は before（パラシュートの付いた形）から after（司令船）へ替わる時刻、piece は切り離したパラシュートの形。
 // 見方の割合の大きい方を返す
 static const double CHUTE_SHOW = 3600;   // 描く秒
+// 支点（形の座標 z が tip m）のまわりに、fall 秒で風下 wind（tO の時の向き。t の向きに直して返す）へ倒れ、flat 秒でしぼんで広がるパラシュート
+static ApolloPiece ChuteLayDown(const App& app, int c, double tO, double t, Quaternion q0, int piece, double tip, double reach, double fall, double flat, V3* wind, Quaternion* qNow, double land = NAN) {
+    const double s = (t - tO) * 86400;
+    const Body& e = app.B[B_EARTH];
+    auto frame = [&](double tt, V3* up, V3* east, V3* north) {
+        *up = Norm(PosAt(app.B, c, tt) - PosAt(app.B, B_EARTH, tt));
+        *east = Norm(Cross(e.pole, *up));
+        *north = Cross(*up, *east);
+    };
+    V3 up0, east0, north0, up, east, north;
+    frame(tO, &up0, &east0, &north0);
+    frame(t, &up, &east, &north);
+    Quaternion qrel = QuaternionMultiply(QuatFromBasis(up, north), QuaternionInvert(QuatFromBasis(up0, north0)));
+    Quaternion qe = QuaternionMultiply(qrel, q0);
+    V3 d = *wind;
+    if (Len(d) < 1e-9) d = east0;
+    d = Norm(east * Dot(d, east0) + north * Dot(d, north0));
+    // 倒れると形の風下の向き（形の座標）が上下になるので、その向きに縮めて海面に広がる平たい布にする
+    V3 db = FromF(Vector3RotateByQuaternion(ToF(d), QuaternionInvert(qe)));
+    V3 ax = Cross(V3(0, 0, -1), db);
+    ax = Len(ax) > 1e-9 ? Norm(ax) : V3(0, 1, 0);
+    // 倒れる角: 支点の海面（楕円体）からの高さ h で、90° + asin(h / reach)
+    V3 r0 = PosAt(app.B, c, tO) - PosAt(app.B, B_EARTH, tO);
+    double a = e.d.radius, b = a * (1 - e.d.flattening), y = Dot(Norm(r0), e.pole);
+    double h = (Len(r0) - 1 / std::sqrt((1 - y * y) / (a * a) + y * y / (b * b))) * 1000 - tip;
+    if (std::isfinite(land)) h = 0.4;   // 陸の上では、支点も地面の近く（0.4 m）まで下りる
+    double tilt = PI / 2 + std::asin(std::max(-1.0, std::min(1.0, h / reach)));
+    Quaternion qr = QuaternionFromAxisAngle(ToF(ax), (float)(tilt * ApolloSmooth(s / fall)));
+    // 支点のまわりに qr 回した置き方（形の座標は切り離す前の機体と同じ）
+    Quaternion q = QuaternionMultiply(qe, qr);
+    V3 pv(0, 0, tip), pa = FromF(Vector3RotateByQuaternion(ToF(pv), qe)), pb = FromF(Vector3RotateByQuaternion(ToF(pv), q));
+    ApolloPiece pc = {piece, PosAt(app.B, c, t) + (pa - pb) * 0.001, q};
+    double f = ApolloSmooth(s / flat);
+    pc.scale = {(float)(1 - 0.92 * f), (float)(1 - 0.5 * f), 1};
+    pc.scaleRot = (float)std::atan2(db.y, db.x);
+    if (std::isfinite(land)) pc.pos = pc.pos - up * ((land - 0.4) * 0.001 * ApolloSmooth(s / fall));
+    *wind = d;
+    *qNow = qe;
+    return pc;
+}
 static double ApolloChuteRelease(const App& app, int c, double tO, int before, int after, int piece, double tip, double reach, double t,
                                  double best, ApolloPieces* out) {
     if (!std::isfinite(tO) || t < tO || t > tO + CHUTE_SHOW / 86400) return best;
@@ -2145,38 +2187,9 @@ static double ApolloChuteRelease(const App& app, int c, double tO, int before, i
     double s = (t - tO) * 86400;
     double w = 1 - ApolloSmooth((s - 15) / 10);
     if (out) {
-        const Body& e = app.B[B_EARTH];
-        auto frame = [&](double tt, V3* up, V3* east, V3* north) {
-            *up = Norm(PosAt(app.B, c, tt) - PosAt(app.B, B_EARTH, tt));
-            *east = Norm(Cross(e.pole, *up));
-            *north = Cross(*up, *east);
-        };
-        V3 up0, east0, north0, up, east, north;
-        frame(tO, &up0, &east0, &north0);
-        frame(t, &up, &east, &north);
-        Quaternion qrel = QuaternionMultiply(QuatFromBasis(up, north), QuaternionInvert(QuatFromBasis(up0, north0)));
-        Quaternion qe = QuaternionMultiply(qrel, ApolloPose(app, c, before, tO - 1e-6));
-        V3 d = ApolloGroundDir(app, c, tO - 2.0 / 86400, ApolloVel(app, c, tO - 2.0 / 86400), up0);
-        if (Len(d) < 1e-9) d = east0;
-        d = Norm(east * Dot(d, east0) + north * Dot(d, north0));
-        // 倒れると形の風下の向き（形の座標）が上下になるので、その向きに縮めて海面に広がる平たい布にする
-        V3 db = FromF(Vector3RotateByQuaternion(ToF(d), QuaternionInvert(qe)));
-        V3 ax = Cross(V3(0, 0, -1), db);
-        ax = Len(ax) > 1e-9 ? Norm(ax) : V3(0, 1, 0);
-        // 倒れる角: 支点の海面（楕円体）からの高さ h で、90° + asin(h / reach)
-        V3 r0 = PosAt(app.B, c, tO) - PosAt(app.B, B_EARTH, tO);
-        double a = e.d.radius, b = a * (1 - e.d.flattening), y = Dot(Norm(r0), e.pole);
-        double h = (Len(r0) - 1 / std::sqrt((1 - y * y) / (a * a) + y * y / (b * b))) * 1000 - tip;
-        double tilt = PI / 2 + std::asin(std::max(-1.0, std::min(1.0, h / reach)));
-        Quaternion qr = QuaternionFromAxisAngle(ToF(ax), (float)(tilt * ApolloSmooth(s / 12)));
-        // 支点のまわりに qr 回した置き方（形の座標は切り離す前の機体と同じ）
-        Quaternion q = QuaternionMultiply(qe, qr);
-        V3 pv(0, 0, tip), pa = FromF(Vector3RotateByQuaternion(ToF(pv), qe)), pb = FromF(Vector3RotateByQuaternion(ToF(pv), q));
-        ApolloPiece pc = {piece, PosAt(app.B, c, t) + (pa - pb) * 0.001, q};
-        double f = ApolloSmooth(s / 10);
-        pc.scale = {(float)(1 - 0.92 * f), (float)(1 - 0.5 * f), 1};
-        pc.scaleRot = (float)std::atan2(db.y, db.x);
-        out->parts.push_back(pc);
+        V3 d = ApolloGroundDir(app, c, tO - 2.0 / 86400, ApolloVel(app, c, tO - 2.0 / 86400), Norm(PosAt(app.B, c, tO) - PosAt(app.B, B_EARTH, tO)));
+        Quaternion qe;
+        out->parts.push_back(ChuteLayDown(app, c, tO, t, ApolloPose(app, c, before, tO - 1e-6), piece, tip, reach, 12, 10, &d, &qe));
         if (w > best) {
             // 普段の見方（ApolloCamFit の大きさ / 0.008 の離れ方。1 倍より近づかない）と同じ離れ方になる大きさ（× 0.034 / 1.3 / 0.008）
             const double K = 0.034 / 1.3 / 0.008;
@@ -2410,6 +2423,7 @@ static double ApolloSepView(const App& app, int mission, double t, ApolloPieces*
             best = std::max(best, w);
         }
     }
+    CmChutePieces(app, c, m, PM_APOLLO_CM, PM_CM_DROGUE, PM_CM_MAIN, PM_CM_APEX, t, out);
     // しぼんだ主パラシュート（15 号）: 2 秒で横に縮み、吊りひもの束のそばに垂れ下がる（しぼみ方と形は推定）
     double tF = ApolloShapeChange(m, PM_CM_MAIN, PM_CM_MAIN_FAIL), tFS = ApolloShapeChange(m, PM_CM_MAIN_FAIL, PM_APOLLO_CM);
     if (out && std::isfinite(tF) && t >= tF && !(t >= tFS)) {

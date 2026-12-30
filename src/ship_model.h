@@ -457,6 +457,10 @@ enum ProbeModel {
     // 切り離した部品（上半分の殻、下半分の殻、主パラシュート）、着地点の地面と岩 3 組
     PM_VENERA, PM_VENERA_BUS, PM_VEN_SPHERE, PM_VEN_BURNT, PM_VEN_BRAKE, PM_VEN_LANDER, PM_VEN_LANDED, PM_VEN_UPPER, PM_VEN_LOWER, PM_VEN_CHUTES,
     PM_VEN_GROUND, PM_VEN_ROCKS1, PM_VEN_ROCKS2, PM_VEN_ROCKS3, PM_VEN_ROCKS4,
+    // パラシュートの場面で離れていく部品: 司令船・オリオンの先端の覆い、覆いの無い司令船（オリオン）、火星の着陸機の背面カバーと傘（キュリオシティ・
+    // パーシビアランス・スピリット・フェニックス）、前面シールド 3 種、ホイヘンスの後ろの覆いと前面シールド
+    PM_CM_APEX, PM_ORION_APEX, PM_ORION_BARE, PM_EDL_SHELL_CHUTE, PM_EDL_SHELL_CHUTE_M20, PM_MER_SHELL_CHUTE, PM_LEG_SHELL_CHUTE,
+    PM_EDL_SHIELD, PM_MER_SHIELD, PM_LEG_SHIELD, PM_HUYGENS_COVER, PM_HUYGENS_SHIELD,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -525,6 +529,13 @@ inline void FoilPanel(ShipMeshBuilder& mb, Vector3 a, Vector3 b, Vector3 c, Vect
 // 円錐の側面の、いちばん太い所から d m 先端の側の半径
 inline float CmR(float d) { return 1.92f - (d - 0.18f) * CM_CONE_K; }
 
+// 焦げた先端の覆い（パラシュートを出す前に捨てる）
+inline void ApolloApex(ShipMeshBuilder& mb, float z0) {
+    const Color skin = {124, 98, 70, 255}, in = {52, 46, 40, 255}, metal = {150, 152, 158, 255};
+    OpenLathe(mb, {0, 0, z0}, {0, 0, -1}, {{1.96f, CmR(1.96f)}, {2.49f, CmR(2.49f)}, {2.53f, 0.45f}}, 72, skin, SM_PAINT);
+    OpenLathe(mb, {0, 0, z0}, {0, 0, -1}, {{2.51f, 0.45f}, {2.46f, CmR(2.49f) - 0.03f}, {1.96f, CmR(1.96f) - 0.03f}}, 72, in, SM_PAINT);
+    OpenLathe(mb, {0, 0, z0}, {0, 0, -1}, {{1.955f, CmR(1.96f) - 0.03f}, {1.955f, CmR(1.96f)}}, 72, metal, SM_METAL);
+}
 // 司令船。z0 はいちばん太い所。charred: 大気に入って焦げた表面。cover: 先端の覆い（パラシュートを出す前に捨てる）。返り値はドッキングの輪の z
 inline float ApolloCM(ShipMeshBuilder& mb, float z0, bool charred = false, bool cover = true, bool probe = true) {
     const Color skin = charred ? Color{124, 98, 70, 255} : Color{204, 207, 213, 255}, seam = charred ? Color{74, 58, 44, 255} : Color{142, 145, 152, 255};
@@ -1958,6 +1969,14 @@ inline void OrionCM(ShipMeshBuilder& mb, bool charred = false, bool cover = true
         const float b = PI / 3 * k;
         mb.Strut({cosf(b) * 1.2f, sinf(b) * 1.2f, ART_CM_DECK}, {cosf(b) * 0.60f, sinf(b) * 0.60f, -2.95f}, 0.045f, alu, SM_PAINT);
     }
+}
+// 焦げた前の覆い（パラシュートを出す前に捨てる）
+inline void OrionApex(ShipMeshBuilder& mb) {
+    const Color shell = {62, 58, 54, 255}, in = {44, 42, 40, 255}, white = {226, 226, 222, 255};
+    const Vector3 o = {0, 0, 0}, up = {0, 0, -1};
+    OpenLathe(mb, o, up, {{1.955f, OrionCone(-1.955f)}, {2.75f, OrionCone(-2.75f)}, {2.86f, 0.80f}, {2.92f, 0.70f}}, 72, shell, SM_PAINT);
+    OpenLathe(mb, o, up, {{2.90f, 0.66f}, {2.72f, OrionCone(-2.75f) - 0.04f}, {1.955f, OrionCone(-1.955f) - 0.04f}}, 72, in, SM_PAINT);
+    OpenLathe(mb, o, up, {{2.90f, 0.72f}, {3.22f, 0.70f}, {3.30f, 0.66f}, {3.30f, 0.56f}, {2.90f, 0.54f}}, 48, white, SM_PAINT);
 }
 // 着水の後に開く、上下を直す 5 つの風船
 inline void OrionBalloons(ShipMeshBuilder& mb) {
@@ -3737,7 +3756,7 @@ inline void OpenLathe(ShipMeshBuilder& mb, Vector3 o, Vector3 dir, const std::ve
 
 // ホイヘンスの前面シールド（直径 2.7 m、半頂角 60°、先の丸みの半径 1.25 m）と後部カバー。ESA の値で、降下モジュールとの位置は NASA の論文の断面図から。
 // o は降下モジュールの輪の中心、ax は先の向き。mli: 大気に入るまで全体を包む断熱材。cover: 後部カバーを付けるか
-inline void HuygensShell(ShipMeshBuilder& mb, Vector3 o, Vector3 ax, bool mli, bool cover) {
+inline void HuygensShell(ShipMeshBuilder& mb, Vector3 o, Vector3 ax, bool mli, bool cover, bool front = true) {
     const Color amber = {194, 138, 60, 255}, tile = {142, 98, 62, 255}, line = mli ? Color{146, 98, 38, 255} : Color{92, 62, 40, 255}, sil = {206, 204, 196, 255};
     const Vector3 t = fabsf(ax.y) < 0.9f ? Vector3{0, 1, 0} : Vector3{1, 0, 0}, u = Vector3Normalize(Vector3CrossProduct(ax, t)), v = Vector3CrossProduct(ax, u), bk = Vector3Negate(ax);
     auto P = [&](float d, float r, float g) { return Vector3Add(Vector3Add(o, Vector3Scale(ax, d)), Vector3Add(Vector3Scale(u, r * cosf(g)), Vector3Scale(v, r * sinf(g)))); };
@@ -3745,6 +3764,7 @@ inline void HuygensShell(ShipMeshBuilder& mb, Vector3 o, Vector3 ax, bool mli, b
     for (int k = 5; k >= 0; k--) f.push_back({0.36f - 1.25f * (1 - cosf(PI / 6 * k / 6)), 1.25f * sinf(PI / 6 * k / 6) + 0.001f});
     const Color c = mli ? amber : tile;
     const ShipMat m = mli ? SM_METAL : SM_PAINT;
+    if (front) {
     OpenLathe(mb, o, ax, f, 64, c, m);
     OpenLathe(mb, o, bk, {{0.265f, 1.335f}, {0.03f, 0.95f}, {-0.16f, 0.60f}, {-0.29f, 0.30f}, {-0.32f, 0.01f}}, 64, mli ? amber : sil, m);   // シールドの裏
     const int n = mli ? 12 : 24;
@@ -3755,6 +3775,7 @@ inline void HuygensShell(ShipMeshBuilder& mb, Vector3 o, Vector3 ax, bool mli, b
         for (const Vector2 q : {Vector2{-0.02f, 0.99f}, {0.193f, 0.625f}, {-0.226f, 1.35f}}) mb.Strut(P(q.x + 0.002f, q.y + 0.001f, g), P(q.x + 0.002f, q.y + 0.001f, g + 2 * PI / n), 0.005f, line, m);
     }
     if (mli) mb.Lathe(o, ax, {{0.345f, 0.233f}, {0.363f, 0.225f}}, 32, {232, 230, 224, 255}, SM_PAINT);       // 熱を逃がす白い板（0.17 m²）
+    }
     if (!cover) return;
     const Color b = mli ? amber : Color{198, 192, 180, 255};
     const std::vector<Vector2> h = {{0.10f, 0.80f}, {0.16f, 0.77f}, {0.30f, 0.71f}, {0.47f, 0.58f}, {0.56f, 0.47f}, {0.60f, 0.30f}, {0.61f, 0.05f}};
@@ -7233,10 +7254,18 @@ inline void PanelPoly(ShipMeshBuilder& mb, const std::vector<Vector2>& p, float 
 
 // 直径 2.65 m の突入カプセル。rim は合わせ目の高さ。mer: スピリット・オポチュニティ（青い帯と黒い筋）、そうでなければフェニックス・インサイト
 // （上の筒に巻いた UHF アンテナと、横のエンジンを出す 4 か所の切り欠き）
+// 前面シールド（70° の円錐。SLA-561 の断熱材）。合わせ目の高さ rim
+inline void SmallShield(ShipMeshBuilder& mb, float rim, bool mer) {
+    const Color in = mer ? Color{150, 104, 56, 255} : Color{54, 52, 50, 255}, sla = {176, 142, 96, 255};
+    std::vector<Vector2> p = {{0.0f, 1.325f}, {0.03f, 1.325f}, {0.065f, 1.30f}, {0.43f, 0.30f}};
+    for (int k = 1; k <= 5; k++) { const float a = (20.0f - 4.0f * k) * DEG2RAD, rn = 0.877f; p.push_back({0.43f + rn * (cosf(a) - cosf(20 * DEG2RAD)), std::max(0.001f, rn * sinf(a))}); }
+    OpenLathe(mb, {0, 0, -rim}, {0, 0, 1}, p, 56, sla, SM_PAINT);
+    mb.Disc({0, 0, -rim}, {0, 0, -1}, 1.28f, 40, in, SM_PAINT);
+}
 static const float SMALL_SHELL_H = 1.06f;   // 合わせ目から上の端まで
 inline void SmallShell(ShipMeshBuilder& mb, float rim, bool mer, bool shield, bool open) {
     const Color shell = mer ? Color{232, 230, 224, 255} : Color{226, 222, 208, 255}, in = mer ? Color{150, 104, 56, 255} : Color{54, 52, 50, 255};
-    const Color steel = {190, 190, 194, 255}, dark = {40, 40, 44, 255}, sla = {176, 142, 96, 255}, blue = {44, 96, 160, 255};
+    const Color steel = {190, 190, 194, 255}, dark = {40, 40, 44, 255}, blue = {44, 96, 160, 255};
     const Vector3 o = {0, 0, -rim}, up = {0, 0, -1};
     const std::vector<Vector2> out = {{0.0f, 1.325f}, {0.05f, 1.318f}, {0.86f, 0.50f}, {0.90f, 0.42f}};
     OpenLathe(mb, o, up, out, 56, shell, SM_PAINT);
@@ -7280,14 +7309,17 @@ inline void SmallShell(ShipMeshBuilder& mb, float rim, bool mer, bool shield, bo
         const float a = PI / 3 * i + 0.2f;
         mb.OBox({cosf(a) * 1.322f, sinf(a) * 1.322f, -rim - 0.02f}, {cosf(a) * 0.012f, sinf(a) * 0.012f, 0}, {-sinf(a) * 0.035f, cosf(a) * 0.035f, 0}, {0, 0, 0.03f}, steel, SM_METAL);
     }
-    if (shield) {   // 前面シールド（70° の円錐。SLA-561 の断熱材）
-        std::vector<Vector2> p = {{0.0f, 1.325f}, {0.03f, 1.325f}, {0.065f, 1.30f}, {0.43f, 0.30f}};
-        for (int k = 1; k <= 5; k++) { const float a = (20.0f - 4.0f * k) * DEG2RAD, rn = 0.877f; p.push_back({0.43f + rn * (cosf(a) - cosf(20 * DEG2RAD)), std::max(0.001f, rn * sinf(a))}); }
-        OpenLathe(mb, o, {0, 0, 1}, p, 56, sla, SM_PAINT);
-        mb.Disc({0, 0, -rim}, up, 1.28f, 40, in, SM_PAINT);
-    }
+    if (shield) SmallShield(mb, rim, mer);
 }
 
+// スピリットの背面カバーの、着地の前に速さを落とす 3 本のロケット
+inline void MerRockets(ShipMeshBuilder& mb, float rim) {
+    for (int k = 0; k < 3; k++) {
+        const float a = 2 * PI * k / 3 + 0.5f;
+        mb.Tube({cosf(a) * 0.98f, sinf(a) * 0.98f, -rim - 0.12f}, {cosf(a) * 0.55f, sinf(a) * 0.55f, -rim - 0.62f}, 0.065f, 16, {168, 52, 44, 255}, SM_PAINT);
+        mb.Lathe({cosf(a) * 0.98f, sinf(a) * 0.98f, -rim - 0.12f}, {cosf(a) * 0.65f, sinf(a) * 0.65f, 0.76f}, {{0, 0.03f}, {0.09f, 0.055f}}, 14, {120, 120, 124, 255}, SM_METAL);
+    }
+}
 // 円板・隙間・帯の形のパラシュート。z = -top から上へ全長 total、開いた半径 R、N 枚の布。円板は橙と白の縞、band: 帯も縞（そうでなければ白）
 inline void StripedChute(ShipMeshBuilder& mb, float top, float R, float total, int N, bool band) {
     const Color wh = {240, 236, 226, 255}, og = {226, 112, 44, 255}, line = {214, 208, 190, 255};
@@ -8255,12 +8287,7 @@ inline Mesh GenProbeMesh(int model) {
         const float rim = hung ? apex + 20.0f - 0.86f : 0.52f;
         if (hung) mb.Tube({0, 0, -apex}, {0, 0, -rim - 0.88f}, 0.012f, 8, {206, 196, 170, 255}, SM_PAINT);
         SmallShell(mb, rim, true, model == PM_MER_ENTRY || model == PM_MER_CHUTE, model != PM_MER_ENTRY);
-        if (model == PM_MER_BACKSHELL || hung)   // 着地の前に速さを落とす 3 本のロケット
-            for (int k = 0; k < 3; k++) {
-                const float a = 2 * PI * k / 3 + 0.5f;
-                mb.Tube({cosf(a) * 0.98f, sinf(a) * 0.98f, -rim - 0.12f}, {cosf(a) * 0.55f, sinf(a) * 0.55f, -rim - 0.62f}, 0.065f, 16, {168, 52, 44, 255}, SM_PAINT);
-                mb.Lathe({cosf(a) * 0.98f, sinf(a) * 0.98f, -rim - 0.12f}, {cosf(a) * 0.65f, sinf(a) * 0.65f, 0.76f}, {{0, 0.03f}, {0.09f, 0.055f}}, 14, {120, 120, 124, 255}, SM_METAL);
-            }
+        if (model == PM_MER_BACKSHELL || hung) MerRockets(mb, rim);
         if (model != PM_MER_ENTRY) StripedChute(mb, rim + SMALL_SHELL_H, 5.0f, 30.0f, 48, false);
         break;
     }
@@ -8311,6 +8338,32 @@ inline Mesh GenProbeMesh(int model) {
         if (model == PM_CM_DROGUE || model == PM_CM_MAIN || model == PM_CM_MAIN_FAIL) ApolloChutes(mb, tip, model != PM_CM_DROGUE, model == PM_CM_MAIN_FAIL ? APOLLO_CHUTE_FAILED : -1);
         break;
     }
+    case PM_CM_APEX: ApolloApex(mb, 1.5f); break;
+    case PM_ORION_APEX: OrionApex(mb); break;
+    case PM_ORION_BARE: OrionCM(mb, true, false); break;
+    case PM_EDL_SHELL_CHUTE:
+    case PM_EDL_SHELL_CHUTE_M20:
+        EdlBackshell(mb, true);
+        EdlParachute(mb, model == PM_EDL_SHELL_CHUTE_M20);
+        mb.Shift(0, {0, 0, -0.35f});
+        break;
+    case PM_EDL_SHIELD:
+        EdlHeatshield(mb);
+        mb.Shift(0, {0, 0, -0.35f});
+        break;
+    case PM_MER_SHELL_CHUTE:
+        SmallShell(mb, 0.52f, true, false, true);
+        MerRockets(mb, 0.52f);
+        StripedChute(mb, 0.52f + SMALL_SHELL_H, 5.0f, 30.0f, 48, false);
+        break;
+    case PM_LEG_SHELL_CHUTE:
+        SmallShell(mb, 0.64f, false, false, true);
+        StripedChute(mb, 0.64f + SMALL_SHELL_H, 4.0f, 26.0f, 40, true);
+        break;
+    case PM_MER_SHIELD: SmallShield(mb, 0.52f, true); break;
+    case PM_LEG_SHIELD: SmallShield(mb, 0.64f, false); break;
+    case PM_HUYGENS_COVER: HuygensShell(mb, {0, 0, 0.12f}, {0, 0, 1}, false, true, false); break;
+    case PM_HUYGENS_SHIELD: HuygensShell(mb, {0, 0, 0.12f}, {0, 0, 1}, false, false); break;
     case PM_CM_MAIN_CHUTES:
         ApolloChutes(mb, APOLLO_CM_TIP, true);
         break;
@@ -8479,13 +8532,20 @@ out vec3 fragWorld;
 out vec3 fragNormal;
 out vec4 fragColor;
 flat out int fragMat;
+uniform vec4 chuteCut;     // パラシュートの側（z < x）だけを縮める: x・y の倍率 y、z の倍率 z。w: 0 なし、1 縮める、2 傘の側だけ描く
+uniform float chuteLift;   // その側をずらす長さ m（ひもで吊り下ろす途中）
 void main() {
+    vec3 pos = vertexPosition;
+    if (chuteCut.w > 0.5) {
+        if (pos.z < chuteCut.x) pos = vec3(pos.xy * chuteCut.y, chuteCut.x + (pos.z - chuteCut.x) * chuteCut.z + chuteLift);
+        else if (chuteCut.w > 1.5) pos = vec3(0.0, 0.0, chuteCut.x);
+    }
     fragObj = vertexPosition;
-    fragWorld = vec3(matModel * vec4(vertexPosition, 1.0));
+    fragWorld = vec3(matModel * vec4(pos, 1.0));
     fragNormal = normalize(vec3(matNormal * vec4(vertexNormal, 0.0)));
     fragColor = vertexColor;
     fragMat = int(vertexTexCoord.x + 0.5);
-    gl_Position = mvp * vec4(vertexPosition, 1.0);
+    gl_Position = mvp * vec4(pos, 1.0);
 }
 )";
 

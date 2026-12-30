@@ -4,6 +4,17 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.49.0 (2026-12-31)
+
+- Parachutes now stretch their lines and then fill, instead of being fully open in an instant (Apollo, Artemis, Vostok 1, the six Mars landers and Huygens)
+  - Apollo's and Orion's open in reefed stages. Stage times and sizes come from NASA reports (Orion's reefed sizes and how fast the other craft's parachutes open are estimates)
+  - On the Apollo, Artemis and Vostok 1 voyages the camera starts backing away before a parachute opens, and time runs at normal speed while it does
+- Released parts now drift away instead of vanishing on the spot (how they fall is an estimate)
+  - Drogue parachutes, the apex covers of the Apollo command module and Orion, heat shields, and backshells with their parachutes
+  - The descent stages of Curiosity and Perseverance cut their bridles after touchdown and fly away
+  - The Spirit and Opportunity landers are lowered on their 20 m bridles over about 10 seconds
+  - Gagarin's parachute and the capsule's topple over at landing and collapse on the ground
+
 ## 3.48.3 (2026-12-31)
 
 - Fixed dusk vanishing at sunset and turning straight into a starry sky, which happened on the ground near the equator and at altitude

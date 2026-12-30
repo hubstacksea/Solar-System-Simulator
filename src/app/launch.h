@@ -223,7 +223,14 @@ static double LaunchCamK(const App& app, int i, double* mid) {
     int k = LaunchOf(app, i);
     if (k < 0) return 1;
     const LaunchDef& l = LAUNCHES[k];
-    int model = LaunchModel(l, (app.tDays - LaunchT0(l)) * 86400);
+    const double s = (app.tDays - LaunchT0(l)) * 86400;
+    int model = LaunchModel(l, s);
+    if (l.rocket == 6 && s > VOS_TIMES.burnt) {   // 傘が開く 1.5 秒前から離れ始め、着地して傘が倒れるまで（6 秒）待って近づく
+        float z0;
+        const int next = LaunchModel(l, s + 1.5), prev = LaunchModel(l, s - 6);
+        if (ChuteCutZ(next, &z0)) model = next;
+        else if (ChuteCutZ(prev, &z0)) model = prev;
+    }
     if (model < 0) return 1;
     double m, h;
     LaunchFrame(model, &m, &h);
@@ -322,11 +329,41 @@ static std::vector<LaunchPart> LaunchParts(const LaunchDef& l) {
     return v;
 }
 // 時刻 t に見える部品（機体 i の打ち上げ）
+// ボストーク 1 号: 今の傘を出してからの秒
+static double VostokChuteAge(int pm, double s) {
+    const auto& v = VOS_TIMES;
+    return pm == PM_VOSTOK_DROGUE ? s - v.drogue : pm == PM_VOSTOK_CHUTE ? s - v.chute : pm == PM_GAGARIN_FALL ? s - v.eject : pm == PM_GAGARIN_CHUTE ? s - v.gChute : -1;
+}
+// ボストーク 1 号の外れた傘: 主パラシュートに替わる時に離れる減速用と、着地して倒れる主パラシュート（倒れ方は推定）
+static void VostokChutePieces(const App& app, int i, const LaunchDef& l, double t, std::vector<ApolloPiece>* out) {
+    const auto& v = VOS_TIMES;
+    const bool cap = VosCapsule(l);
+    const double t0 = LaunchT0(l), s = (t - t0) * 86400, e = 1e-3, sw = cap ? v.chute : v.gChute, land = cap ? v.capLand : v.gLand;
+    const int small = cap ? PM_VOSTOK_DROGUE : PM_GAGARIN_FALL, big = cap ? PM_VOSTOK_CHUTE : PM_GAGARIN_CHUTE;
+    double x = s - sw;
+    if (x >= 0 && x < 25) out->push_back(LooseChute(small, AirDrift(app, i, B_EARTH, t0 + sw / 86400, t, 8, 0.5), LaunchPose(app, i, l, t0 + (sw - e) / 86400), x));
+    x = s - land;
+    if (x >= 0 && x < 600) {
+        const double tO = t0 + land / 86400, h = 5.0 / 86400;
+        const V3 r = PosAt(app.B, i, tO) - PosAt(app.B, B_EARTH, tO), r1 = PosAt(app.B, i, tO - h) - PosAt(app.B, B_EARTH, tO - h), up = Norm(r);
+        V3 w = r - r1 - Cross(app.B[B_EARTH].pole, r) * (2 * PI * h / app.B[B_EARTH].d.rotPeriod);   // 流されていた向き
+        w = w - up * Dot(w, up);
+        w = Len(w) > 1e-3 ? Norm(w) : Norm(Cross(app.B[B_EARTH].pole, up));   // ほとんど流されていなければ東
+        w = Cross(up, w);   // カメラを覆わない横の向きへ
+        float z0 = 0;
+        ChuteCutZ(big, &z0);
+        Quaternion qe;
+        ApolloPiece p = ChuteLayDown(app, i, tO, t, LaunchPose(app, i, l, tO - e / 86400), big, z0, cap ? 25 : 9, cap ? 8 : 5, cap ? 9 : 6, &w, &qe, SurfaceDist(app.B[B_EARTH], PosAt(app.B, i, t)) * 1000 - z0);
+        p.cut = {z0, 1, 1, 2};
+        out->push_back(p);
+    }
+}
 static void LaunchPiecesAt(const App& app, int i, double t, std::vector<ApolloPiece>* out) {
     int k = LaunchOf(app, i);
     if (k < 0) return;
     const LaunchDef& l = LAUNCHES[k];
     double t0 = LaunchT0(l), s = (t - t0) * 86400;
+    if (l.rocket == 6 && s > VOS_TIMES.eject) VostokChutePieces(app, i, l, t, out);
     if (s < 0 || s > l.sep + 400) return;
     for (const LaunchPart& p : LaunchParts(l)) {
         double ds = s - p.s;
