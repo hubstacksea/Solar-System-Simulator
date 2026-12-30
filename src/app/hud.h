@@ -1561,7 +1561,9 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
     Texture2D tex{};
     Vector3 tint = {1, 1, 1};
     bool earth = d.style == S_EARTH && app.earthTex;
-    if (earth) tex = app.earthColor;
+    const bool venus = bi == B_VENUS && b.map >= 0 && app.maps[b.map].height;   // 目に見える光の地図がないので、レーダーの標高に色を付ける
+    if (venus) tex = app.maps[b.map].data;
+    else if (earth) tex = app.earthColor;
     else if (d.style == S_MOON && app.moonTex) tex = app.moonColor;
     else if (b.map >= 0 && app.maps[b.map].kind != 2) {
         tex = app.maps[b.map].color;
@@ -1570,12 +1572,12 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
             tint = {d.c1.r / m, d.c1.g / m, d.c1.b / m};
         }
     }
-    if (!tex.id || tex.width < 256) return;   // 金星は目に見える光の地図がない
+    if (!tex.id || tex.width < 256) return;
     V3 X, Z;
     BodyFixedAxes(b, &X, &Z);
     V3 r = ShipWorld(app) - b.pos, o(Dot(r, X), Dot(r, b.pole), Dot(r, Z));
     float ctr[4] = {(float)(MapLatDeg(d, o) * DEG), (float)std::atan2(-o.z, o.x), 0,
-                    bi == B_MARS ? -1.0f : !earth ? 0.0f : app.earthMonths.id ? 2.0f + EarthMonth(app.tDays) : 1.0f};
+                    bi == B_MARS ? -1.0f : venus ? -2.0f : !earth ? 0.0f : app.earthMonths.id ? 2.0f + EarthMonth(app.tDays) : 1.0f};
     const Cam& c = app.cam;
     float D = std::min(150.0f, c.H * 0.24f), x = 10, y = top;
     if (app.touchUI) {   // 指で操作する時は、左のボタンの列とパネルの下のボタンの段を避ける

@@ -886,6 +886,7 @@ static void UpdateCamera(App& app) {
     c.origin = app.B[s.ref].pos;
     c.local = s.local + off;
     for (const Body& b : app.B) {
+        if (!b.active && b.d.kind == KIND_PROBE) continue;   // 描いていない探査機（切り離す前の着陸機など）には押されない
         V3 bl = b.pos - c.origin;   // 基準天体なら 0（丸めなし）
         V3 rel = c.local - bl;
         double d = Len(rel);

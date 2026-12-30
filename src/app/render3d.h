@@ -2787,13 +2787,15 @@ static bool UnderHaze(const App& app, V3 p) {
 }
 
 // 自機の照明: 一番明るい恒星（天体の影に入ると消える。恒星の間では暗く）と、近くの天体からの照り返し
+static int BodyNamed(const App& app, const char* en);
 static void SetShipLighting(App& app, V3 shipWorld) {
     double mag;
     int si = BrightestStar(app, shipWorld, &mag);
     const Body& star = app.B[si];
     V3 sun = Norm(star.pos - shipWorld);
     // 冥王星から見た太陽（−19 等）までは今まで通りの明るさ。恒星の間（0 等ほど）では最低限の明るさ
-    float sunK = Occluded(app, shipWorld, star.pos, si) ? 0.0f : 1.05f * (float)std::max(0.12, std::min(1.0, (-mag - 4.0) / 12.0));
+    static const int ball = BodyNamed(app, "Venera 9 Lander");   // 離れたばかりの直径 2.4 m の球で、母船全体が影になることはない
+    float sunK = Occluded(app, shipWorld, star.pos, si, ball) ? 0.0f : 1.05f * (float)std::max(0.12, std::min(1.0, (-mag - 4.0) / 12.0));
     const Col3 &tc = star.d.c1, &sc = app.B[B_SUN].d.c1;   // 恒星の色（太陽の色との比）
     Vector3 sunDir = ToF(sun), sunColor = {sunK * std::min(1.2f, tc.r / sc.r), sunK * 0.98f * std::min(1.2f, tc.g / sc.g),
                                            sunK * 0.94f * std::min(1.2f, tc.b / sc.b)};
@@ -3208,7 +3210,7 @@ static int LanderModel(int li, double s, double* dsUp) {
     *dsUp = -1;
     switch (L.kind) {
     case LK_VENERA:
-        return s < 25 ? PM_VEN_SPHERE : s < e[0] ? PM_VEN_BURNT : s < e[1] ? PM_VEN_BRAKE : s < e[3] ? PM_VEN_MAIN : s < e[4] ? PM_VEN_LANDER : PM_VEN_LANDED;
+        return s < 25 ? PM_VEN_SPHERE : s < e[0] ? PM_VEN_BURNT : s < e[4] ? PM_VEN_LANDER : PM_VEN_LANDED;
     case LK_HUYGENS:   // 09:05:53 に大気に入り、包んでいた断熱材が燃え尽きる（時刻は目安）。主パラシュートを開く 09:10:23、前面シールドを
                        // 切り離す 09:10:53、安定用パラシュートに替える 09:25:21、着地 11:38:11（Lebreton ほか 2005）
         return s < 500 ? PM_HUYGENS_COAST : s < 623 ? PM_HUYGENS_ENTRY : s < 653 ? PM_HUYGENS_MAIN_FS : s < 1521 ? PM_HUYGENS_MAIN : s < L.land ? PM_HUYGENS_STAB : PM_HUYGENS;
@@ -3287,13 +3289,26 @@ static void VeneraPieces(const App& app, int i, double s, std::vector<ApolloPiec
     VeneraSite(w, b.pos, &up, &dn, &nm);
     const V3 side = Cross(up, dn), v = s > 0 ? LanderVelocity(app.B, b.d.lander, app.tDays) : V3(), vh = Len(v) > 1e-6 ? Norm(v) : up * -1.0;
     const Quaternion q = VeneraPose(app, i, s), qu = QuatFromBasis(up, side);
+    // 傘がふくらむ途中: ひもが先に伸び（o 秒から 0.5 秒ほど）、傘が 1 秒ほどで開く（速さは推定）
+    auto open = [](double x, double o) { const float w = (float)(0.07 + 0.93 * ApolloSmooth((x - o - 0.25) / 1.1)); return Vector3{w, w, (float)(0.10 + 0.90 * ApolloSmooth((x - o) / 0.55))}; };
     double x = s - L.ev[0];
-    if (x > 0 && x < 25) out->push_back({PM_VEN_UPPER, b.pos - vh * (0.0165 + 0.030 * x + 0.002 * x * x), QuatFromBasis(Norm(vh * -1.0), side)});   // 小さなパラシュートに引かれて後ろへ
+    if (x > 0 && x < 25) {   // 殻の上半分は、小さな傘に引かれて後ろへ
+        const V3 at = b.pos - vh * (0.012 * x + 0.030 * x * x);
+        const Quaternion qv = QuatFromBasis(Norm(vh * -1.0), side);
+        const Vector3 k = open(x, 0.1);
+        out->push_back({PM_VEN_UPPER, at, qv});
+        out->push_back({PM_VEN_BRAKE, at, qv, {k.x * 0.64f, k.y * 0.64f, k.z * 0.64f}});
+    }
+    if (x > 0.6) {   // 減速用の傘。主パラシュートを開く時に外れ、後ろへ離れる
+        const double y = std::max(0.0, s - L.ev[1]);
+        if (y < 20) out->push_back({PM_VEN_BRAKE, b.pos - vh * (0.010 * y + 0.012 * y * y), q, open(x, 0.6)});
+    }
+    if (s > L.ev[0] && s <= L.ev[2]) out->push_back({PM_VEN_LOWER, b.pos, q});
+    if (s > L.ev[1] + 0.5 && s <= L.ev[3]) out->push_back({PM_VEN_CHUTES, b.pos, q, open(s - L.ev[1], 0.5)});
     x = s - L.ev[2];
     if (x > 0 && x < 40) out->push_back({PM_VEN_LOWER, b.pos - up * (0.0008 * x + 0.0038 * x * x) + dn * (0.0006 * x), QuaternionMultiply(q, QuaternionFromAxisAngle({1, 0, 0}, (float)(0.5 * x)))});
-    else if (s > L.ev[1] && x <= 0) out->push_back({PM_VEN_LOWER, b.pos, q});
     x = s - L.ev[3];
-    if (x > 0 && x < 60) out->push_back({PM_VEN_CHUTES, b.pos + up * (0.004 * x + 0.0022 * x * x) + dn * (0.0008 * x * x), QuaternionMultiply(qu, QuaternionFromAxisAngle({1, 0, 0}, (float)(0.10 * std::sin(x * 0.8)))), {(float)(1 / (1 + 0.05 * x)), (float)(1 / (1 + 0.05 * x)), 1}});
+    if (x > 0 && x < 60) out->push_back({PM_VEN_CHUTES, b.pos + up * (0.004 * x + 0.0022 * x * x) + dn * (0.0008 * x * x), QuaternionMultiply(QuaternionSlerp(q, qu, (float)ApolloSmooth(x / 2)), QuaternionFromAxisAngle({1, 0, 0}, (float)(0.10 * std::sin(x * 0.8)))), {(float)(1 / (1 + 0.05 * x)), (float)(1 / (1 + 0.05 * x)), 1}});
     if (s > L.land - 900) {   // 岩場は降りてくる 15 分前から
         const V3 o = b.pos - up * (std::max(0.0, SurfaceDist(w, b.pos)));
         const Quaternion g = QuatFromBasis(up, side);
@@ -3434,8 +3449,9 @@ static void DrawProbes(App& app) {
         V3 rel = ViewRel(app, b.pos);
         double dist = Len(rel);
         if (0.015 / dist * c.focal < 0.5 || Dot(rel, c.fwd) < -size) continue;
-        static const int venL = BodyNamed(app, "Venera 9 Lander");   // 積んでいる球（母船の 1 m 先）には隠れない
-        if (Occluded(app, c.pos, b.pos, (int)i, b.d.probeModel == PM_VENERA && !app.B[venL].active ? venL : -1)) continue;
+        // ベネラ 9 号の母船と球: 積んでいる間も離れた後も、互いの陰では消さない（小さいので、一部が隠れるだけ）
+        static const int venL = BodyNamed(app, "Venera 9 Lander"), venB = BodyNamed(app, "Venera 9");
+        if (Occluded(app, c.pos, b.pos, (int)i, (int)i == venB ? venL : (int)i == venL ? venB : -1)) continue;
         const PadFrame* padF = pads.shared && pads.f.body == (int)i && (apModel == pads.f.model || lnModel == pads.f.model) ? &pads.f : nullptr;
         if (padF) SetPassProjection(c, pads.near, pads.far);
         else SetPassProjection(c, site ? nearOf(siteNear[mission], dist - (double)app.probeOuter[apModel] * 1.1) : std::max(1e-5, (dist - size) * 0.5), dist + size);

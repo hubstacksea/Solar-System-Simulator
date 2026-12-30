@@ -455,7 +455,7 @@ enum ProbeModel {
     PM_VOSTOK_BALL, PM_VOSTOK_BURNT, PM_VOSTOK_BURNT_OPEN, PM_VOSTOK_DROGUE, PM_VOSTOK_CHUTE, PM_GAGARIN_FALL, PM_GAGARIN_CHUTE, PM_GAGARIN,
     // ベネラ 9 号（venera.h）: 球を積んだ母船、母船だけ、突入の球（焦げる前・後）、減速のパラシュート、主パラシュート、着陸機（降下中・着地の後）、
     // 切り離した部品（上半分の殻、下半分の殻、主パラシュート）、着地点の地面と岩 3 組
-    PM_VENERA, PM_VENERA_BUS, PM_VEN_SPHERE, PM_VEN_BURNT, PM_VEN_BRAKE, PM_VEN_MAIN, PM_VEN_LANDER, PM_VEN_LANDED, PM_VEN_UPPER, PM_VEN_LOWER, PM_VEN_CHUTES,
+    PM_VENERA, PM_VENERA_BUS, PM_VEN_SPHERE, PM_VEN_BURNT, PM_VEN_BRAKE, PM_VEN_LANDER, PM_VEN_LANDED, PM_VEN_UPPER, PM_VEN_LOWER, PM_VEN_CHUTES,
     PM_VEN_GROUND, PM_VEN_ROCKS1, PM_VEN_ROCKS2, PM_VEN_ROCKS3, PM_VEN_ROCKS4,
     PM_COUNT
 };
@@ -7910,7 +7910,7 @@ inline Mesh GenProbeMesh(int model) {
     case PM_GAGARIN_FALL: case PM_GAGARIN_CHUTE: case PM_GAGARIN:
         VostokParts(mb, model);
         break;
-    case PM_VENERA: case PM_VENERA_BUS: case PM_VEN_SPHERE: case PM_VEN_BURNT: case PM_VEN_BRAKE: case PM_VEN_MAIN: case PM_VEN_LANDER: case PM_VEN_LANDED:
+    case PM_VENERA: case PM_VENERA_BUS: case PM_VEN_SPHERE: case PM_VEN_BURNT: case PM_VEN_BRAKE: case PM_VEN_LANDER: case PM_VEN_LANDED:
     case PM_VEN_UPPER: case PM_VEN_LOWER: case PM_VEN_CHUTES: case PM_VEN_GROUND: case PM_VEN_ROCKS1: case PM_VEN_ROCKS2: case PM_VEN_ROCKS3: case PM_VEN_ROCKS4:
         VeneraParts(mb, model);
         break;

@@ -209,11 +209,12 @@ static void LaunchFrame(int model, double* mid, double* half) {
 // 向きへ km）
 static double LaunchCamK(const App& app, int i, double* mid) {
     *mid = 0;
-    if (app.B[i].d.probeModel == PM_VENERA) return 0.36;   // ベネラ 9 号の母船（端から端まで 6.7 m）
+    if (app.B[i].d.probeModel == PM_VENERA) return 3 * 4.0 * 0.001 / 0.0336;   // ベネラ 9 号の母船（端から端まで 6.7 m。切り離した直後の球と同じ）
     if (app.B[i].d.lander >= 0 && LANDERS[app.B[i].d.lander].kind == LK_VENERA) {   // ベネラ 9 号の着陸機: 機体と、開いたパラシュートの大きさに合わせる
         const LanderDef& L = LANDERS[app.B[i].d.lander];
-        const double s = (app.tDays - L.t0) * 86400, h = s < VENERA9_SEP + 400 ? 4.0 : s < L.ev[0] ? 1.7 : s < L.ev[1] ? 7.6 : s < L.ev[3] ? 13.5 : 1.45;
-        *mid = -0.001 * (s < L.ev[0] ? 1.0 : s < L.ev[1] ? 5.5 : s < L.ev[3] ? 11.0 : 1.0);
+        const double s = (app.tDays - L.t0) * 86400, a = s + 3,   // 傘が開く 3 秒前から離れ始め、切り離した傘が離れてから近づく
+                     h = s < VENERA9_SEP + 400 ? 4.0 : a < L.ev[0] ? 1.7 : a < L.ev[1] ? 7.6 : s < L.ev[3] + 2 ? 13.5 : 1.45;
+        *mid = -0.001 * (a < L.ev[0] ? 1.0 : a < L.ev[1] ? 5.5 : s < L.ev[3] + 2 ? 11.0 : 1.0);
         return 3 * h * 0.001 / 0.0336;
     }
     int k = LaunchOf(app, i);

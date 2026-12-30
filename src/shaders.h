@@ -3814,11 +3814,35 @@ in vec2 fragTexCoord;
 uniform sampler2D texture0;
 uniform sampler2D texture1;   // 地球: 陸と海（地表のシェーダの earthData。b が陸、r が標高、a が海氷）
 uniform sampler2D texture2;   // 地球: 12 か月の地表の色と海氷（A）
-uniform vec4 miniCenter;   // x: 中心の緯度, y: 中心の経度（東経が正、rad）, z: 球の直径（画素）, w: 1 なら地球、2 以上なら海氷も今の月（w - 2）で描く。負なら火星
+uniform vec4 miniCenter;   // x: 中心の緯度, y: 中心の経度（東経が正、rad）, z: 球の直径（画素）, w: 1 なら地球、2 以上なら海氷も今の月（w - 2）で描く。-1 なら火星、-2 なら金星の標高
 uniform vec3 miniTint;     // 白黒の地図は天体の色で着色
 uniform vec4 miniSun;      // xyz: 天体の座標系での太陽の向き, w: 薄明の幅（太陽高度の sin）
 out vec4 finalColor;
 )" MONTHLY_ICE_GLSL MARS_FROST_GLSL R"(
+// 金星: 標高（0.5 m 単位、-10000 m から。r が上の桁、a が下の桁なので、画素ごとに読んでから混ぜる）を、低い所は暗い茶、高い所は
+// 明るい黄土色に。1 画素に地図の 9 画素ほどが入るので、まわりも合わせてならし、北西からの光の陰影で山を見せる
+float venusM(vec2 uv) {
+    ivec2 n = textureSize(texture0, 0);
+    vec2 p = uv * vec2(n) - 0.5, f = fract(p);
+    ivec2 i = ivec2(floor(p));
+    float v[4];
+    for (int k = 0; k < 4; k++) {
+        ivec2 j = i + ivec2(k & 1, k >> 1);
+        vec4 t = texelFetch(texture0, ivec2((j.x + n.x) % n.x, clamp(j.y, 0, n.y - 1)), 0);
+        v[k] = (t.r * 65280.0 + t.a * 255.0) * 0.5 - 10000.0;
+    }
+    return mix(mix(v[0], v[1], f.x), mix(v[2], v[3], f.x), f.y);
+}
+vec3 venusHeights(vec2 uv) {
+    float s = 0.6 / miniCenter.z / 3.1415927, h = 0.0;
+    vec2 d = vec2(s, 2.0 * s);
+    float a = venusM(uv + vec2(-d.x, -d.y)), b = venusM(uv + vec2(d.x, -d.y)), c = venusM(uv + vec2(-d.x, d.y)), e = venusM(uv + d);
+    h = (a + b + c + e) * 0.25;
+    vec3 col = mix(vec3(0.24, 0.12, 0.06), vec3(0.56, 0.32, 0.14), smoothstep(-1800.0, 0.0, h));
+    col = mix(col, vec3(0.86, 0.62, 0.32), smoothstep(0.0, 2200.0, h));
+    col = mix(col, vec3(1.0, 0.92, 0.74), smoothstep(2200.0, 6500.0, h));
+    return col * clamp(1.0 + (e - a) * 0.00022, 0.65, 1.4);
+}
 void main() {
     vec2 q = vec2(fragTexCoord.x * 2.0 - 1.0, 1.0 - fragTexCoord.y * 2.0);   // 右が東、上が北
     float r = length(q), aa = 2.0 / miniCenter.z;
@@ -3838,7 +3862,8 @@ void main() {
         vec3 oc = mix(mix(vec3(0.08, 0.24, 0.34), vec3(0.03, 0.07, 0.20), depth), vec3(0.88, 0.91, 0.95), miniCenter.w > 1.5 ? monthlyIce(texture2, uv, miniCenter.w - 2.0, 2.0 * aa) : td.a);
         c = mix(oc, c, smoothstep(0.45, 0.55, td.b));
     }
-    if (miniCenter.w < 0.0) c = mix(c, max(c, FROST), 0.93 * marsFrost(lat, lon, 0.0, 1.0) * (1.0 - 0.4 * marsCryptic(lat, lon)));   // 火星の季節の霜
+    if (miniCenter.w < -1.5) c = venusHeights(uv);
+    else if (miniCenter.w < 0.0) c = mix(c, max(c, FROST), 0.93 * marsFrost(lat, lon, 0.0, 1.0) * (1.0 - 0.4 * marsCryptic(lat, lon)));   // 火星の季節の霜
     // 昼と夜: 地図の緯度は面の向き（地球は測地緯度）なので、その向きと太陽の向きで太陽高度が決まる
     vec3 nrm = vec3(cos(lat) * cos(lon), sin(lat), -cos(lat) * sin(lon));
     float day = smoothstep(-miniSun.w, 0.0, dot(nrm, miniSun.xyz));

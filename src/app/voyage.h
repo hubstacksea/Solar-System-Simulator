@@ -1945,7 +1945,13 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
             dir = Norm((dir * std::cos(y) + right * std::sin(y)) * std::cos(p) + upv * std::sin(p));
         }
         s.q = QuaternionSlerp(s.q, QuatFromBasis(dir, Y_UP), (float)venW);   // 回り込む間も、機体からの距離を保つ
-        const V3 mid = Y_UP * ((venM ? 0.0006 : 0.0010 - 0.0020 * ApolloSmooth((app.voyLaunchK - 0.152) / 0.2)) * venW);
+        // 見る点: 切り離しから 14 秒かけて、母船から球へ移す（8 秒後に追う相手が母船から球へ替わっても、画面が動かないように）
+        static const int bus = BodyByName(app, "Venera 9"), ball = BodyByName(app, "Venera 9 Lander");
+        const double sep = (app.tDays - VeneraSepT()) * 86400, w = venM && !app.B[ball].active ? 0 : ApolloSmooth(sep / 14);
+        const V3 me = app.B[app.voyProbe].pos;
+        const V3 mid = (app.B[bus].pos + Y_UP * 0.0006 - me) * (1 - w) +
+                       (w > 0 ? app.B[ball].pos + Y_UP * ((0.0010 - 0.0020 * ApolloSmooth((app.voyLaunchK - 0.152) / 0.2)) * venW) - me : V3()) * w;
+        app.voyLowCam = 1;   // 機体のすぐそばまで寄る（離れ方は上の倍率で決める）
         s.local = mid - (ShipFwd(s) * 0.0330 + ShipRight(s) * (0.009 - 0.0036 * venW) + ShipUp(s) * (0.005 * (1 - venW))) * app.voyLaunchK - ShipUp(s) * 0.0025;
     }
     int lk = app.apolloMission < 0 ? LaunchOf(app, app.voyProbe) : -1;

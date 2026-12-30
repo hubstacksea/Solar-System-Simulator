@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.48.2 (2026-12-30)
+
+- Fixed the picture jumping at scene changes on the Venera 9 voyage
+  - The spacecraft shifted for one frame as the lander separated, and the mother ship then vanished or went dark for a moment
+  - The camera suddenly moved closer 8 seconds after separation
+  - The parachutes appeared fully open in a single frame. Their lines now stretch out and they fill in about a second, while the braking parachute and the top half of the sphere drift away (the speeds are estimates). The camera pulls back beforehand so the canopies fit in the picture
+- The globe minimap now also appears near Venus, showing the Magellan radar elevations in color (the colors are only a guide)
+
 ## 3.48.1 (2026-12-30)
 
 - Near the ground on Venus and Titan, the haze now clears inside a sphere around your ship so that the terrain can be seen. The sphere's radius is three times your height (at least 1.5 km); the ground beyond it and the sky stay hazy. It works below 12 km (a viewing aid, not how it would really look)

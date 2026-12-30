@@ -229,11 +229,10 @@ inline void VeneraParts(ShipMeshBuilder& mb, int model) {
     case PM_VENERA_BUS: VenBus(mb, false); return;
     case PM_VEN_SPHERE: VenShell(mb, {0, 0, -1}, {0, 0, -1}, 0, false); return;
     case PM_VEN_BURNT: VenShell(mb, {0, 0, -1}, {0, 0, -1}, 0, true); return;
-    case PM_VEN_BRAKE: VenLander(mb, false); VenShell(mb, {0, 0, -1}, {0, 0, -1}, 2, true); VosChute(mb, {0, 0}, 1.9f, 2.2f, 11.0f, 20, cn, cr); return;
-    case PM_VEN_MAIN: VenLander(mb, false); for (int k = 0; k < 3; k++) VosChute(mb, {cosf(2.0944f * k) * 4.75f, sinf(2.0944f * k) * 4.75f}, 1.9f, 4.37f, 21.0f, 28, cn, cr); return;
+    case PM_VEN_BRAKE: VosChute(mb, {0, 0}, 1.9f, 2.2f, 11.0f, 20, cn, cr); return;   // 減速用の傘だけ（ふくらむ途中は縮めて描く）
     case PM_VEN_LANDER: VenLander(mb, false); return;
     case PM_VEN_LANDED: VenLander(mb, true); return;
-    case PM_VEN_UPPER: VenShell(mb, {0, 0, -1}, {0, 0, -1}, 1, true); VosChute(mb, {0, 0}, 1.9f, 1.4f, 8.0f, 16, cn, cr); return;
+    case PM_VEN_UPPER: VenShell(mb, {0, 0, -1}, {0, 0, -1}, 1, true); return;
     case PM_VEN_LOWER: VenShell(mb, {0, 0, -1}, {0, 0, -1}, 2, true); return;
     case PM_VEN_CHUTES: for (int k = 0; k < 3; k++) VosChute(mb, {cosf(2.0944f * k) * 4.75f, sinf(2.0944f * k) * 4.75f}, 1.9f, 4.37f, 21.0f, 28, cn, cr); return;
     default: VenRocks(mb, model - PM_VEN_GROUND); return;
