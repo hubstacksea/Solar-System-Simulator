@@ -396,7 +396,9 @@ int main(int argc, char** argv) {
                 int w = LanderWorld(Bm, k);
                 if (!std::isfinite(Len(Bm[bi].pos))) { note("nan", A[bi].d.en, 1e300, t); continue; }
                 if (w < 0 || !A[bi].active || !Bm[bi].active || !C[bi].active) continue;
-                double r = ratio(A[bi].pos - A[w].pos, Bm[bi].pos - Bm[w].pos, C[bi].pos - C[w].pos, 0.05);   // 降りる天体からの位置で
+                // ベネラ 9 号は突入で 約 160 G（記録は 約 170 G）まで減速し、0.5 秒おきの差に 0.38 km の曲がりが出る
+                const double slack = L.kind == LK_VENERA && sec > 0 && sec < 40 ? 0.15 : 0.05;
+                double r = ratio(A[bi].pos - A[w].pos, Bm[bi].pos - Bm[w].pos, C[bi].pos - C[w].pos, slack);   // 降りる天体からの位置で
                 if (r > 1) note("lander", A[bi].d.en, r, t);
             }
         }

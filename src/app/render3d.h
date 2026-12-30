@@ -3205,6 +3205,8 @@ static int LanderModel(int li, double s, double* dsUp) {
     const bool m20 = std::strcmp(L.table, "PERSEVERANCE") == 0;
     *dsUp = -1;
     switch (L.kind) {
+    case LK_VENERA:
+        return s < 25 ? PM_VEN_SPHERE : s < e[0] ? PM_VEN_BURNT : s < e[1] ? PM_VEN_BRAKE : s < e[3] ? PM_VEN_MAIN : s < e[4] ? PM_VEN_LANDER : PM_VEN_LANDED;
     case LK_HUYGENS:   // 09:05:53 に大気に入り、包んでいた断熱材が燃え尽きる（時刻は目安）。主パラシュートを開く 09:10:23、前面シールドを
                        // 切り離す 09:10:53、安定用パラシュートに替える 09:25:21、着地 11:38:11（Lebreton ほか 2005）
         return s < 500 ? PM_HUYGENS_COAST : s < 623 ? PM_HUYGENS_ENTRY : s < 653 ? PM_HUYGENS_MAIN_FS : s < 1521 ? PM_HUYGENS_MAIN : s < L.land ? PM_HUYGENS_STAB : PM_HUYGENS;
@@ -3244,6 +3246,56 @@ static int LanderModel(int li, double s, double* dsUp) {
         if (s < 1200) return li == 5 ? PM_LEG_POWERED : PM_INS_POWERED;
         if (li == 5) return PM_PHX_LANDED;
         return s < 77.2 * 86400 ? PM_INSIGHT_LANDED : PM_INSIGHT_WORK;
+    }
+}
+// ベネラ 9 号: 着地点の丘の座標（up: 丘の底の上の向き、dn: 斜面の下る向き。南東へ下るとする — 推定）と、その場の斜面の法線
+static void VeneraSite(const Body& w, V3 pos, V3* up, V3* dn, V3* normal) {
+    *up = Norm(pos - w.pos);
+    const V3 east = Norm(Cross(w.pole, *up)), north = Cross(*up, east);
+    *dn = Norm(east * 0.8 - north * 0.6);
+    const double h = 0.05, g = (VenHill((float)h, 0) - VenHill((float)-h, 0)) / (2 * h);
+    *normal = Norm(*up - *dn * g);
+}
+// ベネラ 9 号の着陸機の向き（-Z が上）。着地してから 1.2 秒で斜面に沿って傾く。降下中はゆっくり揺れる（推定）
+static Quaternion VeneraPose(const App& app, int i, double s) {
+    const Body& b = app.B[i];
+    const LanderDef& L = LANDERS[b.d.lander];
+    const Body& w = app.B[LanderWorld(app.B, b.d.lander)];
+    V3 up, dn, nm;
+    VeneraSite(w, b.pos, &up, &dn, &nm);
+    if (s < 0) {   // 惰性で飛ぶ間: 前を進む向きへ（切り離しの時の向きから、ゆっくり回す）
+        const Quaternion fly = QuatFromBasis(Norm(VeneraCoast(s - 1) - VeneraCoast(s + 1)), Cross(up, dn)), rel = QuatFromBasis(Y_UP, Norm(b.pos - app.B[B_SUN].pos));
+        return QuaternionSlerp(rel, fly, (float)ApolloSmooth((s - VENERA9_SEP - 300) / 3000));
+    }
+    const V3 v = LanderVelocity(app.B, b.d.lander, std::min(app.tDays, L.t0 + (L.land - 0.6) / 86400));
+    const double sp = Len(v) * 1000, f = ApolloSmooth((sp - 45) / 100);
+    V3 aim = Norm(up * (1 - f) - Norm(v) * f);
+    const double q = s < L.ev[0] ? 0 : s < L.land ? (0.05 - 0.015 * ApolloSmooth((s - L.ev[3]) / 10)) * ApolloSmooth((s - L.ev[0]) / 4) * ApolloSmooth((L.land - s) / 6) : 0;
+    aim = Norm(aim + dn * (q * std::sin(s * 0.9)) + Cross(up, dn) * (q * std::cos(s * 0.71)));
+    const double t = ApolloSmooth((s - L.land) / 1.2);
+    aim = Norm(aim * (1 - t) + nm * t);
+    return QuatFromBasis(aim, Cross(up, dn));
+}
+// 切り離した部品と、着地点の岩場
+static void VeneraPieces(const App& app, int i, double s, std::vector<ApolloPiece>* out) {
+    const Body& b = app.B[i];
+    const LanderDef& L = LANDERS[b.d.lander];
+    const Body& w = app.B[LanderWorld(app.B, b.d.lander)];
+    V3 up, dn, nm;
+    VeneraSite(w, b.pos, &up, &dn, &nm);
+    const V3 side = Cross(up, dn), v = s > 0 ? LanderVelocity(app.B, b.d.lander, app.tDays) : V3(), vh = Len(v) > 1e-6 ? Norm(v) : up * -1.0;
+    const Quaternion q = VeneraPose(app, i, s), qu = QuatFromBasis(up, side);
+    double x = s - L.ev[0];
+    if (x > 0 && x < 25) out->push_back({PM_VEN_UPPER, b.pos - vh * (0.0165 + 0.030 * x + 0.002 * x * x), QuatFromBasis(Norm(vh * -1.0), side)});   // 小さなパラシュートに引かれて後ろへ
+    x = s - L.ev[2];
+    if (x > 0 && x < 40) out->push_back({PM_VEN_LOWER, b.pos - up * (0.0008 * x + 0.0038 * x * x) + dn * (0.0006 * x), QuaternionMultiply(q, QuaternionFromAxisAngle({1, 0, 0}, (float)(0.5 * x)))});
+    else if (s > L.ev[1] && x <= 0) out->push_back({PM_VEN_LOWER, b.pos, q});
+    x = s - L.ev[3];
+    if (x > 0 && x < 60) out->push_back({PM_VEN_CHUTES, b.pos + up * (0.004 * x + 0.0022 * x * x) + dn * (0.0008 * x * x), QuaternionMultiply(qu, QuaternionFromAxisAngle({1, 0, 0}, (float)(0.10 * std::sin(x * 0.8)))), {(float)(1 / (1 + 0.05 * x)), (float)(1 / (1 + 0.05 * x)), 1}});
+    if (s > L.land - 900) {   // 岩場は降りてくる 15 分前から
+        const V3 o = b.pos - up * (std::max(0.0, SurfaceDist(w, b.pos)));
+        const Quaternion g = QuatFromBasis(up, side);
+        for (int k = 0; k < 5; k++) out->push_back({PM_VEN_GROUND + k, o, g});
     }
 }
 #include "launchpad_draw.h"
@@ -3366,6 +3418,13 @@ static void DrawProbes(App& app) {
             if (lnModel >= 0) size = std::max(size, (double)app.probeOuter[lnModel] * 1.1 + 0.2);   // 噴流の分（SRB-3 は 200 m まで）
             if (!lnNear[lnK].empty()) near = &lnNear[lnK];
         }
+        std::vector<ApolloPiece> venPs;
+        const bool ven = ldModel >= 0 && LANDERS[b.d.lander].kind == LK_VENERA;
+        const double venS = ven ? (app.tDays - LANDERS[b.d.lander].t0) * 86400 : 0;
+        if (ven) {
+            VeneraPieces(app, (int)i, venS, &venPs);
+            if (!venPs.empty()) near = &venPs;
+        }
         // 人工衛星: 機体の大きさ（ISS は中心から端まで 57 m。20 m のままだと、近くから見て奥の端が切れる）
         if (b.d.tleN > 0) size = std::max(size, b.outer * 1.1);
         if (near)
@@ -3373,18 +3432,24 @@ static void DrawProbes(App& app) {
         V3 rel = ViewRel(app, b.pos);
         double dist = Len(rel);
         if (0.015 / dist * c.focal < 0.5 || Dot(rel, c.fwd) < -size) continue;
-        if (Occluded(app, c.pos, b.pos, (int)i)) continue;
+        static const int venL = BodyNamed(app, "Venera 9 Lander");   // 積んでいる球（母船の 1 m 先）には隠れない
+        if (Occluded(app, c.pos, b.pos, (int)i, b.d.probeModel == PM_VENERA && !app.B[venL].active ? venL : -1)) continue;
         const PadFrame* padF = pads.shared && pads.f.body == (int)i && (apModel == pads.f.model || lnModel == pads.f.model) ? &pads.f : nullptr;
         if (padF) SetPassProjection(c, pads.near, pads.far);
         else SetPassProjection(c, site ? nearOf(siteNear[mission], dist - (double)app.probeOuter[apModel] * 1.1) : std::max(1e-5, (dist - size) * 0.5), dist + size);
         if (!padF) ClearDepth();
         SetShipLighting(app, b.pos);
         // 太陽の反対側から見ると真っ黒な影絵になるので、視点側から弱い補助光を当てる（雲・もやの下は空の光だけ）
-        if (!UnderHaze(app, b.pos)) {
+        if (!UnderHaze(app, b.pos)) {   // （曇り空の下では空の光だけ）
             Vector3 fillDir = ToF(Norm(c.pos - b.pos)), fillColor = {0.3f, 0.3f, 0.32f};
             if (pads.on && (apModel == pads.f.model || lnModel == pads.f.model)) PadCraftFill(app, pads, (int)i, &fillColor);
             SetShaderValue(app.shipShader, app.locFillDir, &fillDir, SHADER_UNIFORM_VEC3);
             SetShaderValue(app.shipShader, app.locFillColor, &fillColor, SHADER_UNIFORM_VEC3);
+        }
+        {   // ベネラ 9 号の着陸機: 雲ともやの中では光が四方から回り込む
+            static const int locWrap = GetShaderLocation(app.shipShader, "fillWrap");
+            const float wrap = ven && UnderHaze(app, b.pos) ? 1.0f : 0.0f;
+            SetShaderValue(app.shipShader, locWrap, &wrap, SHADER_UNIFORM_FLOAT);
         }
         Vector3 zero = {0, 0, 0};
         float off = 0;
@@ -3567,7 +3632,12 @@ static void DrawProbes(App& app) {
             V3 dd = rover || pm == PM_MER_ROVER ? LanderDriveDir(app.B, b.d.lander, app.tDays) : V3();
             if (Len(dd) > 0) upHint = Cross(dd, ldUp);   // ローバーの前（+X）を走ってきた向きへ（+Y = 前 × 天頂）
         }
+        if (pm == PM_VENERA) {   // ベネラ 9 号の母船: 太陽電池を太陽へ。長い軸は黄道の北へ（目安）
+            aim = app.B[B_SUN].pos - b.pos;
+            if (app.tDays >= VeneraSepT()) pm = PM_VENERA_BUS;
+        }
         Quaternion q = QuatFromBasis(Len(aim) > 1e-6 ? aim : V3(1, 0, 0), upHint);
+        if (ven) q = VeneraPose(app, (int)i, venS);
         if (cruiseF > 0) q = QuaternionSlerp(q, qCruise, (float)cruiseF);
         if (landF > 0) q = QuaternionSlerp(q, qLand, (float)landF);
         if (apModel >= 0) {

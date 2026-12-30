@@ -521,7 +521,7 @@ static V3 TerrainLift(const Body& b, V3 f) {
 // ホイヘンスはカッシーニから切り離されてから大気に入るまでの惰性飛行の表も持つ
 // 降り方: ホイヘンス、スカイクレーン（キュリオシティ・パーシビアランス）、エアバッグ（スピリット・オポチュニティ）、
 // 脚とエンジン（フェニックス・インサイト）
-enum LanderKind { LK_HUYGENS, LK_SKYCRANE, LK_AIRBAG, LK_LEGS };
+enum LanderKind { LK_HUYGENS, LK_SKYCRANE, LK_AIRBAG, LK_LEGS, LK_VENERA };
 struct LanderDef {
     const char* world;           // 降りる天体（英語名）
     double t0;                   // 表の時刻の基準（J2000 からの日数、UTC）
@@ -561,6 +561,9 @@ static LanderDef LANDERS[] = {
      LK_LEGS, {-217.8, -202.8, -41.3}, 0},
     {"Mars", 6904.32283565, 0, "INSIGHT", 3390, 5, -348,
      LK_LEGS, {-140.0, -125.0, -44.8}, 0},
+    // ベネラ 9 号: 基準は大気に入る 1975-10-22 03:53:50 UTC（高さ 125 km）、着地 05:08:23 UTC（フライトコントロールの論文の表）。
+    // 形の切り替え: 上半分の殻、主パラシュート、下半分の殻、パラシュートの切り離し、着地。lower は斜面の上の高さ
+    {"Venus", -8837.337615741, 4473.0, "VENERA9", 6051.8, 10, -60, LK_VENERA, {39.9, 77.9, 81.9, 1173.0, 4473.0}, 0},
 };
 static const int LANDER_COUNT = sizeof LANDERS / sizeof LANDERS[0];
 // ホイヘンスの惰性飛行（秒, タイタンからの位置 km・速度 km/s, 土星から見たタイタンの位置 km・速度 km/s。黄道座標 J2000）
@@ -612,7 +615,7 @@ static double HuygensRelease() {
     return g_huygensCoast ? LANDERS[0].t0 + g_huygensCoast[0][0] / 86400 : 1819.5833;
 }
 static int LanderWorld(const std::vector<Body>& B, int li) {
-    static int k[LANDER_COUNT] = {-2, -2, -2, -2, -2, -2, -2};
+    static int k[LANDER_COUNT] = {-2, -2, -2, -2, -2, -2, -2, -2};
     if (k[li] == -2) {
         k[li] = -1;
         for (size_t i = 0; i < B.size(); i++)
@@ -662,7 +665,7 @@ static V3 LanderOnTrack(const Body& w, const LanderDef& L, double s, double spin
     V3 o(std::cos(lat) * std::cos(lon), std::sin(lat), -std::cos(lat) * std::sin(lon));   // 本体の座標系
     double r = L.refR + alt;
     double x = std::max(0.0, std::min(1.0, 1.0 - (alt - altLand) / L.blendKm));
-    if (x > 0) r += (surfR(o) - (L.refR + altLand)) * x * x * (3 - 2 * x);
+    if (x > 0) r += (surfR(o) + (L.kind == LK_VENERA ? VenHill(0, 0) * 0.001 : 0) - (L.refR + altLand)) * x * x * (3 - 2 * x);
     return (X * o.x + w.pole * o.y + Z * o.z) * r;
 }
 // ホイヘンスの惰性飛行: 表の時刻 s のタイタンからの位置と、土星から見たタイタンの位置（3 次エルミート補間）
@@ -682,9 +685,18 @@ static void HuygensCoast(double s, V3* fromTitan, V3* titan) {
     *fromTitan = herm(1);
     *titan = herm(7);
 }
+// ベネラ 9 号の着陸機: 母船から離れて（2 日前）大気に入るまでの、金星のまわりの 2 体の軌道。大気に入る時の位置 km・速度 km/s（黄道座標 J2000）は、
+// 公表の突入の角度・着地点と、地球と金星の位置から求めた来た向きから（tools/venera9_path.py）
+static V3 KeplerProp(V3 r0, V3 v0, double dt, double mu);
+static const double VENERA9_SEP = -2 * 86400.0;
+static V3 VeneraCoast(double s) {
+    static const double R0[3] = {-3396.3796108, -3949.0522369, 3320.00756167}, V0[3] = {-6.06537485174, 7.917220336, -3.7241195092};
+    return KeplerProp(EclToRender(R0[0], R0[1], R0[2]), EclToRender(V0[0] * 86400, V0[1] * 86400, V0[2] * 86400), s / 86400, 324858.592 * 86400.0 * 86400.0);
+}
 // ホイヘンスを切り離した時の、カッシーニ − ホイヘンス（土星から見た位置。探査機の軌跡の後で定義）
 static V3 HuygensReleaseOffset();
 static const double HUYGENS_JOIN_DAYS = 10;
+static double VeneraSepT() { return LANDERS[LANDER_COUNT - 1].t0 + VENERA9_SEP / 86400; }
 // 着陸機 li の時刻 t の位置。bodyAt(i), spinAt(i): その時刻の天体の位置と自転角
 template <class F, class G>
 static V3 LanderPosAt(const std::vector<Body>& B, int li, double t, F bodyAt, G spinAt, bool* active) {
@@ -694,6 +706,14 @@ static V3 LanderPosAt(const std::vector<Body>& B, int li, double t, F bodyAt, G 
     double s = (t - L.t0) * 86400;
     *active = false;
     if (k < 0 || !L.track) return V3();
+    if (L.kind == LK_VENERA && s < 0) {   // 大気に入る前。最後の 10 分で、表の始まりの点へなめらかに寄せる
+        *active = s >= VENERA9_SEP;
+        s = std::max(s, VENERA9_SEP);   // 切り離す前は積まれている（何年も前まで戻すと、計算が発散する）
+        const double w = std::max(0.0, 1 + s / 600);
+        V3 p = VeneraCoast(s);
+        if (w > 0) p = p + (LanderOnTrack(B[k], L, 0, spinAt(k) + 2 * PI * -s / 86400 / B[k].d.rotPeriod) - VeneraCoast(0)) * (w * w * (3 - 2 * w));
+        return bodyAt(k) + p;
+    }
     bool coast = li == 0 && g_huygensCoast && s >= g_huygensCoast[0][0] && s < L.track[0][0];
     *active = coast || s >= L.track[0][0];
     const Body& w = B[k];

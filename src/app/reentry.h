@@ -18,6 +18,9 @@ static const AirTable AIR_MARS = {12, {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 10
     {0.0155, 6.5e-3, 2.6e-3, 9.6e-4, 3.4e-4, 1.1e-4, 3.4e-5, 1.0e-5, 2.7e-6, 7e-7, 1.8e-7, 1.3e-8}};
 static const AirTable AIR_TITAN = {12, {0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 600},
     {5.4, 0.66, 0.024, 5.4e-3, 1.7e-3, 5.6e-4, 1.9e-4, 7.6e-5, 3.3e-5, 1.5e-5, 7e-6, 1.7e-6}};
+// 金星: 表の値（温度と気圧）から求めた密度
+static const AirTable AIR_VENUS = {16, {0, 10, 20, 30, 40, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100},
+    {66.4, 37.9, 20.5, 10.5, 4.43, 1.62, 0.937, 0.474, 0.213, 0.0849, 0.0349, 0.0128, 0.00379, 1.17e-3, 3.4e-4, 8.75e-5}};
 static double AirAt(const AirTable& a, double h) {
     if (h >= a.h[a.n - 1]) {   // 表の上は、最後の 2 点の傾きで薄くする
         const int k = a.n - 1;
@@ -31,7 +34,7 @@ static double AirAt(const AirTable& a, double h) {
 
 // 突入する機体の形（m）。nose: シールドの先の位置（モデル座標の +Z）、r: 半径、sag: 先から縁までの奥行き、
 // end・rEnd: 後ろの端までの長さとその半径、rn: 加熱の式に使う先の丸みの半径。rEnd が負: 球
-struct EntryShape { double nose, r, sag, end, rEnd, rn; int air; };   // air: 0 地球、1 火星、2 タイタン
+struct EntryShape { double nose, r, sag, end, rEnd, rn; int air; };   // air: 0 地球、1 火星、2 タイタン、3 金星
 static bool EntryShapeOf(int pm, EntryShape* s) {
     switch (pm) {
     case PM_APOLLO_CM: case PM_CM_CHARRED: *s = {1.95, 1.956, 0.45, 3.15, 0.42, 4.69, 0}; return true;
@@ -40,6 +43,7 @@ static bool EntryShapeOf(int pm, EntryShape* s) {
     case PM_EDL_ENTRY: *s = {0.01, 2.25, 0.76, 2.98, 0.72, 1.125, 1}; return true;
     case PM_MER_ENTRY: *s = {-0.07, 1.325, 0.45, 1.42, 0.40, 0.66, 1}; return true;
     case PM_LEG_ENTRY: *s = {-0.19, 1.325, 0.45, 1.42, 0.40, 0.66, 1}; return true;
+    case PM_VEN_SPHERE: case PM_VEN_BURNT: *s = {0.20, 1.20, 1.20, 2.40, -1.0, 1.20, 3}; return true;
     case PM_HUYGENS_COAST: case PM_HUYGENS_ENTRY: *s = {0.48, 1.35, 0.60, 1.05, 0.40, 1.25, 2}; return true;
     default: return false;
     }
@@ -48,10 +52,10 @@ static bool EntryShapeOf(int pm, EntryShape* s) {
 // 突入の加熱 W/cm²（conv: 対流、rad: 空気の放射）と、シールドの表面の温度 K
 struct EntryHeat { double conv = 0, rad = 0, wall = 0; };
 static EntryHeat EntryHeating(const EntryShape& s, double altKm, double speed) {   // speed: 空気に対する速さ m/s
-    const AirTable& a = s.air == 0 ? AIR_EARTH : s.air == 1 ? AIR_MARS : AIR_TITAN;
+    const AirTable& a = s.air == 0 ? AIR_EARTH : s.air == 1 ? AIR_MARS : s.air == 3 ? AIR_VENUS : AIR_TITAN;
     const double rho = AirAt(a, altKm);
     EntryHeat q;
-    q.conv = (s.air == 1 ? 1.9027e-4 : 1.7415e-4) * std::sqrt(rho / s.rn) * speed * speed * speed * 1e-4;
+    q.conv = (s.air == 1 ? 1.9027e-4 : s.air == 3 ? 1.896e-4 : 1.7415e-4) * std::sqrt(rho / s.rn) * speed * speed * speed * 1e-4;
     if (s.air == 0 && speed > 8800) {
         static const double V[] = {8800, 9000, 9250, 9500, 9750, 10000, 10250, 10500, 10750, 11000, 11500, 12000};
         static const double F[] = {0, 1.5, 4.3, 9.7, 19.5, 35, 55, 81, 115, 151, 238, 359};
@@ -60,6 +64,8 @@ static EntryHeat EntryHeating(const EntryShape& s, double altKm, double speed) {
         const double f = F[k - 1] + (F[k] - F[k - 1]) * std::min(1.0, (speed - V[k - 1]) / (V[k] - V[k - 1]));
         q.rad = 4.736e4 * std::pow(s.rn, std::min(0.6, 1.072e6 * std::pow(speed, -1.88) * std::pow(rho, -0.325))) * std::pow(rho, 1.22) * f;
     }
+    if (s.air == 3)   // 金星: Craig & Lyne (2005) の近似式（W/m² を W/cm² に）
+        q.rad = (speed < 10028 ? 8.497e-63 * std::pow(speed, 18) : 2.195e-22 * std::pow(speed, 7.9)) * std::pow(rho, 1.2) * std::pow(s.rn, 0.49) * 1e-4;
     q.wall = std::pow((q.conv + q.rad) * 1e4 / (0.85 * 5.67e-8), 0.25);
     return q;
 }
@@ -122,8 +128,8 @@ static void DrawReentry(App& app, const EntryShape& s, const EntryHeat& h, V3 re
     const float wall[3] = {(float)std::min(6.0, std::pow(h.wall / 1550, 11)), (float)std::min(4.5, 0.32 * std::pow(h.wall / 1650, 14)), (float)std::min(3.5, 0.18 * std::pow(h.wall / 1750, 19))};
     // 地球: 強いほど白く、弱いと桃〜橙。火星とタイタンはシアン（CN）の青紫が混じる
     const float w = (float)std::min(1.0, g / 4);
-    const Vector3 cap = s.air == 0 ? Vector3Lerp({1.0f, 0.52f, 0.40f}, {1.0f, 0.74f, 0.56f}, w) : s.air == 1 ? Vector3{0.78f, 0.72f, 1.0f} : Vector3{0.66f, 0.46f, 1.0f};
-    const Vector3 tail = s.air == 0 ? Vector3Lerp({1.0f, 0.38f, 0.20f}, {1.0f, 0.52f, 0.25f}, w) : s.air == 1 ? Vector3{0.95f, 0.58f, 0.62f} : Vector3{0.60f, 0.42f, 0.95f};
+    const Vector3 cap = s.air == 0 ? Vector3Lerp({1.0f, 0.52f, 0.40f}, {1.0f, 0.74f, 0.56f}, w) : s.air == 1 || s.air == 3 ? Vector3{0.86f, 0.78f, 1.0f} : Vector3{0.66f, 0.46f, 1.0f};
+    const Vector3 tail = s.air == 0 ? Vector3Lerp({1.0f, 0.38f, 0.20f}, {1.0f, 0.52f, 0.25f}, w) : s.air == 1 || s.air == 3 ? Vector3{0.95f, 0.58f, 0.62f} : Vector3{0.60f, 0.42f, 0.95f};
     // 流れの時刻: 時間を速めても筋が 1 フレームごとに飛んでちらつかないよう、1 フレームに進むのは 1/50 秒まで。止めている間は止まる
     static double flowT = 0, lastDays = app.tDays;
     flowT = std::fmod(flowT + std::max(-0.02, std::min(0.02, (app.tDays - lastDays) * 86400)) + 1000, 1000);

@@ -11,7 +11,7 @@
 #include <array>
 #include <vector>
 
-enum ShipMat { SM_PAINT = 0, SM_METAL = 1, SM_GLASS = 2, SM_NOZZLE = 3, SM_NAVLIGHT = 4, SM_ENGINE = 5, SM_PLAIN = 6 };   // SM_PLAIN: 外板の継ぎ目の線が入らない塗装
+enum ShipMat { SM_PAINT = 0, SM_METAL = 1, SM_GLASS = 2, SM_NOZZLE = 3, SM_NAVLIGHT = 4, SM_ENGINE = 5, SM_PLAIN = 6, SM_GROUND = 7 };   // SM_PLAIN: 外板の継ぎ目の線が入らない塗装
 
 class ShipMeshBuilder {
 public:
@@ -453,6 +453,10 @@ enum ProbeModel {
     // 機械船を離したカプセル（焦げる前・後・脱出の後・パラシュート）、パラシュートで降りるガガーリンと地面に立つガガーリン
     PM_VOSTOK_K, PM_VOSTOK_K_CORE, PM_VOSTOK_K_OPEN, PM_VOSTOK_K_S3, PM_VOSTOK, PM_VOSTOK_BOOSTER, PM_VOSTOK_FAIRING, PM_VOSTOK_CORE, PM_VOSTOK_STAGE3, PM_VOSTOK_MODULE,
     PM_VOSTOK_BALL, PM_VOSTOK_BURNT, PM_VOSTOK_BURNT_OPEN, PM_VOSTOK_DROGUE, PM_VOSTOK_CHUTE, PM_GAGARIN_FALL, PM_GAGARIN_CHUTE, PM_GAGARIN,
+    // ベネラ 9 号（venera.h）: 球を積んだ母船、母船だけ、突入の球（焦げる前・後）、減速のパラシュート、主パラシュート、着陸機（降下中・着地の後）、
+    // 切り離した部品（上半分の殻、下半分の殻、主パラシュート）、着地点の地面と岩 3 組
+    PM_VENERA, PM_VENERA_BUS, PM_VEN_SPHERE, PM_VEN_BURNT, PM_VEN_BRAKE, PM_VEN_MAIN, PM_VEN_LANDER, PM_VEN_LANDED, PM_VEN_UPPER, PM_VEN_LOWER, PM_VEN_CHUTES,
+    PM_VEN_GROUND, PM_VEN_ROCKS1, PM_VEN_ROCKS2, PM_VEN_ROCKS3, PM_VEN_ROCKS4,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -466,6 +470,7 @@ inline int ApolloBayModel(int pm) {
     default: return -1;
     }
 }
+static_assert(PM_VENERA == 296, "ベネラ 9 号の母船の番号（src/solar_data.h）");
 static_assert(PM_MOM == 112 && PM_CH3_PM == 115 && PM_SLIM == 117 && PM_AKATSUKI == 118 && PM_VENUS_EXPRESS == 119 && PM_MMX == 120 && PM_CSS == 130,
               "番号は src/solar_data.h の探査機の定義で使う");
 // 科学機器室の扉: 幅 5 ft・長さ 9.5 ft（1.5 × 2.9 m）、170 lb（15 号の Flight Journal の管制センターの説明）。機械船の側面の
@@ -2717,6 +2722,7 @@ inline void H2Srb(ShipMeshBuilder& mb, float a) {
 inline void ThrusterPod(ShipMeshBuilder& mb, Vector3 c, float s, const std::vector<Vector3>& dirs, Color body);
 #include "titan_rocket.h"
 #include "vostok_rocket.h"
+#include "venera.h"
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
 const float CSS_HUB = -2.7f, CSS_PORT = 1.4f, CSS_CORE_WING = CSS_HUB + 4.7f, CSS_LAB_WING = CSS_PORT + 16.9f;
@@ -7904,6 +7910,10 @@ inline Mesh GenProbeMesh(int model) {
     case PM_GAGARIN_FALL: case PM_GAGARIN_CHUTE: case PM_GAGARIN:
         VostokParts(mb, model);
         break;
+    case PM_VENERA: case PM_VENERA_BUS: case PM_VEN_SPHERE: case PM_VEN_BURNT: case PM_VEN_BRAKE: case PM_VEN_MAIN: case PM_VEN_LANDER: case PM_VEN_LANDED:
+    case PM_VEN_UPPER: case PM_VEN_LOWER: case PM_VEN_CHUTES: case PM_VEN_GROUND: case PM_VEN_ROCKS1: case PM_VEN_ROCKS2: case PM_VEN_ROCKS3: case PM_VEN_ROCKS4:
+        VeneraParts(mb, model);
+        break;
     case PM_TITAN: case PM_TITAN_CORE: case PM_TITAN_S2: case PM_TITAN_S2_OPEN: case PM_TITAN_CENTAUR: case PM_TITAN_PM:
     case PM_TITAN_SRM: case PM_TITAN_FAIRING: case PM_TITAN_STAGE1: case PM_TITAN_STAGE2: case PM_TITAN_CENTAUR_EMPTY:
         TitanParts(mb, model);
@@ -8490,6 +8500,7 @@ uniform vec3 sunDir;      // ワールド（カメラ相対）での太陽方向
 uniform vec3 sunColor;    // 影に入ると 0
 uniform vec3 fillDir;     // 近くの天体からの照り返し
 uniform vec3 fillColor;
+uniform float fillWrap;   // 曇り空の光の回り込み（0: 上から、1: 雲や もやの中で四方から。ベネラ 9 号）
 uniform vec3 engineColor;
 uniform float engineGlow; // 0..1
 uniform float navBlink;   // 0..1
@@ -8530,6 +8541,12 @@ void main() {
         return;
     }
 
+    if (fragMat == 7) {   // 曇り空の下の地面と岩: 光は空全体から届く（地形の描き方と同じ明るさ）
+        vec3 tr = exp(-vec3(0.45, 1.05, 2.3) * length(fragWorld));   // 金星の地表の空気のかすみ（HAZE_WORLDS と同じ。1 km あたり）
+        finalColor = vec4(expo(mix(fillColor / 1.2, albedo * fillColor * (1.3333 * (0.60 + 0.40 * dot(N, normalize(fillDir)))), tr)), 1.0);
+        return;
+    }
+
     float shininess = 48.0, specK = 0.35;
     vec3 specTint = vec3(1.0);
     if (fragMat == 0) {
@@ -8546,7 +8563,7 @@ void main() {
     float ndl = max(dot(N, L), 0.0);
     float spec = pow(max(dot(N, H), 0.0), shininess) * specK * step(0.0, dot(N, L));
     vec3 col = albedo * sunColor * ndl + specTint * sunColor * spec;
-    col += albedo * fillColor * max(dot(N, normalize(fillDir)), 0.0);
+    col += albedo * fillColor * mix(max(dot(N, normalize(fillDir)), 0.0), 0.62 + 0.38 * dot(N, normalize(fillDir)), fillWrap);
     // 柔らかい補助光（視線方向から）。宇宙では影側が真っ黒になり形が読めないため
     col += albedo * (0.03 + 0.09 * max(dot(N, V), 0.0));
     col += vec3(0.22, 0.30, 0.45) * pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.28;  // 輪郭光

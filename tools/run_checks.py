@@ -337,7 +337,7 @@ def check_history(exe):
     return n == HISTORY_COUNT, "%d events" % n
 
 
-MIDWAY_VOYAGES = {"Hayabusa"}   # 地球を出発しない最初の旅（src/app/voyage.h の VoyageGoal の startTitleJp）
+MIDWAY_VOYAGES = {"Hayabusa", "Venera 9"}   # 地球を出発しない最初の旅（ベネラ 9 号は金星に着く 2 日前から。src/app/voyage.h の VoyageGoal の startTitleJp）
 
 
 def check_voyages(exe):
@@ -354,7 +354,7 @@ def check_voyages(exe):
             voyages[name].append(line.strip())
     for n, st in voyages.items():
         times = [s[:16] for s in st]
-        # 最初の旅は地球の出発から（延長ミッション " leg2" は地球スイングバイから。はやぶさは軌跡が帰り道の途中から）
+        # 最初の旅は地球の出発から（延長ミッション " leg2" は地球スイングバイから。はやぶさとベネラ 9 号は軌跡が途中から）
         if len(st) < 2 or times != sorted(times) or (" leg" not in n and n not in MIDWAY_VOYAGES and "Earth" not in st[0]):
             bad.append(n)
     if len(voyages) < 21:

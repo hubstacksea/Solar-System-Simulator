@@ -88,6 +88,12 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "10:53（モスクワ時間）、サラトフ州スメロフカ村の畑に降り立った。打ち上げから 106 分。農婦と孫娘が最初に出会った\n（パラシュートで降りたことは、当時は公表されなかった）",
      "At 10:53 Moscow time he touched down in a field near Smelovka in the Saratov region, 106 minutes after liftoff.\nA farm woman and her granddaughter were the first to meet him (that he landed by his own parachute was not disclosed then)",
      "ガガーリンの初飛行", "Gagarin's first flight"},
+    {"Venera 9", "197510220511", "Venus", false, "金星", "Venus", "金星の地表の、初めての写真", "The first pictures from the surface of Venus",
+     "着地の 2 分後から、片方のカメラが足元の岩と、右上に地平線の写る帯の形の写真を送り始めた（もう片方は覆いが外れなかった）。\n地表は 約 460 ℃、90 気圧。母船が見えなくなるまで 53 分間、データを送り続けた",
+     "Two minutes after landing one camera began sending a panorama of the rocks at its feet with the horizon in the corner\n(the other camera's cover never came off). At about 460 °C and 90 atmospheres it kept sending data for 53 minutes,\nuntil its mother ship moved out of range",
+     "ベネラ9号（金星の着陸）", "Venera 9 (landing on Venus)", "金星まであと 2 日あまり", "Two days from Venus",
+     "ソ連のベネラ 9 号は 1975 年 6 月 8 日にバイコヌールから打ち上げられ、金星へ来た。直径 2.4 m の球の中に着陸機が入っている\n（ここからの道は、公表された時刻・突入の角度・噴射の大きさから計算した推定）",
+     "The Soviet Venera 9 left Baikonur on 8 June 1975. Its lander rides inside the 2.4 m sphere\n(from here on the path is an estimate computed from the published times, entry angle and burns)"},
     {"SLIM", nullptr, "Moon", false, "月", "the Moon", "神酒の海の西に着陸", "Landing west of Mare Nectaris",
      "2024 年 1 月 19 日 15:20 UTC（日本時間 20 日 0:20）、シオリ・クレーターのそばに着陸し、日本は月に軟着陸した 5 番目の国に\nなった。目標の 100 m 以内に降りたが、降りる途中でエンジンのノズルが 1 つ外れ、接地の後に転んで、\nエンジンを上にした逆立ちの姿勢で止まり、太陽電池が西を向いた。\n直前に放した小型ロボット LEV-1・LEV-2（SORA-Q）が月面で動き、LEV-2 が逆立ちした SLIM を撮った",
      "At 15:20 UTC on 19 January 2024 it touched down beside the crater Shioli, making Japan the fifth country to soft-land on\nthe Moon. It came down within 100 m of its target, but lost an engine nozzle on the way, tumbled after touchdown and came\nto rest upside down, engines up, with its solar cells facing west. The small robots LEV-1 and LEV-2 (SORA-Q), released just before, worked on the surface and\nLEV-2 photographed the upturned SLIM"},
@@ -113,7 +119,7 @@ static const ProbeLaunch PROBE_LAUNCHES[] = {
     {"James Webb Space Telescope", "202112251220"}, {"JUICE", "202304141214"},
     {"Psyche", "20231013141943"}, {"Hera", "202410071452"},
     {"Mars Orbiter Mission", "20131105090830"}, {"Tianwen-1", "202007230441"}, {"Chandrayaan-3", "20230714090517"},
-    {"SLIM", "20230906234211"}, {"Akatsuki", "20100520215822"},
+    {"Venera 9", "197506080237"}, {"SLIM", "20230906234211"}, {"Akatsuki", "20100520215822"},
     {"Venus Express", "20051109033334"}, {"MMX", "20261019194103"},
     {"Europa Clipper", "202410141606"},
 };
@@ -252,6 +258,24 @@ struct VoyageScene {
     const char* textEn;
 };
 static const VoyageScene VOYAGE_SCENES[] = {
+    {"Venera 9", 1, "19751020035400", "Venus", "Venera 9 Lander", 2, "着陸機を切り離す", "The lander separates",
+     "大気に入る 2 日前、重さ 1,560 kg の球を切り離した。球はこのまま金星へ落ち、母船は 10 分後の噴射（秒速 247 m）で\n金星をかすめる道へ移る（10 分は推定）",
+     "Two days before entry the 1,560 kg sphere separated. It fell on toward Venus, while the mother ship burned\n(247 m/s, here ten minutes later, an estimate) to miss the planet"},
+    {"Venera 9", 1, "19751022035400", "Venus", "Venera 9 Lander", 600, "金星の大気に突入", "Entering the atmosphere of Venus",
+     "高さ 125 km、秒速 10.7 km、水平から 20.5° の角度で大気に入った。最大で 約 170 G の力がかかり、\n1 分もたたないうちに秒速 約 250 m まで遅くなった（光の強さと色は推定）",
+     "It hit the atmosphere 125 km up at 10.7 km/s, 20.5° below the horizontal. Deceleration peaked at about 170 g,\nand in under a minute it slowed to about 250 m/s (the brightness and colour of the glow are estimates)"},
+    {"Venera 9", 1, "19751022035430", "Venus", "Venera 9 Lander", 1e+09, "パラシュートを開く", "Parachutes open",
+     "高さ 65 km で球の上半分が外れ、減速用のパラシュートが開いた（傘の色と形は推定）",
+     "At 65 km the top half of the sphere came away and a braking parachute opened (its colour and shape are estimates)"},
+    {"Venera 9", 1, "19751022035508", "Venus", "Venera 9 Lander", 1e+09, "雲の中へ", "Into the clouds",
+     "高さ 62 km で 3 つの主パラシュート（合わせて 180 m²）を開き、球の下半分を落とした。硫酸の雲の中を 約 20 分かけて降り、\n雲の濃さと光の強さを測った",
+     "At 62 km three main parachutes (180 m² in all) opened and the lower half of the sphere dropped away. For about 20 minutes\nit sank through clouds of sulphuric acid, measuring their density and the light"},
+    {"Venera 9", 1, "19751022041323", "Venus", "Venera 9 Lander", 1e+09, "パラシュートを捨てる", "Cutting the parachutes loose",
+     "高さ 50 km、雲の底でパラシュートを切り離した。下の空気はとても濃いので、直径 2.1 m の円板だけでゆっくり落ちる。\n熱い大気の中にいる時間を短くするため",
+     "At 50 km, the bottom of the clouds, it let the parachutes go. The air below is so thick that a 2.1 m disc was brake enough,\nand falling faster meant less time in the heat"},
+    {"Venera 9", 1, "19751022050823", "Venus", "Venera 9 Lander", 1e+09, "金星に着陸", "Landing on Venus",
+     "着地の輪で秒速 約 7 m の衝撃を受け止め、岩だらけの 約 20° の斜面に降りた（地球に届いたのは 5 分後の 5:13 UTC）。\nここで初めて、ほかの惑星の地表から写真が送られる（斜面の形と岩の並びは推定）",
+     "Its crushable ring took the 7 m/s impact on a boulder-strewn slope of about 20° (the news reached Earth 5 minutes later,\nat 05:13 UTC). The first pictures from the surface of another planet would come from here (the lie of the slope and rocks is an estimate)"},
     // ガガーリンのボストーク 1 号。時刻はモスクワ時間（UTC + 3 時間）で説明する。道は公表された軌道・時刻・減速の値から計算した推定
     {"Vostok 1", 1, "19610412060700", "Earth", nullptr, 0, "「パイェーハリ！（さあ行こう）」", "\"Poyekhali!\" (Off we go!)",
      "1961 年 4 月 12 日 9:07（モスクワ時間）、バイコヌールからユーリ・ガガーリン（27 歳）を乗せたボストーク 1 号が上がった。\n初めて人が宇宙へ向かう。ロケットは全長 約 38 m（飛行の道は、公表された軌道と時刻から計算した推定。発射台の細部と、腕の開く速さも推定）",
@@ -1764,6 +1788,8 @@ static double VoyageOrbitPull(const App& app, int aimBody, V3* dir, double* dist
 }
 
 // 打ち上げの場面: 発射台のそばのカメラを、ふだんの見方 s に重ねる
+static void VeneraSite(const Body& w, V3 pos, V3* up, V3* dn, V3* normal);
+static Quaternion VeneraPose(const App& app, int i, double s);
 static void PadCameraBlend(App& app, const Body& b, Ship& s) {
     PadFrame pad;   // 打ち上げ: 発射台のそばの低い所から。塔を過ぎたら、機体を画面の同じ所に見たまま、ふだんの見方へ移る
     if (PadFrameOfBody(app, app.voyProbe, &pad) && PadCamW(pad) > 0) {
@@ -1874,6 +1900,53 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         app.voyPullDPrevOk = true;
         s.q = QuatFromBasis(d, Len(up) > 1e-9 ? Norm(up) : Y_UP);
         s.local = look - d * R;
+    }
+    const int vl = app.apolloMission < 0 ? app.B[app.voyProbe].d.lander : -1;
+    const bool venM = app.apolloMission < 0 && app.B[app.voyProbe].d.probeModel == PM_VENERA;
+    // ベネラ 9 号の母船と、切り離した直後の球: 日の当たる側の斜め上から見る
+    const double venW = venM ? 1 : vl >= 0 && LANDERS[vl].kind == LK_VENERA ? 1 - ApolloSmooth(((app.tDays - LANDERS[vl].t0) * 86400 - VENERA9_SEP - 700) / 3000) : 0;
+    if (vl >= 0 && LANDERS[vl].kind == LK_VENERA) {   // ベネラ 9 号の着陸機: 機体の大きさに合わせて離れ、降りる間は横から見る
+        const LanderDef& L = LANDERS[vl];
+        const Body& b = app.B[app.voyProbe];
+        const Body& w = app.B[LanderWorld(app.B, vl)];
+        const double sx = (app.tDays - L.t0) * 86400, wv = sx > 0 ? 1 : ApolloSmooth(std::log(500 / std::max(20.0, -sx)) / std::log(25.0)), g = ApolloSmooth((sx - L.land + 25) / 20);
+        V3 up, dn, nm;
+        VeneraSite(w, b.pos, &up, &dn, &nm);
+        const V3 mid = FromF(Vector3RotateByQuaternion({0, 0, (float)app.voyLaunchMid}, VeneraPose(app, app.voyProbe, sx)));
+        s.local = s.local * app.voyLaunchK + mid;
+        if (wv > 0) {
+            const V3 v = LanderVelocity(app.B, vl, L.t0 + 5.0 / 86400), h0 = Norm(v - up * Dot(v, up));   // 突入の時に進む向き
+            V3 dir = Norm(Cross(up, h0) * -0.80 + h0 * -0.60 - up * 0.10);
+            dir = Norm(dir * (1 - g) + Norm(dn * -0.62 + Cross(up, dn) * 0.78 - up * 0.10) * g);   // 着地: 斜面の下の側から、丘と地平線の両方を見る
+            if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {
+                const V3 right = Norm(Cross(dir, up)), upv = Cross(right, dir);
+                const double y = app.voyLookYaw, p = app.voyLookPitch;
+                dir = Norm((dir * std::cos(y) + right * std::sin(y)) * std::cos(p) + upv * std::sin(p));
+            }
+            s.q = QuaternionSlerp(s.q, QuatFromBasis(dir, up), (float)wv);
+            const V3 right = Norm(Cross(dir, up));
+            s.local = s.local * (1 - wv) + (mid - (dir + right * (0.20 * (1 - 0.5 * g))) * (0.0336 * app.voyLaunchK * (1 + 0.15 * g))) * wv;
+        }
+        if (sx < -3600) s.local = s.local - mid;
+        app.voyLowCam = 1;
+        s.local = s.local - ShipUp(s) * 0.0025;   // 操縦席の目の高さ（UpdateCamera）の分を引く
+        if (sx > L.land - 120) {   // 丘と地面から 1 m より上
+            const V3 c = b.pos + s.local + ShipUp(s) * 0.0025, o = b.pos - up * std::max(0.0, SurfaceDist(w, b.pos)), d = c - o;
+            const double need = VenHill((float)(Dot(d, dn) * 1000), (float)(Dot(d, Cross(up, dn)) * 1000)) * 0.001 + 0.0016, have = Dot(d, up);
+            if (have < need) s.local = s.local + up * (need - have);
+        }
+    }
+    if (venW > 0) {
+        const V3 sun = Norm(app.B[B_SUN].pos - app.B[app.voyProbe].pos);
+        V3 dir = Norm(sun * -0.80 + Norm(Cross(Y_UP, sun)) * 0.52 - Y_UP * 0.30);
+        if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {
+            const V3 right = Norm(Cross(dir, Y_UP)), upv = Cross(right, dir);
+            const double y = app.voyLookYaw, p = app.voyLookPitch;
+            dir = Norm((dir * std::cos(y) + right * std::sin(y)) * std::cos(p) + upv * std::sin(p));
+        }
+        s.q = QuaternionSlerp(s.q, QuatFromBasis(dir, Y_UP), (float)venW);   // 回り込む間も、機体からの距離を保つ
+        const V3 mid = Y_UP * ((venM ? 0.0006 : 0.0010 - 0.0020 * ApolloSmooth((app.voyLaunchK - 0.152) / 0.2)) * venW);
+        s.local = mid - (ShipFwd(s) * 0.0330 + ShipRight(s) * (0.009 - 0.0036 * venW) + ShipUp(s) * (0.005 * (1 - venW))) * app.voyLaunchK - ShipUp(s) * 0.0025;
     }
     int lk = app.apolloMission < 0 ? LaunchOf(app, app.voyProbe) : -1;
     if (lk >= 0) {

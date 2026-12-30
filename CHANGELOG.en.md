@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.48.0 (2026-12-30)
+
+- Added the voyage "Venera 9 (landing on Venus)". Follow the Soviet lander that sent the first pictures from the surface of another planet in October 1975: its separation from the mother ship, the entry at 10.7 km/s, the parachutes in the sulphuric acid clouds, the fall on nothing but a disc-shaped brake and the touchdown on a rocky slope. It starts a little over two days before Venus. The path is computed to fit the published times, angles, masses and landing point; the layout of the rocks, the colors of the ground and parachutes, the details of the craft and its swaying are estimates
+- The mother ship and the lander can be chosen as targets and warped to, and the event list now includes the arrival at Venus and the landing
+- The atmospheric entry glow now also appears on Venera 9 at Venus
+- Added two pictures of Venera 9 to the gallery
+
 ## 3.47.0 (2026-12-30)
 
 - Gagarin's first flight now begins on its launch pad at Baikonur. The rocket hangs in an opening of a platform built out over a 42 m deep flame trench, and at liftoff the four support arms open like petals. The voyage starts two minutes before liftoff. The opening, the service tower platforms and the height of the arms follow drawings of the Soyuz pad, and the trench outline follows OpenStreetMap; the 1961 details, the trench cross-section, the orientation of the platform, the colors, the ignition time and the speed of the arms are estimates

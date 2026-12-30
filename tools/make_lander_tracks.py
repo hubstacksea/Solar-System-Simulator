@@ -21,6 +21,7 @@
   再構成。大気に入ってから最初に地面に当たるまで）と、位置を調整した走行の SPK（mer2_surf_roverrl_all_v01.bsp・mer1_surf_roverrl.bsp）。
   エアバッグで跳ねて止まるまでの道は無いので、最初に地面に当たった所から止まった所へ 10 分（目安）で動かす。
 フェニックス・インサイト: NAIF の EDL の SPK（phx_edl_rec_traj.bsp: PHX GNC チーム、insight_edl_rec_v1.bsp: InSight EDL チーム）。
+ベネラ 9 号（金星）: 降下の軌道のデータは公開されていないので、公表されている値から計算する（venera9_path.py）。
 
 出力形式（リトルエンディアン）: uint32 表の数、表ごとに char[32] 名前, uint32 列の数, uint32 行の数, uint32 値の大きさ（4: float32,
 8: float64）と値。表は 3 種類:
@@ -40,6 +41,8 @@ import struct
 import sys
 import urllib.parse
 import urllib.request
+
+import venera9_path
 
 UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
 BASE = "https://atmos.nmsu.edu/PDS/data/hpdtwg_0001/DATA/"
@@ -245,6 +248,7 @@ def main():
             print("%s: wrote %d of %d points, drive %d points until %s UTC" % (name, len(ms), n, len(drive[0]), drive[1]))
         else:
             print("%s: wrote %d of %d points" % (name, len(ms), n))
+    blobs.append((venera9_path.TABLE, 4, venera9_path.lander()["tab"]))
     with open(out + ".part", "wb") as f:
         f.write(struct.pack("<I", len(blobs)))
         for name, size, rows in blobs:

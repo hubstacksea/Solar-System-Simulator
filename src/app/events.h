@@ -554,6 +554,19 @@ static std::vector<AstroEvent> FindProbeEvents(const App& app) {
                 out.push_back(ev);
                 continue;
             }
+            // ベネラ 9 号の母船: 最後の区間の始まりが、金星を回る軌道に入る噴射。その前の区間（着陸機と一緒・離れた後）は接近ではない
+            if (std::strcmp(d.en, "Venera 9") == 0) {
+                if (&sg == &S.back()) {
+                    AstroEvent ev;
+                    ev.kind = EV_ARRIVE;
+                    ev.t = sg.t.front();
+                    ev.probe = (int)i;
+                    ev.body = sg.body;
+                    ev.dist = Len(sg.p.front());
+                    out.push_back(ev);
+                }
+                continue;
+            }
             // フライバイは区間で一番近い点、周回機は最初の近点（軌道投入。2 周目以降の方が近いことがある）
             size_t best = 0;
             for (size_t j = 0; j < sg.t.size(); j++) {
@@ -599,7 +612,7 @@ static std::vector<AstroEvent> FindProbeEvents(const App& app) {
             out.push_back(ev);
         }
     }
-    for (size_t i = 0; i < app.B.size(); i++)   // 着陸機の着地（ホイヘンスは着地の 10 分前、火星の着陸機は大気に入る 1 分前から見る）
+    for (size_t i = 0; i < app.B.size(); i++)   // 着陸機の着地（ホイヘンスは着地の 10 分前、火星の着陸機とベネラ 9 号は大気に入る 1 分前から見る）
         if (app.B[i].d.lander >= 0 && LanderWorld(app.B, app.B[i].d.lander) >= 0 && LANDERS[app.B[i].d.lander].track) {
             const LanderDef& L = LANDERS[app.B[i].d.lander];
             AstroEvent ev;
@@ -690,7 +703,7 @@ static std::string EventDetail(const App& app, const AstroEvent& ev) {
             if (L.kind == LK_HUYGENS) return T(UI_EV_LANDING_D);
             if (L.kind == LK_SKYCRANE) return T(UI_EV_LANDING_MARS_D);
             // 再構成の軌道が大気に入る所から始まる着陸機（大気に入る所から見る）
-            snprintf(b, sizeof b, T(UI_EV_LANDING_ENTRY_D), (int)std::lround(-L.track[0][0] / 60));
+            snprintf(b, sizeof b, T(UI_EV_LANDING_ENTRY_D), (int)std::lround((L.kind == LK_VENERA ? L.land : -L.track[0][0]) / 60));   // ベネラ 9 号の時刻は大気に入る所から数える
             return b;
         }
         case EV_METEOR: snprintf(b, sizeof b, T(UI_EV_METEOR_D), (int)ev.dist); return b;

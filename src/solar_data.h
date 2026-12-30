@@ -504,6 +504,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"ヴィーナス・エクスプレス", "Venus Express", false, false, 119},
         {"MMX", "MMX", false, false, 120},
         {"ボストーク1号", "Vostok 1", false, true, 282}, {"ボストーク1号の帰還カプセル", "Vostok 1 Capsule", false, true, 290},
+        {"ベネラ9号", "Venera 9", false, false, 296},
     };
     for (int i = 0; i < (int)(sizeof PROBES / sizeof PROBES[0]); i++) {
         BodyDef d{};
@@ -582,6 +583,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"オポチュニティ", "Opportunity", 0.0008, 185},
         {"フェニックス", "Phoenix", 0.0028, 350},          // 太陽電池を開いた幅 5.5 m・着陸機の重さ 350 kg（NASA）
         {"インサイト", "InSight", 0.003, 358},             // 太陽電池を開いた幅 6 m・着陸機の重さ 358 kg（NASA）
+        {"ベネラ9号の着陸機", "Venera 9 Lander", 0.0012, 1560},   // 突入の球の直径 2.4 m・重さ 1,560 kg（着陸機は 660 kg）
     };
     for (int i = 0; i < (int)(sizeof LANDER_BODIES / sizeof LANDER_BODIES[0]); i++) {
         BodyDef d{};
