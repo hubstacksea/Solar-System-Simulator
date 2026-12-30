@@ -262,7 +262,7 @@ struct App {
     int locOcc = -1, locOccN = -1, locSunAng = -1;
     int locAtmBeta = -1, locAtmMie = -1, locAtmOzone = -1, locAtmHaze = -1, locCamUp = -1, locAtmExt = -1, locAtmAlb = -1, locAtmDust = -1;
     int locThruAir = -1, locThruExt = -1, locThruBeta = -1, locThruMie = -1, locThruOzone = -1, locThruNight = -1, locThruDust = -1;
-    int locHazeAir = -1, locHazeSky = -1, locHazeBeta = -1;
+    int locHazeAir = -1, locHazeSky = -1, locHazeBeta = -1, locHazeClear = -1;
     Mesh terrainMesh{};                   // 地表近くの地形の格子（頂点は (u, φ)。形はシェーダで作る）
     int locTerrA = -1, locTerrB = -1, locTerrC = -1, locTerrD = -1, locTerrRing = -1, locTerrStep = -1;
     int locClipA = -1, locClipP = -1, locClipU = -1, locClipV = -1;

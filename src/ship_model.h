@@ -8500,6 +8500,7 @@ uniform vec3 sunDir;      // ワールド（カメラ相対）での太陽方向
 uniform vec3 sunColor;    // 影に入ると 0
 uniform vec3 fillDir;     // 近くの天体からの照り返し
 uniform vec3 fillColor;
+uniform float hazeClear;  // もやが晴れて見える球の半径 km（SM_GROUND）
 uniform float fillWrap;   // 曇り空の光の回り込み（0: 上から、1: 雲や もやの中で四方から。ベネラ 9 号）
 uniform vec3 engineColor;
 uniform float engineGlow; // 0..1
@@ -8542,7 +8543,9 @@ void main() {
     }
 
     if (fragMat == 7) {   // 曇り空の下の地面と岩: 光は空全体から届く（地形の描き方と同じ明るさ）
-        vec3 tr = exp(-vec3(0.45, 1.05, 2.3) * length(fragWorld));   // 金星の地表の空気のかすみ（HAZE_WORLDS と同じ。1 km あたり）
+        float dist = length(fragWorld), w = hazeClear * 0.25 + 1e-6, x = dist - hazeClear;   // 自機のまわりの球の中はもやが晴れる（地形と同じ）
+        dist = x <= -w ? 0.0 : x >= w ? x : (x + w) * (x + w) / (4.0 * w);
+        vec3 tr = exp(-vec3(0.45, 1.05, 2.3) * dist);   // 金星の地表の空気のかすみ（HAZE_WORLDS と同じ。1 km あたり）
         finalColor = vec4(expo(mix(fillColor / 1.2, albedo * fillColor * (1.3333 * (0.60 + 0.40 * dot(N, normalize(fillDir)))), tr)), 1.0);
         return;
     }

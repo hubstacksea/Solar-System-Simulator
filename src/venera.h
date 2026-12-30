@@ -174,7 +174,7 @@ inline float VenHill(float x, float y) { const float u = x + VEN_HILL_W * 0.7071
 struct VenRnd { unsigned s; float operator()() { s = s * 1664525u + 1013904223u; return (s >> 8) / 16777216.0f; } float operator()(float a, float b) { return a + (b - a) * (*this)(); } };
 inline float VenBump(float x, float y) { return 0.035f * sinf(x * 1.9f + 0.6f * sinf(y * 1.3f)) * sinf(y * 2.3f + 1.0f) + 0.06f * sinf(x * 0.63f + 2.0f) * sinf(y * 0.71f + 0.4f); }
 inline float VenGround(float x, float y) { const float r = sqrtf(x * x + y * y); return VenHill(x, y) + VenBump(x, y) * std::min(1.0f, r / 3) * std::max(0.0f, 1 - r / 46) ; }
-inline Color VenTone(float k) { return {(unsigned char)std::min(255.0f, 64 * k), (unsigned char)std::min(255.0f, 60 * k), (unsigned char)std::min(255.0f, 56 * k), 255}; }   // 地表の色（HAZE_WORLDS の 2 色の間）
+inline Color VenTone(float k) { return {(unsigned char)std::min(255.0f, 78 * k), (unsigned char)std::min(255.0f, 73 * k), (unsigned char)std::min(255.0f, 68.5f * k), 255}; }   // 地表の色（縁がまわりの地形と同じ明るさになる値）
 inline void VenRocks(ShipMeshBuilder& mb, int part) {
     if (part == 0) {   // 地面: 中心ほど細かい格子。縁では丘の高さが 0 になり、まわりの地形と同じ色
         std::vector<std::vector<Vector3>> P;

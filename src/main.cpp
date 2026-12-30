@@ -681,6 +681,7 @@ int main(int argc, char** argv) {
     app.locAtmDust = PlanetLoc(app, "atmDust");
     app.locAtmHaze = PlanetLoc(app, "atmHaze");
     app.locHazeAir = PlanetLoc(app, "hazeAir");
+    app.locHazeClear = PlanetLoc(app, "hazeClear");
     app.locHazeSky = PlanetLoc(app, "hazeSky");
     app.locHazeBeta = PlanetLoc(app, "hazeBeta");
     app.locCamUp = PlanetLoc(app, "camUp");

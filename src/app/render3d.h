@@ -2704,6 +2704,8 @@ static void DrawBodies(App& app) {
             Vector3 g1 = {hw->g1.r, hw->g1.g, hw->g1.b}, g2 = {hw->g2.r, hw->g2.g, hw->g2.b};
             float pv[4] = {params[0], params[1], params[2], 0};
             PlanetUniform(app, app.locHazeSky, &sky, SHADER_UNIFORM_VEC3);
+            const float clear = (float)HazeClearRadius(std::max(0.0, alt));
+            PlanetUniform(app, app.locHazeClear, &clear, SHADER_UNIFORM_FLOAT);
             PlanetUniform(app, app.locHazeAir, ha, SHADER_UNIFORM_VEC4);
             PlanetUniform(app, app.locHazeBeta, hb, SHADER_UNIFORM_VEC4);
             PlanetUniform(app, app.locC1, &g1, SHADER_UNIFORM_VEC3);
@@ -3450,6 +3452,12 @@ static void DrawProbes(App& app) {
             static const int locWrap = GetShaderLocation(app.shipShader, "fillWrap");
             const float wrap = ven && UnderHaze(app, b.pos) ? 1.0f : 0.0f;
             SetShaderValue(app.shipShader, locWrap, &wrap, SHADER_UNIFORM_FLOAT);
+            if (ven) {   // 着地点の岩場も、まわりの地形と同じ球の中だけもやが晴れる
+                static const int locClear = GetShaderLocation(app.shipShader, "hazeClear");
+                const Body& w = app.B[LanderWorld(app.B, b.d.lander)];
+                const float clear = (float)HazeClearRadius(std::max(0.0, SurfaceDist(w, app.cam.pos)));
+                SetShaderValue(app.shipShader, locClear, &clear, SHADER_UNIFORM_FLOAT);
+            }
         }
         Vector3 zero = {0, 0, 0};
         float off = 0;

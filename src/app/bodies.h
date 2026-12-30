@@ -397,6 +397,12 @@ static const HazeWorld HAZE_WORLDS[] = {
     {"Titan", 150, 50, 0.09, 0.25, {1.0f, 0.60f, 0.28f}, {0.023f, 0.052f, 0.117f}, 20.7, 0.15f, 0.01f,
      {0.40f, 0.34f, 0.27f}, {0.26f, 0.22f, 0.17f}},   // 氷と有機物（明暗はカッシーニの近赤外の地図）
 };
+// 地表の近くで、自機のまわりのもやが晴れて見える球の半径 km（実際の見え方ではなく、地形を見るための表示）。高さの 3 倍（1.5 km 以上）なので、
+// 見える地面は水平から 約 20° 下まで（その先の地面と空はもやのまま）。高さ 5〜12 km で消える
+static double HazeClearRadius(double h) {
+    const double t = std::max(0.0, std::min(1.0, (12 - h) / 7));
+    return std::max(1.5, 3 * h) * t * t * (3 - 2 * t);
+}
 static const HazeWorld* HazeWorldOf(const BodyDef& d) {
     for (const HazeWorld& h : HAZE_WORLDS)
         if (std::strcmp(d.en, h.en) == 0) return &h;

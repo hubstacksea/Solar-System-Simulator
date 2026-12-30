@@ -816,6 +816,7 @@ uniform vec4 atmHaze;
 uniform float atmDust;   // 火星の塵（1。AIR_SKY_GLSL。地面を照らす薄明も長い）
 uniform vec4 hazeAir;    // 金星の雲・タイタンのもやの下の地表: x 1 で有効, y 描画の 1 単位の長さ km, z カメラの高度 km,
                          // w もやの粒の散乱 1/km（カメラのいる高さの。層の中か下か）
+uniform float hazeClear; // 自機のまわりの、もやが晴れて見える球の半径 km（0 ならなし）
 uniform vec3 hazeSky;    // 層の下の空の明るさ（色ごと。雲と厚い大気で散らされた日光）
 uniform vec4 hazeBeta;   // 空気のレイリー散乱（地表、1/km、色ごと）, w: 空気の濃さが 1/e になる高さ km
 uniform vec3 camUp;
@@ -2374,6 +2375,9 @@ void main() {
         // 遠いほど地面の色が消え、空と同じ光になる（光が何度も散らされるので、散らされた光は空の明るさとする）
         float dist = length(fragWorld) * hazeAir.y, hc = hazeAir.z, hp = fragAlt, dh = hc - hp, H = hazeBeta.w;
         float rho = abs(dh) > 0.01 ? (exp(-hp / H) - exp(-hc / H)) * H / dh : exp(-hc / H);
+        // 自機のまわりの球の中はもやが晴れ、球の外に出てからの分だけかすむ（縁は半径の 1/4 の幅でなめらかに）
+        float w = hazeClear * 0.25 + 1e-6, x = dist - hazeClear;
+        dist = x <= -w ? 0.0 : x >= w ? x : (x + w) * (x + w) / (4.0 * w);
         vec3 tr = exp(-(hazeBeta.rgb * rho + hazeAir.w) * dist);
         finalColor = vec4(doppler(col * tr + hazeSky * (1.0 - tr)), 1.0);
         return;

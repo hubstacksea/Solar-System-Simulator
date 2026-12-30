@@ -4,6 +4,12 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.48.1 (2026-12-30)
+
+- Near the ground on Venus and Titan, the haze now clears inside a sphere around your ship so that the terrain can be seen. The sphere's radius is three times your height (at least 1.5 km); the ground beyond it and the sky stay hazy. It works below 12 km (a viewing aid, not how it would really look)
+- Fixed the rock field at the Venera 9 landing site looking like a dark round plate from above
+- Retook four gallery pictures: the surfaces of Venus and Titan, Huygens descending, and Venera 9 on the ground
+
 ## 3.48.0 (2026-12-30)
 
 - Added the voyage "Venera 9 (landing on Venus)". Follow the Soviet lander that sent the first pictures from the surface of another planet in October 1975: its separation from the mother ship, the entry at 10.7 km/s, the parachutes in the sulphuric acid clouds, the fall on nothing but a disc-shaped brake and the touchdown on a rocky slope. It starts a little over two days before Venus. The path is computed to fit the published times, angles, masses and landing point; the layout of the rocks, the colors of the ground and parachutes, the details of the craft and its swaying are estimates

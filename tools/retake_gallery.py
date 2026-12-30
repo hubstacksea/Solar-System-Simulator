@@ -137,6 +137,12 @@ SHOTS = {
     "vostok1_entry": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Vostok%201&t=-14143.180266204&p=1"], None),
     "venera9_chutes": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.336574074&p=1"], None),
     "venera9_landed": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.284375000&p=1"], None),
+    # もやの晴れる球の中の地面: 金星（ベネラ 13 号の着陸地点）とタイタン（ホイヘンスの着陸地点の上空 約 5 km）、降りるホイヘンス
+    "venus_surface": (lambda: ["--frames", "280", *COCKPIT, "--share", at("Venus", 6051.8, -7.5, -57, 1.5, 0, -12, -6515.4)], None),
+    "titan_surface": (lambda: ["--frames", "280", *COCKPIT, "--share", at("Titan", 2574.73, -10.573, 167.665, 5, 0, -14, 1839.9)], None),
+    "huygens_descent": (lambda: ["--frames", "280", "--dpi", "2", *COCKPIT, "--share",
+                                 "?t=1839.977778&at=Huygens,-0.0313618,-0.0450034,-0.0092629,0.5793914,0.8103391,0.0874990,"
+                                 "0.1708588,-0.0157870,-0.9851690&p=1&fov=17"], "half"),
     "artemis2_launch": (lambda: ["--frames", "560", "--photo", "2", "--share", "?artemis=2&scene=2"], None),
     # 大気圏突入の 80 秒ほど後（光が最も強い頃）
     "artemis2_entry": (lambda: ["--frames", "20", "--photo", "2", "--share", "?artemis=2&t=9596.496400"], None),
