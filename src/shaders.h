@@ -2578,7 +2578,7 @@ void main() {
     light += f * vec3(65.0, 0.0, 0.0) * night(d, 270.0);                       // 赤い線
     // 縁の一番明るい所が中くらいの明るさになる露出で、明るさに比例させる。天頂 1 つ分の光は引く（背景を黒く保つ）
     if (level.w > 0.5) {   // 縁のすぐ上では、奥の半分の光が低い所の濃い空気に遮られる
-        float air = P > level.z ? 75.0 * exp(-(P - level.z) / 8.5) : 0.0;
+        float air = P > level.z && B > 0.0 ? 75.0 * exp(-(P - level.z) / 8.5) : 0.0;   // 見上げる向き（B < 0）では、低い所を通らない
         light *= 0.5 + 0.5 * exp(-vec3(0.15, 0.20, 0.32) * air);
     } else {
         float X = airMass(v);

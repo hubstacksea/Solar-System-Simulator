@@ -888,6 +888,8 @@ static void UpdateCamera(App& app) {
     for (const Body& b : app.B) {
         if (!b.active && b.d.kind == KIND_PROBE) continue;   // 描いていない探査機（切り離す前の着陸機など）には押されない
         V3 bl = b.pos - c.origin;   // 基準天体なら 0（丸めなし）
+        // アポロの旅で部品と 2 つを見る間は、見ている点から遠ざける（切り離しで機体の原点が移っても、カメラが動かないように）
+        if (app.voyageOn && app.apolloMission >= 0 && &b == &app.B[app.voyProbe]) bl = bl + app.voyPush;
         V3 rel = c.local - bl;
         double d = Len(rel);
         if (d > b.d.radius * 1.2 + 1) continue;

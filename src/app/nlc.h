@@ -76,7 +76,7 @@ static void DrawNlc(App& app, bool afterEarth) {
     V3 up;
     const SkyAtmosphere* a = CameraAtmosphere(app, &density, &up, &sunEl);
     double in = std::max(0.0, std::min(1.0, (60 - alt) / 45)), logL = -3.5;
-    if (a) logL = TwilightLogLum(std::asin(std::max(-1.0, std::min(1.0, sunEl))) / DEG) + std::log10(std::max(1 - SunCover(app, c.pos), 1e-5)) + std::log10(std::max(1e-3, std::min(1.0, density * 2)));
+    if (a) logL = TwilightLogLum(std::asin(std::max(-1.0, std::min(1.0, sunEl))) / DEG) + std::log10(std::max(1 - CamSunCover(app), 1e-5)) + std::log10(std::max(1e-3, std::min(1.0, density * 2)));
     if (a && in >= 1 && logL > 1.2) return;   // 明るい空
     double vis = std::min(1.0, (25 - px) / 10) * (in + (1 - in) * app.faintSky);
     if (vis < 0.01) return;

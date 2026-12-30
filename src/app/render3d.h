@@ -2054,14 +2054,14 @@ static void DrawMilkyWay(const App& app) {
 }
 
 // 大気のある天体（地球・火星）の空: 高さ 0 から top km まで、スケールハイト H km で薄くなる
-// 点 from から見て、太陽の円盤がほかの天体に隠されている割合（0〜1。日食）。2 つの円の重なりの面積から求める
-static double SunCover(const App& app, V3 from) {
+// 点 from から見て、太陽の円盤がほかの天体（skip を除く）に隠されている割合（0〜1。日食）。2 つの円の重なりの面積から求める
+static double SunCover(const App& app, V3 from, int skip = -1) {
     V3 ds = app.B[B_SUN].pos - from;
     double Ls = Len(ds), rs = std::asin(std::min(1.0, app.B[B_SUN].d.radius / Ls));
     double best = 0;
     for (size_t i = 1; i < app.B.size(); i++) {
         const Body& b = app.B[i];
-        if (b.d.probe >= 0 || b.d.lander >= 0 || b.d.apollo >= 0 || !b.active) continue;
+        if ((int)i == skip || b.d.probe >= 0 || b.d.lander >= 0 || b.d.apollo >= 0 || !b.active) continue;
         V3 db = b.pos - from;
         double Lb = Len(db);
         if (Lb >= Ls || Lb < b.d.radius) continue;
@@ -2114,6 +2114,18 @@ static const SkyAtmosphere* CameraAtmosphere(const App& app, double* density, V3
         return &a;
     }
     return nullptr;
+}
+
+static double InAir(const App& app);
+// カメラから見た太陽の欠け方（日食）: 大気の中では、いる天体の地平線に沈んだ分は数えない（日の入りの後の空の明るさは、太陽の
+// 高さから薄明として決める。日食として数えると、夕焼けが消えて星空になる）。大気の外では、天体の陰に入った分も数える
+static double CamSunCover(const App& app) {
+    const double in = InAir(app), all = SunCover(app, app.cam.pos);
+    if (in <= 0 || all <= 0) return all;
+    double density, sunEl;
+    V3 up;
+    const SkyAtmosphere* a = CameraAtmosphere(app, &density, &up, &sunEl);
+    return a ? all * (1 - in) + SunCover(app, app.cam.pos, a->body) * in : all;
 }
 
 // カメラが大気の中にいる度合い（0: 大気の外、1: 大気の高さの 7 割より下）。地上からの見え方と宇宙からの見え方を、大気の
@@ -2187,7 +2199,7 @@ static double LimitingMag(const App& app) {
     const SkyAtmosphere* a = CameraAtmosphere(app, &density, &up, &sunEl);
     if (!a) return 99;
     double logL = TwilightLogLum(std::asin(std::max(-1.0, std::min(1.0, TwilightSinEl(*a, sunEl)))) / DEG) +
-                  std::log10(std::max(1.0 - SunCover(app, app.cam.pos), 1e-5));   // 皆既は昼の 10 万分の 1（空の色と同じ）
+                  std::log10(std::max(1.0 - CamSunCover(app), 1e-5));   // 皆既は昼の 10 万分の 1（空の色と同じ）
     static const double LL[] = {-3.5, -3.0, -2.0, -0.8, 0.5, 1.6, 2.7, 3.6}, M[] = {8.5, 5.2, 3.5, 2.0, 0.3, -1.8, -3.2, -4.0};
     const int n = sizeof LL / sizeof LL[0];
     double m = M[0];
@@ -2254,7 +2266,7 @@ static void DrawSkyAtmosphere(const App& app) {
     double density, sunEl;
     V3 up;
     const SkyAtmosphere* a = CameraAtmosphere(app, &density, &up, &sunEl);
-    if (!a || !app.skyShader.id || density < 1e-3) return;
+    if (!a || !app.skyShader.id || density < 1e-5) return;   // 地球では高さ約 95 km まで（これより濃い所でやめると、空の色が一度に変わる）
     const Cam& c = app.cam;
     SetPassProjection(c, 1.0, 1e6);
     rlDisableDepthTest();
@@ -2267,7 +2279,7 @@ static void DrawSkyAtmosphere(const App& app) {
     SetShaderValue(app.skyShader, app.locSkyBeta, &a->beta, SHADER_UNIFORM_VEC3);
     SetShaderValue(app.skyShader, app.locSkyMie, &a->mie, SHADER_UNIFORM_VEC3);
     SetShaderValue(app.skyShader, app.locSkyOzone, &a->ozone, SHADER_UNIFORM_VEC3);
-    float vis = (float)(1.0 - SunCover(app, c.pos));
+    float vis = (float)(1.0 - CamSunCover(app));
     SetShaderValue(app.skyShader, app.locSkySunVis, &vis, SHADER_UNIFORM_FLOAT);
     SetShaderValue(app.skyShader, app.locSkyDensity, &dens, SHADER_UNIFORM_FLOAT);
     SetShaderValue(app.skyShader, app.locSkyDust, &a->dust, SHADER_UNIFORM_FLOAT);
@@ -2647,7 +2659,7 @@ static void DrawBodies(App& app) {
                     if (CameraAtmosphere(app, &density, &u, &sunEl) == &a) {
                         haze[0] = (float)density;
                         haze[2] = (float)a.H;
-                        haze[3] = (float)(1.0 - SunCover(app, app.cam.pos));
+                        haze[3] = (float)(1.0 - CamSunCover(app));
                         up = ToF(u);
                     }
                 }
@@ -2667,7 +2679,7 @@ static void DrawBodies(App& app) {
             V3 u;
             if (const SkyAtmosphere* a = CameraAtmosphere(app, &density, &u, &sunEl); a && a->body != it.i) {
                 air[0] = (float)u.x, air[1] = (float)u.y, air[2] = (float)u.z, air[3] = (float)density;
-                ext[0] = a->ext.x, ext[1] = a->ext.y, ext[2] = a->ext.z, ext[3] = (float)(1.0 - SunCover(app, app.cam.pos));
+                ext[0] = a->ext.x, ext[1] = a->ext.y, ext[2] = a->ext.z, ext[3] = (float)(1.0 - CamSunCover(app));
                 beta = a->beta, mie = a->mie, ozone = a->ozone, dust = a->dust;
                 // 夜の空では目が暗さに慣れ、月はまぶしいほど明るく白く見える（満月の明るさは約 2,500 cd/m²、夜空はその 10 万分の 1
                 // 以下）。昼の空の明るさで見る時より明るく持ち上げる（満月の高地がほぼ白、海は暗く見分けられる。持ち上げ方は目安）
@@ -2764,6 +2776,7 @@ static void DrawBodies(App& app) {
     }
 }
 
+static const int SKIP_CRAFT = -2;   // Occluded の skip: 探査機や宇宙船の機体では隠れない（小さいので一部が隠れるだけ。ドッキングや分離のすぐ後は中心が重なる）
 static bool Occluded(const App& app, V3 from, V3 to, int self, int skip = -1);
 
 // 一番明るく見える恒星（太陽系の中では太陽）
@@ -2794,8 +2807,7 @@ static void SetShipLighting(App& app, V3 shipWorld) {
     const Body& star = app.B[si];
     V3 sun = Norm(star.pos - shipWorld);
     // 冥王星から見た太陽（−19 等）までは今まで通りの明るさ。恒星の間（0 等ほど）では最低限の明るさ
-    static const int ball = BodyNamed(app, "Venera 9 Lander");   // 離れたばかりの直径 2.4 m の球で、母船全体が影になることはない
-    float sunK = Occluded(app, shipWorld, star.pos, si, ball) ? 0.0f : 1.05f * (float)std::max(0.12, std::min(1.0, (-mag - 4.0) / 12.0));
+    float sunK = Occluded(app, shipWorld, star.pos, si, SKIP_CRAFT) ? 0.0f : 1.05f * (float)std::max(0.12, std::min(1.0, (-mag - 4.0) / 12.0));
     const Col3 &tc = star.d.c1, &sc = app.B[B_SUN].d.c1;   // 恒星の色（太陽の色との比）
     Vector3 sunDir = ToF(sun), sunColor = {sunK * std::min(1.2f, tc.r / sc.r), sunK * 0.98f * std::min(1.2f, tc.g / sc.g),
                                            sunK * 0.94f * std::min(1.2f, tc.b / sc.b)};
@@ -3392,7 +3404,7 @@ static void DrawProbes(App& app) {
         V3 rel = ViewRel(app, p.pos);
         double dist = Len(rel), size = std::max(0.01, (double)app.probeOuter[p.pm] * 1.1);
         if (app.probeOuter[p.pm] / dist * c.focal < 0.5 || Dot(rel, c.fwd) < -size) continue;
-        if (Occluded(app, c.pos, p.pos, -1)) continue;
+        if (Occluded(app, c.pos, p.pos, -1, SKIP_CRAFT)) continue;
         SetPassProjection(c, std::max(1e-5, (dist - size) * 0.5), dist + size);
         ClearDepth();
         SetShipLighting(app, p.pos);
@@ -3449,9 +3461,7 @@ static void DrawProbes(App& app) {
         V3 rel = ViewRel(app, b.pos);
         double dist = Len(rel);
         if (0.015 / dist * c.focal < 0.5 || Dot(rel, c.fwd) < -size) continue;
-        // ベネラ 9 号の母船と球: 積んでいる間も離れた後も、互いの陰では消さない（小さいので、一部が隠れるだけ）
-        static const int venL = BodyNamed(app, "Venera 9 Lander"), venB = BodyNamed(app, "Venera 9");
-        if (Occluded(app, c.pos, b.pos, (int)i, (int)i == venB ? venL : (int)i == venL ? venB : -1)) continue;
+        if (Occluded(app, c.pos, b.pos, (int)i, SKIP_CRAFT)) continue;
         const PadFrame* padF = pads.shared && pads.f.body == (int)i && (apModel == pads.f.model || lnModel == pads.f.model) ? &pads.f : nullptr;
         if (padF) SetPassProjection(c, pads.near, pads.far);
         else SetPassProjection(c, site ? nearOf(siteNear[mission], dist - (double)app.probeOuter[apModel] * 1.1) : std::max(1e-5, (dist - size) * 0.5), dist + size);

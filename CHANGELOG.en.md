@@ -4,6 +4,14 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.48.3 (2026-12-31)
+
+- Fixed dusk vanishing at sunset and turning straight into a starry sky, which happened on the ground near the equator and at altitude
+- Fixed the picture jumping at scene changes on voyages
+  - Apollo: the spacecraft vanished for a moment at docking in lunar orbit, the camera moved about 5 m as the service module separated, the picture shifted as the command module left the rocket, and the descent stage left behind suddenly went dark at liftoff from the Moon
+  - Vostok 1: nobody was in the picture at the instant of Gagarin's ejection, and the capsule vanished
+- Fixed the sky's brightness changing in a step when passing about 60 km altitude
+
 ## 3.48.2 (2026-12-30)
 
 - Fixed the picture jumping at scene changes on the Venera 9 voyage

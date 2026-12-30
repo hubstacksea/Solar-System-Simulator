@@ -150,7 +150,7 @@ static void DrawClouds(App& app, double n, double f, double s) {
     const SkyAtmosphere* a = CameraAtmosphere(app, &density, &up, &sunEl);
     if (!a || a->body != B_EARTH) return;
     Vector3 sd = ToF(Norm(app.B[B_SUN].pos - app.B[B_EARTH].pos)), uf = ToF(up), fw = ToF(c.fwd);
-    float pj[4] = {(float)n, (float)f, (float)s, 0.5f}, ar[4] = {(float)density, (float)a->H, (float)(1.0 - SunCover(app, c.pos)), app.exposure};
+    float pj[4] = {(float)n, (float)f, (float)s, 0.5f}, ar[4] = {(float)density, (float)a->H, (float)(1.0 - CamSunCover(app)), app.exposure};
     SetPassProjection(c, 1.0, 1e6);
     rlDisableBackfaceCulling();
     rlDisableDepthMask();

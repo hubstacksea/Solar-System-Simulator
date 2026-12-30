@@ -137,7 +137,7 @@ static void EarthLight(const App& app, float out[4]) {
     double k = 0.9 + 1.1 * x * x * (3 - 2 * x) * (1 - InAir(app));
     // 月が太陽を隠し、月のまわりにコロナが見える時（皆既日食）: 地球照はコロナの内側よりずっと暗いので、月は暗い円盤に見える。
     // 月がコロナ（太陽の半径の 4 倍ほどまで）もすっかり隠す時（月のすぐそばの夜側）は、いつもの明るさ
-    double cover = SunCover(app, app.cam.pos);
+    double cover = CamSunCover(app);
     if (cover > 0) {
         V3 ds = app.B[B_SUN].pos - app.cam.pos, dm = app.B[B_MOON].pos - app.cam.pos;
         double rs = std::asin(std::min(1.0, app.B[B_SUN].d.radius / Len(ds))), rm = std::asin(std::min(1.0, app.B[B_MOON].d.radius / Len(dm)));
@@ -344,7 +344,8 @@ static void DrawZodiacalLight(App& app) {
     rlEnableDepthTest();
 }
 
-// 地球の大気光。層より上からは地球を描いた直後（天体より手前の分は計算で除く）、下からは星の後・地球の前に描く
+// 地球の大気光。層より上からは地球を描いた直後（天体より手前の分は計算で除く）、下からは星の後・地球の前に描く。大気光は、地平線の
+// 近くの見え方が一度に変わらないように、下の 15 km の間は両方を描いて移す
 static const double AIRGLOW_SWITCH_KM = 60;
 static void DrawAirglow(App& app, bool afterEarth) {
     const Cam& c = app.cam;
@@ -352,12 +353,13 @@ static void DrawAirglow(App& app, bool afterEarth) {
     if (!app.airglowShader.id || !b.active || GetRelativity(app).on) return;
     V3 rel = CamRel(c, b.pos) * -1;
     double r = Len(rel), R = b.d.radius;
-    if ((r - SurfaceRadius(b, Norm(rel)) > AIRGLOW_SWITCH_KM) != afterEarth) return;
+    const double up = ApolloSmooth((r - SurfaceRadius(b, Norm(rel)) - (AIRGLOW_SWITCH_KM - 15)) / 15), share = afterEarth ? up : 1 - up;
+    if (share <= 0) return;
     double px = std::max(0.0, r - R) / c.focal;   // 縁での 1 画素の長さ km（およそ）
     if (px > 60) return;   // 層が 1 画素よりずっと薄い
     if (Dot(rel * (-1 / r), c.fwd) < 0 && r > R * 3) return;
-    double vis = app.faintSky * std::min(1.0, (60 - px) / 20);
-    if (vis < 0.01) return;
+    double vis = app.faintSky * std::min(1.0, (60 - px) / 20) * share;
+    if (vis < (share < 1 ? 0.001 : 0.01)) return;
     // 楕円体を球にする座標（極の向きに a/b 倍）、単位 km
     double k = R / (R - 21.385);
     V3 o = rel + b.pole * (Dot(rel, b.pole) * (k - 1));

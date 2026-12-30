@@ -1929,8 +1929,9 @@ static bool ApolloTdeAt(const App& app, int mission, ApolloTdeView* v) {
         // 離れる前の 20 秒: サターン（第3段と司令船）の真ん中を、2 機を入れる見方で見始める
         v->model = -1;
         v->sivb = app.B[c].pos;
-        v->camTarget = v->sivb + fwd * 0.0165;
-        v->camSize = 0.040;
+        const double zc = -TDE_CSM_Z0 * 0.001;   // 司令船の原点（離れた瞬間に見方が跳ばないように、離れた後と同じ点と大きさ）
+        v->camTarget = v->sivb + fwd * ((zc + 0.009) * 0.5);
+        v->camSize = zc - 0.009 + 0.025;
         return true;
     }
     double s = (t - ts) * 86400;

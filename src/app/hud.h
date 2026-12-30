@@ -212,6 +212,7 @@ static bool Occluded(const App& app, V3 from, V3 to, int self, int skip) {
     d = d * (1.0 / L);
     for (size_t i = 0; i < app.B.size(); i++) {
         if ((int)i == self || (int)i == skip) continue;
+        if (skip == SKIP_CRAFT && (app.B[i].d.probe >= 0 || app.B[i].d.lander >= 0 || app.B[i].d.apollo >= 0)) continue;
         V3 oc = app.B[i].pos - from;
         double t = Dot(oc, d);
         if (t < 0 || t > L) continue;
@@ -402,7 +403,7 @@ static void DrawSunGlowAndDots(const App& app) {
             double cover = 0;
             if (i == B_SUN) {
                 // 日食: 欠けた分だけまぶしさを弱め、皆既の直前からコロナを描く（月の円盤は後で 3D に重なって中央を隠す）
-                cover = SunCover(app, c.pos);
+                cover = CamSunCover(app);
                 double k = std::max(0.0, std::min(1.0, (cover - 0.985) / 0.015));
                 if (k > 0) {
                     DrawCorona(app, p, (float)px, (float)k);
@@ -518,7 +519,7 @@ static void DrawSunGlareOver(const App& app) {
     V3 toSun = Norm(b.pos - c.pos), h = toSun - up * Dot(toSun, up);
     double horizon = Len(h) > 1e-9 ? std::max(-dip, TerrainHorizon(g, c.pos, up, Norm(h))) : -dip;
     double above = std::max(0.0, std::min(1.0, (std::asin(std::max(-1.0, std::min(1.0, sunEl))) - horizon + rs) / (2 * rs)));
-    double cover = 1 - (1 - SunCover(app, c.pos)) * above * (1 - PadSunHidden(app, toSun, rs)), dist = Len(rel);
+    double cover = 1 - (1 - CamSunCover(app)) * above * (1 - PadSunHidden(app, toSun, rs)), dist = Len(rel);
     if (cover > 0.9999) return;
     float mag;
     if (StarGlare(app, B_SUN, dist, &mag) <= 0) return;

@@ -41,7 +41,8 @@ static const LaunchDef LAUNCHES[] = {
 };
 // ボストーク 1 号の残りの時刻（打ち上げからの秒）: 第 3 段との分離、逆噴射の向きへ回り始める、機械船の分離、焦げた姿にする（目安）、脱出、カプセルの
 // 減速用と主のパラシュート（計算）とその着地、ガガーリンの主パラシュート（計算）と着地
-static const struct { double sep, turn, module, burnt, eject, drogue, chute, capLand, gChute, gLand; } VOS_TIMES = {688, 2640, 5310, 5560, 5847.4, 5868.9, 5904.7, 6145.2, 5895, 6360.1};
+// 脱出はカプセルの軌跡の始まり（5847.4 秒）のすぐ後にして、ガガーリンに替わるコマで必ずカプセルも描く
+static const struct { double sep, turn, module, burnt, eject, drogue, chute, capLand, gChute, gLand; } VOS_TIMES = {688, 2640, 5310, 5560, 5847.41, 5868.9, 5904.7, 6145.2, 5895, 6360.1};
 static bool VosCapsule(const LaunchDef& l) { return l.rocket == 6 && l.probe[8] != 0; }
 // タイタン IIIE の残りの時刻: 第 1 段の点火（固体ロケットの燃え終わる前）、第 2 段の停止と切り離し、セントールとの分離、推進モジュールの噴射
 struct TitanTimes { double s1on, s2off, s2jett, centaur, pmOn, pmOff; };
@@ -112,8 +113,10 @@ static const double VOS_FALL = 5450;   // 揺れに変わる時刻（高さ 約 
 static Quaternion VostokPose(const App& app, int i, const LaunchDef& l, double t, double s) {
     const Body& E = app.B[B_EARTH];
     if (VosCapsule(l) && s > VOS_TIMES.capLand) { s = VOS_TIMES.capLand; t = LaunchT0(l) + s / 86400; }   // 着地した後は、そのままの向き
+    // 速度は前後 0.5 秒の位置から出すので、脱出の瞬間（カプセルの軌跡の始まりで、ガガーリンの軌跡の曲がり目）をまたがない時刻で見る
+    const double te = LaunchT0(l) + VOS_TIMES.eject / 86400, dt = 0.6 / 86400;
     V3 r, v;
-    LaunchState(app, i, t, &r, &v);
+    LaunchState(app, i, VosCapsule(l) ? std::max(t, te + dt) : s < VOS_TIMES.eject ? std::min(t, te - dt) : t, &r, &v);
     if (!VosCapsule(l) && s >= VOS_TIMES.eject) { const V3 up = Norm(r); return QuatFromBasis(up, Norm(Cross(E.pole, up))); }
     const V3 F0 = EclToRender(-0.79336, -0.56753, -0.22021);
     auto spin = [&](double x) {   // 軌道での回転の角度（度）
