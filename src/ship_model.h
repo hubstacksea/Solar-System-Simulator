@@ -8532,11 +8532,15 @@ out vec3 fragWorld;
 out vec3 fragNormal;
 out vec4 fragColor;
 flat out int fragMat;
-uniform vec4 chuteCut;     // パラシュートの側（z < x）だけを縮める: x・y の倍率 y、z の倍率 z。w: 0 なし、1 縮める、2 傘の側だけ描く
+uniform vec4 chuteCut;     // パラシュートの側（z < x）だけを縮める: x・y の倍率 y、z の倍率 z。w: 0 なし、1 縮める、2 傘の側だけ描く、
+                           // 3 反対の側を高さ z の点へ縮める（エアバッグ。倍率 y）、4 反対の側だけ描く
 uniform float chuteLift;   // その側をずらす長さ m（ひもで吊り下ろす途中）
 void main() {
     vec3 pos = vertexPosition;
-    if (chuteCut.w > 0.5) {
+    if (chuteCut.w > 2.5) {
+        if (pos.z > chuteCut.x) { if (chuteCut.w < 3.5) pos = vec3(0.0, 0.0, chuteCut.z) + (pos - vec3(0.0, 0.0, chuteCut.z)) * chuteCut.y; }
+        else if (chuteCut.w > 3.5) pos = vec3(0.0, 0.0, chuteCut.x);
+    } else if (chuteCut.w > 0.5) {
         if (pos.z < chuteCut.x) pos = vec3(pos.xy * chuteCut.y, chuteCut.x + (pos.z - chuteCut.x) * chuteCut.z + chuteLift);
         else if (chuteCut.w > 1.5) pos = vec3(0.0, 0.0, chuteCut.x);
     }
@@ -8566,6 +8570,7 @@ uniform vec3 engineColor;
 uniform float engineGlow; // 0..1
 uniform float navBlink;   // 0..1
 uniform vec4 partGlow;    // 自機の噴射口の組ごとの強さ
+uniform vec2 charring;    // 焦げた形を重ねる時の濃さ（0 は普通に描く）と、機体の大きさ m
 out vec4 finalColor;
 uniform float exposure;    // 明るさの自動調整の倍率（UpdateExposure）。0.75 までは掛けたまま、それより明るい所はなめらかに 1 へ寄せる（白く飛ばない）
 vec3 expo(vec3 c) {
@@ -8638,6 +8643,6 @@ void main() {
         col = mix(col, env + sunColor * pow(max(dot(R, L), 0.0), 400.0) * 3.0, fres);
     }
     col = col / (1.0 + 0.15 * col);   // ハイライトの白飛びを抑える
-    finalColor = vec4(expo(col), 1.0);
+    finalColor = vec4(expo(col), charring.x <= 0.0 ? 1.0 : clamp(charring.x * 1.7 - 0.7 * clamp(0.5 - 0.5 * fragObj.z / charring.y, 0.0, 1.0), 0.0, 1.0));
 }
 )";

@@ -2438,6 +2438,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 }
 
 #include "plumes.h"   // エンケラドゥスの噴水とイオの噴煙
+#include "exhaust.h"  // 噴射の炎
 #include "reentry.h"  // 大気圏突入の光
 #include "skyglow.h"
 #include "limbair.h"
@@ -2914,46 +2915,25 @@ static void DrawShipPass(App& app, double dt) {
         for (const ShipPiece& p : pieces) DrawMesh(app.shipPart[p.part], app.shipMat, MatrixMultiply(p.m, model));
         rlEnableBackfaceCulling();
 
-        rlPushMatrix();
-        rlTranslatef((float)rel.x, (float)rel.y, (float)rel.z);
-        rlMultMatrixf(MatrixToFloat(QuaternionToMatrix(s.q)));
-        rlScalef(0.001f, 0.001f, 0.001f);
-        DrawExhaust(app.shipPose, app.flameCol, app.glow);
-        rlPopMatrix();
+        DrawExhaust(app.shipPose, app.flameCol, app.glow, rel, s.q);
     }
     rlDrawRenderBatchActive();
 }
 
-// アポロの噴射の炎と噴流の 1 層（モデル座標 m）: o から向き ax へ長さ len、根元の半径 r0 から先の半径 r1 へ広がり、
-// 先へ向かって消える（加算合成）
-static void PlumeCone(V3 o, V3 ax, double r0, double r1, double len, Color c) {
-    V3 a = Norm(ax);
-    V3 p = Norm(Len(Cross(a, V3(1, 0, 0))) > 0.1 ? Cross(a, V3(1, 0, 0)) : Cross(a, V3(0, 1, 0))), q = Cross(a, p);
-    const int segs = 20;
-    auto vtx = [](V3 v) { rlVertex3f((float)v.x, (float)v.y, (float)v.z); };
-    rlBegin(RL_TRIANGLES);
-    for (int i = 0; i < segs; i++) {
-        double a0 = 2 * PI * i / segs, a1 = 2 * PI * (i + 1) / segs;
-        V3 e0 = p * std::cos(a0) + q * std::sin(a0), e1 = p * std::cos(a1) + q * std::sin(a1);
-        V3 b0 = o + e0 * r0, b1 = o + e1 * r0, t0 = o + a * len + e0 * r1, t1 = o + a * len + e1 * r1;
-        rlColor4ub(c.r, c.g, c.b, c.a);
-        vtx(b0);
-        vtx(b1);
-        rlColor4ub(c.r, c.g, c.b, 0);
-        vtx(t1);
-        rlColor4ub(c.r, c.g, c.b, c.a);
-        vtx(b0);
-        rlColor4ub(c.r, c.g, c.b, 0);
-        vtx(t1);
-        vtx(t0);
-    }
-    rlEnd();
+// 噴射口: 出口の中心（モデル座標 m）と半径、噴流の種類、点火と停止の途中の強さ
+// 種類 0: ケロシンと液体酸素（F-1・ボストーク。すすの多い明るい炎）, 1: 液体水素と液体酸素（J-2・RS-25 など。ほとんど透明）,
+// 2: 自己着火性の推進剤（機械船・月着陸船・ヴィカースなど。真空ではかすか）, 3: 姿勢制御の小さな噴射口（向きは推力の反対）,
+// 4: 固体ロケット（いちばん明るい炎と、日の当たる白い煙）
+enum { JET_KERO, JET_HYDRO, JET_HYPER, JET_RCS, JET_SOLID };
+struct ApolloNozzle { float x, y, z, r; int kind = -1; double e = 1; };   // kind -1 は共通の種類
+// 点火（t0）から停止（t1）までの強さ。時刻は秒。止まる時刻までに消え切る（その後すぐ切り離して形が替わるので）。固体は燃え尽きる前に
+// ゆっくり弱まる。rate: 時間の速さ（倍）。早送りでも画面の上で 0.3 秒はかけて消す
+static double JetFade(double t, double t0, double t1, double rate, bool solid = false) {
+    if (t <= t0 || t >= t1) return 0;
+    const double lim = 0.3 * (t1 - t0), up = std::min(lim, std::max(solid ? 0.2 : 0.4, 0.3 * rate)), down = std::min(lim, std::max(solid ? 2.0 : 0.6, 0.3 * rate));
+    return ApolloSmooth((t - t0) / up) * ApolloSmooth((t1 - t) / down);
 }
-
-// アポロの噴射: エンジンの出口（モデル座標 m）と噴流の種類。返り値はエンジンの数
-// 種類 0: F-1（ケロシンと液体酸素。明るい炎）, 1: J-2（液体水素と液体酸素。ほとんど透明）, 2: 自己着火性の推進剤（機械船・月着陸船。
-// 真空ではかすか）, 3: 姿勢制御の小さな噴射口（向きは推力の反対）。*axis は噴流の向き（+Z か -Z）
-struct ApolloNozzle { float x, y, z, r; int kind = -1; };   // kind: その噴射口だけの噴流の種類（-1 は共通の種類）
+static double JetRate(const App& app) { return app.voyageOn ? std::fabs(app.voyRate) : app.timeSign == 0 ? 1 : TIME_SCALES[app.timeIdx]; }
 static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, float* axis) {
     *axis = 1;
     int n = 0;
@@ -2975,7 +2955,7 @@ static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, fl
             return n;
         }
         if (model == PM_SLS) {
-            *kind = 0;
+            *kind = JET_SOLID;
             out[n++] = {ART_SRB_X, 0, ART_CORE_END, 1.9f};
             out[n++] = {-ART_SRB_X, 0, ART_CORE_END, 1.9f};
             rs25();
@@ -3023,51 +3003,94 @@ static int ApolloNozzles(int model, int engine, ApolloNozzle* out, int* kind, fl
     return n;
 }
 
-// 噴流の長さ m（F-1 は空気が薄くなるにつれて長く広がる）
-static double ApolloPlumeLen(int kind, double altKm) {
-    double thin = 1 - std::exp(-std::max(0.0, altKm) / 7.2);
-    return kind == 0 ? 45 + 150 * thin : kind == 1 ? 30 : kind == 2 ? 14 : 2.5;
-}
-
-// 噴射口ごとの噴流を描く（機体の位置 rel・向き q のモデル行列の中で）。kind0: 噴射口に種類が無い時の種類、jet: 噴流の向き
-// （モデル座標）、e: 点火と停止の立ち上がりの割合、alt: 高度 km
-static void DrawPlumeNozzles(V3 rel, Quaternion q, const ApolloNozzle* nz, int n, int kind0, V3 jet, double e, double alt) {
-    double thin = 1 - std::exp(-std::max(0.0, alt) / 7.2);
-    double len0 = ApolloPlumeLen(kind0, alt);
-    float tm = (float)GetTime();
-    rlPushMatrix();
-    rlTranslatef((float)rel.x, (float)rel.y, (float)rel.z);
-    rlMultMatrixf(MatrixToFloat(QuaternionToMatrix(q)));
-    rlScalef(0.001f, 0.001f, 0.001f);
-    BeginBlendMode(BLEND_ADDITIVE);
-    rlDisableDepthMask();
-    rlDisableBackfaceCulling();
-    auto A = [&](double k) { return (unsigned char)std::min(255.0, k * e); };
+// 噴射口ごとの噴流を描く。kind0: 噴射口に種類が無い時の種類、jet: 噴流の向き（モデル座標）、e: 強さ、alt: 高度 km、lit: 日の当たり方
+static void DrawPlumeNozzles(V3 rel, Quaternion q, const ApolloNozzle* nz, int n, int kind0, V3 jet, double e, double alt, double lit) {
+    const double h = std::max(0.0, alt), thin = 1 - std::exp(-h / 7.2);   // 空気の薄さ（0 海面、1 真空）
+    const double wide = 1 - std::exp(-std::pow(h / 34, 1.6)), dia = std::exp(-h / 9);
+    const float tm = (float)GetTime();
+    std::vector<ExhaustJet> jets;
+    // 3 基以上を束ねた明るい炎は、噴射口のそばだけ別々に描き、その先は 1 本にまとめる（実際も混ざって 1 本になる。重なりを何重にも描かない）
+    int count[5] = {};
+    for (int k = 0; k < n; k++) count[nz[k].kind >= 0 ? nz[k].kind : kind0]++;
+    ExhaustJet body[5];
+    double sum[5] = {}, r2[5] = {};
+    V3 mid[5];
     for (int k = 0; k < n; k++) {
-        V3 o(nz[k].x, nz[k].y, nz[k].z);
-        double r = nz[k].r, fl = 1 + 0.05 * std::sin(tm * 41.0f + k * 1.7f) + 0.03 * std::sin(tm * 67.0f + k);
-        int kind = nz[k].kind >= 0 ? nz[k].kind : kind0;
-        double len = nz[k].kind >= 0 ? ApolloPlumeLen(kind, alt) : len0;
-        if (kind == 3) {
-            V3 out = Norm(V3(nz[k].x, nz[k].y, 0));
-            if (Dot(out, jet) < -0.3) continue;   // 機体の内側へ向く噴射口は使わない
-            PlumeCone(o, jet, r, 0.6, len * fl, {235, 235, 255, A(70)});
-        } else if (kind == 0) {
-            PlumeCone(o, jet, r, r * (1.3 + 5 * thin), len * fl, {255, 150, 50, A(150)});
-            PlumeCone(o, jet, r * 0.8, r * 0.9, len * 0.35 * fl, {255, 235, 190, A(220)});
-        } else if (kind == 1) {
-            PlumeCone(o, jet, r, r * 4, len * fl, {150, 175, 255, A(45)});
-            PlumeCone(o, jet, r * 0.8, r * 0.6, 4 * fl, {220, 230, 255, A(90)});
-        } else {
-            PlumeCone(o, jet, r, r * 3.5, len * r / 1.25 * fl, {255, 190, 140, A(50)});
-            PlumeCone(o, jet, r * 0.8, r * 0.6, r * 2.5 * fl, {255, 230, 200, A(100)});
-        }
+        const int kind = nz[k].kind >= 0 ? nz[k].kind : kind0;
+        const double w = e * nz[k].e;
+        sum[kind] += w;
+        mid[kind] = mid[kind] + V3(nz[k].x, nz[k].y, nz[k].z) * w;
     }
-    rlDrawRenderBatchActive();
-    rlEnableBackfaceCulling();
-    rlEnableDepthMask();
-    EndBlendMode();
-    rlPopMatrix();
+    for (int k = 0; k < n; k++) {
+        const int kind = nz[k].kind >= 0 ? nz[k].kind : kind0;
+        if (sum[kind] > 0) r2[kind] += e * nz[k].e / sum[kind] * (Dot(V3(nz[k].x, nz[k].y, nz[k].z) - mid[kind] * (1 / sum[kind]), V3(nz[k].x, nz[k].y, nz[k].z) - mid[kind] * (1 / sum[kind])) + nz[k].r * nz[k].r);
+    }
+    for (int k = 0; k < n; k++) {
+        const int kind = nz[k].kind >= 0 ? nz[k].kind : kind0;
+        const double w = e * nz[k].e, fl = 1 + 0.025 * std::sin(tm * 41.0f + k * 1.7f) + 0.015 * std::sin(tm * 67.0f + k);
+        if (w < 0.004) continue;
+        ExhaustJet j;
+        j.o = V3(nz[k].x, nz[k].y, nz[k].z);
+        j.ax = jet;
+        j.r = nz[k].r;
+        const double size = std::min(1.35, std::sqrt(j.r));
+        j.soft = 0.25 + 0.75 * std::max(wide, 0.6 * thin);
+        if (kind == JET_RCS) {
+            if (Dot(Norm(V3(nz[k].x, nz[k].y, 0)), jet) < -0.3) continue;   // 機体の内側へ向く噴射口は使わない
+            j.len = 3.2; j.spread = 0.42; j.soft = 1; j.power = 0.5; j.core = 0.25; j.rough = 0.1;
+            j.in = {1, 1, 1}; j.out = {0.86f, 0.90f, 1};
+        } else if (kind == JET_KERO || kind == JET_SOLID) {
+            const bool solid = kind == JET_SOLID;
+            j.len = (solid ? 48 + 62 * thin + 40 * wide : 46 + 70 * thin + 90 * wide) * size * fl;
+            j.spread = 0.045 + (solid ? 0.06 : 0.05) * thin + (solid ? 0.20 : 0.26) * wide;
+            j.power = (solid ? 1.25 : 1.1) - 0.5 * wide;
+            j.core = j.r * (solid ? 9 : 7) * (1 - 0.35 * wide);
+            j.nodes = solid ? 0 : 0.35 * dia;
+            j.rough = 0.95 - 0.55 * wide;
+            j.in = solid ? Vector3{1, 0.97f, 0.88f} : Vector3{1, 0.93f, 0.76f};
+            j.out = solid ? Vector3{1, 0.66f, 0.32f} : Vector3{1, 0.53f, 0.19f};
+            j.cover = (float)(0.97 - 0.42 * wide);
+            if (solid) j.smoke = {(float)(0.86 * lit), (float)(0.85 * lit), (float)(0.84 * lit), (float)(0.55 * w)};
+        } else if (kind == JET_HYDRO) {
+            j.len = (22 + 16 * wide) * size * fl;
+            j.spread = 0.03 + 0.10 * thin + 0.42 * wide;
+            j.power = (0.46 - 0.12 * wide) / std::pow((double)count[JET_HYDRO], 0.4);
+            j.core = j.r * (3.2 - 1.2 * wide);
+            j.nodes = 1.5 * dia + 0.12;
+            j.rough = 0.35 - 0.2 * wide;
+            j.in = {0.90f, 0.94f, 1}; j.out = {0.56f, 0.67f, 1};
+        } else {
+            j.len = std::min(26.0, 18 * j.r + 2) * fl;
+            j.spread = 0.04 + 0.10 * thin + 0.46 * wide;
+            j.power = 0.55 - 0.38 * wide;
+            j.core = j.r * (4 - 2.4 * wide);
+            j.nodes = 1.0 * dia + 0.05;
+            j.rough = 0.4 - 0.25 * wide;
+            j.in = {1, 0.93f, 0.84f}; j.out = {1, 0.74f, 0.55f};
+        }
+        j.power *= w;
+        j.len *= 0.35 + 0.65 * w;
+        if ((kind == JET_KERO || kind == JET_SOLID) && count[kind] >= 3) {
+            if (body[kind].len < j.len || body[kind].rise == 0) {
+                ExhaustJet& b = body[kind];
+                b = j;
+                b.o = mid[kind] * (1 / sum[kind]);
+                b.r = std::sqrt(r2[kind]) * 1.15;
+                b.rise = b.r * 0.9;
+                b.core = b.r * 4.5;
+                b.power *= 1.5;
+                b.nodes = 0;
+            }
+            j.len = std::min(j.len, j.r * 10);   // 噴射口のそば
+            j.core = j.r * 3.2;
+            j.power *= 0.7;
+            j.smoke.w = 0;
+        }
+        jets.push_back(j);
+    }
+    for (const ExhaustJet& b : body)
+        if (b.rise > 0) jets.insert(jets.begin(), b);
+    DrawJets(rel, q, jets);
 }
 
 // アポロの機体の噴射を描く（機体のモデル行列の中で）。噴射していなければ何もしない
@@ -3081,9 +3104,42 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
     float axis;
     int n = ApolloNozzles(model, bn->engine, nz, &kind, &axis);
     if (n == 0) return;
-    // 点火と停止: 0.4 秒で立ち上がり、消える
-    double e = std::min(1.0, std::min(app.tDays - bn->t0, bn->t1 - app.tDays) * 86400 / 0.4);
-    e = std::max(0.25, e);
+    // 噴射口ごとの点火と停止: 記録の噴射は段の切り離しをまたいで続くので、その噴射口が今の形にある間だけ噴く（前後の形にも同じ噴射口が
+    // あれば続ける）
+    int mission, vehicle;
+    const bool known = ApolloVehicleOf(app, i, &mission, &vehicle);
+    for (int k = 0; k < n; k++) {
+        double t0 = bn->t0, t1 = bn->t1;
+        const int own = nz[k].kind >= 0 ? nz[k].kind : kind;
+        if (known) {
+            const ApolloMission& m = APOLLO_MISSIONS[mission];
+            std::vector<int> sh;
+            int now = -1;
+            for (int j = 0; j < m.shapeCount; j++) {
+                if (m.shapes[j].vehicle != vehicle) continue;
+                sh.push_back(j);
+                if (ApolloT(m, m.shapes[j].get) <= app.tDays) now = (int)sh.size() - 1;
+            }
+            auto has = [&](int j) {
+                ApolloNozzle o[8];
+                int kd;
+                float ax;
+                const int c = ApolloNozzles(m.shapes[sh[j]].model, bn->engine, o, &kd, &ax);
+                for (int q = 0; q < c; q++)
+                    if (std::fabs(o[q].x - nz[k].x) + std::fabs(o[q].y - nz[k].y) + std::fabs(o[q].z - nz[k].z) < 0.01f && (o[q].kind >= 0 ? o[q].kind : kd) == own) return true;
+                return false;
+            };
+            if (now >= 0 && has(now)) {
+                int f = now, l = now;
+                while (f > 0 && has(f - 1)) f--;
+                while (l + 1 < (int)sh.size() && has(l + 1)) l++;
+                t0 = std::max(t0, ApolloT(m, m.shapes[sh[f]].get));
+                if (l + 1 < (int)sh.size()) t1 = std::min(t1, ApolloT(m, m.shapes[sh[l + 1]].get));
+            }
+        }
+        nz[k].e = JetFade((app.tDays - bn->t0) * 86400, (t0 - bn->t0) * 86400, (t1 - bn->t0) * 86400, JetRate(app), own == JET_SOLID);
+    }
+    double e = 1;
     double alt = SurfaceDist(app.B[B_EARTH], b.pos);
     if (model == PM_SATURN_V || model == PM_SLS) e *= 1 - PadFlameW(alt);   // 低い所の炎は launchpad_draw.h で描く
     V3 jet = V3(0, 0, axis);
@@ -3091,87 +3147,76 @@ static void DrawApolloPlume(const App& app, int i, int model, Quaternion q, V3 r
         Vector3 d = Vector3RotateByQuaternion(ToF(ApolloThrustDir(*bn, app.tDays)), QuaternionInvert(q));
         jet = V3(-d.x, -d.y, -d.z);
     }
-    DrawPlumeNozzles(rel, q, nz, n, kind, jet, e, alt);
+    DrawPlumeNozzles(rel, q, nz, n, kind, jet, e, alt, 1 - SunCover(app, b.pos));
 }
 
-// 噴射（ApolloNozzle の形で。返り値は噴射口の数）: SRB-3（固体。明るい炎）、LE-9・LE-5B-3（液体水素と液体酸素。ほとんど透明）
-static int LaunchNozzles(const LaunchDef& l, double s, ApolloNozzle* out) {
+// 噴射（ApolloNozzle の形で。返り値は噴射口の数）。点火と停止の強さは、エンジンごとの時刻で決める。rate: 時間の速さ（倍）
+static int LaunchNozzles(const LaunchDef& l, double s, double rate, ApolloNozzle* out) {
     int n = 0;
+    auto on = [&](double t0, double t1, float x, float y, float z, float r, int kind) {
+        const double e = JetFade(s, t0, t1, rate, kind == JET_SOLID);
+        if (e > 0) out[n++] = {x, y, z, r, kind, e};
+    };
     if (l.H2a()) {   // H-IIA: SRB-A 2 本、LE-7A 1 基、LE-5B
-        if (s >= 0 && s < l.srbOut)
-            for (int e = -1; e <= 1; e += 2) out[n++] = {0, H2A_SRB_R * e, H2Z(0.0f), 1.0f, 0};
-        if (s >= 0 && s < l.meco) out[n++] = {0, 0, H2Z(0.3f), 0.93f, 1};
-        if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2)) out[n++] = {0, 0, H2Z(H2A_LE5_EXIT), 0.82f, 1};
+        for (int e = -1; e <= 1; e += 2) on(0, l.srbOut, 0, H2A_SRB_R * e, H2Z(0.0f), 1.0f, JET_SOLID);
+        on(0, l.meco, 0, 0, H2Z(0.3f), 0.93f, JET_HYDRO);
+        on(l.seli1, l.seco1, 0, 0, H2Z(H2A_LE5_EXIT), 0.82f, JET_HYDRO);
+        on(l.seli2, l.seco2, 0, 0, H2Z(H2A_LE5_EXIT), 0.82f, JET_HYDRO);
         return n;
     }
     if (l.rocket == 6) {   // ボストーク: ケロシンと液体酸素。4 つの燃焼室の炎は 1 つにまとめて描く。帰還の逆噴射は TDU-1
-        if (s >= 0 && s < l.meco) out[n++] = {0, 0, VoZ(0.0f), 0.62f, s < l.srb1 ? 0 : 2};
-        if (s >= 0 && s < l.srbOut) for (int k = 0; k < 4; k++) out[n++] = {cosf(PI / 2 * k) * VOS_BR, sinf(PI / 2 * k) * VOS_BR, VoZ(0.0f), 0.62f, 0};
-        if (s >= l.seli1 && s < l.seco1) out[n++] = {0, 0, VoZ(27.95f), 0.42f, 2};
-        if (s >= l.seli2 && s < l.seco2) out[n++] = {0, 0, VOS_TDU, 0.28f, 2};
+        on(0, l.meco, 0, 0, VoZ(0.0f), 0.62f, JET_KERO);
+        for (int k = 0; k < 4; k++) on(0, l.srbOut, cosf(PI / 2 * k) * VOS_BR, sinf(PI / 2 * k) * VOS_BR, VoZ(0.0f), 0.62f, JET_KERO);
+        on(l.seli1, l.seco1, 0, 0, VoZ(27.95f), 0.42f, JET_HYPER);   // 真空での淡さは自己着火性の推進剤と同じに描く
+        on(l.seli2, l.seco2, 0, 0, VOS_TDU, 0.28f, JET_HYPER);
         return n;
     }
     if (l.rocket == 2) {   // LVM3: S200 2 本、L110 のヴィカース 2 基（非対称ジメチルヒドラジンと四酸化二窒素。淡い炎）、C25 の CE-20
-        if (s >= 0 && s < l.srbOut)
-            for (float a : {IND_NE, IND_SW}) out[n++] = {cosf(a) * LVM_S200_R, sinf(a) * LVM_S200_R, LvZ(0.0f), 1.5f, 0};
-        if (s >= LVM3_L110_ON && s < l.meco)
-            for (float a : {IND_SE, IND_NW}) out[n++] = {cosf(a) * LVM_VIKAS_R * 0.95f, sinf(a) * LVM_VIKAS_R * 0.95f, LvZ(LVM_VIKAS_EXIT), 0.74f, 2};
-        if (s >= l.seli1 && s < l.seco1) out[n++] = {0, 0, LvZ(LVM_CE20_EXIT), 0.92f, 1};
+        for (float a : {IND_NE, IND_SW}) on(0, l.srbOut, cosf(a) * LVM_S200_R, sinf(a) * LVM_S200_R, LvZ(0.0f), 1.5f, JET_SOLID);
+        for (float a : {IND_SE, IND_NW}) on(LVM3_L110_ON, l.meco, cosf(a) * LVM_VIKAS_R * 0.95f, sinf(a) * LVM_VIKAS_R * 0.95f, LvZ(LVM_VIKAS_EXIT), 0.74f, JET_HYPER);
+        on(l.seli1, l.seco1, 0, 0, LvZ(LVM_CE20_EXIT), 0.92f, JET_HYDRO);
         return n;
     }
     if (l.rocket == 3) {   // PSLV: 第 1 段と補助ロケット（固体）、第 2 段のヴィカース、第 3 段（固体）、第 4 段の 2 基
-        if (s >= 0 && s < l.meco) out[n++] = {0, 0, PsZ(0.0f), 1.15f, 0};
+        on(0, l.meco, 0, 0, PsZ(0.0f), 1.15f, JET_SOLID);
         for (int k = 0; k < 6; k++) {
             const float a = PslvStrapAngle(k);
-            if (k < 4 ? s >= 0 && s < l.srbOut : s >= PSLV_AIR_ON && s < PSLV_AIR_OFF) out[n++] = {cosf(a) * PSLV_SO_R, sinf(a) * PSLV_SO_R, PsZ(0.0f), 0.5f, 0};
+            on(k < 4 ? 0 : PSLV_AIR_ON, k < 4 ? l.srbOut : PSLV_AIR_OFF, cosf(a) * PSLV_SO_R, sinf(a) * PSLV_SO_R, PsZ(0.0f), 0.5f, JET_SOLID);
         }
-        if (s >= PSLV_PS2_ON && s < PSLV_PS2_OFF) out[n++] = {0, 0, PsZ(PSLV_PS2_EXIT), 0.86f, 2};
-        if (s >= l.seli1 && s < l.seco1) out[n++] = {0, 0, PsZ(PSLV_PS3_EXIT), 0.45f, 0};
-        if (s >= l.seli2 && s < l.seco2)
-            for (int e = -1; e <= 1; e += 2) out[n++] = {-sinf(IND_SE) * PSLV_PS4_X * e, cosf(IND_SE) * PSLV_PS4_X * e, PsZ(PSLV_PS4_EXIT), 0.27f, 2};
+        on(PSLV_PS2_ON, PSLV_PS2_OFF, 0, 0, PsZ(PSLV_PS2_EXIT), 0.86f, JET_HYPER);
+        on(l.seli1, l.seco1, 0, 0, PsZ(PSLV_PS3_EXIT), 0.45f, JET_SOLID);
+        for (int e = -1; e <= 1; e += 2) on(l.seli2, l.seco2, -sinf(IND_SE) * PSLV_PS4_X * e, cosf(IND_SE) * PSLV_PS4_X * e, PsZ(PSLV_PS4_EXIT), 0.27f, JET_HYPER);
         return n;
     }
     if (l.rocket == 5) {   // タイタン IIIE: 固体ロケット 2 本、LR87 の 2 つと LR91（ヒドラジン系と四酸化二窒素）、セントールの RL10 2 基、推進モジュール（固体）
         const TitanTimes& c = TitanOf(l);
         const float cx = cosf(TIT_N), cy = sinf(TIT_N);
-        if (s >= 0 && s < l.srbOut)
-            for (int e = -1; e <= 1; e += 2) out[n++] = {cx * (TIT_SRM_R + 0.1f) * e, cy * (TIT_SRM_R + 0.1f) * e, TiZ(0.0f), 1.4f, 0};
-        if (s >= c.s1on && s < l.meco)
-            for (int e = -1; e <= 1; e += 2) out[n++] = {-cy * TIT_LR87_Y * e, cx * TIT_LR87_Y * e, TiZ(TIT_LR87_EXIT), 0.62f, 2};
-        if (s >= l.stage1 && s < c.s2off) out[n++] = {0, 0, TiZ(TIT_LR91_EXIT), 0.82f, 2};
-        if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2))
-            for (int e = -1; e <= 1; e += 2) out[n++] = {-cy * TIT_RL10_X * e, cx * TIT_RL10_X * e, TiZ(TIT_RL10_EXIT), 0.50f, 1};
-        if (s >= c.pmOn && s < c.pmOff) out[n++] = {0, 0, TiZ(TIT_PM_EXIT), 0.36f, 0};
+        for (int e = -1; e <= 1; e += 2) {
+            on(0, l.srbOut, cx * (TIT_SRM_R + 0.1f) * e, cy * (TIT_SRM_R + 0.1f) * e, TiZ(0.0f), 1.4f, JET_SOLID);
+            on(c.s1on, l.meco, -cy * TIT_LR87_Y * e, cx * TIT_LR87_Y * e, TiZ(TIT_LR87_EXIT), 0.62f, JET_HYPER);
+            on(l.seli1, l.seco1, -cy * TIT_RL10_X * e, cx * TIT_RL10_X * e, TiZ(TIT_RL10_EXIT), 0.50f, JET_HYDRO);
+            on(l.seli2, l.seco2, -cy * TIT_RL10_X * e, cx * TIT_RL10_X * e, TiZ(TIT_RL10_EXIT), 0.50f, JET_HYDRO);
+        }
+        on(l.stage1, c.s2off, 0, 0, TiZ(TIT_LR91_EXIT), 0.82f, JET_HYPER);
+        on(c.pmOn, c.pmOff, 0, 0, TiZ(TIT_PM_EXIT), 0.36f, JET_SOLID);
         return n;
     }
-    if (s >= 0 && s < l.srbOut) {
-        for (int k = 0; k < 4; k++)
-            if (s < (k % 2 == 0 ? l.srb1 : l.srb2))
-                out[n++] = {cosf(PI / 4 + PI / 2 * k) * H3_SRB_R, sinf(PI / 4 + PI / 2 * k) * H3_SRB_R, H3Z(0.0f), 0.95f, 0};
-    }
-    if (s >= 0 && s < l.meco)
-        for (int k = 0; k < 2; k++) out[n++] = {k ? 1.3f : -1.3f, 0, H3Z(0.0f), 0.95f, 1};
-    if ((s >= l.seli1 && s < l.seco1) || (s >= l.seli2 && s < l.seco2)) out[n++] = {0, 0, H3Z(H3_LE5_EXIT), H3_LE5_R, 1};
+    // H3: SRB-3 を 4 本（2 本ずつ切り離す）、LE-9 を 2 基、LE-5B-3
+    for (int k = 0; k < 4; k++)
+        on(0, std::min(l.srbOut, k % 2 == 0 ? l.srb1 : l.srb2), cosf(PI / 4 + PI / 2 * k) * H3_SRB_R, sinf(PI / 4 + PI / 2 * k) * H3_SRB_R, H3Z(0.0f), 0.95f, JET_SOLID);
+    for (int k = 0; k < 2; k++) on(0, l.meco, k ? 1.3f : -1.3f, 0, H3Z(0.0f), 0.95f, JET_HYDRO);
+    on(l.seli1, l.seco1, 0, 0, H3Z(H3_LE5_EXIT), H3_LE5_R, JET_HYDRO);
+    on(l.seli2, l.seco2, 0, 0, H3Z(H3_LE5_EXIT), H3_LE5_R, JET_HYDRO);
     return n;
-}
-// 点火と停止から 0.4 秒で立ち上がり、消える割合（ApolloPlume と同じ）
-static double LaunchPlumeFade(const LaunchDef& l, double s) {
-    const double edges[] = {0, l.srbOut, l.meco, l.seli1, l.seco1, l.seli2, l.seco2};
-    double d = 1e9;
-    for (double e : edges)
-        if (l.rocket < 2 || l.H2a() || (e != l.srbOut && !(l.rocket == 2 && e == l.meco))) d = std::min(d, std::fabs(s - e));   // LVM3・PSLV は、その時もほかのエンジンが噴いている
-    if (l.rocket == 5)
-        for (double e : {TitanOf(l).s2off, TitanOf(l).pmOn, TitanOf(l).pmOff}) d = std::min(d, std::fabs(s - e));
-    return std::max(0.25, std::min(1.0, d / 0.4));
 }
 // 打ち上げのロケットの噴射を描く（機体のモデル行列の中で）
 static void DrawLaunchPlume(const App& app, int i, const LaunchDef& l, Quaternion q, V3 rel) {
     double s = (app.tDays - LaunchT0(l)) * 86400;
     ApolloNozzle nz[8];
-    int n = LaunchNozzles(l, s, nz);
+    int n = LaunchNozzles(l, s, JetRate(app), nz);
     if (n == 0) return;
     const double alt = SurfaceDist(app.B[B_EARTH], app.B[i].pos);
-    DrawPlumeNozzles(rel, q, nz, n, 1, V3(0, 0, 1), LaunchPlumeFade(l, s) * (s < l.srb1 ? 1 - PadFlameW(alt) : 1), alt);
+    DrawPlumeNozzles(rel, q, nz, n, JET_HYDRO, V3(0, 0, 1), s < l.srb1 ? 1 - PadFlameW(alt) : 1, alt, 1 - SunCover(app, app.B[i].pos));
 }
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない
@@ -3407,7 +3452,36 @@ static void LanderPieces(const App& app, int i, double s, std::vector<ApolloPiec
     }
 }
 #include "launchpad_draw.h"
+// 大気に入って焦げていく途中: 次の（焦げた）形と、その濃さ 0..1 を返す。形そのものは決まった時刻に替わるので、その前の間に濃くしていく
+// （焦げる時間は推定。熱の強い、前の側から変わる）
+static double CharBlend(const App& app, int pm, int mission, int lnK, double lnS, bool ven, double venS, int* burnt) {
+    double left = NAN, span = 60;   // 形が替わるまでの秒と、焦げるのにかかる秒
+    if (pm == PM_VOSTOK_BALL && lnK >= 0) { *burnt = PM_VOSTOK_BURNT; left = VOS_TIMES.burnt - lnS; }
+    else if (pm == PM_VEN_SPHERE && ven) { *burnt = PM_VEN_BURNT; left = 25 - venS; span = 20; }
+    else if (mission >= 0 && (pm == PM_APOLLO_CM || pm == PM_ORION_CM)) {
+        const ApolloMission& m = APOLLO_MISSIONS[mission];
+        const bool ap = pm == PM_APOLLO_CM;
+        *burnt = ap ? PM_CM_CHARRED : PM_ORION_CHARRED;
+        const double td = ap ? ApolloShapeChange(m, PM_APOLLO_CM, PM_CM_DROGUE) : ApolloShapeChange(m, PM_ORION_CM, PM_ORION_DROGUE);
+        left = (td - app.tDays) * 86400 - (ap || ArtemisProx(m) ? 450 : 830);
+    }
+    return left > 0 && left < span ? 1 - left / span : 0;
+}
+// スピリット・オポチュニティの背面カバーの固体ロケット 3 本（MerRockets と同じ置き方。rim はカバーの縁の高さ）。着地の 6 秒前に点火し、
+// 3 秒前にひもを切った後も少し噴く（長さは NASA の資料の目安）
+static const double MER_RAD_ON = -6, MER_RAD_OFF = -2;
+static void DrawMerRockets(V3 rel, Quaternion q, double s, double rate, float rim, double lit) {
+    const double e = JetFade(s, MER_RAD_ON, MER_RAD_OFF, rate);
+    if (e <= 0) return;
+    for (int k = 0; k < 3; k++) {
+        const float a = 2 * PI * k / 3 + 0.5f;
+        const Vector3 d = Vector3Normalize({cosf(a) * 0.65f, sinf(a) * 0.65f, 0.76f});
+        const ApolloNozzle nz = {cosf(a) * 0.98f + d.x * 0.09f, sinf(a) * 0.98f + d.y * 0.09f, -rim - 0.12f + d.z * 0.09f, 0.055f, JET_SOLID};
+        DrawPlumeNozzles(rel, q, &nz, 1, JET_SOLID, FromF(d), e, 35, lit);   // 火星の空気の薄さは地球の高さ 35 km ほど
+    }
+}
 static void DrawProbes(App& app) {
+    static const int locChar = GetShaderLocation(app.shipShader, "charring");
     static const int locCut = GetShaderLocation(app.shipShader, "chuteCut"), locLift = GetShaderLocation(app.shipShader, "chuteLift");
     auto setCut = [&](Vector4 cut, float lift) {
         SetShaderValue(app.shipShader, locCut, &cut, SHADER_UNIFORM_VEC4);
@@ -3529,7 +3603,7 @@ static void DrawProbes(App& app) {
         int ldModel = b.d.lander >= 0 ? LanderModel(b.d.lander, (app.tDays - LANDERS[b.d.lander].t0) * 86400, &dsUp) : -1;
         double size = apModel >= 0 ? std::max(0.02, (double)app.probeOuter[apModel] * 1.1) : 0.02;
         if (ldModel >= 0) size = std::max(0.02, (double)app.probeOuter[ldModel] * 1.1);
-        if (apModel >= 0 && ApolloBurnAt(b.d, app.tDays)) size += 0.25;   // 噴流の分（F-1 は 200 m まで）
+        if (apModel >= 0 && ApolloBurnAt(b.d, app.tDays)) size += 0.55;   // 噴流の分（長さ 280 m まで）
         const std::vector<ApolloPiece>* near = nullptr;   // 同じ描画で描く部品
         for (int m = 0; m < APOLLO_COUNT && apModel >= 0; m++)
             if (!tdeNear[m].empty() && ApolloBody(app, m, 0) == (int)i) near = &tdeNear[m];
@@ -3541,7 +3615,7 @@ static void DrawProbes(App& app) {
         if (lnK >= 0) {
             lnS = (app.tDays - LaunchT0(LAUNCHES[lnK])) * 86400;
             lnModel = LaunchModel(LAUNCHES[lnK], lnS);
-            if (lnModel >= 0) size = std::max(size, (double)app.probeOuter[lnModel] * 1.1 + 0.2);   // 噴流の分（SRB-3 は 200 m まで）
+            if (lnModel >= 0) size = std::max(size, (double)app.probeOuter[lnModel] * 1.1 + 0.4);   // 噴流の分（長さ 210 m まで）
             if (!lnNear[lnK].empty()) near = &lnNear[lnK];
         }
         std::vector<ApolloPiece> venPs;
@@ -3807,9 +3881,28 @@ static void DrawProbes(App& app) {
             }
         } else if (apModel >= 0 && mission >= 0) cut = ChuteOpening(pm, ApolloShapeAge(APOLLO_MISSIONS[mission], pm, app.tDays));
         else if (lnModel >= 0) cut = ChuteOpening(pm, VostokChuteAge(pm, lnS));
+        // スピリット・オポチュニティのエアバッグ: ガスで 1 秒ほどでふくらむ（時間は推定）。たたんだ着陸機から外へふくらみ、その間に
+        // 吊り下げた形の高さの差（1.08 m）もなめらかに移す
+        const double bagS = pm == PM_MER_AIRBAG_DESC ? (app.tDays - LANDERS[b.d.lander].t0) * 86400 - LANDERS[b.d.lander].ev[3] : 9;
+        if (bagS < 1.0) {
+            const float k = (float)ApolloSmooth(bagS / 1.0), low = 1.08f * (1 - k);
+            auto shifted = [&](float down) { return MatrixMultiply(MatrixTranslate(0, 0, down), model); };
+            setCut({-5, 1, 1, 4}, 0);   // たたんだ着陸機
+            DrawMesh(app.probeMesh[PM_MER_BRIDLE], app.shipMat, shifted(low - 1.08f));
+            cut = {-5, 0.30f + 0.70f * k, -2.06f, 3};
+            model = shifted(low);
+        }
         if (cut.w > 0) setCut(cut, lift);
         DrawMesh(app.probeMesh[bay >= 0 ? bay : pm], app.shipMat, model);
         if (cut.w > 0) setCut({0, 1, 1, 0}, 0);
+        int burnt = -1;
+        if (const double k = CharBlend(app, pm, mission, lnK, lnS, ven, venS, &burnt); k > 0) {
+            Vector2 c = {(float)k, app.probeOuter[pm]};
+            SetShaderValue(app.shipShader, locChar, &c, SHADER_UNIFORM_VEC2);
+            DrawMesh(app.probeMesh[burnt], app.shipMat, model);
+            c = {0, 1};
+            SetShaderValue(app.shipShader, locChar, &c, SHADER_UNIFORM_VEC2);
+        }
         if (bay >= 0) DrawMesh(app.probeMesh[ApolloSimModel(APOLLO_MISSIONS[mission], app.tDays)], app.shipMat, model);
         if (dsUp >= 0) {   // 降下段（ローバーの上面の上）と、吊り下げている間の吊りひも
             V3 at = rel + ldUp * ((ROVER_DECK + dsUp) * 0.001);
@@ -3955,6 +4048,13 @@ static void DrawProbes(App& app) {
             meshAt(LaunchPayload(LAUNCHES[lnK]), b.pos, QuaternionMultiply(q, LaunchPayloadRot(LAUNCHES[lnK])), {1, 1, 1}, 0);
         if (near)
             for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot, p.cut);
+        if (pm == PM_MER_AIRBAG_DESC || pm == PM_AIRBAG) {   // 背面カバーのロケット（ひもを切った後は、離れていくカバーと一緒に）
+            const double s = (app.tDays - LANDERS[b.d.lander].t0) * 86400, lit = 1 - SunCover(app, b.pos);
+            if (pm == PM_MER_AIRBAG_DESC) DrawMerRockets(rel, q, s, JetRate(app), 21.82f, lit);
+            else if (near)
+                for (const ApolloPiece& p : *near)
+                    if (p.pm == PM_MER_SHELL_CHUTE) DrawMerRockets(ViewRel(app, p.pos), p.q, s, JetRate(app), 0.52f, lit);
+        }
         if (apModel >= 0) DrawApolloPlume(app, (int)i, pm, q, rel);
         if (lnModel >= 0) DrawLaunchPlume(app, (int)i, LAUNCHES[lnK], q, rel);
         if (entry && lnK >= 0) {   // 球形のカプセル: 光は機体の向きと関係なく、進む向きの前に付く

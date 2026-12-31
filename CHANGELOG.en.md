@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.50.0 (2026-12-31)
+
+- Engine flames are remade for your ship, Apollo, Artemis and the rockets that launch the probes. Instead of hard-edged cones they are soft, have depth, and spread as the air thins. Kerosene and solid propellant burn bright, hydrogen pale blue, and storable propellants are faint in vacuum (shape, brightness and length are estimates)
+- Flames now grow at ignition and shrink away at shutdown, instead of vanishing in an instant at events such as stage separation (the times are estimates)
+- The Vostok 1 capsule now chars gradually during entry, starting on the side facing the heat, instead of changing colour all at once. So do the Apollo, Orion and Venera 9 capsules (the times are estimates)
+- Spirit's and Opportunity's airbags now take about a second to inflate (an estimate), and the backshell's braking rockets fire just before landing
+
 ## 3.49.0 (2026-12-31)
 
 - Parachutes now stretch their lines and then fill, instead of being fully open in an instant (Apollo, Artemis, Vostok 1, the six Mars landers and Huygens)

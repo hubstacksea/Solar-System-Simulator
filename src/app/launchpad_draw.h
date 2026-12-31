@@ -266,6 +266,7 @@ static void LoadLaunchPad() {
     const char* F[] = {"ground", "clock", "len"};
     for (int k = 0; k < 3; k++) g_pad.f[k] = GetShaderLocation(g_pad.flame, F[k]);
     g_pad.noise = PadNoise();
+    LoadExhaust(g_pad.noise);   // 噴射の炎も同じむらを使う
     g_pad.mat = LoadMaterialDefault();
     g_pad.mat.shader = g_pad.fs;
     g_pad.mat.maps[MATERIAL_MAP_DIFFUSE].texture = g_pad.noise;
@@ -283,6 +284,7 @@ static void LoadLaunchPad() {
     g_pad.ready = IsShaderValid(g_pad.fs) && IsShaderValid(g_pad.smoke);
 }
 static void UnloadLaunchPad() {
+    UnloadExhaust();
     if (g_pad.fbo) rlUnloadFramebuffer(g_pad.fbo);
     if (g_pad.dtex) rlUnloadTexture(g_pad.dtex);
     UnloadTexture(g_pad.noise);
