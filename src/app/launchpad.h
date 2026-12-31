@@ -62,7 +62,7 @@ static bool PadFrameOf(const App& app, int k, PadFrame* f) {
     f->flight = k;
     f->body = body;
     f->kind = tr.kind;
-    f->model = tr.kind == PAD_SLP ? PM_LVM3 : tr.kind == PAD_FLP ? PM_PSLV : tr.kind >= PAD_LP1 ? LaunchModel(LAUNCHES[k - APOLLO_COUNT], 0) : tr.kind == PAD_TNSC ? PM_H3 : tr.kind == PAD_SLS ? PM_SLS : PM_SATURN_V;
+    f->model = tr.kind == PAD_39S ? PM_STS_STACK : tr.kind == PAD_SLP ? PM_LVM3 : tr.kind == PAD_FLP ? PM_PSLV : tr.kind >= PAD_LP1 ? LaunchModel(LAUNCHES[k - APOLLO_COUNT], 0) : tr.kind == PAD_TNSC ? PM_H3 : tr.kind == PAD_SLS ? PM_SLS : PM_SATURN_V;
     f->T = T;
     f->o = earth.pos + FixedToRender(earth, earth.spin, PadGroundPoint(earth, p));
     f->u = Norm(FixedToRender(earth, earth.spin, up));
@@ -76,6 +76,7 @@ static bool PadFrameOf(const App& app, int k, PadFrame* f) {
         f->origin = f->ToLocal(app.B[body].pos);
         f->rocket = f->origin + f->axis * (double)PAD_DIM[f->kind].noz;
     }
+    if (f->kind == PAD_39S && app.B[body].active) f->rocket = f->rocket + f->DirLocal(FromF(Vector3RotateByQuaternion({0, 1, 0}, LaunchPose(app, body, LAUNCHES[k - APOLLO_COUNT], app.tDays)))) * (double)STS_TANK_Y;   // 固体ロケットの間
     f->rocketY = f->rocket.y;
     return true;
 }
@@ -95,7 +96,7 @@ static double PadEngine(int kind, double T) {
     if (kind == PAD_LC1) return T < -13 || T > 119 ? 0 : 0.35 * PadSmooth(-13, -8, T) + 0.65 * PadSmooth(-4, -0.5, T);   // 弱い炎で始め、離昇の前に強める（時刻は推定）
     if (kind < PAD_SLS) return T < -8.9 || T > 170 ? 0 : PadSmooth(-8.9, -6.2, T);
     if (PadSolid(kind)) return T < -0.15 || T > (kind == PAD_LC41 ? 119 : kind == PAD_SLP ? 123 : 108) ? 0 : PadSmooth(-0.15, 0.3, T);
-    const double end = kind == PAD_SLS ? 126 : kind == PAD_LP1 || kind == PAD_LP1X ? 93 : kind == PAD_LP1T ? 114 : 110;
+    const double end = kind == PAD_SLS || kind == PAD_39S ? 126 : kind == PAD_LP1 || kind == PAD_LP1X ? 93 : kind == PAD_LP1T ? 114 : 110;
     if (T < -6.4 || T > end) return 0;
     return 0.10 * PadSmooth(-6.4, -4, T) + 0.90 * PadSmooth(-0.15, 0.3, T);
 }
@@ -133,7 +134,7 @@ static double PadSunHidden(const App& app, V3 toSun, double rs) {
         if (PadYoshinobu1(f.kind))
             for (int e = -1; e <= 1; e += 2) boxes.push_back({V3(8.8, 10, e * 9.5 - 2.3), V3(13.6, 38, e * 9.5 + 2.3)});
         // ロケット: 噴射口からの長さと半径 m（サターン V は上の細い段も）
-        const double len = f.kind == PAD_LC1 ? 38 : f.kind < PAD_SLS ? 67 : f.kind == PAD_SLS ? 62 : f.kind == PAD_TNSC ? 60 : f.kind == PAD_LC41 ? 49 : PadIndia(f.kind) ? 43 : f.model == PM_H2D ? 55 : 51, rad = f.kind == PAD_LC1 ? 1.5 : f.kind < PAD_SLS ? 5.0 : f.kind == PAD_SLS ? 4.2 : f.kind == PAD_TNSC ? 2.6 : f.kind == PAD_FLP ? 1.5 : 2.0;
+        const double len = f.kind == PAD_LC1 ? 38 : f.kind < PAD_SLS ? 67 : f.kind == PAD_SLS ? 62 : f.kind == PAD_39S ? 56 : f.kind == PAD_TNSC ? 60 : f.kind == PAD_LC41 ? 49 : PadIndia(f.kind) ? 43 : f.model == PM_H2D ? 55 : 51, rad = f.kind == PAD_LC1 ? 1.5 : f.kind < PAD_SLS ? 5.0 : f.kind == PAD_SLS || f.kind == PAD_39S ? 4.2 : f.kind == PAD_TNSC ? 2.6 : f.kind == PAD_FLP ? 1.5 : 2.0;
         const V3 x = Norm(std::fabs(s.y) < 0.9 ? Cross(s, V3(0, 1, 0)) : Cross(s, V3(1, 0, 0))), y = Cross(s, x);
         auto rod = [&](V3 d, double l0, double l1, double r) {   // 視線と、軸の線分との最も近い距離
             const V3 up = f.axis * -1.0, w = eye - f.rocket;
@@ -164,13 +165,13 @@ static double PadSunHidden(const App& app, V3 toSun, double rs) {
 }
 
 // 打ち上げの場面の見方の割合（1: 発射台のそばのカメラ、0: ふだんの見方）。固体ロケットの機体は速く上がるので早めに移る
-static double PadCamW(const PadFrame& f) { return 1 - (f.kind < PAD_SLS ? PadSmooth(15, 29, f.T) : f.kind == PAD_SLS || f.kind == PAD_LC1 ? PadSmooth(9, 23, f.T) : PadSmooth(4.5, 16, f.T)); }
+static double PadCamW(const PadFrame& f) { return 1 - (f.kind < PAD_SLS ? PadSmooth(15, 29, f.T) : f.kind == PAD_SLS || f.kind == PAD_39S || f.kind == PAD_LC1 ? PadSmooth(9, 23, f.T) : PadSmooth(4.5, 16, f.T)); }
 
 // 発射台のそばのカメラ: 低い所から塔とロケットを見上げ、点火の前に近寄って足元を見せ、上がる機体を追って見上げる
 static void PadCamera(const PadFrame& f, V3* eye, V3* target) {
     // 遠い所と近い所、見る点の南北、見る高さ（全体、足元、機体の中ほど = 噴射口から）
     struct View { V3 a, b; double z, wide, low, mid; };
-    static const View V[PAD_KINDS - 1] = {{V3(196, 7, 62), V3(134, 5, 32), -8, 76, 62, 44}, {V3(150, 7, 128), V3(112, 5, 76), -8, 72, 58, 40}, {V3(34, 5, 122), V3(20, 3.5, 88), 0, 38, 31, 27},
+    static const View V[PAD_KINDS - 1] = {{V3(196, 7, 62), V3(134, 5, 32), -8, 76, 62, 44}, {V3(150, 7, 128), V3(112, 5, 76), -8, 72, 58, 40}, {V3(122, 13, 108), V3(86, 13, 68), -6, 62, 51, 30}, {V3(34, 5, 122), V3(20, 3.5, 88), 0, 38, 31, 27},
                               {V3(-120, 6, 30), V3(-86, 4, 22), 0, 36, 29, 25}, {V3(-128, 6, 30), V3(-92, 4, 22), 0, 42, 32, 25},
                               {V3(-120, 6, 30), V3(-86, 4, 22), 0, 38, 29, 27},   // 第1射点の 2023 年（上の PadKind の順）
                               {V3(86, 6, 92), V3(60, 4, 65), 0, 40, 30, 22}, {V3(34, 6, 104), V3(26, 4, 74), 0, 34, 26, 20},

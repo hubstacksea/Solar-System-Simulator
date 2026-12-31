@@ -1794,6 +1794,7 @@ static int PadProbeKind(V3 f, double t) {
     if (far(13.73332, 80.23476) < 0.3) return PAD_FLP;
     if (far(28.58339, -80.58288) < 0.3) return PAD_LC41;   // ケープカナベラルの発射施設 41（ボイジャー）
     if (far(30.400813, 130.977748) < 0.1) return t < 4500 ? PAD_LP1T : t < 7000 ? PAD_LP1 : PAD_LP1X;
+    if (far(28.60833, -80.60444) < 0.5 && t > -7300 && t < 4400) return PAD_39S;   // スペースシャトルの頃の 39A
     return far(30.400938, 130.97564) < 1 ? PAD_TNSC : -1;
 }
 static const double APOLLO_BLEND_DAYS = 0.25, APOLLO_FRAME_BLEND_DAYS = 120.0 / 86400;
@@ -1919,11 +1920,32 @@ static void BakeProbeFixed(const Body& E) {
             const double km = pad >= 0 ? PadLiftKm(s.fp.front(), pad) : 0;
             // ボストーク 1 号: 打ち上げの始まり（球の中心は地面から 34.6 m）と着地点（カプセルは半径、ガガーリンは腰の高さ）を、描いた地面に合わせる
             const bool vos = tr.name.compare(0, 8, "Vostok 1") == 0, ball = vos && tr.name.size() > 8;
+            const bool sts = tr.name == "Columbia STS-1";
             const V3 vp = s.fp.front(), ve = s.fp.back();
             // 足した数は、近くで読む細かい標高と、ここで使う粗い標高の差（3 か所で測った値）
             const double kp = vos && !ball ? 0.0346 + 0.0107 - EarthHeight(vp) : 0, ke = !vos ? 0 : (ball ? 0.00115 + 0.00415 : 0.0009 + 0.0019) - EarthHeight(ve);
             auto up = [&](V3 f) { return pad >= 0 ? f + PadLift(f, s.fp.front(), km) + (vos ? PadLift(f, ve, ke) : V3()) : vos ? f + PadLift(f, vp, kp) + PadLift(f, ve, ke) : f; };
+            // STS-1 の帰り: 数表の高さは地形の起伏と関係ないので、地形では持ち上げず、着陸の地面だけを、描いた地面に合わせる
+            // 描いた地面の高さ m（車輪の下。着陸の 16 秒前から 1 秒ごと。近くで読む細かい標高から）
+            static const float G[] = {676.41f, 674.32f, 673.80f, 674.05f, 674.65f, 676.02f, 677.33f, 678.11f, 679.06f, 678.69f, 677.56f, 677.06f, 676.89f, 676.18f, 676.40f, 676.37f, 676.11f, 676.12f, 676.11f, 675.88f, 675.54f, 674.76f, 673.56f, 673.36f, 673.61f, 673.57f, 673.58f, 673.38f, 673.74f, 674.15f, 674.72f, 675.30f, 675.34f, 675.33f, 675.25f, 675.42f, 675.58f, 675.53f, 675.44f, 675.44f, 675.38f, 675.56f, 675.67f, 675.92f, 676.45f, 677.05f, 677.43f, 677.32f, 677.11f, 677.04f, 676.87f, 676.67f, 676.27f, 675.94f, 675.74f, 675.89f, 676.22f, 676.36f, 676.24f, 676.05f, 675.92f, 675.86f, 675.82f, 675.75f, 675.68f, 675.67f, 675.74f, 675.89f, 676.02f, 676.12f, 676.20f, 676.30f, 676.40f, 676.51f, 676.59f, 676.66f, 676.72f, 676.74f, 676.75f};
+            const double tr0 = sts ? s.t.front() + 1 : 0, tg = s.t.back() - 1800 / 86400.0 - (sizeof G / sizeof G[0] - 1) / 86400.0, hend = sts ? EarthHeight(ve) - 0.00555 : 0;
+            auto smooth = [](double x) { x = std::max(0.0, std::min(1.0, x)); return x * x * (3 - 2 * x); };
+            auto land = [&](V3 f, double t) {
+                const double w = 1 - smooth((EarthHeight(f) - hend) / 4), x = std::max(0.0, std::min((double)(sizeof G / sizeof G[0]) - 1.001, (t - tg) * 86400));
+                const int n = (int)x;
+                const V3 g = E.terrain < 0 ? f : f + Norm(f) * (((G[n] + (G[n + 1] - G[n]) * (x - n)) * 0.001 - hend) * w);
+                Body o;
+                o.pole = PrecessFromJ2000(E.pole0, t), o.ex = PrecessFromJ2000(E.ex0, t), o.ez = PrecessFromJ2000(E.ez0, t);
+                double spin = std::fmod(E.d.spin0 * DEG + 2 * PI * t / E.d.rotPeriod, 2 * PI);
+                if (!std::isnan(E.d.w0)) spin = std::fmod(E.primeOffset + E.d.w0 * DEG + 2 * PI * t / E.d.rotPeriod, 2 * PI);
+                return FixedToRender(o, spin, g);
+            };
             for (size_t i = 0; i < s.t.size(); i++) {
+                if (sts && s.t[i] > tr0) {
+                    s.p[i] = land(s.fp[i], s.t[i]);
+                    s.v[i] = (land(s.fp[i] + s.fv[i] * h, s.t[i] + h) - land(s.fp[i] - s.fv[i] * h, s.t[i] - h)) * (0.5 / h);
+                    continue;
+                }
                 s.p[i] = at(up(s.fp[i]), s.t[i]);
                 s.v[i] = (at(up(s.fp[i] + s.fv[i] * h), s.t[i] + h) - at(up(s.fp[i] - s.fv[i] * h), s.t[i] - h)) * (0.5 / h);
             }

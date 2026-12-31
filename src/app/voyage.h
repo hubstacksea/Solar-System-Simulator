@@ -88,6 +88,10 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "10:53（モスクワ時間）、サラトフ州スメロフカ村の畑に降り立った。打ち上げから 106 分。農婦と孫娘が最初に出会った\n（パラシュートで降りたことは、当時は公表されなかった）",
      "At 10:53 Moscow time he touched down in a field near Smelovka in the Saratov region, 106 minutes after liftoff.\nA farm woman and her granddaughter were the first to meet him (that he landed by his own parachute was not disclosed then)",
      "ガガーリンの初飛行", "Gagarin's first flight"},
+    {"Columbia STS-1", "198104141822", "Earth", false, "地球へ帰還", "back on Earth", "コロンビアが着陸", "Columbia lands",
+     "4 月 14 日 18:21 UTC、カリフォルニア州エドワーズ空軍基地の乾いた湖に、時速 約 340 km で滑り込んだ。54 時間 21 分、\n地球を 37 周の旅だった（軌道から帰って、再び飛べる初めての宇宙船）",
+     "At 18:21 UTC on 14 April it touched down at about 340 km/h on the dry lake at Edwards Air Force Base, California, after\n54 h 21 min and 37 orbits: the first spacecraft to come back from orbit able to fly again",
+     "スペースシャトルの初飛行（STS-1）", "First Space Shuttle flight (STS-1)"},
     {"Venera 9", "197510220511", "Venus", false, "金星", "Venus", "金星の地表の、初めての写真", "The first pictures from the surface of Venus",
      "着地の 2 分後から、片方のカメラが足元の岩と、右上に地平線の写る帯の形の写真を送り始めた（もう片方は覆いが外れなかった）。\n地表は 約 460 ℃、90 気圧。母船が見えなくなるまで 53 分間、データを送り続けた",
      "Two minutes after landing one camera began sending a panorama of the rocks at its feet with the horizon in the corner\n(the other camera's cover never came off). At about 460 °C and 90 atmospheres it kept sending data for 53 minutes,\nuntil its mother ship moved out of range",
@@ -276,6 +280,30 @@ static const VoyageScene VOYAGE_SCENES[] = {
     {"Venera 9", 1, "19751022050823", "Venus", "Venera 9 Lander", 1e+09, "金星に着陸", "Landing on Venus",
      "着地の輪で秒速 約 7 m の衝撃を受け止め、岩だらけの 約 20° の斜面に降りた（地球に届いたのは 5 分後の 5:13 UTC）。\nここで初めて、ほかの惑星の地表から写真が送られる（斜面の形と岩の並びは推定）",
      "Its crushable ring took the 7 m/s impact on a boulder-strewn slope of about 20° (the news reached Earth 5 minutes later,\nat 05:13 UTC). The first pictures from the surface of another planet would come from here (the lie of the slope and rocks is an estimate)"},
+    {"Columbia STS-1", 1, "19810412120004", "Earth", nullptr, 0, "スペースシャトル、初めての打ち上げ", "The first Space Shuttle lifts off",
+     "1981 年 4 月 12 日 12:00:04 UTC、ジョン・ヤングとロバート・クリッペンを乗せたコロンビアが上がった。白いタンクは初めの 2 回だけ",
+     "At 12:00:04 UTC on 12 April 1981 Columbia lifted off with John Young and Robert Crippen. Only the first two tanks were painted white"},
+    {"Columbia STS-1", 1, "19810412120210", "Earth", nullptr, 0, "固体ロケットを切り離す", "The solid rockets separate",
+     "2 分 12 秒後、高さ 約 53 km で 2 本の固体ロケットが離れた",
+     "At 2 min 12 s, about 53 km up, the two solid rockets fell away"},
+    {"Columbia STS-1", 1, "19810412120850", "Earth", nullptr, 0, "外部タンクを切り離す", "The external tank separates",
+     "8 分 34 秒後に主エンジンが止まり、その 18 秒後にタンクが離れた",
+     "The main engines stopped at 8 min 34 s and the tank separated 18 s later"},
+    {"Columbia STS-1", 1, "19810412141500", "Earth", nullptr, 0, "貨物室の扉を開く", "The payload bay doors open",
+     "扉の内側の放熱板で熱を逃がす。高さ 約 245 km",
+     "Radiators inside the doors shed the ship's heat. About 245 km up"},
+    {"Columbia STS-1", 1, "19810414172750", "Earth", nullptr, 0, "軌道を離れる噴射", "The deorbit burn",
+     "尾を前に向けて 160 秒噴射し、秒速 約 90 m 減速した",
+     "Flying tail-first, a 160 s burn took about 90 m/s off its speed"},
+    {"Columbia STS-1", 1, "19810414175300", "Earth", nullptr, 0, "大気圏に突入", "Into the atmosphere",
+     "迎え角 40° で腹を前にして、秒速 約 7.4 km で大気に入った",
+     "At a 40° angle of attack, belly first, it met the air at about 7.4 km/s"},
+    {"Columbia STS-1", 1, "19810414181600", "Earth", nullptr, 0, "滑空して旋回する", "Gliding round to the runway",
+     "エンジンを使わずに滑空し、滑走路へ向けて大きく回る",
+     "Gliding without engines, it circles round to line up with the runway"},
+    {"Columbia STS-1", 1, "19810414182030", "Earth", nullptr, 0, "車輪を出して着陸へ", "Wheels down for landing",
+     "着陸の 19 秒ほど前に車輪を出した",
+     "The wheels came down about 19 s before touchdown"},
     // ガガーリンのボストーク 1 号。時刻はモスクワ時間（UTC + 3 時間）で説明する。道は公表された軌道・時刻・減速の値から計算した推定
     {"Vostok 1", 1, "19610412060700", "Earth", nullptr, 0, "「パイェーハリ！（さあ行こう）」", "\"Poyekhali!\" (Off we go!)",
      "1961 年 4 月 12 日 9:07（モスクワ時間）、バイコヌールからユーリ・ガガーリン（27 歳）を乗せたボストーク 1 号が上がった。\n初めて人が宇宙へ向かう。ロケットは全長 約 38 m（飛行の道は、公表された軌道と時刻から計算した推定。発射台の細部と、腕の開く速さも推定）",
@@ -1293,7 +1321,7 @@ static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.
 // 探査機 i の打ち上げの時刻: 旅に書いた打ち上げの時刻か、地球から始まる軌跡の始まり。分からなければ NAN
 static double VoyageLaunchT(const App& app, int i) {
     const int lk = LaunchOf(app, i);
-    if (lk >= 0 && LAUNCHES[lk].rocket == 6) return LaunchT0(LAUNCHES[lk]);   // ボストーク 1 号: 分と秒で数えるので、軌跡の始まり（2 分前）ではなく離昇から
+    if (lk >= 0 && LAUNCHES[lk].rocket >= 6) return LaunchT0(LAUNCHES[lk]);   // ボストーク 1 号: 分と秒で数えるので、軌跡の始まり（2 分前）ではなく離昇から
     const BodyDef& d = app.B[i].d;
     double t = ProbeLaunchT(d);
     if (std::isfinite(t)) return t;
@@ -1608,7 +1636,9 @@ static int VoyageFocusAt(const App& app, double t) {
         auto ended = [&](int b) {
             const BodyDef& d = app.B[b].d;
             if (!d.probeEnd || d.probe < 0 || d.probe >= (int)g_probes.size() || g_probes[d.probe].segs.empty()) return false;
-            return t > g_probes[d.probe].segs.back().t.back() + 20.0 / 86400;
+            // 着地した機体（地球に固定した軌跡。ボストークのカプセル）は、軌跡が終わると地面に付いて回らなくなるので、終わる前に戻す
+            const ProbeSeg& sg = g_probes[d.probe].segs.back();
+            return t > sg.t.back() + (sg.fp.empty() ? 20.0 : -1.0) / 86400;
         };
         for (size_t k = 0; k < app.voySteps.size(); k++) {
             const VoyageStep& st = app.voySteps[k];
@@ -1973,12 +2003,15 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         if (w > 0) {
             V3 u = Norm(app.B[app.voyProbe].pos - E.pos), f = FromF(Vector3RotateByQuaternion({0, 0, -1}, qr));
             V3 hd = f - u * Dot(f, u);
-            hd = Norm(Len(hd) > 0.05 ? hd : Cross(E.pole, u));   // 真上へ上がる間は東
-            if (l.rocket == 6 && sx > l.seli1) {   // ボストーク: 機体は回るので、進む向きから
+            // 真上へ上がる間は東。傾くにつれて、進む向きへ少しずつ移す（しきいで切り替えると、北東へ上がるボストークで見る向きが 53° 飛ぶ）
+            const double lean = ApolloSmooth((Len(hd) - 0.02) / 0.70);
+            hd = Norm(Norm(Cross(E.pole, u)) * (1 - lean) + (Len(hd) > 1e-6 ? Norm(hd) : V3()) * lean);
+            if (l.rocket >= 6 && sx > l.seli1) {   // ボストークとシャトル: 機体は回るので、進む向きから
                 V3 r, v;
                 LaunchState(app, app.voyProbe, app.tDays, &r, &v);
                 v = v - Cross(E.pole * (2 * PI / (E.d.rotPeriod * 86400)), r);
-                hd = Norm(v - u * Dot(v, u) + Norm(Cross(E.pole, u)) * 0.02);
+                const double k = ApolloSmooth((sx - l.seli1) / 40);   // 機首の向きから 40 秒かけて移す（すぐに切り替えると、シャトルで見る向きが 7° 飛ぶ）
+                hd = Norm(hd * (1 - k) + Norm(v - u * Dot(v, u) + Norm(Cross(E.pole, u)) * 0.02) * k);
             }
             V3 L = Norm(Cross(u, hd));                           // 進む向きの右（種子島からは南）から見る。発射場のそばのカメラと同じ側
             L = Norm(L * std::cos(8 * DEG) - u * std::sin(8 * DEG));
@@ -1992,11 +2025,12 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
             s.local = s.local * (1 - w) + (mid - L * (0.0336 * app.voyLaunchK)) * w;
         }
         const bool low = l.rocket == 6 && sx > 5000;   // 降りてきたカプセルとガガーリンは小さいので、地面のそばまで下げる
-        app.voyLowCam = low ? 1 : 0;
+        app.voyLowCam = low ? 1 : l.rocket == 7 ? ApolloSmooth((sx - 195590) / 50) : 0;
         if (l.rocket == 6) s.local = s.local - ShipUp(s) * 0.0025;   // 操縦席の目の高さ（UpdateCamera）の分を引く
         V3 cam = app.B[app.voyProbe].pos + s.local;
         double alt = SurfaceDist(E, cam);
-        if (!low && alt < 0.03) s.local = s.local + Norm(cam - E.pos) * (0.03 - alt);
+        const double minAlt = l.rocket == 7 ? 0.03 - 0.025 * ApolloSmooth((sx - 195590) / 50) : 0.03;   // 着陸するシャトルは低い所から
+        if (!low && alt < minAlt) s.local = s.local + Norm(cam - E.pos) * (minAlt - alt);
         PadCameraBlend(app, app.B[app.voyProbe], s);
         cam = app.B[app.voyProbe].pos + s.local;
         alt = SurfaceDist(E, cam);

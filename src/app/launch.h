@@ -38,11 +38,16 @@ static const LaunchDef LAUNCHES[] = {
     // ボストーク 1 号: 公表されている実績の時刻。seli1・seco1: 第 3 段の燃焼、seli2・seco2: 帰還の逆噴射。残りは VOS_TIMES。2 つ目は脱出の後の空のカプセル
     {"Vostok 1", "19610412060700", 119, 119.3, 119.3, 154, 298.5, 299, 299, 676, 4728.5, 4768.5, 1e9, 6},
     {"Vostok 1 Capsule", "19610412060700", 119, 119.3, 119.3, 154, 298.5, 299, 299, 676, 4728.5, 4768.5, 1e9, 6},
+    // スペースシャトル コロンビア（STS-1）: 固体ロケットの切り離しと主エンジンの停止は実測、噴射は計画（NASA）。seli1〜は OMS-1 と 2
+    {"Columbia STS-1", "19810412120004", 126, 132, 132, 1e9, 514, 532, 634, 720, 2642, 2717, 1e9, 7},
 };
+// STS-1 の残りの時刻: 貨物室の扉を開く・閉じる（計画）、OMS-3・OMS-4・軌道離脱の噴射、車輪を出す（目安）、主脚の接地
+static const struct { double open, close, oms3, oms3e, oms4, oms4e, deorbit, deorbitE, gear, touch; } STS_TIMES = {6300, 181920, 22846, 22886, 25532, 25571, 192480, 192640, 195628, 195647};
 // ボストーク 1 号の残りの時刻（打ち上げからの秒）: 第 3 段との分離、逆噴射の向きへ回り始める、機械船の分離、焦げた姿にする（目安）、脱出、カプセルの
 // 減速用と主のパラシュート（計算）とその着地、ガガーリンの主パラシュート（計算）と着地
 // 脱出はカプセルの軌跡の始まり（5847.4 秒）のすぐ後にして、ガガーリンに替わるコマで必ずカプセルも描く
 static const struct { double sep, turn, module, burnt, eject, drogue, chute, capLand, gChute, gLand; } VOS_TIMES = {688, 2640, 5310, 5560, 5847.41, 5868.9, 5904.7, 6145.2, 5895, 6360.1};
+#include "../sts1_attitude.h"
 static bool VosCapsule(const LaunchDef& l) { return l.rocket == 6 && l.probe[8] != 0; }
 // タイタン IIIE の残りの時刻: 第 1 段の点火（固体ロケットの燃え終わる前）、第 2 段の停止と切り離し、セントールとの分離、推進モジュールの噴射
 struct TitanTimes { double s1on, s2off, s2jett, centaur, pmOn, pmOff; };
@@ -72,6 +77,7 @@ static int LaunchModel(const LaunchDef& l, double s) {
         return s < l.srb1 ? PM_VOSTOK_K : s < l.fairing ? PM_VOSTOK_K_CORE : s < l.stage1 ? PM_VOSTOK_K_OPEN : s < v.sep ? PM_VOSTOK_K_S3 : s < v.module ? PM_VOSTOK : s < v.burnt ? PM_VOSTOK_BALL
              : s < v.eject ? PM_VOSTOK_BURNT : s < v.gChute ? PM_GAGARIN_FALL : s < v.gLand ? PM_GAGARIN_CHUTE : PM_GAGARIN;
     }
+    if (l.rocket == 7) return s < l.srb1 ? PM_STS_STACK : s < l.stage1 ? PM_STS_ASCENT : s >= STS_TIMES.open && s < STS_TIMES.close ? PM_STS_OPEN : s >= STS_TIMES.gear ? PM_STS_GEAR : PM_STS_ORB;
     if (l.rocket == 1) return s < l.srb1 ? PM_H2A : s < l.fairing ? PM_H2A_CORE : s < l.stage1 ? PM_H2A_CORE_OPEN : PM_H2A_STAGE2;
     if (l.rocket == 4) return s < l.srb1 ? PM_H2D : s < l.fairing ? PM_H2D_CORE : s < l.stage1 ? PM_H2D_CORE_OPEN : s < H2D_XRISM_SEP ? PM_H2D_S2X : s < H2D_LOWER_OPEN ? PM_H2D_S2L : PM_H2D_S2;
     if (l.rocket == 2) return s < l.srb1 ? PM_LVM3 : s < l.fairing ? PM_LVM3_CORE : s < l.stage1 ? PM_LVM3_CORE_OPEN : PM_LVM3_C25;
@@ -96,7 +102,7 @@ static int LaunchPayload(const LaunchDef& l) {
 }
 static Quaternion LaunchPayloadRot(const LaunchDef& l) { return l.rocket == 0 ? QuaternionFromAxisAngle({1, 0, 0}, PI / 2) : l.rocket == 4 ? QuaternionFromAxisAngle({1, 0, 0}, PI) : QuaternionIdentity(); }
 // 探査機が外から見える（フェアリングを捨てた後。SLIM は下のフェアリングを開いた後）
-static bool LaunchPayloadSeen(const LaunchDef& l, double s) { return l.rocket != 6 && s >= (l.rocket == 4 ? H2D_LOWER_OPEN : l.fairing); }
+static bool LaunchPayloadSeen(const LaunchDef& l, double s) { return l.rocket < 6 && s >= (l.rocket == 4 ? H2D_LOWER_OPEN : l.fairing); }
 static const double LAUNCH_TURN = 120;   // 探査機がロケットから離れた後、普段の向きへ回る秒（推定）
 
 // 機体の地球中心の位置と速度（km, km/s）
@@ -147,10 +153,30 @@ static Quaternion VostokPose(const App& app, int i, const LaunchDef& l, double t
     const V3 X = Norm(X0 - back * (Dot(X0, back) * ApolloSmooth((s - VOS_FALL) / 150))), c = Norm(back - X * Dot(back, X)), f = c * std::cos(y) + Cross(X, c) * std::sin(y);
     return QuatFromBasis(f, Cross(X, f));
 }
+// STS-1 の向き: 表（sts1_attitude.h）の四元数を時刻で補間し、その時の地面か軌道の向きに合わせる
+static Quaternion Sts1Pose(const App& app, int i, const LaunchDef& l, double t) {
+    const double s = std::max(0.0, (t - LaunchT0(l)) * 86400);
+    int k = 1, hi = STS1_ATT_N - 1;
+    while (k < hi) { const int m = (k + hi) / 2; if (STS1_ATT[m].s < s) k = m + 1; else hi = m; }
+    const Sts1Att &a = STS1_ATT[k - 1], &b = STS1_ATT[k];
+    const double u = std::max(0.0, std::min(1.0, (s - a.s) / (b.s - a.s)));
+    const float w = a.f != b.f ? 0 : (float)(a.f && b.s - a.s > 20 ? ApolloSmooth(u) : u), sa = a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z < 0 ? -1.0f : 1.0f;
+    const double an = std::acos(std::min(1.0, (double)std::fabs(a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z)));   // 系が変わる所は補間しない
+    const float ka = an < 0.02 ? 1 - w : (float)(std::sin((1 - w) * an) / std::sin(an)), kb = sa * (an < 0.02 ? w : (float)(std::sin(w * an) / std::sin(an)));
+    const Quaternion q = QuaternionNormalize({a.x * ka + b.x * kb, a.y * ka + b.y * kb, a.z * ka + b.z * kb, a.w * ka + b.w * kb});
+    const Body& E = app.B[B_EARTH];
+    V3 r, v;
+    if (s > 0.6) LaunchState(app, i, t, &r, &v); else r = PosAt(app.B, i, t) - PosAt(app.B, B_EARTH, t);
+    const V3 up = Norm(r + E.pole * (Dot(r, E.pole) * (1 / 0.99330562 - 1))), D = up * -1;
+    V3 F = a.f ? Norm(v - up * Dot(v, up)) : Norm(E.pole - up * Dot(E.pole, up)), R = Cross(D, F);
+    auto at = [&](Vector3 e) { const Vector3 p = Vector3RotateByQuaternion(e, q); return F * p.x + R * p.y + D * p.z; };
+    return QuatFromBasis(at({1, 0, 0}), at({0, 0, -1}));
+}
 // ロケットの向き（-Z が前）: 地面に対して進む向き（発射台では真上）。第 2 段の第 1 回の燃焼の間に、慣性の速度の向きへ移す
 // （大気の外では向きは地面と関係ないので。噴射の間の実際の姿勢の決まりは公開されていないので目安）。上は地球の北へ
 static Quaternion LaunchPose(const App& app, int i, const LaunchDef& l, double t) {
     const Body& E = app.B[B_EARTH];
+    if (l.rocket == 7) return Sts1Pose(app, i, l, t);
     // 発射台で待つ間は真上（速度からは決めない。軌跡の始まりの時刻では、その前の位置が無いので速度が正しく出ない）
     if (t <= LaunchT0(l)) return QuatFromBasis(Norm(PosAt(app.B, i, t) - PosAt(app.B, B_EARTH, t)), E.pole);
     V3 r, v;
@@ -205,6 +231,9 @@ static void LaunchFrame(int model, double* mid, double* half) {
     case PM_GAGARIN_FALL: *mid = -3.0; *half = 4.2; return;
     case PM_GAGARIN_CHUTE: *mid = -5.0; *half = 6.2; return;
     case PM_GAGARIN: *mid = 0; *half = 1.6; return;
+    case PM_STS_STACK: *mid = -10.5; *half = 28; return;
+    case PM_STS_ASCENT: *mid = -12; *half = 27; return;
+    case PM_STS_ORB: case PM_STS_OPEN: case PM_STS_GEAR: *mid = -3.5; *half = 18.5; return;
     default: *mid = 0; *half = 0; return;
     }
 }
@@ -270,6 +299,11 @@ static std::vector<LaunchPart> LaunchParts(const LaunchDef& l) {
         return v;
     }
     if (VosCapsule(l)) return v;
+    if (l.rocket == 7) {   // 固体ロケットは小さなロケットで外と下へ、タンクは下へ離れて、ゆっくり回る（離れ方は推定）
+        for (int e = -1; e <= 1; e += 2) v.push_back({e > 0 ? PM_STS_SRB_R : PM_STS_SRB_L, l.srb1, 60, 0, V3(STS_SRB_X * e, STS_TANK_Y, -4), V3(6 * e, -5, 2), V3(0.6, e, 0), -4.0 * e});
+        v.push_back({PM_STS_TANK, l.stage1, 240, 0, V3(0, STS_TANK_Y, -14), V3(0, -1.2, 0), V3(1, 0, 0), 0.6});
+        return v;
+    }
     if (l.rocket == 6) {   // ボストーク: 4 本の補助ロケットが先を外へ開いて離れる。離れ方はほかの機体と同じ推定
         for (int k = 0; k < 4; k++) v.push_back({PM_VOSTOK_BOOSTER, l.srb1, 40, (float)(PI / 2 * k), V3(VOS_BR, 0, VoZ(6.0f)), V3(5, 0, 0), V3(0, 1, 0), -9});
         for (int k = 0; k < 2; k++) v.push_back({PM_VOSTOK_FAIRING, l.fairing, 40, (float)(PI * k), V3(1.3, 0, VoZ(31.45f)), V3(4, 0, 0), V3(0, 1, 0), -20});

@@ -504,6 +504,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"ヴィーナス・エクスプレス", "Venus Express", false, false, 119},
         {"MMX", "MMX", false, false, 120},
         {"ボストーク1号", "Vostok 1", false, true, 282}, {"ボストーク1号の帰還カプセル", "Vostok 1 Capsule", false, true, 290},
+        {"スペースシャトル コロンビア（STS-1）", "Columbia STS-1", false, true, 325},
         {"ベネラ9号", "Venera 9", false, false, 296},
     };
     for (int i = 0; i < (int)(sizeof PROBES / sizeof PROBES[0]); i++) {

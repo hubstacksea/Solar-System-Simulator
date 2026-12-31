@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.51.0 (2027-01-01)
+
+- Added the first Space Shuttle flight (STS-1, Columbia) to the voyages. Follow it from liftoff on 12 April 1981 through the separation of the solid rockets and external tank, two days in orbit, atmospheric entry and the landing on the dry lake at Edwards Air Force Base. Entry to landing comes from the table NASA reconstructed from flight records, the orbit from published orbital elements, and the ascent is computed from published figures (the attitude during ascent and in orbit and the motion of released parts are estimates)
+- Added Kennedy Space Center's pad 39A as it was in the Shuttle era, with the fixed service structure, the opened rotating service structure, the mobile launcher and the water tower. The arms swing away before liftoff (framework details and colours are estimates)
+- Fixed the view snapping by more than 50° about 40 seconds after Vostok 1's liftoff
+- Fixed the view showing empty air for about 20 seconds, and flipping twice, after Vostok 1's capsule lands
+
 ## 3.50.0 (2026-12-31)
 
 - Engine flames are remade for your ship, Apollo, Artemis and the rockets that launch the probes. Instead of hard-edged cones they are soft, have depth, and spread as the air thins. Kerosene and solid propellant burn bright, hydrogen pale blue, and storable propellants are faint in vacuum (shape, brightness and length are estimates)

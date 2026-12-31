@@ -135,6 +135,9 @@ SHOTS = {
     # ボストーク 1 号: 離昇の 2.9 秒後と、大気圏突入（06:07:00 UTC から 5605 秒後）
     "vostok1_launch": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Vostok%201&t=-14143.245105324&p=1"], None),
     "vostok1_entry": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Vostok%201&t=-14143.180266204&p=1"], None),
+    # スペースシャトルの初飛行: 離昇の 2.4 秒後と、着陸して止まる直前（12:00:04 UTC から 195700 秒後）
+    "sts1_launch": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Columbia%20STS-1&t=-6837.999925926&p=1"], None),
+    "sts1_landing": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Columbia%20STS-1&t=-6835.734907407&p=1"], None),
     "venera9_chutes": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.336574074&p=1"], None),
     "venera9_landed": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.284375000&p=1"], None),
     # もやの晴れる球の中の地面: 金星（ベネラ 13 号の着陸地点）とタイタン（ホイヘンスの着陸地点の上空 約 5 km）、降りるホイヘンス

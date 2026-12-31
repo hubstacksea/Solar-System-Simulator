@@ -358,6 +358,7 @@ static double ProbeVisitTime(const App& app, int i) {
     const BodyDef& d = app.B[i].d;
     // ボストーク 1 号: 着地の後は地面にいるので、軌道の昼の側を回っている 07:18 UTC へ。カプセルはパラシュートで降りている時へ
     if (std::strcmp(d.en, "Vostok 1") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 71.0 / 1440;
+    if (std::strcmp(d.en, "Columbia STS-1") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 5.0 / 24;   // シャトル: 扉を開いて軌道を回っている時
     if (std::strcmp(d.en, "Vostok 1 Capsule") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 99.5 / 1440;
     for (int kind : {EV_LANDING, EV_ARRIVE, EV_IMPACT, EV_END, EV_FLYBY})
         for (const AstroEvent& ev : app.probeEvents)

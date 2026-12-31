@@ -461,6 +461,8 @@ enum ProbeModel {
     // パーシビアランス・スピリット・フェニックス）、前面シールド 3 種、ホイヘンスの後ろの覆いと前面シールド
     PM_CM_APEX, PM_ORION_APEX, PM_ORION_BARE, PM_EDL_SHELL_CHUTE, PM_EDL_SHELL_CHUTE_M20, PM_MER_SHELL_CHUTE, PM_LEG_SHELL_CHUTE,
     PM_EDL_SHIELD, PM_MER_SHIELD, PM_LEG_SHIELD, PM_HUYGENS_COVER, PM_HUYGENS_SHIELD,
+    // スペースシャトル コロンビア（shuttle.h）: 打ち上げの姿、固体ロケットを離した後、軌道船（扉を閉じた・開いた・脚を出した）、離れたタンクと固体ロケット
+    PM_STS_STACK, PM_STS_ASCENT, PM_STS_ORB, PM_STS_OPEN, PM_STS_GEAR, PM_STS_TANK, PM_STS_SRB_R, PM_STS_SRB_L,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -1511,6 +1513,7 @@ inline std::vector<std::vector<Vector2>> GlyphLines(char c) {
     case '3': return {{{0, 0.86f}, {r, 1}, {w - r, 1}, {w, 0.86f}, {w, 0.64f}, {w - r, 0.52f}, {0.25f, 0.52f}}, {{w - r, 0.52f}, {w, 0.38f}, {w, 0.14f}, {w - r, 0}, {r, 0}, {0, 0.14f}}};
     case '4': return {{{w * 0.75f, 0}, {w * 0.75f, 1}, {0, 0.3f}, {w, 0.3f}}};
     case '5': return {{{w, 1}, {0.05f, 1}, {0, 0.55f}, {w - r, 0.6f}, {w, 0.44f}, {w, 0.16f}, {w - r, 0}, {r, 0}, {0, 0.14f}}};
+    case 'B': return {{{0, 0}, {0, 1}, {w - r, 1}, {w, 0.86f}, {w, 0.66f}, {w - r, 0.52f}, {0, 0.52f}}, {{w - r, 0.52f}, {w, 0.38f}, {w, 0.14f}, {w - r, 0}, {0, 0}}};
     case 'C': return {{{w, 0.86f}, {w - r, 1}, {r, 1}, {0, 1 - r}, {0, r}, {r, 0}, {w - r, 0}, {w, 0.14f}}};
     case 'L': return {{{0, 1}, {0, 0}, {w, 0}}};
     case 'M': return {{{0, 0}, {0, 1}, {w / 2, 0.35f}, {w, 1}, {w, 0}}};
@@ -2741,6 +2744,7 @@ inline void H2Srb(ShipMeshBuilder& mb, float a) {
 inline void ThrusterPod(ShipMeshBuilder& mb, Vector3 c, float s, const std::vector<Vector3>& dirs, Color body);
 #include "titan_rocket.h"
 #include "vostok_rocket.h"
+#include "shuttle.h"
 #include "venera.h"
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
@@ -7941,6 +7945,9 @@ inline Mesh GenProbeMesh(int model) {
     case PM_VOSTOK_STAGE3: case PM_VOSTOK_MODULE: case PM_VOSTOK_BALL: case PM_VOSTOK_BURNT: case PM_VOSTOK_BURNT_OPEN: case PM_VOSTOK_DROGUE: case PM_VOSTOK_CHUTE:
     case PM_GAGARIN_FALL: case PM_GAGARIN_CHUTE: case PM_GAGARIN:
         VostokParts(mb, model);
+        break;
+    case PM_STS_STACK: case PM_STS_ASCENT: case PM_STS_ORB: case PM_STS_OPEN: case PM_STS_GEAR: case PM_STS_TANK: case PM_STS_SRB_R: case PM_STS_SRB_L:
+        ShuttleParts(mb, model);
         break;
     case PM_VENERA: case PM_VENERA_BUS: case PM_VEN_SPHERE: case PM_VEN_BURNT: case PM_VEN_BRAKE: case PM_VEN_LANDER: case PM_VEN_LANDED:
     case PM_VEN_UPPER: case PM_VEN_LOWER: case PM_VEN_CHUTES: case PM_VEN_GROUND: case PM_VEN_ROCKS1: case PM_VEN_ROCKS2: case PM_VEN_ROCKS3: case PM_VEN_ROCKS4:

@@ -161,10 +161,10 @@ private:
 // 発射場の種類: アポロの頃の 39A・39B、今の 39B（SLS）、種子島の吉信第2射点（H3）、吉信第1射点（H-IIA。2014 年と、点検塔のあった 2010 年と、2023 年。
 // 違うのは点検塔と、柱に書いた号機の番号だけ）、
 // インドのシュリーハリコータの第2射点（LVM3）と第1射点（PSLV）
-enum PadKind { PAD_39A = 0, PAD_39B, PAD_SLS, PAD_TNSC, PAD_LP1, PAD_LP1T, PAD_LP1X, PAD_SLP, PAD_FLP, PAD_LC41, PAD_LC1, PAD_KINDS };
+enum PadKind { PAD_39A = 0, PAD_39B, PAD_SLS, PAD_39S, PAD_TNSC, PAD_LP1, PAD_LP1T, PAD_LP1X, PAD_SLP, PAD_FLP, PAD_LC41, PAD_LC1, PAD_KINDS };
 // まわりの地面からの高さ m: 発射台の立つ面、移動発射台の底、ロケットの噴射口。noz: 機体の座標の原点から噴射口まで
 struct PadDim { float base, deck0, nozzle, noz; };
-static const PadDim PAD_DIM[PAD_KINDS] = {{PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 84.9f}, {0, 3.0f, 7.0f, 50.3f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f},
+static const PadDim PAD_DIM[PAD_KINDS] = {{PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 0}, {PAD_MOUND, PAD_DECK0, PAD_ROCKET, 84.9f}, {PAD_MOUND, PAD_DECK0, PAD_DECK + 0.9f, 17.56f}, {0, 3.0f, 7.0f, 50.3f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f}, {0, 3.0f, 7.0f, 44.5f},
                                          {0, 8.6f, 9.3f, 36.83f}, {0, 5.0f, 5.5f, 40.2f}, {0, 5.5f, 6.4f, 41.5f}, {-32, -4, -4.8f, 34.6f}};
 inline bool PadIndia(int kind) { return kind == PAD_SLP || kind == PAD_FLP; }
 // 固体ロケットだけで離昇する機体（LVM3・PSLV・タイタン IIIE）の発射場
@@ -198,7 +198,8 @@ inline void PadGround(PadMeshBuilder& mb, float size = 1, Color c = {92, 96, 62,
 }
 
 // now: 今の 39B（炎のよけ板が北向きの片側だけ）
-inline void PadMoundShape(PadMeshBuilder& mb, bool now = false) {
+inline void ShpDeflector(PadMeshBuilder& mb);
+inline void PadMoundShape(PadMeshBuilder& mb, int now = 0) {
     const Color top = {186, 180, 166, 255}, slope = {176, 171, 158, 255}, wall = {150, 138, 118, 255}, dark = {62, 58, 54, 255};
     const float X = 49.5f, Z = 59.5f, T = 9.0f, H = PAD_MOUND, S = 27.0f;
     const float zs = 76.0f;   // 溝の南の端
@@ -242,7 +243,8 @@ inline void PadMoundShape(PadMeshBuilder& mb, bool now = false) {
     mb.Quad({-T, 0.05f, ze}, {T, 0.05f, ze}, {T, rampY(zs + 6), zs + 6}, {-T, rampY(zs + 6), zs + 6}, {150, 142, 122, 255}, PDM_GRAVEL);
     // 炎のよけ板
     const Color def = {96, 78, 64, 255};
-    if (now) {
+    if (now == 2) ShpDeflector(mb);
+    else if (now) {
         mb.Quad({8.6f, 0, -17}, {-8.6f, 0, -17}, {-8.6f, H - 0.4f, 6}, {8.6f, H - 0.4f, 6}, {112, 100, 90, 255}, PDM_CONCRETE);
         for (int k = 0; k < 7; k++) mb.Box(-8.4f + 2.6f * k, -7.6f + 2.6f * k, 0, H - 0.6f, 5.4f, 7.4f, {120, 116, 108, 255});
     } else {
@@ -529,6 +531,7 @@ inline void PadMast(PadMeshBuilder& mb) {
 #include "launch_site_india.h"
 #include "launch_site_41.h"
 #include "launch_site_baikonur.h"
+#include "launch_site_shuttle.h"
 
 // vx, vy, vz: 発射台から見た組立棟の場所（m。東・上・南）
 inline PadSite GenPadSite(int kind, float vx, float vy, float vz) {
@@ -536,6 +539,10 @@ inline PadSite GenPadSite(int kind, float vx, float vy, float vz) {
     PadMeshBuilder mb;
     if (kind == PAD_LC1) {
         GenPadBaikonur(mb, &s);
+        return s;
+    }
+    if (kind == PAD_39S) {
+        GenPadShuttle(mb, &s, vx, vz);
         return s;
     }
     if (kind == PAD_LC41) {

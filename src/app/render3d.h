@@ -3164,6 +3164,15 @@ static int LaunchNozzles(const LaunchDef& l, double s, double rate, ApolloNozzle
         on(l.seli2, l.seco2, 0, 0, H2Z(H2A_LE5_EXIT), 0.82f, JET_HYDRO);
         return n;
     }
+    if (l.rocket == 7) {   // スペースシャトル: 固体ロケット 2 本、主エンジン 3 基、軌道変更用の 2 基
+        for (int e = -1; e <= 1; e += 2) {
+            on(0, l.srbOut, STS_SRB_X * e, STS_TANK_Y, STS_BASE - 0.3f, 1.86f, JET_SOLID);
+            for (const double* w : {&l.seli1, &l.seli2, &STS_TIMES.oms3, &STS_TIMES.oms4, &STS_TIMES.deorbit}) on(w[0], w[1], 2.35f * e, 3.05f, 12.55f, 0.55f, JET_HYPER);
+            on(-6.4, l.meco, 1.40f * e, -0.35f, 12.85f, 1.13f, JET_HYDRO);
+        }
+        on(-6.4, l.meco, 0, 2.55f, 12.45f, 1.13f, JET_HYDRO);
+        return n;
+    }
     if (l.rocket == 6) {   // ボストーク: ケロシンと液体酸素。4 つの燃焼室の炎は 1 つにまとめて描く。帰還の逆噴射は TDU-1
         on(0, l.meco, 0, 0, VoZ(0.0f), 0.62f, JET_KERO);
         for (int k = 0; k < 4; k++) on(0, l.srbOut, cosf(PI / 2 * k) * VOS_BR, sinf(PI / 2 * k) * VOS_BR, VoZ(0.0f), 0.62f, JET_KERO);
@@ -3210,13 +3219,81 @@ static int LaunchNozzles(const LaunchDef& l, double s, double rate, ApolloNozzle
     return n;
 }
 // 打ち上げのロケットの噴射を描く（機体のモデル行列の中で）
+// 軌道船の突入の光: 腹と翼の前縁に沿う熱い空気の薄い層と、縁から風下へ流れる光。明るさは加熱の式から、層の厚みと流れの長さは目安
+static void DrawOrbiterGlow(double g, V3 rel, Quaternion q, V3 wind) {   // wind: 進む向き
+    if (g < 0.004) return;
+    const Vector3 w = Vector3RotateByQuaternion(ToF(wind), QuaternionInvert(q));   // モデルの座標で
+    const float hot = (float)std::min(1.0, g / 1.6);
+    const Vector3 lo = {1.0f, 0.36f, 0.16f}, hi = {1.0f, 0.74f, 0.56f}, tint = Vector3Lerp(lo, hi, hot);
+    const float amp = (float)std::min(1.0, 0.75 * std::pow(g, 0.6));
+    auto put = [&](Vector3 p, float a) {
+        const Vector3 r = Vector3RotateByQuaternion(p, q);
+        a = fmaxf(0, fminf(1, a * amp));
+        rlColor4f(tint.x, tint.y, tint.z, a);
+        rlVertex3f((float)rel.x + r.x * 0.001f, (float)rel.y + r.y * 0.001f, (float)rel.z + r.z * 0.001f);
+    };
+    struct P { Vector3 p; float a; };
+    auto quad = [&](const P& a, const P& b, const P& c, const P& d) {
+        put(a.p, a.a), put(b.p, b.a), put(c.p, c.a);
+        put(a.p, a.a), put(c.p, c.a), put(d.p, d.a);
+    };
+    rlDrawRenderBatchActive();
+    BeginBlendMode(BLEND_ADDITIVE);
+    rlDisableDepthMask();
+    rlDisableBackfaceCulling();
+    rlSetTexture(0);
+    rlBegin(RL_TRIANGLES);
+    const int NS = 26, NA = 14;
+    for (int layer = 0; layer < 4; layer++) {   // 腹の層（外ほど淡い）
+        const float lift = 0.05f + 0.17f * layer, k = 0.20f / (1 + layer);
+        auto at = [&](int i, int j) {
+            const float u = (float)i / NS, s = 31.0f * u * u, a = -PI + PI * j / NA;
+            const Vector3 p = StsSkin(s, a, lift);
+            const float e = sinf(PI * j / NA);   // 横の縁で消える
+            return P{p, k * (0.25f + 0.75f * powf(e, 0.7f)) * (0.55f + 1.6f * expf(-s / 2.2f)) * (s > 29 ? 0.3f : 1)};
+        };
+        for (int i = 0; i < NS; i++) for (int j = 0; j < NA; j++) quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+        for (int e = -1; e <= 1; e += 2) {   // 翼の下
+            auto wg = [&](int i, int j) {
+                const float x = 2.9f + 9.0f * i / 12, v = j / 8.0f;
+                float le, te, t, y;
+                StsWing(x, &le, &te, &t, &y);
+                const float z = le - lift * 0.7f + (te - le) * v * v;
+                return P{{e * x, StsWingY(x, fmaxf(z, le), false) - lift, z}, k * (0.45f + 1.3f * expf(-(z - le) / 0.8f)) * (v > 0.95f ? 0.2f : 1)};
+            };
+            for (int i = 0; i < 12; i++) for (int j = 0; j < 8; j++) quad(wg(i, j), wg(i, j + 1), wg(i + 1, j + 1), wg(i + 1, j));
+        }
+    }
+    // 縁（機首・胴の横・翼の前縁）から風下へ
+    const float len = 5.0f + 9.0f * hot;
+    for (int e = -1; e <= 1; e += 2) {
+        std::vector<Vector3> edge;
+        for (int i = 0; i <= 10; i++) edge.push_back(StsSkin(0.02f + 9.0f * i * i / 100, -0.12f, 0.06f));
+        for (float x : {3.0f, 3.4f, 4.0f, 4.6f, 5.2f, 6.2f, 7.4f, 8.6f, 9.8f, 10.8f, 11.5f, 11.9f}) { float le, te, t, y; StsWing(x, &le, &te, &t, &y); edge.push_back({x, y, le - 0.05f}); }
+        for (Vector3& p : edge) p.x *= e;
+        for (size_t i = 0; i + 1 < edge.size(); i++)
+            for (int l = 0; l < 6; l++) {
+                auto at = [&](size_t n, int m) {
+                    const float d = m / 6.0f, out = 0.35f * d * len * 0.12f;
+                    const Vector3 p = Vector3Subtract(edge[n], Vector3Scale(w, d * d * len));
+                    return P{{p.x + e * out, p.y, p.z}, 0.26f * (1 - d) * (1 - d) * (n < 4 ? 1.3f : 1.0f)};
+                };
+                quad(at(i, l), at(i + 1, l), at(i + 1, l + 1), at(i, l + 1));
+            }
+    }
+    rlEnd();
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+    EndBlendMode();
+}
 static void DrawLaunchPlume(const App& app, int i, const LaunchDef& l, Quaternion q, V3 rel) {
     double s = (app.tDays - LaunchT0(l)) * 86400;
     ApolloNozzle nz[8];
     int n = LaunchNozzles(l, s, JetRate(app), nz);
     if (n == 0) return;
     const double alt = SurfaceDist(app.B[B_EARTH], app.B[i].pos);
-    DrawPlumeNozzles(rel, q, nz, n, JET_HYDRO, V3(0, 0, 1), s < l.srb1 ? 1 - PadFlameW(alt) : 1, alt, 1 - SunCover(app, app.B[i].pos));
+    if (l.rocket == 7) for (int k = 0; k < n; k++) if (nz[k].kind == JET_SOLID) nz[k].e *= 1 - PadFlameW(alt);   // 低い所の固体ロケットの炎は launchpad_draw.h で描く
+    DrawPlumeNozzles(rel, q, nz, n, JET_HYDRO, V3(0, 0, 1), s < l.srb1 && l.rocket != 7 ? 1 - PadFlameW(alt) : 1, alt, 1 - SunCover(app, app.B[i].pos));
 }
 
 // 探査機の機体（自機と同じシェーダ）。天体に隠れている時は描かない
@@ -3861,7 +3938,7 @@ static void DrawProbes(App& app) {
         EntryHeat entryQ;
         const bool entry = EntryHeatOf(app, (int)i, pm, &entryS, &entryQ);
         if (entry) {
-            const float g = (float)std::min(1.0, 0.4 * EntryGlow(entryS, entryQ));
+            const float g = (float)std::min(1.0, (pm == PM_STS_ORB ? 0.12 : 0.4) * EntryGlow(entryS, entryQ));
             const Vector3 lit = {0.3f + g, 0.3f + 0.55f * g, 0.32f + 0.36f * g};
             SetShaderValue(app.shipShader, app.locFillColor, &lit, SHADER_UNIFORM_VEC3);
         }
@@ -4061,7 +4138,8 @@ static void DrawProbes(App& app) {
             V3 r, v;
             LaunchState(app, (int)i, app.tDays, &r, &v);
             v = v - Cross(app.B[B_EARTH].pole * (2 * PI / (app.B[B_EARTH].d.rotPeriod * 86400)), r);
-            DrawReentry(app, entryS, entryQ, rel, QuatFromBasis(Norm(v) * -1.0, Norm(r)));
+            if (pm == PM_STS_ORB) DrawOrbiterGlow(EntryGlow(entryS, entryQ), rel, q, Norm(v));
+            else DrawReentry(app, entryS, entryQ, rel, QuatFromBasis(Norm(v) * -1.0, Norm(r)));
         } else if (entry) DrawReentry(app, entryS, entryQ, rel, q);
     }
     if (pads.shared) DrawPadFire(app, pads);

@@ -39,6 +39,7 @@ import fit_small_bodies as FS  # noqa: E402（小惑星・彗星の軌跡の Hor
 import probe_launch  # noqa: E402（打ち上げの道）
 import venera9_path  # noqa: E402（ベネラ 9 号の道）
 import vostok1_path  # noqa: E402（ボストーク 1 号の道）
+import sts1_path  # noqa: E402（スペースシャトル初飛行の道）
 
 UA = "SolarSystemVoyager-asset-build/1.0 (https://github.com/hubstacksea/Solar-System-Simulator)"
 AU = 149597870.7
@@ -1881,6 +1882,7 @@ def main():
         # 確定版の期間の中の継ぎ目の直しは、表の点に替わったので記録に残さない
         BLENDS[:] = [b for b in BLENDS if not (b["probe"] == name and in_span((b["t0"] + b["t1"]) / 2))]
     blob += vostok1_path.blob()   # ガガーリンの飛行（公表されている値から計算した 2 本）
+    blob += sts1_path.blob()   # スペースシャトルの初飛行（突入は公表の数表、ほかは計算）
     blob += venera9_path.blob()   # ベネラ 9 号の母船（同じく計算）
     for name, cmd, k in VSOP_FIX:
         blob += vsop_fix_track(work, name, cmd, k)

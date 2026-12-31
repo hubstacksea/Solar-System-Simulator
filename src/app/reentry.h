@@ -40,6 +40,7 @@ static bool EntryShapeOf(int pm, EntryShape* s) {
     case PM_APOLLO_CM: case PM_CM_CHARRED: *s = {1.95, 1.956, 0.45, 3.15, 0.42, 4.69, 0}; return true;
     case PM_ORION_CM: case PM_ORION_CHARRED: *s = {0.30, 2.51, 0.40, 3.05, 0.82, 6.0, 0}; return true;
     case PM_VOSTOK: case PM_VOSTOK_BALL: case PM_VOSTOK_BURNT: case PM_VOSTOK_BURNT_OPEN: *s = {1.15, 1.15, 1.15, 2.30, -1.0, 1.15, 0}; return true;
+    case PM_STS_ORB: *s = {16.5, 3.4, 1.6, 15.0, 5.0, 0.9, 0}; return true;   // 軌道船: 機首から翼まで（向きは進む向き。目安）
     case PM_EDL_ENTRY: *s = {0.01, 2.25, 0.76, 2.98, 0.72, 1.125, 1}; return true;
     case PM_MER_ENTRY: *s = {-0.07, 1.325, 0.45, 1.42, 0.40, 0.66, 1}; return true;
     case PM_LEG_ENTRY: *s = {-0.19, 1.325, 0.45, 1.42, 0.40, 0.66, 1}; return true;
