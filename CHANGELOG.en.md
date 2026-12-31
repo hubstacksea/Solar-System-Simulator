@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.52.0 (2027-01-01)
+
+- Landed spacecraft and probes, the astronauts and equipment on the Moon, and your own ship at low altitude now cast shadows on the ground. They are computed from each craft's shape and the Sun's direction, follow the terrain, and blur with distance because of the Sun's size (how much skylight fills them is an estimate). There are none on Venus and Titan, where haze blocks direct sunlight, or over the sea
+- Fixed the shadows of launch pads and rockets missing in the browser version
+
 ## 3.51.0 (2027-01-01)
 
 - Added the first Space Shuttle flight (STS-1, Columbia) to the voyages. Follow it from liftoff on 12 April 1981 through the separation of the solid rockets and external tank, two days in orbit, atmospheric entry and the landing on the dry lake at Edwards Air Force Base. Entry to landing comes from the table NASA reconstructed from flight records, the orbit from published orbital elements, and the ascent is computed from published figures (the attitude during ascent and in orbit and the motion of released parts are estimates)

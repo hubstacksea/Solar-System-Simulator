@@ -2869,6 +2869,8 @@ static void UpdateShipPose(App& app, double dt) {
     app.flameCol = Vector3Lerp(app.flameCol, col, 1 - e);
 }
 
+#include "gndshadow.h"
+
 static void DrawShipPass(App& app, double dt) {
     const Cam& c = app.cam;
     const Ship& s = app.ship;
@@ -2912,7 +2914,11 @@ static void DrawShipPass(App& app, double dt) {
         rlDisableBackfaceCulling();  // 薄い翼の裏面も描く（シェーダ側で法線を反転）
         static std::vector<ShipPiece> pieces;
         ShipAssemble(app.shipPose, pieces);
+        GshBegin();
         for (const ShipPiece& p : pieces) DrawMesh(app.shipPart[p.part], app.shipMat, MatrixMultiply(p.m, model));
+        for (const ShipPiece& p : pieces) g_gsh.list.push_back({&app.shipPart[p.part], MatrixMultiply(p.m, model), {0, 1, 1, 0}, 0, 0.012});
+        GshEnd(app, 0.0005, 5.0);
+        rlDisableBackfaceCulling();
         rlEnableBackfaceCulling();
 
         DrawExhaust(app.shipPose, app.flameCol, app.glow, rel, s.q);
@@ -3563,6 +3569,7 @@ static void DrawProbes(App& app) {
     auto setCut = [&](Vector4 cut, float lift) {
         SetShaderValue(app.shipShader, locCut, &cut, SHADER_UNIFORM_VEC4);
         SetShaderValue(app.shipShader, locLift, &lift, SHADER_UNIFORM_FLOAT);
+        g_gsh.cut = cut, g_gsh.lift = lift;
     };
     const Cam& c = app.cam;
     PadScene pads;   // 発射場は機体より先に描き、そばにいる機体と奥行きを共有する。煙はその後
@@ -3574,7 +3581,7 @@ static void DrawProbes(App& app) {
                                       MatrixTranslate((float)rel.x, (float)rel.y, (float)rel.z));
         rlDisableBackfaceCulling();
         if (cut.w > 0) setCut(cut, 0);
-        DrawMesh(app.probeMesh[pm], app.shipMat, model);
+        GshMesh(app.probeMesh[pm], app.shipMat, model, app.probeOuter[pm]);
         if (cut.w > 0) setCut({0, 1, 1, 0}, 0);
         rlEnableBackfaceCulling();
     };
@@ -3602,7 +3609,8 @@ static void DrawProbes(App& app) {
         if (0.01 / dist * c.focal < 0.5) continue;
         for (const ApolloPiece& p : ps) size = std::max(size, Len(p.pos - pos) + (double)app.probeOuter[p.pm] * 1.25);
         if (Dot(rel, c.fwd) < -size) continue;
-        SetPassProjection(c, nearOf(ps, 1e9), dist + size);
+        const double passN = nearOf(ps, 1e9), passF = dist + size + std::min(1.0, GshReach(app, pos, 0.01));
+        SetPassProjection(c, passN, passF);
         ClearDepth();
         SetShipLighting(app, pos);
         Vector3 fillDir = ToF(Norm(c.pos - pos)), fillColor = {0.3f, 0.3f, 0.32f}, zero = {0, 0, 0};
@@ -3612,7 +3620,9 @@ static void DrawProbes(App& app) {
         SetShaderValue(app.shipShader, app.locEngColor, &zero, SHADER_UNIFORM_VEC3);
         SetShaderValue(app.shipShader, app.locEngGlow, &off, SHADER_UNIFORM_FLOAT);
         SetShaderValue(app.shipShader, app.locNavBlink, &off, SHADER_UNIFORM_FLOAT);
+        GshBegin();
         for (const ApolloPiece& p : ps) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot);
+        GshEnd(app, passN, passF);
     }
     // アポロ計画: 機体から離れていく部品（月着陸船を引き出す手順の第3段とアダプターの板、切り離したサターンの段）。機体の
     // そば（60 m 以内）の物は機体と同じ奥行きの描画の中で描く（別々に描くと、後に描いた司令船につながった月着陸船が、手前の
@@ -3653,7 +3663,8 @@ static void DrawProbes(App& app) {
         double dist = Len(rel), size = std::max(0.01, (double)app.probeOuter[p.pm] * 1.1);
         if (app.probeOuter[p.pm] / dist * c.focal < 0.5 || Dot(rel, c.fwd) < -size) continue;
         if (Occluded(app, c.pos, p.pos, -1, SKIP_CRAFT)) continue;
-        SetPassProjection(c, std::max(1e-5, (dist - size) * 0.5), dist + size);
+        const double passN = std::max(1e-5, (dist - size) * 0.5), passF = dist + size + std::min(2.0, GshReach(app, p.pos, app.probeOuter[p.pm]));
+        SetPassProjection(c, passN, passF);
         ClearDepth();
         SetShipLighting(app, p.pos);
         Vector3 fillDir = ToF(Norm(c.pos - p.pos)), fillColor = {0.3f, 0.3f, 0.32f}, zero = {0, 0, 0};
@@ -3663,7 +3674,9 @@ static void DrawProbes(App& app) {
         SetShaderValue(app.shipShader, app.locEngColor, &zero, SHADER_UNIFORM_VEC3);
         SetShaderValue(app.shipShader, app.locEngGlow, &off, SHADER_UNIFORM_FLOAT);
         SetShaderValue(app.shipShader, app.locNavBlink, &off, SHADER_UNIFORM_FLOAT);
+        GshBegin();
         meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot, p.cut);
+        GshEnd(app, passN, passF);
     }
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
@@ -3713,8 +3726,10 @@ static void DrawProbes(App& app) {
         if (Occluded(app, c.pos, b.pos, (int)i, SKIP_CRAFT)) continue;
         const PadFrame* padF = pads.shared && pads.f.body == (int)i && (apModel == pads.f.model || lnModel == pads.f.model) ? &pads.f : nullptr;
         if (padF) SetPassProjection(c, pads.near, pads.far);
-        else SetPassProjection(c, site ? nearOf(siteNear[mission], dist - (double)app.probeOuter[apModel] * 1.1) : std::max(1e-5, (dist - size) * 0.5), dist + size);
-        if (!padF) ClearDepth();
+        const double passN = site ? nearOf(siteNear[mission], dist - (double)app.probeOuter[apModel] * 1.1) : std::max(1e-5, (dist - size) * 0.5);
+        const double passF = dist + size + std::min(3.0, GshReach(app, b.pos, std::min(size, 0.04)));
+        if (!padF) SetPassProjection(c, passN, passF), ClearDepth();
+        if (!padF) GshBegin();
         SetShipLighting(app, b.pos);
         // 太陽の反対側から見ると真っ黒な影絵になるので、視点側から弱い補助光を当てる（雲・もやの下は空の光だけ）
         if (!UnderHaze(app, b.pos)) {   // （曇り空の下では空の光だけ）
@@ -3965,12 +3980,12 @@ static void DrawProbes(App& app) {
             const float k = (float)ApolloSmooth(bagS / 1.0), low = 1.08f * (1 - k);
             auto shifted = [&](float down) { return MatrixMultiply(MatrixTranslate(0, 0, down), model); };
             setCut({-5, 1, 1, 4}, 0);   // たたんだ着陸機
-            DrawMesh(app.probeMesh[PM_MER_BRIDLE], app.shipMat, shifted(low - 1.08f));
+            GshMesh(app.probeMesh[PM_MER_BRIDLE], app.shipMat, shifted(low - 1.08f), app.probeOuter[PM_MER_BRIDLE]);
             cut = {-5, 0.30f + 0.70f * k, -2.06f, 3};
             model = shifted(low);
         }
         if (cut.w > 0) setCut(cut, lift);
-        DrawMesh(app.probeMesh[bay >= 0 ? bay : pm], app.shipMat, model);
+        GshMesh(app.probeMesh[bay >= 0 ? bay : pm], app.shipMat, model, app.probeOuter[bay >= 0 ? bay : pm]);
         if (cut.w > 0) setCut({0, 1, 1, 0}, 0);
         int burnt = -1;
         if (const double k = CharBlend(app, pm, mission, lnK, lnS, ven, venS, &burnt); k > 0) {
@@ -3980,15 +3995,15 @@ static void DrawProbes(App& app) {
             c = {0, 1};
             SetShaderValue(app.shipShader, locChar, &c, SHADER_UNIFORM_VEC2);
         }
-        if (bay >= 0) DrawMesh(app.probeMesh[ApolloSimModel(APOLLO_MISSIONS[mission], app.tDays)], app.shipMat, model);
+        if (bay >= 0) GshMesh(app.probeMesh[ApolloSimModel(APOLLO_MISSIONS[mission], app.tDays)], app.shipMat, model, app.probeOuter[ApolloSimModel(APOLLO_MISSIONS[mission], app.tDays)]);
         if (dsUp >= 0) {   // 降下段（ローバーの上面の上）と、吊り下げている間の吊りひも
             V3 at = rel + ldUp * ((ROVER_DECK + dsUp) * 0.001);
-            DrawMesh(app.probeMesh[PM_DESCENT_STAGE], app.shipMat,
-                     MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)), MatrixTranslate((float)at.x, (float)at.y, (float)at.z)));
+            GshMesh(app.probeMesh[PM_DESCENT_STAGE], app.shipMat,
+                     MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(q)), MatrixTranslate((float)at.x, (float)at.y, (float)at.z)), app.probeOuter[PM_DESCENT_STAGE]);
             V3 top = rel + ldUp * (ROVER_DECK * 0.001);
             if (dsUp > 0.01)
-                DrawMesh(app.probeMesh[PM_BRIDLES], app.shipMat,
-                         MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f * ((float)dsUp + 0.22f)), QuaternionToMatrix(q)), MatrixTranslate((float)top.x, (float)top.y, (float)top.z)));
+                GshMesh(app.probeMesh[PM_BRIDLES], app.shipMat,
+                         MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f * ((float)dsUp + 0.22f)), QuaternionToMatrix(q)), MatrixTranslate((float)top.x, (float)top.y, (float)top.z)), app.probeOuter[PM_BRIDLES]);
         }
         rlEnableBackfaceCulling();
         if (b.d.probeModel == PM_ISS) {
@@ -3998,8 +4013,8 @@ static void DrawProbes(App& app) {
             auto at = [&](double x, double y, double z) { return b.pos + (r * x + u * y - f * z) * 0.001; };
             auto part = [&](int m, V3 pos, V3 l, V3 n) {   // l: 部品の長さの向き（-Z）、n: 受光面の向き
                 V3 pr = ViewRel(app, pos);
-                DrawMesh(app.probeMesh[m], app.shipMat, MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(QuatFromBasis(Norm(l), n))),
-                                                                       MatrixTranslate((float)pr.x, (float)pr.y, (float)pr.z)));
+                GshMesh(app.probeMesh[m], app.shipMat, MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(QuatFromBasis(Norm(l), n))),
+                                                                       MatrixTranslate((float)pr.x, (float)pr.y, (float)pr.z)), app.probeOuter[m]);
             };
             V3 l = Cross(sun, r);
             if (Len(l) < 1e-4) l = f;
@@ -4125,6 +4140,8 @@ static void DrawProbes(App& app) {
             meshAt(LaunchPayload(LAUNCHES[lnK]), b.pos, QuaternionMultiply(q, LaunchPayloadRot(LAUNCHES[lnK])), {1, 1, 1}, 0);
         if (near)
             for (const ApolloPiece& p : *near) meshAt(p.pm, p.pos, p.q, p.scale, p.scaleRot, p.cut);
+        if (!padF && pm != PM_CM_SPLASH && pm != PM_ORION_SPLASH) GshEnd(app, passN, passF);
+        g_gsh.rec = false;
         if (pm == PM_MER_AIRBAG_DESC || pm == PM_AIRBAG) {   // 背面カバーのロケット（ひもを切った後は、離れていくカバーと一緒に）
             const double s = (app.tDays - LANDERS[b.d.lander].t0) * 86400, lit = 1 - SunCover(app, b.pos);
             if (pm == PM_MER_AIRBAG_DESC) DrawMerRockets(rel, q, s, JetRate(app), 21.82f, lit);

@@ -766,6 +766,7 @@ int main(int argc, char** argv) {
     LoadNlc(app);
     LoadGiantAurora(app);
     LoadLaunchPad();
+    LoadGroundShadow();
     if (app.showClouds) LoadClouds();
     LoadRingIce();
     LoadMarsDust();
@@ -1320,6 +1321,7 @@ int main(int argc, char** argv) {
     UnloadShader(app.nlcShader);
     UnloadGiantAurora(app);
     UnloadLaunchPad();
+    UnloadGroundShadow();
     UnloadLightning();
     UnloadDunes();
     UnloadShader(app.plumeShader);

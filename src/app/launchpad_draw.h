@@ -249,6 +249,28 @@ static Texture2D PadNoise() {
     return t;
 }
 
+// 影の奥行きの画像。raylib の rlLoadTextureDepth は、WebGL 2 では無効な組み合わせの形式で作ろうとして失敗する（ブラウザ版では
+// 影が出なかった）ので、ブラウザ版では大きさの決まった形式で作る
+#if defined(__EMSCRIPTEN__)
+extern "C" void glGenTextures(int n, unsigned int* ids);
+extern "C" void glBindTexture(unsigned int target, unsigned int id);
+extern "C" void glTexParameteri(unsigned int target, unsigned int name, int v);
+extern "C" void glTexImage2D(unsigned int target, int level, int internal, int w, int h, int border, unsigned int format, unsigned int type, const void* data);
+static unsigned LoadShadowDepth(int n) {
+    const unsigned T2D = 0x0DE1;
+    unsigned id = 0;
+    glGenTextures(1, &id);
+    glBindTexture(T2D, id);
+    glTexImage2D(T2D, 0, 0x81A6, n, n, 0, 0x1902, 0x1405, nullptr);   // GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT
+    for (unsigned k : {0x2801u, 0x2800u}) glTexParameteri(T2D, k, 0x2600);   // MIN・MAG_FILTER: GL_NEAREST
+    for (unsigned k : {0x2802u, 0x2803u}) glTexParameteri(T2D, k, 0x812F);   // WRAP_S・WRAP_T: GL_CLAMP_TO_EDGE
+    glBindTexture(T2D, 0);
+    return id;
+}
+#else
+static unsigned LoadShadowDepth(int n) { return rlLoadTextureDepth(n, n, false); }
+#endif
+
 static void LoadLaunchPad() {
     auto load = [](const char* v, const char* f) { return LoadShaderFromMemory(GlslForPlatform(v).c_str(), GlslForPlatform(f).c_str()); };
     g_pad.fs = load(PAD_VS, PAD_FS);
@@ -274,7 +296,7 @@ static void LoadLaunchPad() {
     g_pad.dmat.shader = g_pad.depth;
     // 影の奥行きの画像
     g_pad.fbo = rlLoadFramebuffer();
-    g_pad.dtex = rlLoadTextureDepth(2048, 2048, false);
+    g_pad.dtex = LoadShadowDepth(2048);
     rlEnableFramebuffer(g_pad.fbo);
     rlFramebufferAttach(g_pad.fbo, g_pad.dtex, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_TEXTURE2D, 0);
     const bool ok = rlFramebufferComplete(g_pad.fbo);

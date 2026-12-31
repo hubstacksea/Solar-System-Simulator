@@ -450,8 +450,8 @@ static float BodyBumps(const Terrain& T, F3 p, float sp, float fLo, float ms, fl
 }
 
 // 本体の座標系（X, 自転軸, Z）の向き o の地表の高さ km。地図は地図の緯度（MapLatScale）で引き、手続きの起伏は向きを
-// (x, y / (1 − 扁平率), z) にした球面の点で求める（球のメッシュと同じ）
-static double TerrainKm(const Body& b, V3 o) {
+// (x, y / (1 − 扁平率), z) にした球面の点で求める（球のメッシュと同じ）。data: 標高のデータだけ（手続きの起伏を足さない）
+static double TerrainKm(const Body& b, V3 o, bool data = false) {
     const Terrain& T = g_terrain[b.terrain];
     double e = 1 - b.d.flattening;
     V3 p = Norm(V3(o.x, o.y / e, o.z));
@@ -480,6 +480,7 @@ static double TerrainKm(const Body& b, V3 o) {
     const PolarMap* Q = qi >= 0 ? &g_polar[qi] : nullptr;
     double qlx = 0, qly = 0, wq = Q ? Q->Weight(m, &qlx, &qly) : 0;
     if (wq > 0) km = km * (1 - wq) + Q->Height(qlx, qly) / 1000 * wq;
+    if (data) return km;
     auto slope = [&](double R) {   // 標高の傾き（tan）
         double s = D->Slope(lx, ly, lat, R);
         return w2 > 0 ? s * (1 - w2) + P->Slope(plx, ply, lat, R) * w2 : s;
