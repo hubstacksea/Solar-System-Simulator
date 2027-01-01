@@ -88,6 +88,7 @@ struct BodyDef {
     int apollo = -1;           // その軌跡の番号（起動時に名前で結び付ける）
     int lander = -1;           // 着陸機: 降りる天体に対する道（src/app/bodies.h の LANDERS、表は assets/landers.bin）をたどる
     // 地球を回る人工衛星（ISS・ハッブル・天宮）: 平均軌道要素 TLE（tleN > 0 の時に使う）。地球中心・J2000 赤道座標とみなす
+    bool heli = false;   // インジェニュイティ（動きは ingenuity.h）
     double tleEpoch = 0, tleN = 0, tleNdot = 0;   // 元期（J2000 からの日数）, 平均運動 周/日, その変化の半分 周/日²
     double tleE = 0, tleI = 0, tleNode = 0, tleArgp = 0, tleM = 0;   // 離心率, deg
     double launch = -1e9;      // 打ち上げ（J2000 からの日数）。これより前は表示しない
@@ -539,6 +540,14 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         d.probeModel = st.model; d.launch = st.launch;
         d.tleEpoch = st.epoch; d.tleN = st.n; d.tleNdot = st.ndot; d.tleE = st.e; d.tleI = st.i;
         d.tleNode = st.node; d.tleArgp = st.argp; d.tleM = st.M;
+        v.push_back(d);
+    }
+    {   // ---- 火星のヘリコプター（人工衛星の後ろ）
+        BodyDef d{};
+        d.jp = "インジェニュイティ"; d.en = "Ingenuity"; d.parent = 0;
+        d.radius = 0.0003; d.mass = 1.8; d.rotPeriod = 1e9;
+        d.kind = KIND_PROBE; d.c1 = {0.85f, 0.82f, 0.70f}; d.c2 = d.c1;
+        d.heli = true;
         v.push_back(d);
     }
     // ---- アポロ計画とアルテミス計画の宇宙船（人工衛星の後ろ）。軌跡は tools/make_apollo_assets.py で NASA の飛行記録から計算したもの。

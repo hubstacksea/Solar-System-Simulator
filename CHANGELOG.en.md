@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.53.0 (2027-01-01)
+
+- Added the first flight of the Mars helicopter Ingenuity (19 April 2021) to the voyages. Watch the first powered flight on another world from close to the ground and in real time, about two minutes from the rotors starting to turn through the hover about 3 m up and the turn on the spot to the landing. Times and places come from NASA's map data, and the height and turn follow a plot of the flight data (how the rotors spin up and down, the fine wobble and the details of the craft are estimates)
+- After that, up to its 72nd flight in January 2024, Ingenuity stands at the landing place it occupied at that date. You can warp to it from the search, and the info screen shows its last landing and number of flights (the later flights themselves and the rotor damage of the last landing are not drawn)
+
 ## 3.52.0 (2027-01-01)
 
 - Landed spacecraft and probes, the astronauts and equipment on the Moon, and your own ship at low altitude now cast shadows on the ground. They are computed from each craft's shape and the Sun's direction, follow the terrain, and blur with distance because of the Sun's size (how much skylight fills them is an estimate). There are none on Venus and Titan, where haze blocks direct sunlight, or over the sea

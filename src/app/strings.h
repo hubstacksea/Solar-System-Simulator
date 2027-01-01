@@ -110,6 +110,8 @@
     X(ARTEMIS_HEAD, "アルテミス計画: %s", "Artemis program: %s") \
     X(APOLLO_GET, "打ち上げから %s%d:%02d:%02d  %s", "%s%d:%02d:%02d since launch  %s") \
     X(VOY_DATE, "日時 %s", "Date %s") \
+    X(VOY_TO_LIFTOFF, "離昇まで %d 分 %02d 秒", "%d min %02d s to liftoff") \
+    X(VOY_SINCE_LIFTOFF, "離昇から %d 分 %02d 秒", "%d min %02d s since liftoff") \
     X(VOY_TO_LAUNCH, "打ち上げまで %d 分 %02d 秒", "%d min %02d s to launch") \
     X(VOY_ELAPSED_MIN, "打ち上げから %d 分 %02d 秒", "%d min %02d s since launch") \
     X(VOY_ELAPSED, "出発から %d 年 %d 日", "%d y %d d since launch") \
@@ -272,6 +274,7 @@
     X(INFO_DATA, "軌跡のデータ", "Trajectory data") \
     X(INFO_ALT, "高度 / 周期", "Altitude / period") \
     X(INFO_LANDING, "着地", "Landing") \
+    X(INFO_FLIGHTS, "飛行の回数", "Flights") \
     X(INFO_SOLS, "着地からのソル", "Sols since landing") \
     X(INFO_DRIVEN, "走った距離", "Distance driven") \
     X(INFO_EARTHX, "地球の %s 倍", "%s x Earth") \

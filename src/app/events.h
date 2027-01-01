@@ -501,7 +501,7 @@ static std::vector<AstroEvent> FindProbeEvents(const App& app) {
     std::vector<AstroEvent> out;
     for (size_t i = 0; i < app.B.size(); i++) {
         const BodyDef& d = app.B[i].d;
-        if (d.probe < 0 || d.probe >= (int)g_probes.size()) continue;
+        if (d.probe < 0 || d.probe >= (int)g_probes.size() || d.heli) continue;
         const std::vector<ProbeSeg>& S = g_probes[d.probe].segs;
         for (const ProbeSeg& sg : S) {
             if (sg.body <= 0) continue;

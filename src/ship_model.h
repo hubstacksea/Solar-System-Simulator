@@ -463,6 +463,8 @@ enum ProbeModel {
     PM_EDL_SHIELD, PM_MER_SHIELD, PM_LEG_SHIELD, PM_HUYGENS_COVER, PM_HUYGENS_SHIELD,
     // スペースシャトル コロンビア（shuttle.h）: 打ち上げの姿、固体ロケットを離した後、軌道船（扉を閉じた・開いた・脚を出した）、離れたタンクと固体ロケット
     PM_STS_STACK, PM_STS_ASCENT, PM_STS_ORB, PM_STS_OPEN, PM_STS_GEAR, PM_STS_TANK, PM_STS_SRB_R, PM_STS_SRB_L,
+    // インジェニュイティ（ingenuity.h）: 機体、上下のローター、回っている時のローターの円
+    PM_HELI, PM_HELI_UPPER, PM_HELI_LOWER, PM_HELI_DISC_U, PM_HELI_DISC_L,
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -2746,6 +2748,7 @@ inline void ThrusterPod(ShipMeshBuilder& mb, Vector3 c, float s, const std::vect
 #include "vostok_rocket.h"
 #include "shuttle.h"
 #include "venera.h"
+#include "ingenuity.h"
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
 const float CSS_HUB = -2.7f, CSS_PORT = 1.4f, CSS_CORE_WING = CSS_HUB + 4.7f, CSS_LAB_WING = CSS_PORT + 16.9f;
@@ -7945,6 +7948,9 @@ inline Mesh GenProbeMesh(int model) {
     case PM_VOSTOK_STAGE3: case PM_VOSTOK_MODULE: case PM_VOSTOK_BALL: case PM_VOSTOK_BURNT: case PM_VOSTOK_BURNT_OPEN: case PM_VOSTOK_DROGUE: case PM_VOSTOK_CHUTE:
     case PM_GAGARIN_FALL: case PM_GAGARIN_CHUTE: case PM_GAGARIN:
         VostokParts(mb, model);
+        break;
+    case PM_HELI: case PM_HELI_UPPER: case PM_HELI_LOWER: case PM_HELI_DISC_U: case PM_HELI_DISC_L:
+        BuildIngenuity(mb, model - PM_HELI);
         break;
     case PM_STS_STACK: case PM_STS_ASCENT: case PM_STS_ORB: case PM_STS_OPEN: case PM_STS_GEAR: case PM_STS_TANK: case PM_STS_SRB_R: case PM_STS_SRB_L:
         ShuttleParts(mb, model);

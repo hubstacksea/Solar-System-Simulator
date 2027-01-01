@@ -622,7 +622,7 @@ static void DrawMarkers(const App& app) {
     if (app.autopilot) g_placed.push_back({c.W * 0.5f - 320, c.H - 118, 640, 40});  // 自動操縦表示
     if (app.voyageOn) {   // 探査機の旅の表示
         g_placed = {{0, 0, 480, 170}, {0, c.H - 210, std::min(c.W, 1040.0f), 210}};
-        if (app.voyMap) {
+        if (app.voyMap && !app.B[app.voyProbe].d.heli) {
             Rectangle m = VoyageMapRect(c);
             g_placed.push_back({m.x - 6, 0, m.width + 16, m.height + 20});
         }
@@ -647,6 +647,8 @@ static void DrawMarkers(const App& app) {
         // 小惑星・探査機・人工衛星は 1 AU より遠ければ出さない
         int cls = BodyClass(app, (int)i);
         if ((cls == BC_ASTEROID || cls == BC_PROBE || cls == BC_SAT) && Len(CamRel(c, app.B[i].pos)) > AU_KM) continue;
+        if (app.voyageOn && app.apolloMission < 0 && app.B[app.voyProbe].d.heli && (int)i != B_SUN && (int)i != B_EARTH &&
+            (d.lander < 0 || Len(CamRel(c, app.B[i].pos)) > 1)) continue;   // インジェニュイティ: 太陽・地球と、そばの探査車だけ
         if (app.apolloMission >= 0) {   // アポロ計画: 太陽・地球・月とアポロの機体だけ（降り立った天体はすぐ下にあるので出さない）
             if ((int)i != B_SUN && (int)i != B_EARTH && (int)i != B_MOON && d.apollo < 0) continue;
             if (ApolloJoined(app, (int)i)) continue;
@@ -1184,6 +1186,11 @@ static std::vector<InfoLine> InfoLines(const App& app) {
     } else if (d.apollo >= 0 && d.apollo < (int)g_apollo.size() && !g_apollo[d.apollo].segs.empty()) {
         const auto& segs = g_apollo[d.apollo].segs;
         L.push_back({T(UI_INFO_DATA), FmtMinute(segs.front().t.front()) + " - " + FmtMinute(segs.back().t.back())});
+    } else if (d.heli) {   // 最後に着陸した日時と、それまでの飛行の回数
+        const double s = (app.tDays - HELI_T0) * 86400;
+        const HeliSite* h = HeliSiteAt(s);
+        if (s >= HELI_LAND) L.push_back({T(UI_INFO_LANDING), FmtMinute(HELI_T0 + (h ? h->s : HELI_LAND) / 86400)});
+        L.push_back({T(UI_INFO_FLIGHTS), std::to_string(h ? (int)(h - HELI_SITES) + 2 : s >= HELI_LAND ? 1 : 0)});
     } else if (d.probe >= 0 && d.probe < (int)g_probes.size() && !g_probes[d.probe].segs.empty()) {
         const auto& segs = g_probes[d.probe].segs;
         L.push_back({T(UI_INFO_DATA), FmtDay(segs.front().t.front()) + " - " + FmtDay(segs.back().t.back())});
@@ -1225,7 +1232,7 @@ static std::vector<InfoLine> InfoLines(const App& app) {
     if (d.kind != KIND_STAR && i != B_EARTH && d.kind != KIND_PROBE) {
         std::string list;
         for (const Body& o : app.B) {
-            if (o.d.probe < 0 || o.d.probe >= (int)g_probes.size()) continue;
+            if (o.d.probe < 0 || o.d.heli || o.d.probe >= (int)g_probes.size()) continue;
             for (const ProbeSeg& sg : g_probes[o.d.probe].segs)
                 if (sg.body == i) {
                     if (!list.empty()) list += g_jp ? "、" : ", ";

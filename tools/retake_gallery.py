@@ -138,6 +138,9 @@ SHOTS = {
     # スペースシャトルの初飛行: 離昇の 2.4 秒後と、着陸して止まる直前（12:00:04 UTC から 195700 秒後）
     "sts1_launch": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Columbia%20STS-1&t=-6837.999925926&p=1"], None),
     "sts1_landing": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Columbia%20STS-1&t=-6835.734907407&p=1"], None),
+    # インジェニュイティの初飛行: 離昇の 1.6 秒後と、空中で静止しているところ（20 秒後）
+    "ingenuity_liftoff": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Ingenuity&t=7778.815411517&p=1"], None),
+    "ingenuity_hover": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Ingenuity&t=7778.815624479&p=1"], None),
     "venera9_chutes": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.336574074&p=1"], None),
     "venera9_landed": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.284375000&p=1"], None),
     # もやの晴れる球の中の地面: 金星（ベネラ 13 号の着陸地点）とタイタン（ホイヘンスの着陸地点の上空 約 5 km）、降りるホイヘンス

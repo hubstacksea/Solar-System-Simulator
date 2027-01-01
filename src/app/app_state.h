@@ -391,6 +391,7 @@ static void WarpTo(App& app, int ti, bool land) {
             }
         }
         app.eventZoom = true;
+        app.eventZoomFov = b.d.heli ? 1.6 : 8;   // インジェニュイティは 1.2 m と小さいので、もっと拡大する
     } else if (!land) {
         // 探査機と同じく、カメラが自機の上にある分だけ自機を下げて、天体が画面の中央に来るようにする（下げないと、小さな
         // 天体ほど中央から下にずれた。ディモルフォスで 2.1°、アポフィスで 1.0°）

@@ -213,7 +213,7 @@ static void DrawOrbits(App& app) {
     // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く。ターゲット以外は控えめに）。描く範囲は ProbeSegWindow
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
-        if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない
+        if (b.d.probe < 0 || b.d.heli || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない
         if (Len(c.pos - b.pos) < 0.1) continue;  // 寄り添っている時は、軌跡が視界の中央を貫くので描かない
         bool tgt = (int)i == app.target;
         if (!tgt && Len(CamRel(c, b.pos)) > AU_KM) continue;   // 名前とマーカーを出さない遠さ（1 AU より遠い。DrawMarkers）では軌跡も描かない
@@ -3563,6 +3563,51 @@ static void DrawMerRockets(V3 rel, Quaternion q, double s, double rate, float ri
         DrawPlumeNozzles(rel, q, &nz, 1, JET_SOLID, FromF(d), e, 35, lit);   // 火星の空気の薄さは地球の高さ 35 km ほど
     }
 }
+// インジェニュイティの向き: 地面にいる間は地面の傾きに、飛んでいる間は風上へ少し傾く
+static Quaternion HeliPose(const App& app, int i, double s) {
+    const Body& b = app.B[i];
+    const Body& w = app.B[MarsIndex(app.B)];
+    const V3 up = Norm(b.pos - w.pos), east = Norm(Cross(w.pole, up)), north = Cross(up, east);
+    const V3 o = HeliLocalDir(s), oe = Norm(Cross(V3(0, 1, 0), o)), on = Cross(o, oe);
+    const double d = 0.35e-3 / w.d.radius;   // 足の位置（35 cm）での地面の高さから
+    auto R = [&](V3 x) { return LanderSurfR(w, Norm(o + x * d)); };
+    const double se = (R(oe) - R(oe * -1.0)) / 0.7e-3, sn = (R(on) - R(on * -1.0)) / 0.7e-3;
+    const double fly = HeliSmooth(HeliHeight(s) / 0.3), t = HeliTilt(s) * DEG;
+    const V3 wind = east * std::sin(126 * DEG) + north * std::cos(126 * DEG);
+    // 細かい揺れは推定
+    const V3 sway = (east * std::sin(s * 2.1) + north * std::sin(s * 1.7 + 1)) * (0.5 * DEG * fly);
+    const V3 axis = Norm(up - (east * se + north * sn) * (1 - fly) + wind * std::tan(t) + sway);
+    const double y = HeliHeading(s) * DEG;
+    const V3 nose = north * std::cos(y) + east * std::sin(y);
+    return QuatFromBasis(axis, nose);
+}
+// ローター: 遅い間は羽根を、速くなると羽根の代わりに薄い円を描く（毎秒 42 回転なので、羽根は目では見分けられない）
+static void HeliRotors(App& app, double s, const Matrix& model, int locChar) {
+    const double w = HeliSpin(s), turns = HeliTurns(s), blur = HeliSmooth((w - 0.06) / 0.30);
+    for (int e = 0; e < 2; e++) {
+        const int pm = PM_HELI_UPPER + e;
+        const Matrix m = MatrixMultiply(MatrixRotateZ((float)((e ? -1 : 1) * 2 * PI * std::fmod(turns, 1.0) + (e ? 2.1 : 0.4))), model);
+        if (blur < 1) {
+            if (blur <= 0) GshMesh(app.probeMesh[pm], app.shipMat, m, app.probeOuter[pm]);
+            else {
+                const Vector2 c = {(float)((1 - blur) + 0.35) / 1.7f, 1e6f};
+                SetShaderValue(app.shipShader, locChar, &c, SHADER_UNIFORM_VEC2);
+                if (blur < 0.6) GshMesh(app.probeMesh[pm], app.shipMat, m, app.probeOuter[pm]);   // 影は、速く回って薄くなるまで
+                else DrawMesh(app.probeMesh[pm], app.shipMat, m);
+            }
+        }
+        if (blur > 0) {
+            Vector2 c = {(float)(0.13 * blur + 0.35) / 1.7f, 1e6f};
+            SetShaderValue(app.shipShader, locChar, &c, SHADER_UNIFORM_VEC2);
+            rlDisableDepthMask();
+            DrawMesh(app.probeMesh[PM_HELI_DISC_U + e], app.shipMat, model);
+            rlDrawRenderBatchActive();
+            rlEnableDepthMask();
+        }
+        const Vector2 c = {0, 1};
+        SetShaderValue(app.shipShader, locChar, &c, SHADER_UNIFORM_VEC2);
+    }
+}
 static void DrawProbes(App& app) {
     static const int locChar = GetShaderLocation(app.shipShader, "charring");
     static const int locCut = GetShaderLocation(app.shipShader, "chuteCut"), locLift = GetShaderLocation(app.shipShader, "chuteLift");
@@ -3926,6 +3971,8 @@ static void DrawProbes(App& app) {
         }
         Quaternion q = QuatFromBasis(Len(aim) > 1e-6 ? aim : V3(1, 0, 0), upHint);
         if (ven) q = VeneraPose(app, (int)i, venS);
+        const double heliS = (app.tDays - HELI_T0) * 86400;
+        if (b.d.heli) q = HeliPose(app, (int)i, heliS);
         if (cruiseF > 0) q = QuaternionSlerp(q, qCruise, (float)cruiseF);
         if (landF > 0) q = QuaternionSlerp(q, qLand, (float)landF);
         if (apModel >= 0) {
@@ -3987,6 +4034,7 @@ static void DrawProbes(App& app) {
         if (cut.w > 0) setCut(cut, lift);
         GshMesh(app.probeMesh[bay >= 0 ? bay : pm], app.shipMat, model, app.probeOuter[bay >= 0 ? bay : pm]);
         if (cut.w > 0) setCut({0, 1, 1, 0}, 0);
+        if (b.d.heli) HeliRotors(app, heliS, model, locChar);
         int burnt = -1;
         if (const double k = CharBlend(app, pm, mission, lnK, lnS, ven, venS, &burnt); k > 0) {
             Vector2 c = {(float)k, app.probeOuter[pm]};

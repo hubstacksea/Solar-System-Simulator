@@ -98,6 +98,12 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "ベネラ9号（金星の着陸）", "Venera 9 (landing on Venus)", "金星まであと 2 日あまり", "Two days from Venus",
      "ソ連のベネラ 9 号は 1975 年 6 月 8 日にバイコヌールから打ち上げられ、金星へ来た。直径 2.4 m の球の中に着陸機が入っている\n（ここからの道は、公表された時刻・突入の角度・噴射の大きさから計算した推定）",
      "The Soviet Venera 9 left Baikonur on 8 June 1975. Its lander rides inside the 2.4 m sphere\n(from here on the path is an estimate computed from the published times, entry angle and burns)"},
+    {"Ingenuity", "", "Mars", false, "火星の空", "the sky of Mars", "地球の外での、初めての動力飛行", "The first powered flight on another world",
+     "39.1 秒の飛行だった。高さ 約 3 m、その場で 約 95° 向きを変えて、降りた所は離昇した所から 5 cm しか離れていない。\n地球に記録が届いたのは 約 3 時間後。この後 2024 年 1 月までに、全部で 72 回飛んだ",
+     "The flight lasted 39.1 seconds: up to about 3 m, a turn of some 95° on the spot, and down within 5 cm of where it began.\nThe data reached Earth about three hours later. By January 2024 it had flown 72 times",
+     "インジェニュイティの初飛行（火星）", "Ingenuity's first flight (Mars)", "飛び立つ 1 分前", "One minute before liftoff",
+     "2021 年 4 月 19 日、火星のジェゼロ・クレーター。重さ 1.8 kg のヘリコプターを、63 m 東から探査車パーシビアランスが見守る。\n空気の濃さは地球の 100 分の 1 ほどしかない",
+     "19 April 2021, Jezero crater, Mars. The rover Perseverance watches the 1.8 kg helicopter from 63 m to the east.\nThe air is only about a hundredth as dense as on Earth"},
     {"SLIM", nullptr, "Moon", false, "月", "the Moon", "神酒の海の西に着陸", "Landing west of Mare Nectaris",
      "2024 年 1 月 19 日 15:20 UTC（日本時間 20 日 0:20）、シオリ・クレーターのそばに着陸し、日本は月に軟着陸した 5 番目の国に\nなった。目標の 100 m 以内に降りたが、降りる途中でエンジンのノズルが 1 つ外れ、接地の後に転んで、\nエンジンを上にした逆立ちの姿勢で止まり、太陽電池が西を向いた。\n直前に放した小型ロボット LEV-1・LEV-2（SORA-Q）が月面で動き、LEV-2 が逆立ちした SLIM を撮った",
      "At 15:20 UTC on 19 January 2024 it touched down beside the crater Shioli, making Japan the fifth country to soft-land on\nthe Moon. It came down within 100 m of its target, but lost an engine nozzle on the way, tumbled after touchdown and came\nto rest upside down, engines up, with its solar cells facing west. The small robots LEV-1 and LEV-2 (SORA-Q), released just before, worked on the surface and\nLEV-2 photographed the upturned SLIM"},
@@ -262,6 +268,17 @@ struct VoyageScene {
     const char* textEn;
 };
 static const VoyageScene VOYAGE_SCENES[] = {
+    {"Ingenuity", 1, "20210419073350", "Mars", nullptr, 0, "ローターを回す", "Spinning up the rotors",
+     "直径 1.21 m の 2 組のローターを、互いに逆向きに回す。薄い空気で体を持ち上げるため、毎分 2,537 回転まで上げる\n（回り始める時刻は推定）",
+     "Two rotors 1.21 m across turn in opposite directions. To lift off in such thin air they must reach 2,537 rpm\n(the moment they start is an estimate)"},
+    {"Ingenuity", 1, "20210419073410", "Mars", nullptr, 0, "離昇", "Liftoff",
+     "07:34:10 UTC、地面を離れた。秒速 1 m で上がり、高さ 約 3 m で止まる。すべて機体のコンピューターが操縦する",
+     "At 07:34:10 UTC it left the ground, climbing at 1 m/s to hover about 3 m up, flown entirely by its own computer"},
+    {"Ingenuity", 1, "20210419073421", "Mars", nullptr, 0, "その場で向きを変える", "Turning on the spot",
+     "空中で止まったまま、5 秒かけて 約 95° 回る。南東からの風に、少し傾いて耐えている",
+     "Hovering in place it turns some 95° in five seconds, leaning slightly into the wind from the southeast"},
+    {"Ingenuity", 1, "20210419073445", "Mars", nullptr, 0, "降りる", "Coming down",
+     "秒速 1 m でまっすぐ降り、そのままの速さで接地する", "It descends straight down at 1 m/s and keeps that speed to the ground"},
     {"Venera 9", 1, "19751020035400", "Venus", "Venera 9 Lander", 2, "着陸機を切り離す", "The lander separates",
      "大気に入る 2 日前、重さ 1,560 kg の球を切り離した。球はこのまま金星へ落ち、母船は 10 分後の噴射（秒速 247 m）で\n金星をかすめる道へ移る（10 分は推定）",
      "Two days before entry the 1,560 kg sphere separated. It fell on toward Venus, while the mother ship burned\n(247 m/s, here ten minutes later, an estimate) to miss the planet"},
@@ -1320,6 +1337,7 @@ static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.
 
 // 探査機 i の打ち上げの時刻: 旅に書いた打ち上げの時刻か、地球から始まる軌跡の始まり。分からなければ NAN
 static double VoyageLaunchT(const App& app, int i) {
+    if (app.B[i].d.heli) return HELI_T0;
     const int lk = LaunchOf(app, i);
     if (lk >= 0 && LAUNCHES[lk].rocket >= 6) return LaunchT0(LAUNCHES[lk]);   // ボストーク 1 号: 分と秒で数えるので、軌跡の始まり（2 分前）ではなく離昇から
     const BodyDef& d = app.B[i].d;
@@ -1988,6 +2006,27 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
                        (w > 0 ? app.B[ball].pos + Y_UP * ((0.0010 - 0.0020 * ApolloSmooth((app.voyLaunchK - 0.152) / 0.2)) * venW) - me : V3()) * w;
         app.voyLowCam = 1;   // 機体のすぐそばまで寄る（離れ方は上の倍率で決める）
         s.local = mid - (ShipFwd(s) * 0.0330 + ShipRight(s) * (0.009 - 0.0036 * venW) + ShipUp(s) * (0.005 * (1 - venW))) * app.voyLaunchK - ShipUp(s) * 0.0025;
+    }
+    if (app.apolloMission < 0 && app.B[app.voyProbe].d.heli) {   // インジェニュイティ: 西の地面の近くから、探査車のいる東を見る。機体が上がると見上げる
+        const Body& b = app.B[app.voyProbe];
+        const Body& w = app.B[MarsIndex(app.B)];
+        const double h = HeliHeight((app.tDays - HELI_T0) * 86400) * 0.001;
+        const V3 up = Norm(b.pos - w.pos), east = Norm(Cross(w.pole, up)), north = Cross(up, east), o = b.pos - up * h;
+        const double k = HeliSmooth(h / (HELI_HOVER * 0.001));   // 上がるにつれて下がり、機体と地面の影の両方を入れる
+        V3 cam = o - (east * 0.94 + north * 0.34) * (0.0023 + 0.0033 * k) + up * 0.00110;
+        const V3 mid = o + up * (0.00030 + h * (0.93 - 0.36 * k));
+        V3 dir = Norm(mid - cam);
+        if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {   // 見回し: 機体のまわりを回る
+            const double R = Len(mid - cam), y = app.voyLookYaw + std::atan2(Dot(dir, north), Dot(dir, east)), p = std::asin(Dot(dir, up)) + app.voyLookPitch;
+            dir = (east * std::cos(y) + north * std::sin(y)) * std::cos(p) + up * std::sin(p);
+            cam = mid - dir * R;
+        }
+        const V3 right = Norm(Cross(dir, up));
+        s.q = QuatFromBasis(Norm(dir - right * (0.13 - 0.05 * k)), up);
+        const double low = SurfaceDist(w, cam);
+        if (low < 0.00105) cam = cam + up * (0.00105 - low);
+        s.local = cam - b.pos - ShipUp(s) * 0.0025;
+        app.voyLowCam = 1;
     }
     int lk = app.apolloMission < 0 ? LaunchOf(app, app.voyProbe) : -1;
     if (lk >= 0) {
@@ -3185,7 +3224,7 @@ static void DrawVoyageMapWhole(const App& app, Rectangle r, float fa) {
 
 // 右上の小さな図。全体図と拡大図が切り替わる時は 0.6 秒かけて重ねて入れ替える
 static void DrawVoyageMap(const App& app) {
-    if (!app.voyMap || app.voyTrack.empty()) return;
+    if (!app.voyMap || app.voyTrack.empty() || app.B[app.voyProbe].d.heli) return;   // 2 分の飛行は全体図に表せない
     Rectangle r = VoyageMapRect(app.cam);
     DrawRectangleRounded(r, 0.05f, 6, {0, 8, 20, 250});
     DrawRectangleRoundedLinesEx(r, 0.05f, 6, 1.2f, {90, 130, 180, 200});
@@ -3331,7 +3370,8 @@ static void DrawVoyageHud(const App& app) {
     } else {
         int ey = (int)(elapsed / 365.25);
         const int es = (int)std::floor(std::fabs(app.tDays - launch) * 86400 + 0.5);
-        if (!app.voySteps.empty() && app.voySteps.back().t - launch < 1) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LAUNCH : UI_VOY_ELAPSED_MIN), es / 60, es % 60);
+        if (p.d.heli) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LIFTOFF : UI_VOY_SINCE_LIFTOFF), es / 60, es % 60);
+        else if (!app.voySteps.empty() && app.voySteps.back().t - launch < 1) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LAUNCH : UI_VOY_ELAPSED_MIN), es / 60, es % 60);
         else snprintf(b, sizeof b, T(UI_VOY_ELAPSED), ey, (int)(elapsed - ey * 365.25));
     }
     Txt(b, x, y, fs, {200, 220, 240, 255}); y += lh;

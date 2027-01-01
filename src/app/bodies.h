@@ -704,6 +704,28 @@ static V3 VeneraCoast(double s) {
 static V3 HuygensReleaseOffset();
 static const double HUYGENS_JOIN_DAYS = 10;
 static double VeneraSepT() { return LANDERS[LANDER_COUNT - 1].t0 + VENERA9_SEP / 86400; }
+// インジェニュイティ: 離昇から s 秒の、火星の中心からの位置（自転角 spin の時）。地表に固定した点の上の高さで決める
+static V3 HeliLocalDir(double s) {
+    const double f = std::max(0.0, std::min(1.0, s / HELI_LAND));
+    const HeliSite* h = HeliSiteAt(s);
+    const double lon = (h ? h->lon : HELI_LON0 + (HELI_LON1 - HELI_LON0) * f) * DEG, lat = (h ? h->lat : HELI_LAT0 + (HELI_LAT1 - HELI_LAT0) * f) * DEG;
+    return V3(std::cos(lat) * std::cos(lon), std::sin(lat), -std::cos(lat) * std::sin(lon));
+}
+static V3 BodyFixedToWorld(const Body& w, V3 o, double spin) {
+    const double cw = std::cos(spin), sw = std::sin(spin);
+    return (w.ex * cw - w.ez * sw) * o.x + w.pole * o.y + (w.ex * sw + w.ez * cw) * o.z;
+}
+static V3 HeliOnMars(const Body& w, double s, double spin) {
+    const V3 o = HeliLocalDir(s);
+    return BodyFixedToWorld(w, o, spin) * (LanderSurfR(w, o) + HeliHeight(s) * 0.001);
+}
+static bool HeliActive(double s) { return s >= HELI_DEPLOY; }   // 2024 年 1 月に飛べなくなった後も、最後の着陸地点にある
+static int MarsIndex(const std::vector<Body>& B) {
+    static int k = -1;
+    for (size_t i = 0; k < 0 && i < B.size(); i++)
+        if (std::strcmp(B[i].d.en, "Mars") == 0) k = (int)i;
+    return k;
+}
 // 着陸機 li の時刻 t の位置。bodyAt(i), spinAt(i): その時刻の天体の位置と自転角
 template <class F, class G>
 static V3 LanderPosAt(const std::vector<Body>& B, int li, double t, F bodyAt, G spinAt, bool* active) {
@@ -2215,6 +2237,9 @@ static std::vector<Body> InitBodies() {
         } else if (d.lander >= 0) {
             b.soi = 2;       // 近くにいる自機は着陸機と一緒に降りる（地表近くを飛ぶ自機を連れて行かないよう狭く）
             b.outer = d.lander == 0 ? 0.02 : 0.06;  // パラシュートの上まで: ホイヘンスの主パラシュート約 15 m、火星の着陸機約 55 m
+        } else if (d.heli) {
+            b.soi = 2;       // 着陸機と同じ
+            b.outer = 0.003;
         } else if (d.probe >= 0 || d.tleN > 0) {
             b.soi = 2000;    // 近くにいる自機は探査機と一緒に移動する
             b.outer = d.tleN > 0 ? 0.06 : 0.03;  // 機体の大きさ（ISS は端から端まで 109 m。ワープの到着距離に使う）
@@ -2304,6 +2329,19 @@ static std::vector<Body> InitBodies() {
         if (b.d.tleN > 0 && b.d.probe < 0) {
             b.d.probe = (int)g_probes.size();
             g_probes.emplace_back();
+        }
+    // インジェニュイティ: 旅の始まりと終わりの時刻だけを持つ軌跡（位置は HeliOnMars で求める）
+    for (Body& b : B)
+        if (b.d.heli && b.d.probe < 0) {
+            b.d.probe = (int)g_probes.size();
+            b.d.probeModel = PM_HELI;
+            ProbeTrack tr;
+            tr.name = "Ingenuity";
+            ProbeSeg sg;
+            sg.body = MarsIndex(B);
+            for (const double s : {HELI_FROM, HELI_TO}) sg.t.push_back(HELI_T0 + s / 86400), sg.p.push_back(V3(3390, 0, 0)), sg.v.push_back(V3());
+            tr.segs.push_back(sg);
+            g_probes.push_back(tr);
         }
     // ディモルフォスの公転の位置を衝突の時刻の位置（BodyDef::moonAt）に合わせ、DART の軌跡の最後に、衝突の時刻にそこへ着く点を足す
     // （軌跡のデータは衝突の 93 秒前で終わる。そこからまっすぐ進むと、Horizons のディモルフォスの 0.14 km 横を通る）
@@ -2395,6 +2433,13 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
             b.pos = ApolloPosAt(B, d.apollo, t, [&](int i) { return B[i].pos; }, [&](int i) { return B[i].spin; }, &b.active);
         } else if (d.probe >= 0) {
             // 惑星は先に更新済み（探査機は配列の最後）
+            if (d.heli) {
+                const double s = (t - HELI_T0) * 86400;
+                const Body& w = B[MarsIndex(B)];
+                b.pos = w.pos + HeliOnMars(w, s, w.spin);
+                b.active = HeliActive(s);
+                continue;
+            }
             b.pos = ProbePosAt(d, t, [&](int i) { return B[i].pos; }, &b.active);
             if (LandedProbePos(B, d, t, &b.pos, b.active)) b.active = true;
         } else if (d.lander >= 0) {
@@ -2492,6 +2537,7 @@ static V3 PosAt(const std::vector<Body>& B, int i, double t) {
     if (d.star >= 0) return StarPos(d, t);
     if (d.parent < 0) return V3();
     if (d.tleN > 0) return PosAt(B, B_EARTH, t) + SatellitePos(d, t);
+    if (d.heli) return PosAt(B, MarsIndex(B), t) + HeliOnMars(B[MarsIndex(B)], (t - HELI_T0) * 86400, SpinAt(B, MarsIndex(B), t));
     if (d.apollo >= 0) {
         bool act;
         return ApolloPosAt(B, d.apollo, t, [&](int k) { return PosAt(B, k, t); }, [&](int k) { return SpinAt(B, k, t); }, &act);

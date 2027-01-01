@@ -936,7 +936,7 @@ static void DrawMap(const App& app) {
     // まわりの区間を、3D 画面と同じ範囲で描く（ProbeSegWindow）
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
-        if (b.d.probe < 0 || !b.active || b.d.probe >= (int)g_probes.size() || g_probes[b.d.probe].segs.empty()) continue;
+        if (b.d.probe < 0 || b.d.heli || !b.active || b.d.probe >= (int)g_probes.size() || g_probes[b.d.probe].segs.empty()) continue;
         bool tgt = (int)i == app.target;
         double helioW = -1;   // 太陽中心の区間がある時だけ求める
         auto alphaOf = [&](double tt) { return (unsigned char)(tgt ? (tt <= app.tDays ? 190 : 80) : (tt <= app.tDays ? 80 : 30)); };
