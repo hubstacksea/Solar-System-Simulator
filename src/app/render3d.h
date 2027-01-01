@@ -213,7 +213,7 @@ static void DrawOrbits(App& app) {
     // 探査機の軌跡（通ってきた部分は明るく、これから通る部分は暗く。ターゲット以外は控えめに）。描く範囲は ProbeSegWindow
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
-        if (b.d.probe < 0 || b.d.heli || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない
+        if (b.d.probe < 0 || b.d.OwnPath() || !b.active || b.d.probe >= (int)g_probes.size() || app.apolloMission >= 0) continue;   // アポロ・アルテミスを追う間は描かない
         if (Len(c.pos - b.pos) < 0.1) continue;  // 寄り添っている時は、軌跡が視界の中央を貫くので描かない
         bool tgt = (int)i == app.target;
         if (!tgt && Len(CamRel(c, b.pos)) > AU_KM) continue;   // 名前とマーカーを出さない遠さ（1 AU より遠い。DrawMarkers）では軌跡も描かない
@@ -2448,6 +2448,7 @@ static Vector3 HazeSkyColor(const HazeWorld& hw, double h, double sinEl) {
 #include "marsfrost.h"
 #include "clouds.h"
 #include "lightning.h"
+#include "jupiter_lightning.h"
 #include "marsdust.h"   // 火星の塵の量とつむじ風
 #include "ringice.h"  // 近くの環と氷の粒
 #include "dunes.h"    // 地球の砂丘
@@ -2482,13 +2483,14 @@ static void DrawBodies(App& app) {
         double s = 100.0 / dist;
         double rPol = d.radius * (1 - d.flattening);
         // near: 最も近い表面（環があればその外縁）より手前。near は視線方向の奥行きなので、画面の隅では距離の cos 倍になる分も見込む
-        double alt = dist - SurfaceRadius(b, rel * (-1.0 / dist));
+        double alt = ShapeDist(b, c.pos);
         double nearK = 0.9 * c.focal / std::sqrt(c.focal * c.focal + 0.25 * (c.W * c.W + c.H * c.H));
         double nearKm = (dist > b.outer && b.outer > d.radius) ? std::min(alt, dist - b.outer) * nearK : alt * std::min(0.5, nearK);
         const HazeWorld* hw = HazeWorldOf(d);
         bool under = hw && dist - d.radius < hw->top;   // 雲（もや）の層の上端より下
         if (under)   // 層の下からは、すぐ上の層の殻も切り取らない
             nearKm = std::min(nearKm, std::max(0.05, (std::max(d.radius + hw->top, dist + 1) * 0.9998 - dist) * nearK));
+        if (b.shape >= 0 && alt < 0.1) nearKm *= 0.25;   // 小天体の急な斜面では、真下までの高さより近くに地面がある
         nearKm = std::max(nearKm, dist * 1e-7);
         if (it.i == B_EARTH || it.i == B_MARS) UpdateDunes(app, it.i);
         if (it.i == B_EARTH) MarchClouds(app);
@@ -2772,6 +2774,7 @@ static void DrawBodies(App& app) {
         if (it.i == B_MARS) DrawMarsVeil(app, rel), DrawMarsDevils(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
         if (it.i == B_EARTH) DrawClouds(app, nearKm * s, (dist + b.outer) * s * 1.01, s);
         if (it.i == B_EARTH) DrawLightning(app, s);
+        if (it.i == B_JUPITER) DrawJupiterLightning(app, s);
         if (it.i == B_EARTH) DrawLimbAir(app), DrawAirglow(app, true), DrawNlc(app, true), DrawAurora(app, true);
         if (it.i == B_JUPITER || it.i == B_SATURN) DrawGiantAurora(app, it.i);
     }
@@ -3179,6 +3182,11 @@ static int LaunchNozzles(const LaunchDef& l, double s, double rate, ApolloNozzle
         on(-6.4, l.meco, 0, 2.55f, 12.45f, 1.13f, JET_HYDRO);
         return n;
     }
+    if (l.rocket == 8) {   // スプートニクのロケット: 同じエンジン
+        on(0, l.meco, 0, 0, SpZ(0.0f), 0.62f, JET_KERO);
+        for (int k = 0; k < 4; k++) on(0, l.srbOut, cosf(PI / 2 * k) * VOS_BR, sinf(PI / 2 * k) * VOS_BR, SpZ(0.0f), 0.62f, JET_KERO);
+        return n;
+    }
     if (l.rocket == 6) {   // ボストーク: ケロシンと液体酸素。4 つの燃焼室の炎は 1 つにまとめて描く。帰還の逆噴射は TDU-1
         on(0, l.meco, 0, 0, VoZ(0.0f), 0.62f, JET_KERO);
         for (int k = 0; k < 4; k++) on(0, l.srbOut, cosf(PI / 2 * k) * VOS_BR, sinf(PI / 2 * k) * VOS_BR, VoZ(0.0f), 0.62f, JET_KERO);
@@ -3331,7 +3339,7 @@ static int BodyNamed(const App& app, const char* en) {
     return -1;
 }
 // フィラエの切り離し（2014-11-12 08:35 UTC）と、はやぶさ2 のカプセルの切り離し（2020-12-05 05:30 UTC）
-static const double PHILAE_RELEASE = 5428.858, HAYABUSA2_CAPSULE_RELEASE = 7643.729;
+static const double PHILAE_RELEASE = PHILAE_T0 + PHILAE_FROM / 86400, HAYABUSA2_CAPSULE_RELEASE = H2C_T0 + H2C_FROM / 86400;
 static const double OSIRIS_REX_CAPSULE_RELEASE = 8666.946;   // オシリス・レックスがカプセルを切り離した時（2023-09-24 10:42 UTC）
 static const double DART_SUN_SIDE = -1;   // 衝突の時に高利得アンテナが地球の側になる、機体の回し方
 static const double GALILEO_HGA_DEPLOY = -3187.0;   // ガリレオの高利得アンテナを開こうとした日（1991-04-11。時刻は目安）
@@ -3563,6 +3571,84 @@ static void DrawMerRockets(V3 rel, Quaternion q, double s, double rate, float ri
         DrawPlumeNozzles(rel, q, &nz, 1, JET_SOLID, FromF(d), e, 35, lit);   // 火星の空気の薄さは地球の高さ 35 km ほど
     }
 }
+// はやぶさ2 のカプセルの形と向き: 1 分に 18.7 回で回りながら（公表値）シールドを突入の向きへ向けて飛び、空気の中では進む向きへ、傘の下では真っすぐ立つ
+static int H2cModel(double s) { return s < H2C_ENTRY + 82 ? PM_H2C_FRESH : s < H2C_CHUTE ? PM_H2C_BURNT : s < H2C_LAND ? PM_H2C_CHUTE : PM_H2C_BOX; }
+static Quaternion H2cPose(const App& app, double tDays) {
+    const H2cLink& L = H2cOf(app.B);
+    const double s = (tDays - H2C_T0) * 86400, om = 18.7 / 60 * 2 * PI;
+    const V3 up = Norm(H2cPosAt(app.B, tDays) - PosAt(app.B, B_EARTH, tDays));
+    V3 d = L.dir;
+    if (s > H2C_ENTRY) {
+        const double h = 0.25 / 86400;
+        auto fix = [&](double t) { return H2cOnEarth(app.B[B_EARTH], (t - H2C_T0) * 86400, SpinAt(app.B, B_EARTH, tDays)); };
+        const double tt = std::min(tDays, H2C_T0 + H2C_LAND / 86400 - 2 * h);
+        d = Norm(fix(tt + h) - fix(tt - h));
+    }
+    const double k = PhilaeSmooth((s - H2C_ENTRY - 20) / 30), c = PhilaeSmooth((s - H2C_CHUTE) / 3);
+    const V3 f = Norm(L.dir * (1 - k) + d * k), z = Norm(f * -(1 - c) + up * c);
+    // 回る角度: 傘を開いた後はゆっくりになり、着地で止まる
+    const double x = s < H2C_CHUTE ? s : H2C_CHUTE + 4 * (1 - std::exp(-std::min(s, H2C_LAND) / 4 + H2C_CHUTE / 4)) + (std::min(s, H2C_LAND) - H2C_CHUTE) * 0.03;
+    const V3 e = Norm(Cross(z, L.side)), n = Cross(z, e);
+    const double a = std::fmod(om * std::max(0.0, x), 2 * PI);
+    return QuatFromBasis(z, e * std::cos(a) + n * std::sin(a));
+}
+static void H2cPieces(const App& app, int i, std::vector<ApolloPiece>* out) {
+    const double s = (app.tDays - H2C_T0) * 86400, tc = H2C_T0 + H2C_CHUTE / 86400, x = s - H2C_CHUTE;
+    if (x >= 0 && x < 20) {
+        const Quaternion q = H2cPose(app, tc - 0.01 / 86400);
+        const V3 side = FromF(Vector3RotateByQuaternion({1, 0, 0}, q)) * 0.001;
+        out->push_back({PM_H2C_FRONT, AirDrift(app, i, B_EARTH, tc, app.tDays, 60, 1.5, -2) + side * (1.2 * x), QuaternionMultiply(q, QuaternionFromAxisAngle({1, 0, 0}, (float)(x * 0.8)))});
+        out->push_back({PM_H2C_BACK, AirDrift(app, i, B_EARTH, tc, app.tDays, 26, 0.5, 6) - side * (2.5 * x), QuaternionMultiply(q, QuaternionFromAxisAngle({0, 1, 0}, (float)(x * 2.1)))});
+    }
+    if (s >= H2C_LAND) {
+        const double tO = H2C_T0 + H2C_LAND / 86400;
+        const V3 up = Norm(app.B[i].pos - app.B[B_EARTH].pos);
+        V3 w = Norm(Cross(app.B[B_EARTH].pole, up));
+        Quaternion qe;
+        ApolloPiece p = ChuteLayDown(app, i, tO, app.tDays, H2cPose(app, tO - 1e-3 / 86400), PM_H2C_CHUTE, -0.30, 5.0, 2.0, 3.0, &w, &qe, 0.35);
+        p.cut = {-0.30f, 1, 1, 2};
+        out->push_back(p);
+    }
+}
+// フィラエの向き。公表値: 降下中は 8.6 分で 1 回転、最初の接地の後は 13 秒で 1 回転、崖に当たった後は 24 秒で 1 回転しながら転がり、最後は
+// 横倒し。軸の向き（最初の接地点の面に垂直）、揺れ方、横倒しの向きは推定
+static Quaternion PhilaePose(const App& app, double tDays) {
+    const double s = (tDays - PHILAE_T0) * 86400;
+    const Body& w = app.B[PhilaeOf(app.B).comet];
+    auto world = [&](const double* f, double x) {   // 核に固定した向き f の、切り離しから x 秒の時の向き
+        const double a = SpinAt(app.B, PhilaeOf(app.B).comet, PHILAE_T0 + x / 86400), cs = std::cos(a), sn = std::sin(a);
+        return Norm((w.ex * cs - w.ez * sn) * f[0] + w.pole * f[2] - (w.ex * sn + w.ez * cs) * f[1]);
+    };
+    static const V3 up = world(PHILAE_N1, PHILAE_TD1);
+    auto spun = [&](double x) {   // 回転軸を上にして回る姿勢
+        // 回った角度: 接地の 2 分後には 13 秒で 1 回転（速くなるのにかかる時間は推定）
+        const double a = 2 * PI * std::min(x, PHILAE_TD1) / 516;
+        const double y = std::max(0.0, x - PHILAE_TD1), b = 2 * PI / 13 * (y < 120 ? y * y / 240 : y - 60);
+        const V3 e = Norm(Cross(up, Y_UP)), n = Cross(up, e);
+        const double wob = 0.16 * PhilaeSmooth(y / 200), c = a + b * 0.93;
+        const V3 ax = Norm(up + (e * std::cos(c) + n * std::sin(c)) * wob);
+        const V3 fwd = e * std::cos(a + b) + n * std::sin(a + b);
+        return QuatFromBasis(ax, fwd);
+    };
+    if (s <= PHILAE_HIT) {
+        Quaternion q = spun(std::max(0.0, s));
+        if (s < 400) {   // 離れた直後は、ロゼッタに付いていた向き（上の面がロゼッタの反対側）から回転軸の向きへ（目安）
+            const V3 sep = PhilaeOf(app.B).sep;
+            q = QuaternionSlerp(QuatFromBasis(sep, Y_UP), q, (float)PhilaeSmooth((s - 60) / 340));
+        }
+        return q;
+    }
+    static const Quaternion qHit = spun(PHILAE_HIT);
+    static const V3 axis = Norm(up * 0.62 + Norm(Cross(up, Y_UP)) * 0.78);
+    auto tumble = [&](double x) { return QuaternionMultiply(QuaternionFromAxisAngle({(float)axis.x, (float)axis.y, (float)axis.z}, (float)std::fmod(2 * PI * x / 24, 2 * PI)), qHit); };
+    if (s <= PHILAE_TD2) return tumble(s - PHILAE_HIT);
+    // 横倒し（面の垂直から 80°）。本体の上が向く先は推定
+    const V3 ne = world(PHILAE_NE, s), side = Norm(Cross(ne, w.pole));
+    const Quaternion last = QuatFromBasis(ne * std::cos(80 * DEG) + side * std::sin(80 * DEG), Norm(ne * std::sin(80 * DEG) - side * std::cos(80 * DEG)));
+    if (s >= PHILAE_END) return last;
+    const double y = s - PHILAE_TD2, T = PHILAE_END - PHILAE_TD2;   // 転がる速さを落としながら、止まった時の向きへ
+    return QuaternionSlerp(tumble(PHILAE_TD2 - PHILAE_HIT + y - y * y / (2 * T)), last, (float)PhilaeSmooth(y / T));
+}
 // インジェニュイティの向き: 地面にいる間は地面の傾きに、飛んでいる間は風上へ少し傾く
 static Quaternion HeliPose(const App& app, int i, double s) {
     const Body& b = app.B[i];
@@ -3761,6 +3847,11 @@ static void DrawProbes(App& app) {
             if (!venPs.empty()) near = &venPs;
         }
         if (const auto it = ldNear.find((int)i); it != ldNear.end()) near = &it->second;
+        if (b.d.h2cap) {   // はやぶさ2 のカプセル: 傘を開く時に離れる前後のシールドと、着地して倒れる傘
+            H2cPieces(app, (int)i, &venPs);
+            if (!venPs.empty()) near = &venPs;
+            size = std::max(size, 0.0075);
+        }
         // 人工衛星: 機体の大きさ（ISS は中心から端まで 57 m。20 m のままだと、近くから見て奥の端が切れる）
         if (b.d.tleN > 0) size = std::max(size, b.outer * 1.1);
         if (near)
@@ -3897,6 +3988,15 @@ static void DrawProbes(App& app) {
         }
         if ((pm == PM_ROSETTA || pm == PM_DAWN || pm == PM_OSIRIS_REX || pm == PM_PSYCHE || pm == PM_JUICE || pm == PM_EUROPA_CLIPPER || pm == PM_HERA ||
              pm == PM_MOM || pm == PM_TIANWEN1 || pm == PM_AKATSUKI || pm == PM_VENUS_EXPRESS || pm == PM_MMX) && Len(Cross(Y_UP, aim)) > 1e-6) upHint = Norm(Cross(Y_UP, aim));
+        if (pm == PM_HAYABUSA2 && std::fabs(app.tDays - H2C_T0) < 0.03) {   // カプセルを放す時は、カプセルの面（-Y）を突入の向きへ（前後の回り方は目安）
+            const double k = 1 - PhilaeSmooth((std::fabs(app.tDays - H2C_T0) - 0.012) / 0.018);
+            aim = Norm(aim) * (1 - k) + H2cOf(app.B).side * k;
+            upHint = upHint * (1 - k) - H2cOf(app.B).dir * k;
+        }
+        if (pm == PM_ROSETTA && std::fabs(app.tDays - PHILAE_T0) < 0.03) {   // フィラエを放す時は、着陸機の面（+Z）をフィラエの離れる向きへ（前後の回り方は目安）
+            const double k = 1 - PhilaeSmooth((std::fabs(app.tDays - PHILAE_T0) - 0.012) / 0.018);
+            aim = Norm(aim) * (1 - k) - PhilaeOf(app.B).sep * k;
+        }
         if (pm == PM_VENUS_EXPRESS) {
             // 機体の裏（+Z）を太陽に当てないよう、太陽と地球のなす角が 90° を超える間は裏返り、反対の面の小さいアンテナ HGA2 を地球へ向ける
             const V3 e = Norm(aim), sun = Norm(app.B[B_SUN].pos - b.pos), r = Cross(e, upHint);
@@ -3973,6 +4073,12 @@ static void DrawProbes(App& app) {
         if (ven) q = VeneraPose(app, (int)i, venS);
         const double heliS = (app.tDays - HELI_T0) * 86400;
         if (b.d.heli) q = HeliPose(app, (int)i, heliS);
+        if (b.d.philae) q = PhilaePose(app, app.tDays);
+        if (b.d.h2cap) {
+            const double s = (app.tDays - H2C_T0) * 86400;
+            pm = H2cModel(s);
+            q = H2cPose(app, app.tDays);
+        }
         if (cruiseF > 0) q = QuaternionSlerp(q, qCruise, (float)cruiseF);
         if (landF > 0) q = QuaternionSlerp(q, qLand, (float)landF);
         if (apModel >= 0) {
@@ -4020,6 +4126,7 @@ static void DrawProbes(App& app) {
             }
         } else if (apModel >= 0 && mission >= 0) cut = ChuteOpening(pm, ApolloShapeAge(APOLLO_MISSIONS[mission], pm, app.tDays));
         else if (lnModel >= 0) cut = ChuteOpening(pm, VostokChuteAge(pm, lnS));
+        else if (b.d.h2cap) cut = ChuteOpening(pm, (app.tDays - H2C_T0) * 86400 - H2C_CHUTE);
         // スピリット・オポチュニティのエアバッグ: ガスで 1 秒ほどでふくらむ（時間は推定）。たたんだ着陸機から外へふくらみ、その間に
         // 吊り下げた形の高さの差（1.08 m）もなめらかに移す
         const double bagS = pm == PM_MER_AIRBAG_DESC ? (app.tDays - LANDERS[b.d.lander].t0) * 86400 - LANDERS[b.d.lander].ev[3] : 9;
@@ -4035,8 +4142,17 @@ static void DrawProbes(App& app) {
         GshMesh(app.probeMesh[bay >= 0 ? bay : pm], app.shipMat, model, app.probeOuter[bay >= 0 ? bay : pm]);
         if (cut.w > 0) setCut({0, 1, 1, 0}, 0);
         if (b.d.heli) HeliRotors(app, heliS, model, locChar);
+        if (b.d.philae) {   // 脚 3 本: 付け根のまわりに、体の横へたたんだ形から開く
+            const float fold = (float)((1 - PhilaeLegs((app.tDays - PHILAE_T0) * 86400)) * 1.75);
+            for (int k = 0; k < 3; k++) {
+                const Matrix m = MatrixMultiply(MatrixMultiply(MatrixRotateX(-fold), MatrixTranslate(0, PH_HINGE_R, -PH_HINGE_Z)), MatrixRotateZ(2 * PI * k / 3));
+                GshMesh(app.probeMesh[PM_PHILAE_LEG], app.shipMat, MatrixMultiply(m, model), app.probeOuter[PM_PHILAE_LEG]);
+            }
+        }
         int burnt = -1;
-        if (const double k = CharBlend(app, pm, mission, lnK, lnS, ven, venS, &burnt); k > 0) {
+        double charK = CharBlend(app, pm, mission, lnK, lnS, ven, venS, &burnt);
+        if (pm == PM_H2C_FRESH) burnt = PM_H2C_BURNT, charK = PhilaeSmooth(((app.tDays - H2C_T0) * 86400 - H2C_ENTRY - 54) / 28);
+        if (const double k = charK; k > 0) {
             Vector2 c = {(float)k, app.probeOuter[pm]};
             SetShaderValue(app.shipShader, locChar, &c, SHADER_UNIFORM_VEC2);
             DrawMesh(app.probeMesh[burnt], app.shipMat, model);

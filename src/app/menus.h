@@ -358,6 +358,7 @@ static double ProbeVisitTime(const App& app, int i) {
     const BodyDef& d = app.B[i].d;
     // ボストーク 1 号: 着地の後は地面にいるので、軌道の昼の側を回っている 07:18 UTC へ。カプセルはパラシュートで降りている時へ
     if (std::strcmp(d.en, "Vostok 1") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 71.0 / 1440;
+    if (std::strcmp(d.en, "Sputnik 1") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 50.0 / 1440;   // 昼の側を回っている時
     if (std::strcmp(d.en, "Columbia STS-1") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 5.0 / 24;   // シャトル: 扉を開いて軌道を回っている時
     if (std::strcmp(d.en, "Vostok 1 Capsule") == 0) return LaunchT0(LAUNCHES[LaunchOf(app, i)]) + 99.5 / 1440;
     for (int kind : {EV_LANDING, EV_ARRIVE, EV_IMPACT, EV_END, EV_FLYBY})
@@ -936,7 +937,7 @@ static void DrawMap(const App& app) {
     // まわりの区間を、3D 画面と同じ範囲で描く（ProbeSegWindow）
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
-        if (b.d.probe < 0 || b.d.heli || !b.active || b.d.probe >= (int)g_probes.size() || g_probes[b.d.probe].segs.empty()) continue;
+        if (b.d.probe < 0 || b.d.OwnPath() || !b.active || b.d.probe >= (int)g_probes.size() || g_probes[b.d.probe].segs.empty()) continue;
         bool tgt = (int)i == app.target;
         double helioW = -1;   // 太陽中心の区間がある時だけ求める
         auto alphaOf = [&](double tt) { return (unsigned char)(tgt ? (tt <= app.tDays ? 190 : 80) : (tt <= app.tDays ? 80 : 30)); };

@@ -465,6 +465,9 @@ enum ProbeModel {
     PM_STS_STACK, PM_STS_ASCENT, PM_STS_ORB, PM_STS_OPEN, PM_STS_GEAR, PM_STS_TANK, PM_STS_SRB_R, PM_STS_SRB_L,
     // インジェニュイティ（ingenuity.h）: 機体、上下のローター、回っている時のローターの円
     PM_HELI, PM_HELI_UPPER, PM_HELI_LOWER, PM_HELI_DISC_U, PM_HELI_DISC_L,
+    PM_SPUT_K, PM_SPUT_K_CORE, PM_SPUTNIK, PM_SPUT_CORE, PM_SPUT_NOSE, PM_SPUT_BOOSTER,   // スプートニク 1 号とロケット（sputnik.h）
+    PM_H2C_FRESH, PM_H2C_BURNT, PM_H2C_FRONT, PM_H2C_BACK, PM_H2C_BOX, PM_H2C_CHUTE,   // はやぶさ2 のカプセル（hayabusa2_capsule.h）
+    PM_PHILAE_BODY, PM_PHILAE_LEG,   // 切り離した後のフィラエ（philae.h）: 本体と、3 本に使う脚
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -3491,6 +3494,9 @@ inline void JunoParts(ShipMeshBuilder& mb) {
 // ロゼッタ。-Z が高利得アンテナの面（機体の +X）、+Y が観測装置の面（+Z。彗星の近くでは彗星へ向けた）、+Z が着陸機の付いた面。
 // 寸法は ESA の資料: 本体 2.8 × 2.1 × 2.0 m、アンテナ 2.2 m、太陽電池 2.25 × 2.736 m が片側 5 枚で全幅 32.7 m、観測ブーム 1.3 + 2 m。
 // アンテナは本体の下の三脚の先。観測装置の箱の形と並びは目安
+#include "sputnik.h"
+#include "philae.h"
+#include "hayabusa2_capsule.h"
 inline void RosettaParts(ShipMeshBuilder& mb, int part) {
     const Color foil = {52, 52, 58, 255}, gold = {186, 146, 70, 255}, grey = {150, 153, 160, 255}, dark = {38, 39, 44, 255}, white = {230, 230, 226, 255},
                 cell = {30, 38, 80, 255}, back = {46, 46, 52, 255}, blade = {196, 199, 206, 255};
@@ -7948,6 +7954,15 @@ inline Mesh GenProbeMesh(int model) {
     case PM_VOSTOK_STAGE3: case PM_VOSTOK_MODULE: case PM_VOSTOK_BALL: case PM_VOSTOK_BURNT: case PM_VOSTOK_BURNT_OPEN: case PM_VOSTOK_DROGUE: case PM_VOSTOK_CHUTE:
     case PM_GAGARIN_FALL: case PM_GAGARIN_CHUTE: case PM_GAGARIN:
         VostokParts(mb, model);
+        break;
+    case PM_SPUT_K: case PM_SPUT_K_CORE: case PM_SPUTNIK: case PM_SPUT_CORE: case PM_SPUT_NOSE: case PM_SPUT_BOOSTER:
+        SputnikParts(mb, model - PM_SPUT_K);
+        break;
+    case PM_H2C_FRESH: case PM_H2C_BURNT: case PM_H2C_FRONT: case PM_H2C_BACK: case PM_H2C_BOX: case PM_H2C_CHUTE:
+        BuildH2c(mb, model - PM_H2C_FRESH);
+        break;
+    case PM_PHILAE_BODY: case PM_PHILAE_LEG:
+        BuildPhilae(mb, model - PM_PHILAE_BODY);
         break;
     case PM_HELI: case PM_HELI_UPPER: case PM_HELI_LOWER: case PM_HELI_DISC_U: case PM_HELI_DISC_L:
         BuildIngenuity(mb, model - PM_HELI);

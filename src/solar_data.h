@@ -89,6 +89,10 @@ struct BodyDef {
     int lander = -1;           // 着陸機: 降りる天体に対する道（src/app/bodies.h の LANDERS、表は assets/landers.bin）をたどる
     // 地球を回る人工衛星（ISS・ハッブル・天宮）: 平均軌道要素 TLE（tleN > 0 の時に使う）。地球中心・J2000 赤道座標とみなす
     bool heli = false;   // インジェニュイティ（動きは ingenuity.h）
+    bool philae = false; // フィラエ（動きは philae.h）
+    bool h2cap = false;  // はやぶさ2 の再突入カプセル（動きは hayabusa2_capsule.h）
+    bool OwnPath() const { return heli || philae || h2cap; }   // 探査機の軌跡のデータではなく、自分の式で動く小さな機体
+    bool spinTable = false;   // 自転の速さが変わる（チュリュモフ・ゲラシメンコ彗星。philae.h の表）
     double tleEpoch = 0, tleN = 0, tleNdot = 0;   // 元期（J2000 からの日数）, 平均運動 周/日, その変化の半分 周/日²
     double tleE = 0, tleI = 0, tleNode = 0, tleArgp = 0, tleM = 0;   // 離心率, deg
     double launch = -1e9;      // 打ち上げ（J2000 からの日数）。これより前は表示しない
@@ -370,6 +374,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
                             KIND_ROCKY, {0.22f, 0.21f, 0.20f}, {0.10f, 0.10f, 0.09f});
     cg.comet = true;
     cg.cometScale = 0.3f;
+    cg.spinTable = true;
     v.push_back(cg);
     v.push_back(MakePlanet("リュウグウ", "Ryugu", 0.448, 0.0, 4.5e11, 0, 0, 0, 0, 0, 0,
                            96.4, -66.4, 0.3178,
@@ -504,6 +509,7 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         {"あかつき", "Akatsuki", false, false, 118, false, true},
         {"ヴィーナス・エクスプレス", "Venus Express", false, false, 119},
         {"MMX", "MMX", false, false, 120},
+        {"スプートニク1号", "Sputnik 1", false, true, 282},
         {"ボストーク1号", "Vostok 1", false, true, 282}, {"ボストーク1号の帰還カプセル", "Vostok 1 Capsule", false, true, 290},
         {"スペースシャトル コロンビア（STS-1）", "Columbia STS-1", false, true, 325},
         {"ベネラ9号", "Venera 9", false, false, 296},
@@ -548,6 +554,22 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         d.radius = 0.0003; d.mass = 1.8; d.rotPeriod = 1e9;
         d.kind = KIND_PROBE; d.c1 = {0.85f, 0.82f, 0.70f}; d.c2 = d.c1;
         d.heli = true;
+        v.push_back(d);
+    }
+    {   // ---- 彗星に降りた着陸機
+        BodyDef d{};
+        d.jp = "フィラエ"; d.en = "Philae"; d.parent = 0;
+        d.radius = 0.0008; d.mass = 97.6; d.rotPeriod = 1e9;
+        d.kind = KIND_PROBE; d.c1 = {0.80f, 0.82f, 0.88f}; d.c2 = d.c1;
+        d.philae = true;
+        v.push_back(d);
+    }
+    {   // ---- はやぶさ2 が地球に届けたカプセル
+        BodyDef d{};
+        d.jp = "はやぶさ2のカプセル"; d.en = "Hayabusa2 Capsule"; d.parent = 0;
+        d.radius = 0.0002; d.mass = 16; d.rotPeriod = 1e9;
+        d.kind = KIND_PROBE; d.c1 = {0.90f, 0.72f, 0.45f}; d.c2 = d.c1;
+        d.h2cap = true;
         v.push_back(d);
     }
     // ---- アポロ計画とアルテミス計画の宇宙船（人工衛星の後ろ）。軌跡は tools/make_apollo_assets.py で NASA の飛行記録から計算したもの。

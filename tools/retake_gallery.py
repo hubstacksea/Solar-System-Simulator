@@ -141,6 +141,12 @@ SHOTS = {
     # インジェニュイティの初飛行: 離昇の 1.6 秒後と、空中で静止しているところ（20 秒後）
     "ingenuity_liftoff": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Ingenuity&t=7778.815411517&p=1"], None),
     "ingenuity_hover": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Ingenuity&t=7778.815624479&p=1"], None),
+    "sputnik1_launch": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Sputnik%201&t=-15428.688483796&p=1"], None),
+    "sputnik1_orbit": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Sputnik%201&t=-15428.653773148&p=1"], None),
+    "philae_descent": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Philae&t=5428.996527778&p=1"], None),
+    "philae_touchdown": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Philae&t=5429.148645833&p=1"], None),
+    "hayabusa2_capsule_release": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Hayabusa2%20Capsule&t=7643.729861111&p=1"], None),
+    "hayabusa2_capsule_entry": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Hayabusa2%20Capsule&t=7644.228298611&p=1"], None),
     "venera9_chutes": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.336574074&p=1"], None),
     "venera9_landed": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.284375000&p=1"], None),
     # もやの晴れる球の中の地面: 金星（ベネラ 13 号の着陸地点）とタイタン（ホイヘンスの着陸地点の上空 約 5 km）、降りるホイヘンス

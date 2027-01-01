@@ -496,7 +496,7 @@ static const std::vector<PadTrailPoint>& PadTrail(const App& app, const PadFrame
     if (!PadTrackOf(app, f.body, &tr)) return v;
     const Body& E = app.B[B_EARTH];
     const V3 p0 = tr.p->front(), up = Norm(p0), east = Norm(V3(-up.y, up.x, 0)), south = Cross(east, up), o = PadGroundPoint(E, p0);
-    const double t0 = PadLiftoff(f.flight), km = PadLiftKm(p0, f.kind), noz = PAD_DIM[f.kind].noz;
+    const double t0 = PadLiftoff(f.flight), noz = PadNoz(f), km = PadLiftKm(p0, f.kind) + (noz - PAD_DIM[f.kind].noz) * 0.001;
     auto at = [&](double T) {
         const V3 p = HermiteAt(*tr.t, *tr.p, *tr.v, std::min(t0 + T / 86400, tr.t->back())), d = (TerrainLift(E, p) + PadLift(p, p0, km) - o) * 1000.0;
         return V3(Dot(d, east), Dot(d, up), Dot(d, south));

@@ -6,7 +6,8 @@
 // 10.3 m、帰還カプセル 直径 2.3 m の球、機械船 長さ 2.25 m・直径 2.43 m。段の境の高さ、エンジンと骨組みと機体の細部、色は写真に合わせた目安
 // 座標: 原点は帰還カプセル（球）の中心、+Z が機体の底の向き
 const float VOS_Z0 = 34.60f, VOS_BR = 2.72f, VOS_BTOP = 19.6f, VOS_CORE = 27.6f, VOS_E0 = 28.6f, VOS_E1 = 31.45f, VOS_TDU = 3.42f, VOS_NOZ = 0.62f;
-inline float VoZ(float h) { return VOS_Z0 - h; }
+inline float g_vosZ0 = VOS_Z0;   // 噴射口の下端から原点までの高さ（スプートニクのロケットを作る時だけ変える）
+inline float VoZ(float h) { return g_vosZ0 - h; }
 const Color VOS_GREY = {176, 180, 172, 255}, VOS_LITE = {204, 206, 198, 255}, VOS_DARK = {96, 100, 98, 255}, VOS_STEEL = {150, 152, 156, 255};
 
 // 4 つの燃焼室（RD-107・RD-108）と、向きを変える小さな燃焼室 n 個。o: 噴射口の面の中心

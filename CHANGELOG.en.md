@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.54.0 (2027-01-01)
+
+- Added the launch of Sputnik 1, the first artificial satellite (4 October 1957), to the voyages: from its pad at Baikonur through the separation of the boosters and the release of the satellite into orbit. The orbit is computed to match the published one (the pitch during the climb, the separation speeds and the satellite's tumbling are estimates)
+- Added Philae's comet landing (12 November 2014): it leaves Rosetta, falls for seven hours, bounces twice and comes to rest on its side. The path is computed from the comet's gravity and published figures (the first touchdown is placed at the target site, and the path and attitude during the bounces are estimates). The rotation of Comet Churyumov-Gerasimenko now follows the published changes of its period
+- Added the return of Hayabusa2's sample capsule (5 December 2020), from its release through the glowing entry and the parachute to the landing in the Australian desert (the drag, the parachute's size and colors and the landing point are estimates, and there is no wind)
+- Lightning now flashes in the clouds on Jupiter's night side. The rate and the trend with latitude follow Juno's observations (the place and time of each flash are estimates)
+
 ## 3.53.0 (2027-01-01)
 
 - Added the first flight of the Mars helicopter Ingenuity (19 April 2021) to the voyages. Watch the first powered flight on another world from close to the ground and in real time, about two minutes from the rotors starting to turn through the hover about 3 m up and the turn on the spot to the landing. Times and places come from NASA's map data, and the height and turn follow a plot of the flight data (how the rotors spin up and down, the fine wobble and the details of the craft are estimates)

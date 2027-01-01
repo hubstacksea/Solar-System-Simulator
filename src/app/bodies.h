@@ -726,6 +726,89 @@ static int MarsIndex(const std::vector<Body>& B) {
         if (std::strcmp(B[i].d.en, "Mars") == 0) k = (int)i;
     return k;
 }
+// フィラエ: 切り離しから s 秒の、核の中心からの位置（自転角 spin の時）。rel0: 切り離しの時の、ロゼッタの取り付け位置とのずれ。降りるにつれて消す
+// （ロゼッタの軌跡は別のデータで、核の自転軸の向きも 0.4° 違うため）
+static V3 PhilaeOnComet(const Body& w, double s, double spin, V3 rel0) {
+    double p[3];
+    PhilaeFixed(s, p);
+    const double k = std::max(0.0, std::min(1.0, 1 - s / PHILAE_TD1));
+    return BodyFixedToWorld(w, V3(p[0], p[2], -p[1]), spin) + rel0 * (k * k);
+}
+struct PhilaeLink { int comet = -1, rosetta = -1; bool ok = false; V3 rel0, sep, mount; };   // sep: 離れていく向き、mount: ロゼッタからの取り付け位置
+static PhilaeLink g_philae;
+static V3 PosAt(const std::vector<Body>& B, int i, double t);
+static double SpinAt(const std::vector<Body>& B, int i, double t);
+static const PhilaeLink& PhilaeOf(const std::vector<Body>& B) {
+    PhilaeLink& L = g_philae;
+    if (L.ok) return L;
+    for (size_t i = 0; i < B.size(); i++) {
+        if (B[i].d.spinTable) L.comet = (int)i;
+        if (std::strcmp(B[i].d.en, "Rosetta") == 0) L.rosetta = (int)i;
+    }
+    L.ok = true;
+    auto rel = [&](double s) {   // ロゼッタから見た、データの道
+        const double t = PHILAE_T0 + s / 86400;
+        return PosAt(B, L.comet, t) + PhilaeOnComet(B[L.comet], s, SpinAt(B, L.comet, t), V3()) - PosAt(B, L.rosetta, t);
+    };
+    const V3 a = rel(0);
+    L.sep = Norm(rel(300) - a);
+    L.mount = L.sep * 0.00151;
+    L.rel0 = L.mount - a;
+    return L;
+}
+static V3 PhilaePosAt(const std::vector<Body>& B, double t) {
+    const PhilaeLink& L = PhilaeOf(B);
+    const double s = (t - PHILAE_T0) * 86400;
+    if (s < 0) return PosAt(B, L.rosetta, t) + L.mount;
+    return PosAt(B, L.comet, t) + PhilaeOnComet(B[L.comet], s, SpinAt(B, L.comet, t), L.rel0);
+}
+// はやぶさ2 のカプセル: 高さ 200 km より下は地球に固定した道、その前は 200 km での位置と速度から戻した二体の軌道。
+// 分離の時に、はやぶさ2 の取り付け位置から秒速 20 cm で離れるように、位置と速さのずれを足し、突入までに消す
+struct H2cLink { int earth = B_EARTH, craft = -1; bool ok = false; V3 r, v, dir, side, x0, v0; };   // r・v: 200 km での位置 km と速度 km/日、dir: 空気に対して進む向き
+static H2cLink g_h2c;
+static V3 H2cOnEarth(const Body& e, double s, double spin) {
+    double p[3];
+    H2cFixed(s, p);
+    const double a = e.d.radius, f = e.d.flattening, sl = std::sin(p[0] * DEG), cl = std::cos(p[0] * DEG), lo = p[1] * DEG;
+    const double N = a / std::sqrt(1 - f * (2 - f) * sl * sl);
+    V3 o((N + p[2]) * cl * std::cos(lo), (N * (1 - f) * (1 - f) + p[2]) * sl, -(N + p[2]) * cl * std::sin(lo));
+    const double low = std::max(0.0, std::min(1.0, (4 - p[2]) / 3));   // 地面の近くでは、描いた地表の高さに合わせる
+    if (low > 0) {
+        const V3 u = Norm(o);
+        o = o + u * ((LanderSurfR(e, u) + p[2] - H2C_PATH[sizeof H2C_PATH / sizeof H2C_PATH[0] - 1][3] + 0.00007 - Len(o)) * low);
+    }
+    return BodyFixedToWorld(e, o, spin);
+}
+static const H2cLink& H2cOf(const std::vector<Body>& B) {
+    H2cLink& L = g_h2c;
+    if (L.ok) return L;
+    for (size_t i = 0; i < B.size(); i++)
+        if (std::strcmp(B[i].d.en, "Hayabusa2") == 0) L.craft = (int)i;
+    L.ok = true;
+    const Body& e = B[B_EARTH];
+    const double te = H2C_T0 + H2C_ENTRY / 86400;
+    L.r = H2cOnEarth(e, H2C_ENTRY, SpinAt(B, B_EARTH, te));
+    const V3 up = Norm(L.r), east = Norm(Cross(e.pole, up)), north = Cross(up, east), va = east * H2C_V[0] + north * H2C_V[1] + up * H2C_V[2];
+    L.dir = Norm(va);
+    L.v = (va + Cross(e.pole, L.r) * (2 * PI / (e.d.rotPeriod * 86400))) * 86400;
+    const double mu = 398600.4418 * 86400.0 * 86400.0;
+    auto rel = [&](double s) { return KeplerProp(L.r, L.v, (s - H2C_ENTRY) / 86400, mu) + PosAt(B, B_EARTH, H2C_T0 + s / 86400) - PosAt(B, L.craft, H2C_T0 + s / 86400); };
+    const V3 sun = Norm(PosAt(B, B_SUN, H2C_T0) - PosAt(B, B_EARTH, H2C_T0));
+    L.side = Norm(sun - L.dir * Dot(sun, L.dir));   // はやぶさ2 のアンテナの面を向ける側
+    L.x0 = L.dir * 0.00092 - L.side * 0.0002 - rel(0);
+    L.v0 = L.dir * 0.0002 - (rel(30) - rel(-30)) * (1 / 60.0);
+    return L;
+}
+static V3 H2cPosAt(const std::vector<Body>& B, double t) {
+    const H2cLink& L = H2cOf(B);
+    const double s = (t - H2C_T0) * 86400;
+    if (s < 0) return PosAt(B, L.craft, t) + L.dir * 0.00092 - L.side * 0.0002;
+    if (s >= H2C_ENTRY) return PosAt(B, B_EARTH, t) + H2cOnEarth(B[B_EARTH], s, SpinAt(B, B_EARTH, t));
+    const double u = s / H2C_ENTRY, k = (1 - u) * (1 - u);
+    return PosAt(B, B_EARTH, t) + KeplerProp(L.r, L.v, (s - H2C_ENTRY) / 86400, 398600.4418 * 86400.0 * 86400.0) + (L.x0 + (L.v0 + L.x0 * (2 / H2C_ENTRY)) * s) * k;
+}
+static bool H2cActive(double t) { const double s = (t - H2C_T0) * 86400; return s >= H2C_FROM && s <= H2C_TO; }   // 着地の約 5 時間後に回収された
+static bool PhilaeActive(double t) { return (t - PHILAE_T0) * 86400 >= PHILAE_FROM; }   // 今も核の上にある
 // 着陸機 li の時刻 t の位置。bodyAt(i), spinAt(i): その時刻の天体の位置と自転角
 template <class F, class G>
 static V3 LanderPosAt(const std::vector<Body>& B, int li, double t, F bodyAt, G spinAt, bool* active) {
@@ -1940,14 +2023,14 @@ static void BakeProbeFixed(const Body& E) {
             if (!s.fixed) continue;
             const double h = 0.5 / 86400;
             const int pad = k == 0 && s.body == B_EARTH ? PadProbeKind(s.fp.front(), s.t.front()) : -1;
-            const double km = pad >= 0 ? PadLiftKm(s.fp.front(), pad) : 0;
+            const double km = pad >= 0 ? PadLiftKm(s.fp.front(), pad) + (tr.name == "Sputnik 1" ? (SPUT_Z0 - VOS_Z0) * 0.001 : 0) : 0;   // スプートニクのロケットはボストークより短い
             // ボストーク 1 号: 打ち上げの始まり（球の中心は地面から 34.6 m）と着地点（カプセルは半径、ガガーリンは腰の高さ）を、描いた地面に合わせる
             const bool vos = tr.name.compare(0, 8, "Vostok 1") == 0, ball = vos && tr.name.size() > 8;
-            const bool sts = tr.name == "Columbia STS-1";
+            const bool sts = tr.name == "Columbia STS-1", sput = tr.name == "Sputnik 1";
             const V3 vp = s.fp.front(), ve = s.fp.back();
             // 足した数は、近くで読む細かい標高と、ここで使う粗い標高の差（3 か所で測った値）
-            const double kp = vos && !ball ? 0.0346 + 0.0107 - EarthHeight(vp) : 0, ke = !vos ? 0 : (ball ? 0.00115 + 0.00415 : 0.0009 + 0.0019) - EarthHeight(ve);
-            auto up = [&](V3 f) { return pad >= 0 ? f + PadLift(f, s.fp.front(), km) + (vos ? PadLift(f, ve, ke) : V3()) : vos ? f + PadLift(f, vp, kp) + PadLift(f, ve, ke) : f; };
+            const double kp = vos && !ball ? 0.0346 + 0.0107 - EarthHeight(vp) : sput ? SPUT_Z0 * 0.001 + 0.0107 - EarthHeight(vp) : 0, ke = !vos ? 0 : (ball ? 0.00115 + 0.00415 : 0.0009 + 0.0019) - EarthHeight(ve);
+            auto up = [&](V3 f) { return pad >= 0 ? f + PadLift(f, s.fp.front(), km) + (vos ? PadLift(f, ve, ke) : V3()) : vos ? f + PadLift(f, vp, kp) + PadLift(f, ve, ke) : sput ? f + PadLift(f, vp, kp) : f; };
             // STS-1 の帰り: 数表の高さは地形の起伏と関係ないので、地形では持ち上げず、着陸の地面だけを、描いた地面に合わせる
             // 描いた地面の高さ m（車輪の下。着陸の 16 秒前から 1 秒ごと。近くで読む細かい標高から）
             static const float G[] = {676.41f, 674.32f, 673.80f, 674.05f, 674.65f, 676.02f, 677.33f, 678.11f, 679.06f, 678.69f, 677.56f, 677.06f, 676.89f, 676.18f, 676.40f, 676.37f, 676.11f, 676.12f, 676.11f, 675.88f, 675.54f, 674.76f, 673.56f, 673.36f, 673.61f, 673.57f, 673.58f, 673.38f, 673.74f, 674.15f, 674.72f, 675.30f, 675.34f, 675.33f, 675.25f, 675.42f, 675.58f, 675.53f, 675.44f, 675.44f, 675.38f, 675.56f, 675.67f, 675.92f, 676.45f, 677.05f, 677.43f, 677.32f, 677.11f, 677.04f, 676.87f, 676.67f, 676.27f, 675.94f, 675.74f, 675.89f, 676.22f, 676.36f, 676.24f, 676.05f, 675.92f, 675.86f, 675.82f, 675.75f, 675.68f, 675.67f, 675.74f, 675.89f, 676.02f, 676.12f, 676.20f, 676.30f, 676.40f, 676.51f, 676.59f, 676.66f, 676.72f, 676.74f, 676.75f};
@@ -2237,7 +2320,7 @@ static std::vector<Body> InitBodies() {
         } else if (d.lander >= 0) {
             b.soi = 2;       // 近くにいる自機は着陸機と一緒に降りる（地表近くを飛ぶ自機を連れて行かないよう狭く）
             b.outer = d.lander == 0 ? 0.02 : 0.06;  // パラシュートの上まで: ホイヘンスの主パラシュート約 15 m、火星の着陸機約 55 m
-        } else if (d.heli) {
+        } else if (d.OwnPath()) {
             b.soi = 2;       // 着陸機と同じ
             b.outer = 0.003;
         } else if (d.probe >= 0 || d.tleN > 0) {
@@ -2343,6 +2426,33 @@ static std::vector<Body> InitBodies() {
             tr.segs.push_back(sg);
             g_probes.push_back(tr);
         }
+    for (Body& b : B)
+        if (std::strcmp(b.d.en, "Sputnik 1") == 0) b.d.probeModel = PM_SPUTNIK;
+    for (Body& b : B)   // はやぶさ2 のカプセル: 同じく
+        if (b.d.h2cap && b.d.probe < 0) {
+            b.d.probe = (int)g_probes.size();
+            b.d.probeModel = PM_H2C_FRESH;
+            ProbeTrack tr;
+            tr.name = "Hayabusa2 Capsule";
+            ProbeSeg sg;
+            sg.body = B_EARTH;
+            for (const double s : {H2C_FROM, H2C_TO}) sg.t.push_back(H2C_T0 + s / 86400), sg.p.push_back(V3(6400, 0, 0)), sg.v.push_back(V3());
+            tr.segs.push_back(sg);
+            g_probes.push_back(tr);
+        }
+    for (Body& b : B)   // フィラエ: 同じく
+        if (b.d.philae && b.d.probe < 0) {
+            b.d.probe = (int)g_probes.size();
+            b.d.probeModel = PM_PHILAE_BODY;
+            ProbeTrack tr;
+            tr.name = "Philae";
+            ProbeSeg sg;
+            for (size_t k = 0; k < B.size(); k++)
+                if (B[k].d.spinTable) sg.body = (int)k;
+            for (const double s : {PHILAE_FROM, PHILAE_TO}) sg.t.push_back(PHILAE_T0 + s / 86400), sg.p.push_back(V3(2.4, 0, 0)), sg.v.push_back(V3());
+            tr.segs.push_back(sg);
+            g_probes.push_back(tr);
+        }
     // ディモルフォスの公転の位置を衝突の時刻の位置（BodyDef::moonAt）に合わせ、DART の軌跡の最後に、衝突の時刻にそこへ着く点を足す
     // （軌跡のデータは衝突の 93 秒前で終わる。そこからまっすぐ進むと、Horizons のディモルフォスの 0.14 km 横を通る）
     for (Body& m : B) {
@@ -2440,6 +2550,16 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
                 b.active = HeliActive(s);
                 continue;
             }
+            if (d.h2cap) {
+                b.active = H2cActive(t);
+                b.pos = b.active ? H2cPosAt(B, t) : B[B_EARTH].pos;
+                continue;
+            }
+            if (d.philae) {
+                b.pos = PhilaePosAt(B, t);
+                b.active = PhilaeActive(t);
+                continue;
+            }
             b.pos = ProbePosAt(d, t, [&](int i) { return B[i].pos; }, &b.active);
             if (LandedProbePos(B, d, t, &b.pos, b.active)) b.active = true;
         } else if (d.lander >= 0) {
@@ -2487,7 +2607,7 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
         }
         double rp = d.rotPeriod == 0 ? d.moonPeriod : d.rotPeriod;
         b.spin = std::fmod(d.spin0 * DEG + 2 * PI * t / rp, 2 * PI);
-        if (!std::isnan(d.w0)) b.spin = std::fmod(b.primeOffset + d.w0 * DEG + 2 * PI * t / rp, 2 * PI);
+        if (!std::isnan(d.w0)) b.spin = std::fmod(b.primeOffset + (d.w0 + (d.spinTable ? CometSpinExtra(t) : 0)) * DEG + 2 * PI * t / rp, 2 * PI);
         if (&b == &B[B_MOON]) {
             SetMoonOrientation(b, t);   // 月は IAU の式（秤動で首を振る）
         } else if (d.parent > 0 && d.rotPeriod == 0) {
@@ -2530,6 +2650,38 @@ static double SurfaceDist(const Body& b, V3 p) {
     double d = Len(rel);
     return d > 0 ? d - SurfaceRadius(b, rel * (1.0 / d)) : -b.d.radius;
 }
+// 実際の形のモデルの面（描いている面）からの高さ km。半径の表は粗く、数 m まで近づくカメラには足りないので、面を直に調べる。
+// 近くの面だけを覚えておき、向きが変わった時だけ選び直す
+static double ShapeDist(const Body& b, V3 p) {
+    const double coarse = SurfaceDist(b, p);
+    if (b.shape < 0 || coarse > 2) return coarse;
+    const Shape& sh = g_shapes[b.shape];
+    const double cs = std::cos(b.spin), sn = std::sin(b.spin);
+    const V3 rel = p - b.pos, X = b.ex * cs - b.ez * sn, Z = b.ex * sn + b.ez * cs;
+    const double d = Len(rel);
+    const V3 u(Dot(rel, X) / d, Dot(rel, b.pole) / d, Dot(rel, Z) / d);
+    static int shape = -1;
+    static V3 mid;
+    static std::vector<unsigned> tri;
+    auto P = [&](int i) { return V3(sh.vert[3 * i], sh.vert[3 * i + 1], sh.vert[3 * i + 2]); };
+    if (shape != b.shape || Dot(u, mid) < std::cos(0.01)) {
+        shape = b.shape, mid = u;
+        tri.clear();
+        for (size_t k = 0; k + 2 < sh.idx.size(); k += 3) {
+            const V3 A = P(sh.idx[k]);
+            if (Dot(A, u) > Len(A) * std::cos(0.08)) tri.push_back((unsigned)k);   // 1 辺は 35 m ほど（0.02〜0.05 rad）
+        }
+    }
+    double best = 0;
+    for (const unsigned k : tri) {
+        const V3 A = P(sh.idx[k]), E1 = P(sh.idx[k + 1]) - A, E2 = P(sh.idx[k + 2]) - A, H = Cross(u, E2), T0 = A * -1.0, Q = Cross(T0, E1);
+        const double det = Dot(E1, H);
+        if (std::fabs(det) < 1e-15) continue;
+        const double U = Dot(T0, H) / det, W = Dot(u, Q) / det;
+        if (U > -1e-9 && W > -1e-9 && U + W < 1 + 1e-9) best = std::max(best, Dot(E2, Q) / det);
+    }
+    return best > 0 ? d - best : coarse;
+}
 static double SpinAt(const std::vector<Body>& B, int i, double t);
 // 時刻 t の天体の位置と自転角（UpdateBodies と同じ式を 1 天体分だけ。出入りの時刻を探すのに何百回も呼ぶ）
 static V3 PosAt(const std::vector<Body>& B, int i, double t) {
@@ -2537,6 +2689,8 @@ static V3 PosAt(const std::vector<Body>& B, int i, double t) {
     if (d.star >= 0) return StarPos(d, t);
     if (d.parent < 0) return V3();
     if (d.tleN > 0) return PosAt(B, B_EARTH, t) + SatellitePos(d, t);
+    if (d.philae) return PhilaePosAt(B, t);
+    if (d.h2cap) return H2cPosAt(B, t);
     if (d.heli) return PosAt(B, MarsIndex(B), t) + HeliOnMars(B[MarsIndex(B)], (t - HELI_T0) * 86400, SpinAt(B, MarsIndex(B), t));
     if (d.apollo >= 0) {
         bool act;
@@ -2572,7 +2726,7 @@ static double SpinAt(const std::vector<Body>& B, int i, double t) {
         return std::atan2(-Dot(u, b.ez), Dot(u, b.ex));
     }
     double rp = d.rotPeriod == 0 ? d.moonPeriod : d.rotPeriod;
-    if (!std::isnan(d.w0)) return std::fmod(b.primeOffset + d.w0 * DEG + 2 * PI * t / rp, 2 * PI);
+    if (!std::isnan(d.w0)) return std::fmod(b.primeOffset + (d.w0 + (d.spinTable ? CometSpinExtra(t) : 0)) * DEG + 2 * PI * t / rp, 2 * PI);
     return std::fmod(d.spin0 * DEG + 2 * PI * t / rp, 2 * PI);
 }
 

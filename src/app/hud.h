@@ -622,7 +622,7 @@ static void DrawMarkers(const App& app) {
     if (app.autopilot) g_placed.push_back({c.W * 0.5f - 320, c.H - 118, 640, 40});  // 自動操縦表示
     if (app.voyageOn) {   // 探査機の旅の表示
         g_placed = {{0, 0, 480, 170}, {0, c.H - 210, std::min(c.W, 1040.0f), 210}};
-        if (app.voyMap && !app.B[app.voyProbe].d.heli) {
+        if (app.voyMap && !app.B[app.voyProbe].d.OwnPath()) {
             Rectangle m = VoyageMapRect(c);
             g_placed.push_back({m.x - 6, 0, m.width + 16, m.height + 20});
         }
@@ -649,6 +649,8 @@ static void DrawMarkers(const App& app) {
         if ((cls == BC_ASTEROID || cls == BC_PROBE || cls == BC_SAT) && Len(CamRel(c, app.B[i].pos)) > AU_KM) continue;
         if (app.voyageOn && app.apolloMission < 0 && app.B[app.voyProbe].d.heli && (int)i != B_SUN && (int)i != B_EARTH &&
             (d.lander < 0 || Len(CamRel(c, app.B[i].pos)) > 1)) continue;   // インジェニュイティ: 太陽・地球と、そばの探査車だけ
+        if (app.voyageOn && app.apolloMission < 0 && app.B[app.voyProbe].d.philae && (int)i != B_SUN && (int)i != B_EARTH && (int)i != g_philae.rosetta &&
+            ((int)i != g_philae.comet || (app.tDays - PHILAE_T0) * 86400 > PHILAE_TD1 - 3600)) continue;   // フィラエ: 太陽・地球・ロゼッタと、降りる前の彗星だけ
         if (app.apolloMission >= 0) {   // アポロ計画: 太陽・地球・月とアポロの機体だけ（降り立った天体はすぐ下にあるので出さない）
             if ((int)i != B_SUN && (int)i != B_EARTH && (int)i != B_MOON && d.apollo < 0) continue;
             if (ApolloJoined(app, (int)i)) continue;
@@ -1232,7 +1234,7 @@ static std::vector<InfoLine> InfoLines(const App& app) {
     if (d.kind != KIND_STAR && i != B_EARTH && d.kind != KIND_PROBE) {
         std::string list;
         for (const Body& o : app.B) {
-            if (o.d.probe < 0 || o.d.heli || o.d.probe >= (int)g_probes.size()) continue;
+            if (o.d.probe < 0 || o.d.OwnPath() || o.d.probe >= (int)g_probes.size()) continue;
             for (const ProbeSeg& sg : g_probes[o.d.probe].segs)
                 if (sg.body == i) {
                     if (!list.empty()) list += g_jp ? "、" : ", ";

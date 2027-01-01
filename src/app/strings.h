@@ -110,6 +110,7 @@
     X(ARTEMIS_HEAD, "アルテミス計画: %s", "Artemis program: %s") \
     X(APOLLO_GET, "打ち上げから %s%d:%02d:%02d  %s", "%s%d:%02d:%02d since launch  %s") \
     X(VOY_DATE, "日時 %s", "Date %s") \
+    X(VOY_SINCE_RELEASE, "切り離しから %d 時間 %02d 分 %02d 秒", "%d h %02d min %02d s since release") \
     X(VOY_TO_LIFTOFF, "離昇まで %d 分 %02d 秒", "%d min %02d s to liftoff") \
     X(VOY_SINCE_LIFTOFF, "離昇から %d 分 %02d 秒", "%d min %02d s since liftoff") \
     X(VOY_TO_LAUNCH, "打ち上げまで %d 分 %02d 秒", "%d min %02d s to launch") \

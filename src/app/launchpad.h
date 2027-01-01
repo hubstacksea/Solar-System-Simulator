@@ -47,6 +47,8 @@ static bool PadTrackOf(const App& app, int body, PadTrack* out) {
     *out = {&s.t, &s.fp, &s.fv, PadProbeKind(s.fp.front(), s.t.front())};
     return true;
 }
+// 機体の座標の原点から噴射口まで m（スプートニクのロケットはボストークと同じ発射台で、短い）
+static float PadNoz(const PadFrame& f) { return f.model == PM_SPUT_K || f.model == PM_SPUT_K_CORE ? SPUT_Z0 : PAD_DIM[f.kind].noz; }
 // 発射場の座標の原点（地球の本体の座標 km）
 static V3 PadGroundPoint(const Body& earth, V3 p) { return TerrainLift(earth, p) - Norm(p) * EarthHeight(p); }
 
@@ -74,7 +76,7 @@ static bool PadFrameOf(const App& app, int k, PadFrame* f) {
         const Quaternion q = k < APOLLO_COUNT ? ApolloPose(app, body, f->model) : LaunchPose(app, body, LAUNCHES[k - APOLLO_COUNT], app.tDays);
         f->axis = f->DirLocal(FromF(Vector3RotateByQuaternion({0, 0, 1}, q)));
         f->origin = f->ToLocal(app.B[body].pos);
-        f->rocket = f->origin + f->axis * (double)PAD_DIM[f->kind].noz;
+        f->rocket = f->origin + f->axis * (double)PadNoz(*f);
     }
     if (f->kind == PAD_39S && app.B[body].active) f->rocket = f->rocket + f->DirLocal(FromF(Vector3RotateByQuaternion({0, 1, 0}, LaunchPose(app, body, LAUNCHES[k - APOLLO_COUNT], app.tDays)))) * (double)STS_TANK_Y;   // 固体ロケットの間
     f->rocketY = f->rocket.y;

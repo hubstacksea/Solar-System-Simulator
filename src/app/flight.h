@@ -895,7 +895,7 @@ static void UpdateCamera(App& app) {
         if (d > b.d.radius * 1.2 + 1) continue;
         V3 dir = rel * (1.0 / d);
         const double low = app.voyageOn ? app.voyLowCam : 0;   // 月面の宇宙飛行士の場面では、月面にも月着陸船にも近づける
-        double rs = SurfaceRadius(b, dir) + MinAltitude(b) * 0.5 * (1 - low) + 0.001 * low;
+        double rs = (low > 0 && b.shape >= 0 ? d - ShapeDist(b, b.pos + rel) : SurfaceRadius(b, dir)) + MinAltitude(b) * 0.5 * (1 - low) + 0.001 * low;
         if (d < rs) {   // 地面にめり込まないよう押し上げる
             c.local = bl + dir * rs;
             off = c.local - s.local;

@@ -14,6 +14,7 @@ static bool ChuteCutZ(int pm, float* z0) {
     case PM_HUYGENS_MAIN_FS: case PM_HUYGENS_MAIN: case PM_HUYGENS_STAB: *z0 = -0.50f; return true;
     case PM_VOSTOK_DROGUE: case PM_VOSTOK_CHUTE: *z0 = -1.30f; return true;
     case PM_GAGARIN_FALL: case PM_GAGARIN_CHUTE: *z0 = -1.15f; return true;
+    case PM_H2C_CHUTE: *z0 = -0.30f; return true;
     default: return false;
     }
 }
@@ -35,6 +36,7 @@ static Vector4 ChuteOpening(int pm, double s) {
     case PM_HUYGENS_STAB: g.str = 0.6; g.fill = 0.5; break;
     case PM_VOSTOK_DROGUE: g.str = 0.6; g.fill = 0.6; break;
     case PM_VOSTOK_CHUTE: g.str = 1.4; g.fill = 2.5; break;
+    case PM_H2C_CHUTE: g.str = 0.5; g.fill = 0.5; break;
     case PM_GAGARIN_FALL: g.str = 0.35; g.fill = 0.5; break;
     case PM_GAGARIN_CHUTE: g.str = 0.9; g.fill = 1.4; break;
     default: break;

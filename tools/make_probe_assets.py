@@ -38,6 +38,7 @@ import probes_codec  # noqa: E402（probes.bin を縮める）
 import fit_small_bodies as FS  # noqa: E402（小惑星・彗星の軌跡の Horizons の ID と、軌道要素を合わせた期間）
 import probe_launch  # noqa: E402（打ち上げの道）
 import venera9_path  # noqa: E402（ベネラ 9 号の道）
+import sputnik1_path  # noqa: E402（スプートニク 1 号の道）
 import vostok1_path  # noqa: E402（ボストーク 1 号の道）
 import sts1_path  # noqa: E402（スペースシャトル初飛行の道）
 
@@ -1881,6 +1882,7 @@ def main():
         print("  points", total, flush=True)
         # 確定版の期間の中の継ぎ目の直しは、表の点に替わったので記録に残さない
         BLENDS[:] = [b for b in BLENDS if not (b["probe"] == name and in_span((b["t0"] + b["t1"]) / 2))]
+    blob += sputnik1_path.blob()   # スプートニク 1 号（公表されている値から計算）
     blob += vostok1_path.blob()   # ガガーリンの飛行（公表されている値から計算した 2 本）
     blob += sts1_path.blob()   # スペースシャトルの初飛行（突入は公表の数表、ほかは計算）
     blob += venera9_path.blob()   # ベネラ 9 号の母船（同じく計算）

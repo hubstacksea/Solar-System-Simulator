@@ -98,6 +98,24 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "ベネラ9号（金星の着陸）", "Venera 9 (landing on Venus)", "金星まであと 2 日あまり", "Two days from Venus",
      "ソ連のベネラ 9 号は 1975 年 6 月 8 日にバイコヌールから打ち上げられ、金星へ来た。直径 2.4 m の球の中に着陸機が入っている\n（ここからの道は、公表された時刻・突入の角度・噴射の大きさから計算した推定）",
      "The Soviet Venera 9 left Baikonur on 8 June 1975. Its lander rides inside the 2.4 m sphere\n(from here on the path is an estimate computed from the published times, entry angle and burns)"},
+    {"Sputnik 1", "195710042105", "Earth", false, "地球を 1 周", "once around the Earth", "世界が聞いた「ピッ、ピッ」", "\"Beep, beep\" heard around the world",
+     "96 分で地球を 1 周し、発射場の受信所に再び信号が届いた。それを待ってから、成功が世界に伝えられた。\n電池は 3 週間もち、1958 年 1 月 4 日、大気に落ちて燃えつきた",
+     "After 96 minutes it came round again and its signal returned to the launch site. Only then was the news given to the world.\nIts batteries lasted three weeks; it fell back and burned up on 4 January 1958",
+     "スプートニク 1 号（世界初の人工衛星）", "Sputnik 1, the first satellite", "発射台の上で", "On the launch pad",
+     "1957 年 10 月 4 日の深夜（現地時間）、バイコヌール。弾道ミサイル R-7 の先に、直径 58 cm、重さ 83.6 kg の球を載せた\n（ここからの道は、公表された時刻と軌道に合う推定）",
+     "Late at night on 4 October 1957 (local time), Baikonur. An R-7 missile carries a 58 cm, 83.6 kg ball\n(the path from here is an estimate fitted to the published times and orbit)"},
+    {"Hayabusa2 Capsule", "202012051755", "Earth", false, "ウーメラの夜空", "the night sky over Woomera", "ウーメラの砂漠に着地", "Landing in the Woomera desert",
+     "日本時間 12 月 6 日 2 時 54 分。電波を頼りに着地点を割り出し、夜明け前の 4 時 47 分、ヘリコプターが見つけた。\n中には小惑星リュウグウの砂や石が 約 5.4 g 入っていた",
+     "17:54 UTC. Guided by its radio beacon, a helicopter found it at 19:47 UTC, before dawn.\nInside were about 5.4 g of sand and pebbles from the asteroid Ryugu",
+     "はやぶさ2 のカプセルの帰還", "Hayabusa2's capsule comes home", "はやぶさ2 から離れる", "Leaving Hayabusa2",
+     "2020 年 12 月 5 日 05:30 UTC（日本時間 14:30）、地球まで 22 万 km。直径 40 cm、重さ 16 kg のカプセルを秒速 約 20 cm で放した。\nこの後はやぶさ2 は向きを変えて地球をかすめ、次の小惑星へ向かう",
+     "5 December 2020, 05:30 UTC, 220,000 km from Earth. Hayabusa2 releases its 40 cm, 16 kg capsule at about 20 cm/s,\nthen changes course to skim past Earth toward its next asteroid"},
+    {"Philae", "201411121732", "Churyumov-Gerasimenko", false, "彗星の表面", "the comet's surface", "彗星の上で止まる", "At rest on the comet",
+     "17:31:17 UTC、最初の接地から 1 km あまり離れた「アビドス」で、横倒しに近い姿勢で止まった。\n崖の陰で日がほとんど当たらず、電池が切れるまでの 約 64 時間、観測を続けた。2016 年 9 月、ロゼッタの写真に姿が見つかった",
+     "At 17:31:17 UTC it stopped at \"Abydos\", over 1 km from its first touchdown, tipped almost onto its side.\nIn the shade of a cliff it worked for about 64 hours until its battery ran out. Rosetta's camera found it in September 2016",
+     "フィラエの彗星着陸", "Philae lands on a comet", "ロゼッタから離れる", "Leaving Rosetta",
+     "2014 年 11 月 12 日 08:35 UTC。10 年かけて彗星に着いた探査機ロゼッタが、重さ 約 100 kg の着陸機フィラエを放した。\n核の中心から 22.6 km。エンジンは無く、7 時間かけてゆっくり落ちていく",
+     "12 November 2014, 08:35 UTC. Ten years after launch, Rosetta lets go of its 100 kg lander Philae\n22.6 km from the centre of the comet. With no engine, it will fall slowly for seven hours"},
     {"Ingenuity", "", "Mars", false, "火星の空", "the sky of Mars", "地球の外での、初めての動力飛行", "The first powered flight on another world",
      "39.1 秒の飛行だった。高さ 約 3 m、その場で 約 95° 向きを変えて、降りた所は離昇した所から 5 cm しか離れていない。\n地球に記録が届いたのは 約 3 時間後。この後 2024 年 1 月までに、全部で 72 回飛んだ",
      "The flight lasted 39.1 seconds: up to about 3 m, a turn of some 95° on the spot, and down within 5 cm of where it began.\nThe data reached Earth about three hours later. By January 2024 it had flown 72 times",
@@ -268,6 +286,39 @@ struct VoyageScene {
     const char* textEn;
 };
 static const VoyageScene VOYAGE_SCENES[] = {
+    {"Sputnik 1", 1, "19571004192834", "Earth", nullptr, 0, "宇宙時代の始まり", "The space age begins",
+     "19:28:34 UTC に打ち上げ。補助ロケット 1 本の推力が遅れて機体が傾きかけたが、自動で止められる寸前に持ち直した",
+     "Liftoff at 19:28:34 UTC. One strap-on was late to reach full thrust and the rocket began to tilt, recovering a split second before an automatic shutdown"},
+    {"Sputnik 1", 1, "19571004193030", "Earth", nullptr, 0, "補助ロケットを切り離す", "Strap-on boosters separate",
+     "116 秒後、4 本の補助ロケットが外へ開いて離れた。中央の機体のエンジンだけで、軌道まで加速を続ける",
+     "At 116 seconds the four strap-ons swing outward and away. The core stage alone pushes on to orbit"},
+    {"Sputnik 1", 1, "19571004193348", "Earth", nullptr, 0, "世界初の人工衛星", "The first satellite",
+     "打ち上げの 314.5 秒後、ばねで押し出された。磨いた球から 4 本のアンテナが開き、20 MHz と 40 MHz で信号を出し始める。\n地上から肉眼で見えた光の点は、後ろを飛ぶ長さ 26 m の機体の方だった",
+     "At 314.5 seconds springs push it free. Four antennas swing out from the polished ball, and it starts beeping at 20 and 40 MHz.\nThe moving light people saw with the naked eye was really the 26 m rocket stage flying behind"},
+    {"Hayabusa2 Capsule", 1, "20201205172739", "Earth", nullptr, 0, "大気圏へ", "Reaching the atmosphere",
+     "高さ 200 km。秒速 約 11.6 km、水平から 12° 下向きに飛び込む。弾道ミサイルの弾頭より速い",
+     "200 km up, diving in at about 11.6 km/s, 12 degrees below the horizontal"},
+    {"Hayabusa2 Capsule", 1, "20201205172848", "Earth", nullptr, 0, "火球になる", "A fireball",
+     "高さ 約 60 km。前の空気は 1 万度を超え、シールドの表面は 約 3,000 K になる。\n地上からは金星より明るい 約 -5 等の流れ星に見え、53 秒間光った",
+     "About 60 km up, the air ahead passes 10,000 degrees and the heat shield reaches about 3,000 K.\nFrom the ground it was a magnitude -5 meteor, brighter than Venus, glowing for 53 seconds"},
+    {"Hayabusa2 Capsule", 1, "20201205173151", "Earth", nullptr, 0, "傘を開く", "Parachute out",
+     "高さ 約 10 km で前後のシールドを捨て、十字の形の傘を開いた。試料の入った箱だけが、電波を出しながらゆっくり降りる",
+     "About 10 km up it throws off both heat shields and opens a cross-shaped parachute.\nOnly the box with the samples drifts down, its radio beacon calling"},
+    {"Philae", 1, "20141112084500", "Churyumov-Gerasimenko", nullptr, 0, "脚を開く", "Unfolding the legs",
+     "08:45 から 09:01 にかけて、3 本の脚をゆっくり開いた。体の中の円盤を回して姿勢を保ち、体は 約 9 分で 1 回転する",
+     "Between 08:45 and 09:01 it slowly unfolds its three legs. A spinning wheel inside keeps it steady as it turns once in about nine minutes"},
+    {"Philae", 1, "20141112150000", "Churyumov-Gerasimenko", nullptr, 0, "彗星が近づく", "The comet draws near",
+     "差し渡し 約 4 km の核が迫る。引力は地球の 1 万分の 1 ほど。落ちる速さは人が歩くくらい",
+     "The nucleus, some 4 km across, fills the view. Its gravity is about a ten-thousandth of Earth's, and Philae falls at walking pace"},
+    {"Philae", 1, "20141112153404", "Churyumov-Gerasimenko", nullptr, 0, "最初の接地、そして跳ねる", "Touchdown, and a bounce",
+     "15:34:04 UTC、秒速 約 1 m で「アギルキア」に接地。ところが、体を留める銛が撃てず、押さえつけるガスも出なかった。\n秒速 約 38 cm で跳ね返り、2 時間近い大きなジャンプになる",
+     "At 15:34:04 UTC it touched down at \"Agilkia\" at about 1 m/s. But its harpoons did not fire and its hold-down thruster failed.\nIt bounced off at about 38 cm/s, into a leap lasting nearly two hours"},
+    {"Philae", 1, "20141112162000", "Churyumov-Gerasimenko", nullptr, 0, "くぼ地の縁に当たる", "Clipping a rim",
+     "16:20 UTC ごろ、くぼ地の縁に当たったと考えられている。回り方が変わり、もう一度上がった\n（跳ねている間の道と体の向きは推定）",
+     "Around 16:20 UTC it is thought to have struck the rim of a depression, changing its spin and sending it up again\n(its path and attitude during the bounces are estimates)"},
+    {"Philae", 1, "20141112172526", "Churyumov-Gerasimenko", nullptr, 0, "2 回目の接地", "Second touchdown",
+     "17:25:26 UTC。今度は秒速数 cm の小さな跳ね返りで、6 分後に止まる",
+     "17:25:26 UTC. This time the bounce is only a few centimetres per second, and it comes to rest six minutes later"},
     {"Ingenuity", 1, "20210419073350", "Mars", nullptr, 0, "ローターを回す", "Spinning up the rotors",
      "直径 1.21 m の 2 組のローターを、互いに逆向きに回す。薄い空気で体を持ち上げるため、毎分 2,537 回転まで上げる\n（回り始める時刻は推定）",
      "Two rotors 1.21 m across turn in opposite directions. To lift off in such thin air they must reach 2,537 rpm\n(the moment they start is an estimate)"},
@@ -1338,6 +1389,8 @@ static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.
 // 探査機 i の打ち上げの時刻: 旅に書いた打ち上げの時刻か、地球から始まる軌跡の始まり。分からなければ NAN
 static double VoyageLaunchT(const App& app, int i) {
     if (app.B[i].d.heli) return HELI_T0;
+    if (app.B[i].d.philae) return PHILAE_T0;
+    if (app.B[i].d.h2cap) return H2C_T0;
     const int lk = LaunchOf(app, i);
     if (lk >= 0 && LAUNCHES[lk].rocket >= 6) return LaunchT0(LAUNCHES[lk]);   // ボストーク 1 号: 分と秒で数えるので、軌跡の始まり（2 分前）ではなく離昇から
     const BodyDef& d = app.B[i].d;
@@ -1878,6 +1931,84 @@ static void PadCameraBlend(App& app, const Body& b, Ship& s) {
 }
 
 // 探査機のそばのカメラの向きと位置: 探査機を画面の右上に入れて（左上と下は表示で埋まる）、見たい方向 dir を正面にする
+// フィラエ: 初めは離れていくロゼッタを、次に近づく彗星を、機体のすぐ後ろから見る。接地の前からは、地面の近くで斜め上から見る
+static void PlacePhilaeCamera(App& app) {
+    Ship& s = app.ship;
+    const PhilaeLink& L = PhilaeOf(app.B);
+    const Body& b = app.B[app.voyProbe];
+    const Body& w = app.B[L.comet];
+    const double t = (app.tDays - PHILAE_T0) * 86400;
+    const V3 up = Norm(b.pos - w.pos), sun = Norm(app.B[B_SUN].pos - b.pos);
+    const V3 ros = Norm(app.B[L.rosetta].pos - b.pos);
+    auto tilt = [](V3 d, V3 to, double a) { const V3 n = to - d * Dot(d, to); return Len(n) > 1e-6 ? Norm(d * std::cos(a) + Norm(n) * std::sin(a)) : d; };
+    // 見る向き: ロゼッタの方 → 彗星の方 → 地面を斜めに見下ろす向き（日の当たる側から）
+    V3 h = up * Dot(up, sun) - sun;                     // 日を背にした水平の向き
+    h = Len(h) > 1e-3 ? Norm(h) : Norm(Cross(up, w.pole));
+    const V3 side = Cross(up, h);
+    const V3 ground = Norm(Norm(h * 0.62 + side * 0.78) * std::cos(0.36) - up * std::sin(0.36));
+    const double a = PhilaeSmooth((t - 240) / 420), g = PhilaeSmooth((t - (PHILAE_TD1 - 2400)) / 2200);
+    auto turn = [](V3 p, V3 q, double k) {              // p から q へ最短で回す
+        const double an = std::acos(std::max(-1.0, std::min(1.0, Dot(p, q))));
+        V3 n = q - p * Dot(p, q);
+        if (Len(n) < 1e-6) n = Cross(p, Y_UP);
+        return p * std::cos(an * k) + Norm(n) * std::sin(an * k);
+    };
+    V3 dir = turn(turn(tilt(ros, sun, -0.10), tilt(up * -1.0, sun, -0.16), a), ground, g);
+    V3 upv = Y_UP * (1 - g) + up * g;
+    if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {
+        const V3 r = Norm(Cross(dir, upv)), u = Cross(r, dir);
+        const double y = app.voyLookYaw, p = app.voyLookPitch;
+        dir = Norm((dir * std::cos(y) + r * std::sin(y)) * std::cos(p) + u * std::sin(p));
+    }
+    const double R = 0.0050 + 0.0010 * g;
+    const V3 mid = b.pos + up * (0.0002 * g);
+    V3 cam = mid - dir * R;
+    if (g > 0) {
+        const double low = ShapeDist(w, cam);
+        if (low < 0.0012) cam = cam + up * (0.0012 - low);
+    }
+    const V3 right = Norm(Cross(dir, upv));
+    s.q = QuatFromBasis(Norm(Norm(mid - cam) - right * 0.10 + Cross(right, dir) * 0.05), upv);
+    s.local = cam - b.pos - ShipUp(s) * 0.0025;
+    app.voyLowCam = 1;
+}
+// はやぶさ2 のカプセル: 初めは離れていくはやぶさ2 を、次に近づく地球を後ろから、突入では横から、傘の下では傘まで入る離れた所から見る
+static void PlaceH2cCamera(App& app) {
+    Ship& s = app.ship;
+    const H2cLink& L = H2cOf(app.B);
+    const Body& b = app.B[app.voyProbe];
+    const Body& e = app.B[B_EARTH];
+    const double t = (app.tDays - H2C_T0) * 86400;
+    const V3 up = Norm(b.pos - e.pos), sun = Norm(app.B[B_SUN].pos - b.pos);
+    const double f0 = PhilaeSmooth((t - 120) / 240), f1 = PhilaeSmooth((t - (H2C_ENTRY - 1500)) / 1400), f2 = PhilaeSmooth((t - (H2C_CHUTE - 25)) / 25), f3 = PhilaeSmooth((t - H2C_LAND + 40) / 38);
+    auto turn = [](V3 p, V3 q, double k) {
+        const double an = std::acos(std::max(-1.0, std::min(1.0, Dot(p, q))));
+        V3 n = q - p * Dot(p, q);
+        if (Len(n) < 1e-6) n = Cross(p, Y_UP);
+        return p * std::cos(an * k) + Norm(n) * std::sin(an * k);
+    };
+    const V3 along = Norm(L.dir - up * Dot(L.dir, up)), side = Cross(up, along);   // 進む向き（水平）と、その左
+    const V3 back = Norm(L.dir * -1.0 - sun * 0.35), earth = Norm(up * -1.0 - sun * 0.30);
+    const V3 entry = Norm(side * 0.86 + along * 0.45 - up * 0.16), chute = Norm(side * 0.95 + along * 0.2 + up * 0.10), land = Norm(side * 0.95 + along * 0.2 - up * 0.16);
+    V3 dir = turn(turn(turn(turn(back, earth, f0), entry, f1), chute, f2), land, f3);
+    V3 upv = Y_UP * (1 - f1) + up * f1;
+    if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {
+        const V3 r = Norm(Cross(dir, upv)), u = Cross(r, dir);
+        const double y = app.voyLookYaw, p = app.voyLookPitch;
+        dir = Norm((dir * std::cos(y) + r * std::sin(y)) * std::cos(p) + u * std::sin(p));
+    }
+    const double R = 0.0022 + 0.0008 * f1 + 0.0075 * f2 - 0.0030 * f3;
+    const V3 mid = b.pos + up * (0.0026 * f2 - 0.0010 * f3);
+    V3 cam = mid - dir * R;
+    if (f2 > 0) {
+        const double low = SurfaceDist(e, cam);
+        if (low < 0.0012) cam = cam + up * (0.0012 - low);
+    }
+    const V3 right = Norm(Cross(dir, upv));
+    s.q = QuatFromBasis(Norm(Norm(mid - cam) - right * 0.10 + Cross(right, dir) * 0.05), upv);
+    s.local = cam - b.pos - ShipUp(s) * 0.0025;
+    app.voyLowCam = 1;
+}
 static void PlaceVoyageCamera(App& app, V3 dir) {
     Ship& s = app.ship;
     s.ref = app.voyProbe;
@@ -2028,6 +2159,8 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         s.local = cam - b.pos - ShipUp(s) * 0.0025;
         app.voyLowCam = 1;
     }
+    if (app.apolloMission < 0 && app.B[app.voyProbe].d.philae) PlacePhilaeCamera(app);
+    if (app.apolloMission < 0 && app.B[app.voyProbe].d.h2cap) PlaceH2cCamera(app);
     int lk = app.apolloMission < 0 ? LaunchOf(app, app.voyProbe) : -1;
     if (lk >= 0) {
         // 打ち上げのロケット: 機体の大きさに合わせて離れ、機体の真ん中を見る。探査機がロケットから離れて向きを変え終えるまでは、
@@ -2064,8 +2197,8 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
             s.local = s.local * (1 - w) + (mid - L * (0.0336 * app.voyLaunchK)) * w;
         }
         const bool low = l.rocket == 6 && sx > 5000;   // 降りてきたカプセルとガガーリンは小さいので、地面のそばまで下げる
-        app.voyLowCam = low ? 1 : l.rocket == 7 ? ApolloSmooth((sx - 195590) / 50) : 0;
-        if (l.rocket == 6) s.local = s.local - ShipUp(s) * 0.0025;   // 操縦席の目の高さ（UpdateCamera）の分を引く
+        app.voyLowCam = low ? 1 : l.rocket == 7 ? ApolloSmooth((sx - 195590) / 50) : l.rocket == 8 ? ApolloSmooth((sx - 298) / 10) : 0;   // 直径 58 cm の衛星のそばまで寄る
+        if (l.rocket == 6 || l.rocket == 8) s.local = s.local - ShipUp(s) * 0.0025;   // 操縦席の目の高さ（UpdateCamera）の分を引く
         V3 cam = app.B[app.voyProbe].pos + s.local;
         double alt = SurfaceDist(E, cam);
         const double minAlt = l.rocket == 7 ? 0.03 - 0.025 * ApolloSmooth((sx - 195590) / 50) : 0.03;   // 着陸するシャトルは低い所から
@@ -2365,6 +2498,7 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
                 chute(t0 + v.gLand / day, 9);
             }
         }
+        if (app.B[app.voyProbe].d.h2cap) chute(H2C_T0 + H2C_CHUTE / day, 4);
     }
     if (app.apolloMission >= 0)   // 月面の宇宙飛行士: 始まりと終わりの前後もゆっくりに
         for (const Moonwalk& w : MOONWALKS) {
@@ -3224,7 +3358,7 @@ static void DrawVoyageMapWhole(const App& app, Rectangle r, float fa) {
 
 // 右上の小さな図。全体図と拡大図が切り替わる時は 0.6 秒かけて重ねて入れ替える
 static void DrawVoyageMap(const App& app) {
-    if (!app.voyMap || app.voyTrack.empty() || app.B[app.voyProbe].d.heli) return;   // 2 分の飛行は全体図に表せない
+    if (!app.voyMap || app.voyTrack.empty() || app.B[app.voyProbe].d.OwnPath()) return;   // 2 分の飛行は全体図に表せない
     Rectangle r = VoyageMapRect(app.cam);
     DrawRectangleRounded(r, 0.05f, 6, {0, 8, 20, 250});
     DrawRectangleRoundedLinesEx(r, 0.05f, 6, 1.2f, {90, 130, 180, 200});
@@ -3370,7 +3504,8 @@ static void DrawVoyageHud(const App& app) {
     } else {
         int ey = (int)(elapsed / 365.25);
         const int es = (int)std::floor(std::fabs(app.tDays - launch) * 86400 + 0.5);
-        if (p.d.heli) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LIFTOFF : UI_VOY_SINCE_LIFTOFF), es / 60, es % 60);
+        if (p.d.philae || p.d.h2cap) snprintf(b, sizeof b, T(UI_VOY_SINCE_RELEASE), std::max(0, es) / 3600, std::max(0, es) / 60 % 60, std::max(0, es) % 60);
+        else if (p.d.heli) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LIFTOFF : UI_VOY_SINCE_LIFTOFF), es / 60, es % 60);
         else if (!app.voySteps.empty() && app.voySteps.back().t - launch < 1) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LAUNCH : UI_VOY_ELAPSED_MIN), es / 60, es % 60);
         else snprintf(b, sizeof b, T(UI_VOY_ELAPSED), ey, (int)(elapsed - ey * 365.25));
     }

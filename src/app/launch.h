@@ -38,6 +38,8 @@ static const LaunchDef LAUNCHES[] = {
     // ボストーク 1 号: 公表されている実績の時刻。seli1・seco1: 第 3 段の燃焼、seli2・seco2: 帰還の逆噴射。残りは VOS_TIMES。2 つ目は脱出の後の空のカプセル
     {"Vostok 1", "19610412060700", 119, 119.3, 119.3, 154, 298.5, 299, 299, 676, 4728.5, 4768.5, 1e9, 6},
     {"Vostok 1 Capsule", "19610412060700", 119, 119.3, 119.3, 154, 298.5, 299, 299, 676, 4728.5, 4768.5, 1e9, 6},
+    // スプートニク 1 号: 公表されている実績の時刻。衛星の分離は SPUT_SEP（sputnik.h）
+    {"Sputnik 1", "19571004192834", 116.4, 116.4, 116.4, 1e9, 295.4, 270, 295.4, 1e9, 1e9, 1e9, 1e9, 8},
     // スペースシャトル コロンビア（STS-1）: 固体ロケットの切り離しと主エンジンの停止は実測、噴射は計画（NASA）。seli1〜は OMS-1 と 2
     {"Columbia STS-1", "19810412120004", 126, 132, 132, 1e9, 514, 532, 634, 720, 2642, 2717, 1e9, 7},
 };
@@ -77,6 +79,7 @@ static int LaunchModel(const LaunchDef& l, double s) {
         return s < l.srb1 ? PM_VOSTOK_K : s < l.fairing ? PM_VOSTOK_K_CORE : s < l.stage1 ? PM_VOSTOK_K_OPEN : s < v.sep ? PM_VOSTOK_K_S3 : s < v.module ? PM_VOSTOK : s < v.burnt ? PM_VOSTOK_BALL
              : s < v.eject ? PM_VOSTOK_BURNT : s < v.gChute ? PM_GAGARIN_FALL : s < v.gLand ? PM_GAGARIN_CHUTE : PM_GAGARIN;
     }
+    if (l.rocket == 8) return s < l.srb1 ? PM_SPUT_K : s < SPUT_SEP ? PM_SPUT_K_CORE : PM_SPUTNIK;
     if (l.rocket == 7) return s < l.srb1 ? PM_STS_STACK : s < l.stage1 ? PM_STS_ASCENT : s >= STS_TIMES.open && s < STS_TIMES.close ? PM_STS_OPEN : s >= STS_TIMES.gear ? PM_STS_GEAR : PM_STS_ORB;
     if (l.rocket == 1) return s < l.srb1 ? PM_H2A : s < l.fairing ? PM_H2A_CORE : s < l.stage1 ? PM_H2A_CORE_OPEN : PM_H2A_STAGE2;
     if (l.rocket == 4) return s < l.srb1 ? PM_H2D : s < l.fairing ? PM_H2D_CORE : s < l.stage1 ? PM_H2D_CORE_OPEN : s < H2D_XRISM_SEP ? PM_H2D_S2X : s < H2D_LOWER_OPEN ? PM_H2D_S2L : PM_H2D_S2;
@@ -189,6 +192,15 @@ static Quaternion LaunchPose(const App& app, int i, const LaunchDef& l, double t
         const Quaternion q = VostokPose(app, i, l, t, s);
         return k >= 1 ? q : QuaternionSlerp(LaunchPose(app, i, l, LaunchT0(l) + (VOS_TIMES.sep - 0.5) / 86400), q, (float)k);
     }
+    if (l.rocket == 8) {   // スプートニク: 地面に対する向きから、切り離しまでに慣性の速度の向きへ。離れた後は、ゆっくり転がる（1 分に 2 回は推定）
+        if (s > SPUT_SEP) {
+            const Quaternion q = LaunchPose(app, i, l, LaunchT0(l) + SPUT_SEP / 86400);
+            const double x = s - SPUT_SEP, a = 12 * DEG * (x - 20 * (1 - std::exp(-x / 20)));
+            return QuaternionMultiply(QuaternionFromAxisAngle(Vector3Normalize({0.35f, 0.9f, 0.25f}), (float)std::fmod(a, 2 * PI)), q);
+        }
+        const double f = ApolloSmooth((s - 150) / 120);
+        return QuatFromBasis(Len(vg) < 1e-3 ? up : Norm(vg) * (1 - f) + Norm(v) * f, E.pole);
+    }
     double f = ApolloSmooth((s - l.seli1) / (l.seco1 - l.seli1));
     V3 dir = Len(vg) < 1e-3 ? up : Norm(vg) * (1 - f) + Norm(v) * f;
     return QuatFromBasis(Len(dir) > 1e-9 ? dir : up, E.pole);
@@ -222,6 +234,8 @@ static void LaunchFrame(int model, double* mid, double* half) {
     case PM_TITAN_CENTAUR: *mid = 5.3; *half = 7.1; return;                            // RL10 の噴射口 +12.4 m まで
     case PM_TITAN_PM: *mid = 0.9; *half = 3.4; return;
     case PM_VOSTOK_K: case PM_VOSTOK_K_CORE: *mid = 15.4; *half = 19.2; return;        // フェアリングの先 -3.8 m から機体の底 +34.6 m
+    case PM_SPUT_K: case PM_SPUT_K_CORE: *mid = 13.0; *half = 14.8; return;
+    case PM_SPUTNIK: *mid = 0; *half = 1.5; return;
     case PM_VOSTOK_K_OPEN: *mid = 16.7; *half = 17.9; return;
     case PM_VOSTOK_K_S3: *mid = 2.7; *half = 4.0; return;
     case PM_VOSTOK: *mid = 1.1; *half = 2.4; return;
@@ -264,7 +278,7 @@ static double LaunchCamK(const App& app, int i, double* mid) {
     double m, h;
     LaunchFrame(model, &m, &h);
     *mid = m * 0.001;
-    return std::max(l.rocket == 6 ? 0.1 : 1.0, 3 * h * 0.001 / 0.0336);
+    return std::max(l.rocket == 6 || l.rocket == 8 ? 0.1 : 1.0, 3 * h * 0.001 / 0.0336);
 }
 
 // 切り離した部品: 切り離した時の機体の位置と速度から、地球の重力だけで（ArtemisFree）。部品の形は機体と同じ座標なので、
@@ -302,6 +316,12 @@ static std::vector<LaunchPart> LaunchParts(const LaunchDef& l) {
     if (l.rocket == 7) {   // 固体ロケットは小さなロケットで外と下へ、タンクは下へ離れて、ゆっくり回る（離れ方は推定）
         for (int e = -1; e <= 1; e += 2) v.push_back({e > 0 ? PM_STS_SRB_R : PM_STS_SRB_L, l.srb1, 60, 0, V3(STS_SRB_X * e, STS_TANK_Y, -4), V3(6 * e, -5, 2), V3(0.6, e, 0), -4.0 * e});
         v.push_back({PM_STS_TANK, l.stage1, 240, 0, V3(0, STS_TANK_Y, -14), V3(0, -1.2, 0), V3(1, 0, 0), 0.6});
+        return v;
+    }
+    if (l.rocket == 8) {   // スプートニク: 衛星はばねで押し出され、覆いは前の横へ離れる（速さは推定）
+        for (int k = 0; k < 4; k++) v.push_back({PM_SPUT_BOOSTER, l.srb1, 40, (float)(PI / 2 * k), V3(VOS_BR, 0, SpZ(6.0f)), V3(5, 0, 0), V3(0, 1, 0), -9});
+        v.push_back({PM_SPUT_CORE, SPUT_SEP, 400, 0, V3(0, 0, SpZ(12.0f)), V3(0, 0, 2.5), V3(1, 0, 0), 0.3});
+        v.push_back({PM_SPUT_NOSE, SPUT_SEP, 120, 0, V3(0, 0, -0.6), V3(2.2, 0, -3.0), V3(0, 1, 0), 12});
         return v;
     }
     if (l.rocket == 6) {   // ボストーク: 4 本の補助ロケットが先を外へ開いて離れる。離れ方はほかの機体と同じ推定
