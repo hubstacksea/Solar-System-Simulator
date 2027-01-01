@@ -2496,14 +2496,14 @@ static void DrawBodies(App& app) {
         double s = 100.0 / dist;
         double rPol = d.radius * (1 - d.flattening);
         // near: 最も近い表面（環があればその外縁）より手前。near は視線方向の奥行きなので、画面の隅では距離の cos 倍になる分も見込む
-        double alt = ShapeDist(b, c.pos);
+        double alt = SurfaceDist(b, c.pos);
         double nearK = 0.9 * c.focal / std::sqrt(c.focal * c.focal + 0.25 * (c.W * c.W + c.H * c.H));
         double nearKm = (dist > b.outer && b.outer > d.radius) ? std::min(alt, dist - b.outer) * nearK : alt * std::min(0.5, nearK);
         const HazeWorld* hw = HazeWorldOf(d);
         bool under = hw && dist - d.radius < hw->top;   // 雲（もや）の層の上端より下
         if (under)   // 層の下からは、すぐ上の層の殻も切り取らない
             nearKm = std::min(nearKm, std::max(0.05, (std::max(d.radius + hw->top, dist + 1) * 0.9998 - dist) * nearK));
-        if (b.shape >= 0 && alt < 0.1) nearKm *= 0.25;   // 小天体の急な斜面では、真下までの高さより近くに地面がある
+        if (b.shape >= 0 || b.terrain >= 0) nearKm = std::min(nearKm, NearestGround(b, c.pos, alt) * nearK);   // くぼみや崖では、真下より横の壁が近い
         nearKm = std::max(nearKm, dist * 1e-7);
         if (it.i == B_EARTH || it.i == B_MARS) UpdateDunes(app, it.i);
         if (it.i == B_EARTH) MarchClouds(app);

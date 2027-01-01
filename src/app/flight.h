@@ -716,10 +716,9 @@ static void IntegrateShip(App& app, double dt) {
             V3 rel = ShipWorld(app) - b.pos;
             double d = Len(rel);
             if (d > b.d.radius * 1.2 + 1 || b.d.probe >= 0) continue;
-            V3 dir = rel * (1.0 / d);
-            double rs = SurfaceRadius(b, dir) + MinAltitude(b);
-            if (d < rs) {
-                SetShipWorld(app, b.pos + dir * rs);
+            V3 dir;
+            if (PushOutOfGround(b, &rel, MinAltitude(b), &dir)) {
+                SetShipWorld(app, b.pos + rel);
                 double vin = Dot(s.vel, dir);
                 if (vin < 0) s.vel = s.vel - dir * vin;   // 地面に向かう成分を消し、地面の上を滑らせて摩擦で止める
                 s.vel = s.vel * std::exp(-2.0 * h);
@@ -816,9 +815,7 @@ static void UpdateShip(App& app, double dt) {
         V3 rel = ShipWorld(app) - b.pos;
         double d = Len(rel);
         if (d > b.d.radius * 1.2 + 1) continue;
-        V3 dir = rel * (1.0 / d);
-        double rs = SurfaceRadius(b, dir) + MinAltitude(b);
-        if (d < rs) SetShipWorld(app, b.pos + dir * rs);
+        if (PushOutOfGround(b, &rel, MinAltitude(b))) SetShipWorld(app, b.pos + rel);
     }
 #if defined(__EMSCRIPTEN__)
     if (app.placed.on) app.placed.last = BodyFixedPos(app.B[app.placed.ref], ShipWorld(app));
@@ -901,11 +898,9 @@ static void UpdateCamera(App& app) {
         V3 rel = c.local - bl;
         double d = Len(rel);
         if (d > b.d.radius * 1.2 + 1) continue;
-        V3 dir = rel * (1.0 / d);
         const double low = app.voyageOn ? app.voyLowCam : 0;   // 月面の宇宙飛行士の場面では、月面にも月着陸船にも近づける
-        double rs = (low > 0 && b.shape >= 0 ? d - ShapeDist(b, b.pos + rel) : SurfaceRadius(b, dir)) + MinAltitude(b) * 0.5 * (1 - low) + 0.001 * low;
-        if (d < rs) {   // 地面にめり込まないよう押し上げる
-            c.local = bl + dir * rs;
+        if (PushOutOfGround(b, &rel, MinAltitude(b) * 0.5 * (1 - low) + 0.001 * low)) {   // 地面にめり込まないよう押し上げる
+            c.local = bl + rel;
             off = c.local - s.local;
         }
     }

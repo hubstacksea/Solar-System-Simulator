@@ -54,6 +54,9 @@ struct Shape {
     int nlon = 0, nlat = 0;
     std::vector<float> rad;                 // [緯度][経度] km（緯度 -90〜90°、経度はモデルの x 軸から反時計回り）
     float rmax = 0;
+    // 面を直に調べるための下ごしらえ（BuildShapeGrid）: 向き（緯度・経度の升）ごとの面の番号と、面ごとの中心と大きさ（半径）
+    std::vector<uint32_t> cell, tri;
+    std::vector<float> ball;
 };
 static std::vector<Shape> g_shapes;
 
@@ -878,6 +881,97 @@ static V3 LanderVelocity(const std::vector<Body>& B, int li, double t) {
     return LanderPosAt(B, li, t + 0.5 / 86400, pos, spin, &act) - LanderPosAt(B, li, t - 0.5 / 86400, pos, spin, &act);
 }
 
+// 実際の形の面を、中心から見た向きの升（緯度 × 経度）に分けておく。面が少しでも掛かる升には全部入れる
+static const int SHAPE_LAT = 96, SHAPE_LON = 192;
+static void BuildShapeGrid(Shape& sh) {
+    const size_t nf = sh.idx.size() / 3;
+    sh.ball.resize(nf * 4);
+    std::vector<std::vector<uint32_t>> bins(SHAPE_LAT * SHAPE_LON);
+    for (size_t k = 0; k < nf; k++) {
+        V3 p[3], c, u;
+        for (int j = 0; j < 3; j++) {
+            const float* v = &sh.vert[sh.idx[k * 3 + j] * 3];
+            p[j] = V3(v[0], v[1], v[2]);
+            c = c + p[j] * (1.0 / 3);
+            u = u + Norm(p[j]);
+        }
+        u = Norm(u);
+        double r = 0, ang = 0;
+        for (const V3& q : p) {
+            r = std::max(r, Len(q - c));
+            ang = std::max(ang, std::acos(std::max(-1.0, std::min(1.0, Dot(Norm(q), u)))));
+        }
+        const float ball[4] = {(float)c.x, (float)c.y, (float)c.z, (float)(r * 1.0001)};
+        std::copy(ball, ball + 4, &sh.ball[k * 4]);
+        ang += 1e-4;
+        const double lat = std::asin(std::max(-1.0, std::min(1.0, u.y))), lon = std::atan2(u.z, u.x);
+        const double dLon = std::fabs(lat) + ang >= PI / 2 - 1e-3 ? PI : std::asin(std::min(1.0, std::sin(ang) / std::cos(lat)));
+        const int i0 = std::max(0, (int)std::floor((lat - ang + PI / 2) / PI * SHAPE_LAT)), i1 = std::min(SHAPE_LAT - 1, (int)std::floor((lat + ang + PI / 2) / PI * SHAPE_LAT));
+        const int j0 = (int)std::floor((lon - dLon) / (2 * PI) * SHAPE_LON), j1 = std::min(j0 + SHAPE_LON - 1, (int)std::floor((lon + dLon) / (2 * PI) * SHAPE_LON));
+        for (int i = i0; i <= i1; i++)
+            for (int j = j0; j <= j1; j++) bins[i * SHAPE_LON + ((j % SHAPE_LON) + SHAPE_LON) % SHAPE_LON].push_back((uint32_t)k);
+    }
+    sh.cell.assign(1, 0);
+    for (const auto& b : bins) {
+        sh.tri.insert(sh.tri.end(), b.begin(), b.end());
+        sh.cell.push_back((uint32_t)sh.tri.size());
+    }
+}
+static V3 ShapeVertex(const Shape& sh, size_t i) {
+    const float* v = &sh.vert[sh.idx[i] * 3];
+    return V3(v[0], v[1], v[2]);
+}
+// 描いている面の、中心から向き u（本体の座標系の単位ベクトル）の半径 km。張り出しで何枚も重なる所は一番外側。面が無ければ 0。
+// 中心からの距離 d を渡すと、その点の足元の地面（張り出しの下なら、その下の地面。点が中身の中なら、すぐ外側の面）
+static double ShapeMeshRadius(const Shape& sh, V3 u, double d = -1) {
+    const int i = std::max(0, std::min(SHAPE_LAT - 1, (int)((std::asin(std::max(-1.0, std::min(1.0, u.y))) / PI + 0.5) * SHAPE_LAT)));
+    const int j = ((int)std::floor(std::atan2(u.z, u.x) / (2 * PI) * SHAPE_LON) + SHAPE_LON) % SHAPE_LON;
+    double best = 0, below = 0, above = 0;
+    bool inside = false;
+    for (uint32_t n = sh.cell[i * SHAPE_LON + j]; n < sh.cell[i * SHAPE_LON + j + 1]; n++) {
+        const size_t k = (size_t)sh.tri[n] * 3;
+        const V3 A = ShapeVertex(sh, k), E1 = ShapeVertex(sh, k + 1) - A, E2 = ShapeVertex(sh, k + 2) - A, H = Cross(u, E2), T0 = A * -1.0, Q = Cross(T0, E1);
+        const double det = Dot(E1, H);
+        if (std::fabs(det) < 1e-15) continue;
+        const double U = Dot(T0, H) / det, W = Dot(u, Q) / det;
+        if (U < -1e-6 || W < -1e-6 || U + W > 1 + 1e-6) continue;
+        const double r = Dot(E2, Q) / det;
+        best = std::max(best, r);
+        if (r <= 0 || d < 0) continue;
+        if (r <= d) below = std::max(below, r);
+        else if (above == 0 || r < above) above = r, inside = Dot(Cross(E1, E2), u) > 0;   // すぐ上の面が外向きなら、中身の中
+    }
+    if (d < 0) return best;
+    return inside ? above : below > 0 ? below : best;
+}
+// 三角形 ABC の、点 p に一番近い点
+static V3 TriangleNearest(V3 p, V3 A, V3 B, V3 C) {
+    auto seg = [&](V3 a, V3 b) {
+        const V3 e = b - a;
+        const double q = Dot(e, e);
+        return a + e * (q > 0 ? std::max(0.0, std::min(1.0, Dot(p - a, e) / q)) : 0.0);
+    };
+    const V3 n = Cross(B - A, C - A);
+    const double nn = Dot(n, n);
+    if (nn > 0 && Dot(Cross(B - A, p - A), n) >= 0 && Dot(Cross(C - B, p - B), n) >= 0 && Dot(Cross(A - C, p - C), n) >= 0)
+        return p - n * (Dot(p - A, n) / nn);
+    V3 r = seg(A, B);
+    for (const V3& s : {seg(B, C), seg(C, A)})
+        if (Dot(s - p, s - p) < Dot(r - p, r - p)) r = s;
+    return r;
+}
+// 面の、点 q（本体の座標系）に一番近い点を探す。距離が best より近い時だけ、near と best を書き替える
+static void ShapeNearest(const Shape& sh, V3 q, double* best, V3* near) {
+    for (size_t k = 0; k * 4 < sh.ball.size(); k++) {
+        const float* c = &sh.ball[k * 4];
+        const double x = q.x - c[0], y = q.y - c[1], z = q.z - c[2], m = *best + c[3];
+        if (x * x + y * y + z * z >= m * m) continue;
+        const V3 p = TriangleNearest(q, ShapeVertex(sh, k * 3), ShapeVertex(sh, k * 3 + 1), ShapeVertex(sh, k * 3 + 2));
+        const double l = Len(p - q);
+        if (l < *best) *best = l, *near = p;
+    }
+}
+
 static void LoadShapes() {
     EmbeddedFile f = ShapesBin();
     const unsigned char* p = f.data;
@@ -923,6 +1017,8 @@ static void LoadShapes() {
             sh.norm[i * 3] = n.x; sh.norm[i * 3 + 1] = n.y; sh.norm[i * 3 + 2] = n.z;
         }
         for (float r : sh.rad) sh.rmax = std::max(sh.rmax, r);
+        for (uint32_t i = 0; i < nv; i++) sh.rmax = std::max(sh.rmax, Vector3Length({sh.vert[i * 3], sh.vert[i * 3 + 1], sh.vert[i * 3 + 2]}));
+        BuildShapeGrid(sh);
         g_shapes.push_back(std::move(sh));
     }
 }
@@ -2620,13 +2716,20 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
 
 // 楕円体表面までの半径（dir は単位ベクトル）
 static double SurfaceRadius(const Body& b, V3 dir, double spin) {
-    if (std::isnan(spin)) spin = b.spin;
+    const bool now = std::isnan(spin);
+    if (now) spin = b.spin;
     if (b.shape >= 0) {
         // 実際の形: 本体の座標系での向きから、外側の表面までの半径の表を補間する
         const Shape& sh = g_shapes[b.shape];
         double cs = std::cos(spin), sn = std::sin(spin);
         V3 X = b.ex * cs - b.ez * sn, Z = b.ex * sn + b.ez * cs;
         double x = Dot(dir, X), y = -Dot(dir, Z), z = Dot(dir, b.pole);
+        // 今の時刻（自機・カメラ・高度）は、描いている面そのもの。表は粗く（フォボスで 730 m ごと）、面の内側に入って地面が透けて見える。
+        // 時刻を渡して探査機の軌跡を求める時（自転角つき）は、今までどおり表で決める
+        if (now) {
+            const double r = ShapeMeshRadius(sh, V3(x, z, -y));
+            if (r > 0) return r;
+        }
         double fl = (std::asin(std::max(-1.0, std::min(1.0, z))) / PI + 0.5) * (sh.nlat - 1);
         double fo = std::fmod(std::atan2(y, x) / (2 * PI) + 1.0, 1.0) * sh.nlon;
         int i0 = std::min((int)fl, sh.nlat - 2), j0 = (int)fo % sh.nlon, j1 = (j0 + 1) % sh.nlon;
@@ -2644,43 +2747,79 @@ static double SurfaceRadius(const Body& b, V3 dir, double spin) {
     }
     return r;
 }
+// 天体の中心からのベクトルを、今の自転角の本体の座標系（実際の形のモデルの座標）へ。FromBodyAxes はその逆
+static V3 ToBodyAxes(const Body& b, V3 v) {
+    const double cs = std::cos(b.spin), sn = std::sin(b.spin);
+    return V3(Dot(v, b.ex * cs - b.ez * sn), Dot(v, b.pole), Dot(v, b.ex * sn + b.ez * cs));
+}
+static V3 FromBodyAxes(const Body& b, V3 v) {
+    const double cs = std::cos(b.spin), sn = std::sin(b.spin);
+    return (b.ex * cs - b.ez * sn) * v.x + b.pole * v.y + (b.ex * sn + b.ez * cs) * v.z;
+}
 // 点 p（ワールド座標）から楕円体表面までの距離（高度）
 static double SurfaceDist(const Body& b, V3 p) {
     V3 rel = p - b.pos;
     double d = Len(rel);
-    return d > 0 ? d - SurfaceRadius(b, rel * (1.0 / d)) : -b.d.radius;
+    if (d <= 0) return -b.d.radius;
+    if (b.shape >= 0) {
+        const double r = ShapeMeshRadius(g_shapes[b.shape], ToBodyAxes(b, rel) * (1.0 / d), d);
+        if (r > 0) return d - r;
+    }
+    return d - SurfaceRadius(b, rel * (1.0 / d));
 }
-// 実際の形のモデルの面（描いている面）からの高さ km。半径の表は粗く、数 m まで近づくカメラには足りないので、面を直に調べる。
-// 近くの面だけを覚えておき、向きが変わった時だけ選び直す
-static double ShapeDist(const Body& b, V3 p) {
-    const double coarse = SurfaceDist(b, p);
-    if (b.shape < 0 || coarse > 2) return coarse;
+// 天体の中心から rel の点が、地面から clear km より近い（または中にある）時、外へ押し戻す。押した時は true で、out は押した向き。
+// 実際の形の天体は、一番近い面から垂直に離す（真上へ上げると、張り出した崖に触れた時に崖の上まで跳んでしまう）
+static bool PushOutOfGround(const Body& b, V3* rel, double clear, V3* out = nullptr) {
+    const double d = Len(*rel);
+    const V3 dir = *rel * (1.0 / d);
+    if (b.shape < 0) {
+        const double rs = SurfaceRadius(b, dir) + clear;
+        if (d >= rs) return false;
+        *rel = dir * rs;
+        if (out) *out = dir;
+        return true;
+    }
     const Shape& sh = g_shapes[b.shape];
-    const double cs = std::cos(b.spin), sn = std::sin(b.spin);
-    const V3 rel = p - b.pos, X = b.ex * cs - b.ez * sn, Z = b.ex * sn + b.ez * cs;
+    if (d > sh.rmax * 1.01 + clear) return false;
+    const V3 start = ToBodyAxes(b, *rel);
+    V3 q = start;
+    for (int i = 0; i < 6; i++) {   // くぼみの角では、1 つの面から離すと別の面に近づく
+        const double l = Len(q);
+        if (l < 1e-9) return false;
+        const double g = l - ShapeMeshRadius(sh, q * (1.0 / l), l);
+        double best = g < 0 ? -g * (1 + 1e-9) + 1e-9 : clear;
+        V3 at;
+        const double lim = best;
+        ShapeNearest(sh, q, &best, &at);
+        if (best >= lim && g >= 0) break;
+        V3 n = g < 0 ? at - q : q - at;
+        n = Len(n) > 1e-9 ? Norm(n) : q * (1.0 / l);
+        q = at + n * (clear * (1 + 1e-6));
+    }
+    if (Len(q - start) < 1e-12) return false;
+    *rel = FromBodyAxes(b, q);
+    if (out) *out = Norm(FromBodyAxes(b, q - start));
+    return true;
+}
+// 点 p（天体の外側、高さ alt km）から一番近い地面までの距離 km。くぼみの中や崖のそばでは、真下の地面より横の壁のほうが近い
+static double NearestGround(const Body& b, V3 p, double alt) {
+    const V3 rel = p - b.pos;
     const double d = Len(rel);
-    const V3 u(Dot(rel, X) / d, Dot(rel, b.pole) / d, Dot(rel, Z) / d);
-    static int shape = -1;
-    static V3 mid;
-    static std::vector<unsigned> tri;
-    auto P = [&](int i) { return V3(sh.vert[3 * i], sh.vert[3 * i + 1], sh.vert[3 * i + 2]); };
-    if (shape != b.shape || Dot(u, mid) < std::cos(0.01)) {
-        shape = b.shape, mid = u;
-        tri.clear();
-        for (size_t k = 0; k + 2 < sh.idx.size(); k += 3) {
-            const V3 A = P(sh.idx[k]);
-            if (Dot(A, u) > Len(A) * std::cos(0.08)) tri.push_back((unsigned)k);   // 1 辺は 35 m ほど（0.02〜0.05 rad）
+    if (alt <= 0 || alt > b.d.radius * 4) return alt;
+    double best = alt;
+    if (b.shape >= 0) {
+        V3 at;
+        ShapeNearest(g_shapes[b.shape], ToBodyAxes(b, rel), &best, &at);
+    } else if (b.terrain >= 0 && alt < 20) {
+        const V3 up = rel * (1.0 / d), e = Norm(Cross(std::fabs(up.y) < 0.9 ? V3(0, 1, 0) : V3(1, 0, 0), up)), n = Cross(up, e);
+        for (int i = 0; i < 48; i++) {   // まわりの 12 方位 × 4 つの距離
+            const double a = (i % 12 + 0.5 * (i / 12 % 2)) * (PI / 6), h = alt * (0.25 + 0.25 * (i / 12));
+            const V3 g = rel + (e * std::cos(a) + n * std::sin(a)) * h;
+            const V3 w = Norm(g);
+            best = std::min(best, Len(w * SurfaceRadius(b, w) - rel));
         }
     }
-    double best = 0;
-    for (const unsigned k : tri) {
-        const V3 A = P(sh.idx[k]), E1 = P(sh.idx[k + 1]) - A, E2 = P(sh.idx[k + 2]) - A, H = Cross(u, E2), T0 = A * -1.0, Q = Cross(T0, E1);
-        const double det = Dot(E1, H);
-        if (std::fabs(det) < 1e-15) continue;
-        const double U = Dot(T0, H) / det, W = Dot(u, Q) / det;
-        if (U > -1e-9 && W > -1e-9 && U + W < 1 + 1e-9) best = std::max(best, Dot(E2, Q) / det);
-    }
-    return best > 0 ? d - best : coarse;
+    return best;
 }
 static double SpinAt(const std::vector<Body>& B, int i, double t);
 // 時刻 t の天体の位置と自転角（UpdateBodies と同じ式を 1 天体分だけ。出入りの時刻を探すのに何百回も呼ぶ）

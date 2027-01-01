@@ -4,6 +4,13 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.55.2 (2027-01-02)
+
+- Fixed the ground turning transparent when approaching hollows and slopes on small bodies with real shapes, such as Phobos and Deimos. Altitude and collision now use the very surface that is drawn
+- Fixed nearby walls being cut away inside hollows and next to cliffs, where they are closer than the ground below
+- On bodies with overhanging cliffs, touching the ground now moves you away from the nearest face instead of straight up
+- Philae's shadow, which was missing in the final scene of its comet landing, now falls on the ground
+
 ## 3.55.1 (2027-01-02)
 
 - The shading behind the display text is no longer a band across the whole width of the screen but a very faint blur around the text only, so the view stays open on wide screens

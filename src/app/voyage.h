@@ -1964,7 +1964,7 @@ static void PlacePhilaeCamera(App& app) {
     const V3 mid = b.pos + up * (0.0002 * g);
     V3 cam = mid - dir * R;
     if (g > 0) {
-        const double low = ShapeDist(w, cam);
+        const double low = SurfaceDist(w, cam);
         if (low < 0.0012) cam = cam + up * (0.0012 - low);
     }
     const V3 right = Norm(Cross(dir, upv));
