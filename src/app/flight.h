@@ -82,7 +82,9 @@ struct PadState {
     double pitch = 0, yaw = 0, roll = 0;  // -1..1
     double throttle = 0, brake = 0;       // 0..1
     bool engineUp = false, engineDown = false, timeUp = false, timeDown = false;
-    bool autopilot = false, stop = false, nextTarget = false, warp = false, land = false, view = false, help = false, zoom = false;
+    bool confirm = false;     // A: 一覧などの決定・旅の次の場面。自由に飛んでいる時は、押している間だけ詳しい表示
+    bool autopilot = false;   // 画面のボタンの「自動操縦」
+    bool stop = false, nextTarget = false, warp = false, land = false, view = false, help = false, zoom = false;
     bool lb = false, rb = false;   // LB / RB を押した瞬間（メニューの操作用。押している間のロールは roll に入る）
 };
 
@@ -99,6 +101,7 @@ static PadState ReadPad(App& app) {
     // 接続の検出（最初に見つかったパッドを使う）
     if (app.pad >= 0 && !IsGamepadAvailable(app.pad)) {
         app.pad = -1;
+        g_padDetail = false;
         Toast(app, T(UI_PAD_OFF));
     }
     if (app.pad < 0) {
@@ -136,7 +139,8 @@ static PadState ReadPad(App& app) {
     p.engineDown = IsGamepadButtonPressed(g, GAMEPAD_BUTTON_LEFT_FACE_LEFT);
     p.timeUp = IsGamepadButtonPressed(g, GAMEPAD_BUTTON_LEFT_FACE_UP);
     p.timeDown = IsGamepadButtonPressed(g, GAMEPAD_BUTTON_LEFT_FACE_DOWN);
-    p.autopilot = IsGamepadButtonPressed(g, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);  // A / ×
+    p.confirm = IsGamepadButtonPressed(g, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);    // A / ×
+    if (!IsGamepadButtonDown(g, GAMEPAD_BUTTON_RIGHT_FACE_DOWN)) g_padDetail = false;
     p.stop = IsGamepadButtonPressed(g, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);      // B / ○
     p.nextTarget = IsGamepadButtonPressed(g, GAMEPAD_BUTTON_RIGHT_FACE_LEFT); // X / □
     p.warp = IsGamepadButtonPressed(g, GAMEPAD_BUTTON_RIGHT_FACE_UP);         // Y / △
@@ -169,7 +173,7 @@ static void TouchToPad(App& app, PadState& pad) {
         case TB_STOP: pad.stop = true; break;
         case TB_TARGET: pad.nextTarget = true; break;
         case TB_WARP: pad.warp = true; break;
-        case TB_AUTO: pad.autopilot = true; break;
+        case TB_AUTO: pad.confirm = pad.autopilot = true; break;
         case TB_TOUR: if (app.tourOn) StopTour(app); else StartTour(app); break;
         case TB_EVENTS: OpenEventsPage(app); app.eventsOpen = true; break;
         case TB_MAP: OpenMap(app); break;
@@ -191,7 +195,7 @@ static double SimDt(const App& app, double dt) { return app.paused ? 0.0 : dt * 
 
 // ゲームパッドで案内・設定・イベント一覧・日時指定・操作説明を操作する。ボタンを使ったら true
 static bool PadMenus(App& app, const PadState& pad) {
-    bool any = pad.autopilot || pad.stop || pad.nextTarget || pad.warp || pad.engineUp || pad.engineDown || pad.timeUp ||
+    bool any = pad.confirm || pad.stop || pad.nextTarget || pad.warp || pad.engineUp || pad.engineDown || pad.timeUp ||
                pad.timeDown || pad.lb || pad.rb;
     if (!any) return false;
     if (app.searchOpen) {
@@ -203,20 +207,20 @@ static bool PadMenus(App& app, const PadState& pad) {
             app.searchTab = (app.searchTab + (pad.engineUp ? 1 : SEARCH_TABS - 1)) % SEARCH_TABS;
             app.searchSel = 0;
         }
-        if (n > 0 && (pad.autopilot || pad.warp)) SearchPick(app, res[std::min(app.searchSel, n - 1)], pad.warp, false);
+        if (n > 0 && (pad.confirm || pad.warp)) SearchPick(app, res[std::min(app.searchSel, n - 1)], pad.warp, false);
         if (pad.stop) app.searchOpen = false;
         return true;
     }
     if (app.introPage >= 0) {
         if (pad.stop) CloseIntro(app);
         else if (pad.engineDown) app.introPage = std::max(0, app.introPage - 1);
-        else if ((pad.autopilot || pad.engineUp) && ++app.introPage >= INTRO_PAGES) CloseIntro(app);
+        else if ((pad.confirm || pad.engineUp) && ++app.introPage >= INTRO_PAGES) CloseIntro(app);
         return true;
     }
     if (app.settingsOpen) {
         if (pad.timeDown) app.settingsSel = (app.settingsSel + 1) % SET_COUNT;
         if (pad.timeUp) app.settingsSel = (app.settingsSel + SET_COUNT - 1) % SET_COUNT;
-        if (pad.engineUp || pad.autopilot) ChangeSetting(app, app.settingsSel, 1, false);
+        if (pad.engineUp || pad.confirm) ChangeSetting(app, app.settingsSel, 1, false);
         if (pad.engineDown) ChangeSetting(app, app.settingsSel, -1, false);
         if (pad.stop) app.settingsOpen = false;
         return true;
@@ -229,7 +233,7 @@ static bool PadMenus(App& app, const PadState& pad) {
             app.eventsPage = (app.eventsPage + 1) % EV_PAGES;
             OpenEventsPage(app);
         }
-        if (pad.autopilot) GoSelectedEvent(app);
+        if (pad.confirm) GoSelectedEvent(app);
         if (pad.stop) app.eventsOpen = false;
         return true;
     }
@@ -239,13 +243,13 @@ static bool PadMenus(App& app, const PadState& pad) {
         double d = (pad.timeUp ? 1 : 0) - (pad.timeDown ? 1 : 0) + (pad.engineUp ? 30 : 0) - (pad.engineDown ? 30 : 0) +
                    (pad.rb ? 365.25 : 0) - (pad.lb ? 365.25 : 0);
         if (d != 0) app.dateDigits = DigitsOfTime(t + d);
-        if (pad.autopilot) ApplyDateEntry(app);
+        if (pad.confirm) ApplyDateEntry(app);
         if (pad.stop) app.dateOpen = false;
         return true;
     }
     if (app.showHelp) {   // 操作説明をメニューとして使う
         app.showHelp = false;
-        if (pad.autopilot) OpenMap(app);
+        if (pad.confirm) OpenMap(app);
         else if (pad.nextTarget) { app.settingsOpen = true; app.settingsSel = 0; }
         else if (pad.warp) { OpenEventsPage(app); app.eventsOpen = true; }
         else if (pad.lb) { app.dateDigits = DigitsOfTime(app.tDays); app.dateOpen = true; }
@@ -285,7 +289,7 @@ static void HandleInput(App& app, double dt) {
             if (pad.timeUp) MapZoom(app, 1 / 1.6);
             if (pad.timeDown) MapZoom(app, 1.6);
             if (pad.nextTarget) MapToggleCenter(app);
-            if ((pad.autopilot || pad.warp || pad.land) && app.warpT < 0) {
+            if ((pad.confirm || pad.warp || pad.land) && app.warpT < 0) {
                 WarpToTarget(app, pad.land);
                 CloseMap(app);
                 return;
@@ -314,7 +318,7 @@ static void HandleInput(App& app, double dt) {
             snprintf(b, sizeof b, T(UI_VOY_SPEED_SET), T(SPEED[app.voySpeed]));
             Toast(app, b);
         }
-        HandleVoyageInput(app, (enter && !shift) || pad.autopilot || app.tapped, enter && shift,
+        HandleVoyageInput(app, (enter && !shift) || pad.confirm || app.tapped, enter && shift,
                           IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || pad.stop);
         if (IsKeyPressed(KEY_P)) app.paused = !app.paused;
         if (IsKeyPressed(KEY_F2)) ShareScene(app);
@@ -479,6 +483,7 @@ static void HandleInput(App& app, double dt) {
         if (shift) ChangeSetting(app, SET_FRAME, 1, true);
         else FaceTarget(app);
     }
+    if (pad.confirm && !pad.autopilot) g_padDetail = true;
     if ((IsKeyPressed(KEY_T) || pad.autopilot) && !warping) {
         if (app.autopilot) {
             app.autopilot = false;

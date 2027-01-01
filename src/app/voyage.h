@@ -2826,6 +2826,7 @@ static void DrawVoyageTimeline(const App& app) {
     const Cam& c = app.cam;
     Rectangle r = VoyageTimelineRect(c);
     float cy = r.y + r.height / 2, now = VoyageTimelineX(app, r, app.tDays);
+    HudShade(r.x, cy, r.width, 1, 0.5f);
     DrawLineEx({r.x - 1, cy + 1}, {r.x + r.width + 1, cy + 1}, 4.0f, {0, 0, 0, 90});
     DrawLineEx({r.x, cy}, {r.x + r.width, cy}, 2.0f, Fade(HUD_SUB, 0.5f));
     DrawLineEx({r.x, cy}, {now, cy}, 2.0f, HUD_TGT);
@@ -3514,7 +3515,9 @@ static void DrawVoyageHud(const App& app) {
         Txt(b, tl.x + tl.width + 4 - TxtW(b, rs), tl.y + 22, rs, HUD_INK);
     }
 
+    g_shadeOn = false;   // 全体図は自分の地がある
     DrawVoyageMap(app);
+    g_shadeOn = true;
 
     // できごとの知らせ（右下の空いた所まで使えるよう、左下に）
     bool showCard = app.voyCard >= 0;

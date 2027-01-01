@@ -395,6 +395,7 @@ static void DrawSunGlowAndDots(const App& app) {
     double day = SkyDaylight(app), lim = LimitingMag(app);
     for (size_t i = 0; i < app.B.size(); i++) {
         const Body& b = app.B[i];
+        if (!b.active) continue;   // まだない（もうない）人工衛星や着陸機
         V3 rel = ViewRel(app, b.pos);   // 光速に近いと天体も背景の星と同じく前方へ集まる
         Vector2 p;
         if (!Project(c, rel, &p)) continue;
@@ -476,7 +477,7 @@ static void DrawSunGlowAndDots(const App& app) {
                                                                (unsigned char)(18 * g)}, {(unsigned char)(180 * k.r), (unsigned char)(190 * k.g), (unsigned char)(205 * k.b), 0});
                 EndBlendMode();
             }
-        } else if (b.d.probe < 0 && b.outer / Len(rel) * c.focal < 0.8) {
+        } else if (b.d.probe < 0 && b.d.lander < 0 && b.outer / Len(rel) * c.focal < 0.8) {   // 数 m の着陸機は、遠くからは見えない
             Appearance ap = SeenFromPoint(app, (int)i, c.pos);
             if (!ap.ok || std::isnan(ap.mag)) {   // 明るさの分からない天体（小さな衛星・小惑星など）: 色の点。昼の空では見えない
                 Color col = BodyColor(b);
@@ -722,10 +723,12 @@ static void DrawMarkers(const App& app) {
         double d = Len(rel), score = b.d.radius / d;
         int cls = BodyClass(app, i);
         if (cls == BC_PROBE || cls == BC_SAT) {
-            if (d > 2e5) continue;
+            if (d > (b.d.lander >= 0 || b.d.heli ? 5e3 : 2e5)) continue;   // 着陸機は、遠くでは衛星の名前の場所を取ってしまうので近くだけ
             score = std::max(score, 50 / d);
         } else if (score < 1e-5 && i != B_SUN && d > 1e7 && b.d.star < 0) continue;   // 点にしか見えない遠い小天体
         if (i == B_SUN) score = 1e3;
+        if (cls != BC_PROBE && cls != BC_SAT && b.d.parent > 0 && Len(c.pos - app.B[b.d.parent].pos) < app.B[b.d.parent].soi)
+            score = std::max(score, 60 / d);   // そばの惑星の小さな衛星（フォボスなど）は、人工衛星より先に
         if (vis[i] > 0.5f) score *= 1.25;   // 並びが入れ替わる境目でちらつかないように
         Vector2 p;
         bool on = Project(c, ViewRel(app, b.pos), &p) && p.x >= 0 && p.y >= 0 && p.x <= c.W && p.y <= c.H;
@@ -1590,15 +1593,19 @@ static void DrawHUD(App& app) {
         return;
     }
     if (app.voyageOn) {   // 探査機の旅: 自機の計器は出さない
+        g_shadeOn = true;
         DrawVoyageHud(app);
+        g_shadeOn = false;
         DrawToast(app);
         DrawModalPanels(app);
         return;
     }
+    g_shadeOn = true;
     DrawFlightHud(app);
+    DrawTourPanel(app);
+    g_shadeOn = false;
     DrawHudHelp(app);
     DrawInfoCard(app);
-    DrawTourPanel(app);
     DrawModalPanels(app);
 }
 

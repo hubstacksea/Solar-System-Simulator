@@ -470,7 +470,7 @@ They are detected automatically when connected (hot-plugging works). Button name
 | RT / LT | Accelerate / decelerate, reverse (proportional to trigger pressure) |
 | D-pad left/right | Switch engine |
 | D-pad up/down | Time scale |
-| A | Autopilot on/off |
+| A (hold) | Detailed display (all names and finer values, same as the `.` key) |
 | B | Stop |
 | X | Next target |
 | Y / left stick click | Warp to target / warp to near its surface |

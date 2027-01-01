@@ -1234,7 +1234,8 @@ int main(int argc, char** argv) {
             rlScalef(k, k, 1);
             DrawSkyLabels(app);
             g_txtHalo = true;
-            if (app.photoMode == 0) HudScrim(app.cam, app.voyageOn ? 130.0f : 120.0f, app.voyageOn ? 235.0f : app.tourOn ? 330.0f : 165.0f);
+            g_hudDay = (float)HudBackLight(app);
+            if (app.photoMode == 0) HudScrim(app.cam, GetFrameTime());
             if (app.warpT < 0 && app.photoMode == 0) DrawMarkers(app);
             DrawWarpEffect(app);
             DrawHUD(app);

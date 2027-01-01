@@ -125,7 +125,8 @@ static bool Project(const Cam& c, V3 rel, Vector2* out) {
 static const float UI_SCALES[3] = {1.0f, 1.15f, 1.3f};
 static int g_uiScaleIdx = 0;
 // 計器の表示（flight_hud.h）
-static bool HudDetail() { return IsKeyDown(KEY_PERIOD); }   // 押している間: 全部の名前と細かい数値
+static bool g_padDetail = false;   // コントローラの A を、自由に飛んでいる時に押している間
+static bool HudDetail() { return IsKeyDown(KEY_PERIOD) || g_padDetail; }   // 押している間: 全部の名前と細かい数値
 static const Color HUD_INK = {238, 243, 248, 255}, HUD_SUB = {195, 206, 219, 255}, HUD_TGT = {255, 200, 97, 255}, HUD_OWN = {127, 214, 232, 255},
                    HUD_GO = {143, 227, 168, 255}, HUD_ENG = {255, 154, 77, 255};
 static const float INFO_W = 380, INFO_LH = 20;   // 天体の情報
@@ -135,10 +136,51 @@ static Rectangle g_hudGlobe = {};  // 球のミニマップの場所（出てい
 static float g_hudTopL = 90, g_hudTopR = 90;   // 左上・右上の文字の下の端
 static float HudArcR(const Cam& c) { return std::min(c.H * 0.365f, c.W * 0.22f); }
 static Vector2 HudArcCtr(const Cam& c) { return {c.W * 0.5f, c.H * 0.555f}; }
-// 文字の後ろの、上下の端へ向けて暗くなるぼかし
-static void HudScrim(const Cam& c, float top, float bottom) {
-    DrawRectangleGradientV(0, 0, (int)c.W + 1, (int)top, {3, 7, 13, 165}, {3, 7, 13, 0});
-    DrawRectangleGradientV(0, (int)(c.H - bottom), (int)c.W + 1, (int)bottom + 1, {3, 7, 13, 0}, {3, 7, 13, 190});
+static float g_hudDay = 0;   // 後ろの明るさ（HudBackLight）。明るい空や地面の前では、計器の灰色の文字を白に寄せ、影を濃くする
+// 計器の文字の後ろの薄いぼかし。文字を描くたびに場所を覚え（g_shadeOn の間）、次のコマで、そのまわりだけを暗くする。
+// 画面の幅いっぱいの帯にすると、横長の画面では景色が狭く見えるため
+struct ShadeRect { float x, y, w, h, k; };
+static std::vector<ShadeRect> g_shade;
+static bool g_shadeOn = false;
+static void HudShade(float x, float y, float w, float h, float k = 1) {
+    if (g_shadeOn) g_shade.push_back({x, y, w, h, k});
+}
+static void HudScrim(const Cam& c, double dt) {
+    static std::vector<float> v;   // 格子の点ごとの濃さ（文が出入りしても急に変わらないよう、少しずつ近づける）
+    static int nx0 = 0, ny0 = 0;
+    const float R = 130;   // 文字の端からぼかしが消えるまでの距離
+    const int nx = std::max(8, (int)(c.W / 26)), ny = std::max(6, (int)(c.H / 20));
+    const float dx = c.W / nx, dy = c.H / ny;
+    if (nx != nx0 || ny != ny0) { v.assign((nx + 1) * (ny + 1), 0.0f); nx0 = nx; ny0 = ny; }
+    std::vector<float> keep((nx + 1) * (ny + 1), 1.0f);
+    for (const ShadeRect& r : g_shade) {
+        int i0 = std::max(0, (int)((r.x - R) / dx)), i1 = std::min(nx, (int)((r.x + r.w + R) / dx) + 1);
+        int j0 = std::max(0, (int)((r.y - R) / dy)), j1 = std::min(ny, (int)((r.y + r.h + R) / dy) + 1);
+        for (int j = j0; j <= j1; j++)
+            for (int i = i0; i <= i1; i++) {
+                float px = i * dx, py = j * dy;
+                float ax = std::max({r.x - px, px - r.x - r.w, 0.0f}), ay = std::max({r.y - py, py - r.y - r.h, 0.0f});
+                float t = std::max(0.0f, 1 - std::sqrt(ax * ax + ay * ay) / R);
+                keep[j * (nx + 1) + i] *= 1 - 0.45f * r.k * t * t * (3 - 2 * t);
+            }
+    }
+    g_shade.clear();
+    const float ease = (float)std::min(1.0, dt * 7), A = 40;   // ごく薄く（濃いと、ぼかしても境目が見える）。読みやすさは Txt の縁取りが受け持つ
+    for (size_t k = 0; k < v.size(); k++) v[k] += (1 - keep[k] - v[k]) * ease;
+    rlCheckRenderBatchLimit(nx * ny * 6);
+    rlBegin(RL_TRIANGLES);
+    auto p = [&](int i, int j) {
+        rlColor4ub(3, 7, 13, (unsigned char)(A * v[j * (nx + 1) + i]));
+        rlVertex2f(i * dx, j * dy);
+    };
+    for (int j = 0; j < ny; j++)
+        for (int i = 0; i < nx; i++) {
+            const float* q = &v[j * (nx + 1) + i];
+            if (q[0] + q[1] + q[nx + 1] + q[nx + 2] < 0.01f) continue;
+            p(i, j); p(i, j + 1); p(i + 1, j + 1);
+            p(i, j); p(i + 1, j + 1); p(i + 1, j);
+        }
+    rlEnd();
 }
 // 画面の表示倍率（Windows の 150% など、高解像度の画面）。2D の表示はこれと文字の大きさを掛けた倍率で描く。
 // macOS は raylib が Retina の倍率を受け持つので 1
@@ -205,7 +247,23 @@ static Matrix BodyMatrix(const Body& b, V3 center, double sEq, double sPol, doub
 static bool g_txtHalo = false;   // 計器を描いている間: 明るい地面や雲の上でも読めるよう、左上にも影を付ける
 static void Txt(const char* s, float x, float y, float size, Color c) {
     float sp = g_jpFont ? 0.5f : size / 10;
-    if (g_txtHalo) DrawTextEx(g_font, s, {x - 1, y - 0.6f}, size, sp, {0, 0, 0, (unsigned char)(c.a * 0.5f)});
+    if (g_txtHalo) {
+        float d = g_hudDay;
+        Color h = {0, 0, 0, (unsigned char)(c.a * 0.45f)};   // 細い縁取り。暗い宇宙の前では見えない
+        DrawTextEx(g_font, s, {x - 1, y - 0.6f}, size, sp, {0, 0, 0, (unsigned char)(c.a * (0.5f + 0.15f * d))});
+        DrawTextEx(g_font, s, {x + 1, y - 0.8f}, size, sp, h);
+        DrawTextEx(g_font, s, {x - 1, y + 1}, size, sp, h);
+        if (d > 0.02f) {   // 明るい空や地面の前: 縁取りを外へ少し広げる
+            Color w = {0, 0, 0, (unsigned char)(c.a * 0.28f * d)};
+            for (Vector2 o : {Vector2{2, 0.4f}, Vector2{-2, 0.4f}, Vector2{0, 2}, Vector2{0, -1.6f}}) DrawTextEx(g_font, s, {x + o.x, y + o.y}, size, sp, w);
+        }
+        if (d > 0.02f && std::max({c.r, c.g, c.b}) - std::min({c.r, c.g, c.b}) < 65)   // 灰色の文字だけ（色で意味を表す文字はそのまま）
+            for (unsigned char* p : {&c.r, &c.g, &c.b}) *p = (unsigned char)(*p + (250 - std::min<int>(*p, 250)) * 0.85f * d);
+        if (g_shadeOn && c.a > 60) {
+            Vector2 m = MeasureTextEx(g_font, s, size, sp);
+            if (m.x > 0) HudShade(x, y, m.x, size, c.a / 255.0f);
+        }
+    }
     DrawTextEx(g_font, s, {x + 1, y + 1}, size, sp, {0, 0, 0, (unsigned char)(c.a * 0.8f)});
     DrawTextEx(g_font, s, {x, y}, size, sp, c);
 }

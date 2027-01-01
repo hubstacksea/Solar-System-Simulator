@@ -57,7 +57,7 @@
     X(HELP11, "I : 天体の情報    M : 効果音    Shift+M : 音楽    F11 : フルスクリーン    F12 : スクリーンショット", "I : body info    M : sound    Shift+M : music    F11 : fullscreen    F12 : screenshot") \
     X(HELP12, "Esc : マウス解放/捕捉    J : 言語    F2 : 共有リンク    F3 : 全体図    / , F4 : 検索    F9 : 画質    F10 : 設定    Ctrl+Q : 終了", "Esc : release/capture mouse    J : language    F2 : share link    F3 : map    / , F4 : search    F9 : quality    F10 : settings    Ctrl+Q : quit") \
     X(HELP13, "[パッド] 左スティック : 機首    右スティック左右 / LB・RB : ロール    RT / LT : 加速 / 減速", "[Pad] L-stick : pitch/yaw    R-stick X / LB・RB : roll    RT / LT : throttle / brake") \
-    X(HELP14, "[パッド] 十字左右 : エンジン    十字上下 : 時間倍率    A : 自動操縦    B : 停止", "[Pad] D-pad L/R : engine    D-pad U/D : time scale    A : autopilot    B : stop") \
+    X(HELP14, "[パッド] 十字左右 : エンジン    十字上下 : 時間倍率    A : 押している間 詳しく表示    B : 停止", "[Pad] D-pad L/R : engine    D-pad U/D : time scale    A (hold) : details    B : stop") \
     X(HELP15, "[パッド] X : ターゲット    Y : ワープ    L押込 : 地表ワープ    R押込 : ズーム    View : 視点    Menu : 説明・メニュー    LB+RB : 全体図", "[Pad] X : target    Y : warp    L3 : surface warp    R3 : zoom    View : camera    Menu : help/menu    LB+RB : map") \
     X(REAL_TIME_ETA, "実時間で", "real") \
     X(AP, "自動操縦", "AUTOPILOT") \

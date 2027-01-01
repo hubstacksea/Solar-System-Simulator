@@ -4,6 +4,15 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.55.1 (2027-01-02)
+
+- The shading behind the display text is no longer a band across the whole width of the screen but a very faint blur around the text only, so the view stays open on wide screens
+- Display text now has a thin outline, so it stays readable in front of a daytime sky or sunlit ground such as the Moon's or Mercury's
+- The small globe at the top left no longer moves up and down with the number of text lines above it
+- Fixed landers that had not been launched yet appearing, at earlier dates, as points of light circling Mars and other bodies. Landers are no longer drawn as points of light from afar
+- Lander names are normally shown only within 5,000 km. Names of small moons such as Phobos take priority over those of artificial satellites
+- While flying freely, the controller's A button now shows the detailed display while held (same as the `.` key) instead of toggling the autopilot. The autopilot is available with T on the keyboard or the on-screen button
+
 ## 3.55.0 (2027-01-01)
 
 - Redesigned the on-screen display. The frames are gone: where you are is at the top left, the target at the top right, the date at the bottom left, the time to arrival at the bottom right, and speed and engine at the bottom center, leaving more of the view open

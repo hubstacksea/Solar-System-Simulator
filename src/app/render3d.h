@@ -2176,6 +2176,19 @@ static double SkyDaylight(const App& app) {
     return std::min(1.0, density * 2.0) * light;
 }
 
+// 計器の文字の後ろの明るさの目安（0: 宇宙・夜、1: 昼の空か、日の当たる地面や雲のすぐ上）。文字の縁取りの強さに使う
+static double HudBackLight(const App& app) {
+    double k = SkyDaylight(app);
+    for (const Body& b : app.B) {
+        V3 rel = app.cam.pos - b.pos;
+        double r = b.d.radius, d = Len(rel);
+        if (&b == &app.B[B_SUN] || r <= 0 || d > r * 1.6) continue;
+        double near = std::min(1.0, (1.6 - d / r) / 0.4), el = Dot(Norm(rel), Norm(app.B[B_SUN].pos - b.pos));
+        k = std::max(k, near * std::max(0.0, std::min(1.0, (el + 0.05) / 0.15)));
+    }
+    return k;
+}
+
 // 天頂の空の明るさ log10(cd/m²) の目安（地球。太陽高度 deg ごと）: 昼 約 4,000、日の入り 約 500、市民薄明の終わり（−6°）約 3、
 // 航海薄明の終わり（−12°）約 0.01、天文薄明の終わり（−18°）約 0.0003（夜空）。値は代表的な観測値からの目安
 static double TwilightLogLum(double sunAltDeg) {

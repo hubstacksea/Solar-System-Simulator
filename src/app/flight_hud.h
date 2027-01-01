@@ -47,8 +47,8 @@ static void DrawSpeedBars(float x0, float x1, float base, double u, Color lit) {
         float h = 3 + 15.0f * i / (n - 1), x = x0 + p * i;
         float on = (float)std::max(0.0, std::min(1.0, u * n - i));   // 境目の棒は、途中の明るさで滑らかに
         if (i == 0 && u > 0) on = std::max(on, 0.35f);               // 動いていれば 1 本目は光る
-        DrawRectangleRec({x - 1, base - h - 1, w + 2, h + 2}, {0, 0, 0, 80});
-        DrawRectangleRec({x, base - h, w, h}, Fade(HUD_SUB, 0.3f));
+        DrawRectangleRec({x - 1, base - h - 1, w + 2, h + 2}, {0, 0, 0, (unsigned char)(80 + 60 * g_hudDay)});
+        DrawRectangleRec({x, base - h, w, h}, Fade(HUD_SUB, 0.3f + 0.35f * g_hudDay));
         if (on > 0) DrawRectangleRec({x, base - h, w, h}, Fade(lit, on));
     }
 }
@@ -269,7 +269,9 @@ static void DrawFlightHud(App& app) {
     g_hudArrowTop = tight ? std::max(ly, ry) + 64 : 88;
     DrawHudCompass(app, half, tight ? std::max(ly, ry) + 14 : 24);
     g_hudGlobe = {};
-    DrawMiniGlobe(app, nearest, nearestAlt, ly + 8);
+    // 球のミニマップの高さは、上の行が増えたり減ったりしても動かないよう、出うる行の数で決める
+    int slots = (c.H < 500 ? 2 : 3) + (G.imagined ? 1 : 0) + (app.physics ? 2 : 0);
+    DrawMiniGlobe(app, nearest, nearestAlt, std::max(ly, 46 + 23.0f * slots) + 8);
     // 左下: 日時と時間の進み
     const float low = app.touchUI && c.W < 700 ? c.H - 92 : app.touchUI ? std::min(c.H, TouchButtonRect(c, TB_WARP).y - 8) : c.H - 14;
     int level = TimeLevel(app);
@@ -321,7 +323,11 @@ static void DrawFlightHud(App& app) {
         TxtR(l2.c_str(), ex, ey + 23, FitSize(l2.c_str(), 16, ew), k2);
     }
     DrawHudEngine(app, arc);
-    if (arc) DrawHudArcs(app, nearest, nearestAlt, tdist);
+    if (arc) {
+        g_shadeOn = false;   // 弧の数値は自分の地がある
+        DrawHudArcs(app, nearest, nearestAlt, tdist);
+        g_shadeOn = true;
+    }
     DrawTouchButtons(app);
     DrawToast(app);
 }
