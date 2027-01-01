@@ -136,23 +136,28 @@ static std::string SettingValue(const App& app, int item) {
 
 // ---------------------------------------------------------------- タッチ操作（スマホ・タブレット）
 enum TouchButton { TB_THRUST, TB_BRAKE, TB_STOP, TB_TARGET, TB_WARP, TB_AUTO, TB_TOUR, TB_EVENTS, TB_MAP, TB_INFO, TB_SEARCH, TB_SETTINGS,
-                   TB_HELP, TB_SHARE, TB_COUNT };
+                   TB_HELP, TB_SHARE, TB_MENU, TB_COUNT };
+static bool g_touchMenu = false;   // 右上の「メニュー」を開いている
+static bool HudArc(const App& app) { return app.cockpit && !app.touchUI && app.cam.W >= 900; }
 
 // 画面のボタンの位置: 右に速度、左に行き先、下にメニュー（画面の高さに合わせた大きさ）
 static Rectangle TouchButtonRect(const Cam& c, int i) {
-    float s = std::max(56.0f, c.H * 0.1f), g = s * 0.15f;
-    float ly = std::max(c.H * 0.30f, 160 + s * 0.55f + g * 2);   // 左の列は上のメニューの段より下に
+    // 丸いボタン: 右手の親指に加速・減速・停止、左手にワープ・自動操縦・ターゲット、残りは右上のメニューの中
+    float k = std::max(0.8f, std::min(1.25f, std::min(c.H / 620, c.W / 760))), up = c.W < 700 ? 146.0f : 0.0f;
+    auto circ = [&](float cx, float cy, float r) { return Rectangle{cx - r * k, cy - r * k, 2 * r * k, 2 * r * k}; };
+    float H = c.H - up;
     switch (i) {
-        case TB_THRUST: return {c.W - s * 1.35f - 12, c.H * 0.30f, s * 1.35f, s * 1.1f};
-        case TB_BRAKE: return {c.W - s * 1.35f - 12, c.H * 0.30f + s * 1.1f + g, s * 1.35f, s * 0.9f};
-        case TB_STOP: return {c.W - s * 1.35f - 12, c.H * 0.30f + s * 2.0f + g * 2, s * 1.35f, s * 0.6f};
-        case TB_TARGET: return {12, ly, s * 1.5f, s * 0.8f};
-        case TB_WARP: return {12, ly + s * 0.8f + g, s * 1.5f, s * 0.8f};
-        case TB_AUTO: return {12, ly + (s * 0.8f + g) * 2, s * 1.5f, s * 0.8f};
-        default: {   // ツアー・イベント・全体図・情報・検索・設定・説明・共有: 左上のパネルの下に横に並べる
-            int k = i - TB_TOUR;
-            float w = s * 1.15f;
-            return {12 + k * (w + g), 160, w, s * 0.55f};
+        case TB_THRUST: return circ(c.W - 84 * k, H - 148 * k, 47);
+        case TB_BRAKE: return circ(c.W - 184 * k, H - 104 * k, 38);
+        case TB_STOP: return circ(c.W - 80 * k, H - 54 * k, 31);
+        case TB_WARP: return circ(74 * k, H - 166 * k, 38);
+        case TB_AUTO: return circ(168 * k, H - 118 * k, 38);
+        case TB_TARGET: return circ(74 * k, H - 74 * k, 38);
+        case TB_MENU: return {c.W - 58, 14, 44, 44};
+        default: {
+            if (!g_touchMenu) return {-1000, -1000, 1, 1};
+            int n = i - TB_TOUR;
+            return {c.W - 14 - 2 * 104.0f - 8 + (n % 2) * 112.0f, 68 + (n / 2) * 52.0f, 104, 44};
         }
     }
 }
@@ -165,9 +170,9 @@ static int TouchButtonAt(const Cam& c, Vector2 p) {
 
 // エンジン欄の各エンジンの位置（DrawEngineBar と同じ）
 static Rectangle EngineButtonRect(const Cam& c, int i) {
-    float bw = std::min(118.0f, (c.W - 300) / ENGINE_COUNT), bh = 40;
-    float total = bw * ENGINE_COUNT, x0 = std::max(10.0f, (c.W - total) * 0.5f - 60), y0 = c.H - bh - 14;
-    return {x0 + i * bw + 2, y0, bw - 4, bh};
+    // 見た目は細い線だが、押せる範囲は縦 48
+    float w = std::min(34.0f, (c.W - 40) / ENGINE_COUNT);
+    return {c.W * 0.5f - w * ENGINE_COUNT / 2 + i * w + 2, c.H - 56, w - 4, 48};
 }
 
 // 毎フレーム最初に: 指の状態から、押しているボタン・ドラッグ量・タップを求める
@@ -213,15 +218,28 @@ static void DrawTouchButtons(const App& app) {
     const Cam& c = app.cam;
     static const UiId LABEL[TB_COUNT] = {UI_TB_THRUST, UI_TB_BRAKE, UI_TB_STOP, UI_TB_TARGET, UI_TB_WARP, UI_TB_AUTO,
                                          UI_TB_TOUR, UI_TB_EVENTS, UI_TB_MAP, UI_TB_INFO, UI_TB_SEARCH, UI_TB_SETTINGS,
-                                         UI_TB_HELP, UI_TB_SHARE};
+                                         UI_TB_HELP, UI_TB_SHARE, UI_TB_SETTINGS};
     for (int i = 0; i < TB_COUNT; i++) {
         Rectangle r = TouchButtonRect(c, i);
         bool held = app.touchHeld == i;
+        if (r.x < -500) continue;
         bool on = (i == TB_AUTO && app.autopilot) || (i == TB_TOUR && app.tourOn) || (i == TB_INFO && app.showInfo);
-        DrawRectangleRounded(r, 0.3f, 6, held ? Color{70, 110, 170, 220} : on ? Color{40, 90, 70, 200} : Color{0, 12, 30, 150});
-        DrawRectangleRoundedLinesEx(r, 0.3f, 6, 1.5f, {110, 150, 200, 200});
-        float fs = std::min(r.height * 0.36f, 20.0f);
-        TxtC(T(LABEL[i]), r.x + r.width / 2, r.y + (r.height - fs) / 2, fs, {225, 235, 250, 255});
+        Color line = held || on ? HUD_OWN : Fade(HUD_SUB, 0.8f);
+        Vector2 o = {r.x + r.width / 2, r.y + r.height / 2};
+        if (i >= TB_TOUR && i < TB_MENU) {
+            DrawRectangleRounded(r, 0.3f, 6, held ? Color{40, 80, 100, 235} : Color{5, 12, 22, 225});
+            TxtC(T(LABEL[i]), o.x, o.y - 9, 18, on ? HUD_OWN : HUD_INK);
+            continue;
+        }
+        float R = r.width / 2;
+        DrawCircleV(o, R, held ? Color{40, 90, 110, 200} : Color{7, 16, 26, 140});
+        DrawRing(o, R - 1.5f, R, 0, 360, 48, line);
+        if (i == TB_MENU) {
+            for (int q = -1; q <= 1; q++) DrawLineEx({o.x - 8, o.y + q * 6.0f}, {o.x + 8, o.y + q * 6.0f}, 2, g_touchMenu ? HUD_OWN : HUD_INK);
+            continue;
+        }
+        float fs = std::min(19.0f, 19.0f * (r.width - 14) / TxtW(T(LABEL[i]), 19));
+        TxtC(T(LABEL[i]), o.x, o.y - fs / 2, fs, on || i == TB_THRUST ? HUD_OWN : HUD_INK);
     }
 }
 

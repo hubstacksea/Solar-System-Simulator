@@ -37,6 +37,24 @@ def hours(iso):
     return "%.6f" % ((datetime.datetime.fromisoformat(iso).replace(tzinfo=datetime.timezone.utc) - now).total_seconds() / 3600)
 
 
+def j2000(iso):
+    """旅のリンクの t= に渡す、2000 年 1 月 1 日 12 時（UTC）からの日数"""
+    return (datetime.datetime.fromisoformat(iso) - datetime.datetime(2000, 1, 1, 12)).total_seconds() / 86400
+
+
+def event(day):
+    """--goto-event に渡す、天文イベントの番号（一覧は今日から始まるので、日付から引く）"""
+    r = subprocess.run([os.path.abspath(sys.argv[1]), "--list-events"], capture_output=True, text=True, timeout=120)
+    return str(next(i for i, ln in enumerate((ln for ln in r.stdout.splitlines() if "UTC" in ln), 1) if ln.startswith(day)))
+
+
+def city(en):
+    """--city に渡す、地上の場所の番号（場所を足すとずれるので、英語名の始まりから引く）"""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "app", "places.h"), encoding="utf-8").read()
+    table = src[src.index("static const City CITIES[] = {"):]
+    return str(table[:table.index('", "' + en)].count('{"') - 1)
+
+
 def earth_alt(lat, alt_km):
     """地球の楕円体の上 alt_km の点の、半径 6378.137 km の球としての高度"""
     a, b, l = 6378.137, 6356.752, math.radians(lat)
@@ -94,7 +112,7 @@ SHOTS = {
     "uranus_rings": (lambda: ["--frames", "200", "--photo", "2", "--hours", hours("2026-12-20 00:00"), "--target", body("Uranus"), "--warp"], None),
     # 速い自転でつぶれたアルタイル。光は楕円の縁から広がる
     "altair": (lambda: ["--frames", "200", "--hours", hours("2026-11-28 20:40"), "--target", body("Altair"), "--warp"], None),
-    "proxima_b_ground":(lambda: ["--frames", "200", "--hours", hours("2026-11-05 22:23:09"), "--city", "39"], None),
+    "proxima_b_ground":(lambda: ["--frames", "200", "--hours", hours("2026-11-05 22:23:09"), "--city", city("Proxima Centauri b")], None),
     # 歴史上の天文現象（イベント一覧の 4 ページ目。並びは固定）: 1054 年の超新星（明け方）と、ガリレオの見た木星（夕方）
     "supernova_1054": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "5"], None),
     "galileo_1610": (lambda: ["--frames", "400", "--events-page", "3", "--goto-event", "12"], None),
@@ -147,6 +165,17 @@ SHOTS = {
     "philae_touchdown": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Philae&t=5429.148645833&p=1"], None),
     "hayabusa2_capsule_release": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Hayabusa2%20Capsule&t=7643.729861111&p=1"], None),
     "hayabusa2_capsule_entry": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Hayabusa2%20Capsule&t=7644.228298611&p=1"], None),
+    # 計器の写る場面
+    "geminids": (lambda: ["--frames", "320", "--hours", hours("2026-12-14 15:14"), "--target", "5", "--city", "0", "--timescale", "600"], None),
+    "gravity_mode": (lambda: ["--frames", "60", "--hours", hours("2026-10-29 06:55:08"), "--physics", "--cam", "90", "25", "45000000"], None),
+    "ground_view": (lambda: ["--frames", "30", "--hours", hours("2026-10-30 20:30"), "--target", "2", "--city", "0"], None),
+    "interstellar_warp": (lambda: ["--frames", "130", "--hours", hours("2026-10-31 06:03:18"), "--target", body("Sirius A"), "--warp-anim", "0.5"], None),
+    "warp": (lambda: ["--frames", "60", "--hours", hours("2026-10-28 08:10:55"), "--target", "5", "--lang", "en", "--warp-anim", "0.5"], None),
+    "mercury_transit": (lambda: ["--frames", "400", "--goto-event", event("2032-11-13")], None),
+    "probe_view": (lambda: ["--frames", "200", "--hours", hours("2026-12-23 14:43:10"), "--target", body("Juno"), "--warp"], None),
+    "touch": (lambda: ["--frames", "400", "--touch", "--dpi", "1.3", "--tour", "8"], "half"),
+    "voyage_bepicolombo": (lambda: ["--frames", "60", "--share", "?voyage=BepiColombo&t=%.9f" % j2000("2026-11-21 17:00")], None),
+    "voyage_dinkinesh": (lambda: ["--frames", "200", "--share", "?voyage=Lucy&t=%.9f" % j2000("2023-11-01 16:54:22")], None),
     "venera9_chutes": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.336574074&p=1"], None),
     "venera9_landed": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Venera%209&t=-8837.284375000&p=1"], None),
     # もやの晴れる球の中の地面: 金星（ベネラ 13 号の着陸地点）とタイタン（ホイヘンスの着陸地点の上空 約 5 km）、降りるホイヘンス

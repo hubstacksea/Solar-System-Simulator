@@ -4,6 +4,16 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.55.0 (2027-01-01)
+
+- Redesigned the on-screen display. The frames are gone: where you are is at the top left, the target at the top right, the date at the bottom left, the time to arrival at the bottom right, and speed and engine at the bottom center, leaving more of the view open
+- Added a horizontal meter of bars rising to the right below the speed
+- In the cockpit view (V), speed and altitude arcs surround the center
+- Names are normally shown only for the target and a few of the bodies that look largest. Holding `.` shows all names, plus acceleration, pitch, roll and FPS
+- Gave the voyages, the tour and the body information the same look
+- Touch buttons are now round, and eight of them, such as the tour and the search, moved into a menu at the top right
+- Fixed invisible buttons that could react to touches during a voyage
+
 ## 3.54.0 (2027-01-01)
 
 - Added the launch of Sputnik 1, the first artificial satellite (4 October 1957), to the voyages: from its pad at Baikonur through the separation of the boosters and the release of the satellite into orbit. The orbit is computed to match the published one (the pitch during the climb, the separation speeds and the satellite's tumbling are estimates)

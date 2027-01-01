@@ -530,26 +530,29 @@ static void DrawSunGlareOver(const App& app) {
 
 // ラベルの重なり回避: 既に置いた矩形（HUD パネル含む）と重ならない位置まで縦にずらす
 static std::vector<Rectangle> g_placed;
-static void PlaceLabel(float* x, float* y, float w, float h, float screenH) {
-    float y0 = *y;
-    for (int attempt = 0; attempt < 16; attempt++) {
-        Rectangle r = {*x, *y, w, h};
+// 天体方向マーカー（画面外なら画面端に矢印）
+// 名前を印のそばに置く。近く（3 行まで）に空きがなければ false
+static bool PlaceNear(float* x, float* y, float w, float h, float W, float H) {
+    static const float DY[7] = {0, 1, -1, 2, -2, 3, -3};
+    for (float k : DY) {
+        Rectangle r = {*x, *y + k * (h + 2), w, h};
+        if (r.x < 4 || r.x + r.width > W - 4 || r.y < 4 || r.y + r.height > H - 4) continue;
         bool hit = false;
-        for (const Rectangle& o : g_placed) {
-            if (CheckCollisionRecs(r, o)) {
-                hit = true;
-                // 下へずらし、画面下端に達したら上方向へ
-                *y = (y0 > screenH * 0.5f) ? o.y - h - 1 : o.y + o.height + 1;
-                break;
-            }
-        }
-        if (!hit) break;
+        for (const Rectangle& o : g_placed) hit = hit || CheckCollisionRecs(r, o);
+        if (hit) continue;
+        *y = r.y;
+        g_placed.push_back(r);
+        return true;
     }
-    g_placed.push_back({*x, *y, w, h});
+    return false;
 }
 
-// 天体方向マーカー（画面外なら画面端に矢印）
-static void DrawMarker(const App& app, int idx) {
+// 文字の後ろの薄い暗がり。黒い空では見えず、明るい地面や雲の上で文字を読めるようにする
+static void LabelPlate(float x, float y, float w, float fs, float vis) {
+    DrawRectangleRounded({x - 5, y - 1, w + 10, fs + 3}, 0.4f, 4, Fade({3, 7, 13, 255}, 0.3f * vis));
+}
+// phase 0: 画面の外の天体の矢印だけ, 1: それ以外, 2: 両方
+static void DrawMarker(const App& app, int idx, float vis = 1, int phase = 2) {
     const Cam& c = app.cam;
     const Body& b = app.B[idx];
     V3 rel = ViewRel(app, b.pos);
@@ -557,17 +560,21 @@ static void DrawMarker(const App& app, int idx) {
     double surf = SurfaceDist(b, c.pos);
     if (app.voyageOn && idx == app.voyProbe) return;   // 乗っている探査機には印を付けない
     bool isTarget = idx == app.target;
-    Color col = isTarget ? Color{255, 220, 80, 255} : BodyColor(b, 1.1f);
+    const Color bc = BodyColor(b, 1.1f);
+    auto soft = [](unsigned char v, unsigned char w) { return (unsigned char)(w * 0.6f + v * 0.4f); };
+    Color col = isTarget ? HUD_TGT : Color{soft(bc.r, HUD_SUB.r), soft(bc.g, HUD_SUB.g), soft(bc.b, HUD_SUB.b), 255};
+    col.a = (unsigned char)(255 * vis);
     std::string label = std::string(TR(b.d.jp, b.d.en)) + "  " + FmtDist(std::max(0.0, surf));
     float fs = isTarget ? 18.0f : 15.0f;
 
     // 矢印を置く枠（上は方位計、下はエンジン表示を避ける）
-    const float mL = 30, mR = 30, mT = 100, mB = 76;
+    const float mL = 22, mR = 22, mT = (app.voyageOn ? 88.0f : g_hudArrowTop) + (HudDetail() ? 24.0f : 0.0f), mB = app.voyageOn ? 84.0f : HudArc(app) ? 96.0f : 114.0f;
     Vector2 p;
     bool front = Project(c, rel, &p);
     bool on = front && p.x >= mL && p.x <= c.W - mR && p.y >= mT && p.y <= c.H - mB;
     double px = b.d.radius / dist * c.focal;
     if (on) {
+        if (phase == 0) return;
         if (px > 260 && !isTarget) return;  // 視界いっぱいの天体にはラベル不要
         float r = (float)std::max(7.0, std::min(px + 6, 60.0));
         if (isTarget) {
@@ -577,11 +584,16 @@ static void DrawMarker(const App& app, int idx) {
             DrawLineEx({p.x + r, p.y - r}, {p.x + r - k, p.y - r}, 2, tc); DrawLineEx({p.x + r, p.y - r}, {p.x + r, p.y - r + k}, 2, tc);
             DrawLineEx({p.x - r, p.y + r}, {p.x - r + k, p.y + r}, 2, tc); DrawLineEx({p.x - r, p.y + r}, {p.x - r, p.y + r - k}, 2, tc);
             DrawLineEx({p.x + r, p.y + r}, {p.x + r - k, p.y + r}, 2, tc); DrawLineEx({p.x + r, p.y + r}, {p.x + r, p.y + r - k}, 2, tc);
-        } else {
-            DrawCircleLinesV(p, r, Fade(col, 0.6f));
+        } else if (px < 8) {
+            DrawCircleLinesV(p, std::min(r, 7.0f), Fade(col, 0.6f * vis));
         }
         float lx = p.x + r + 4, ly = p.y - fs * 0.5f;
-        PlaceLabel(&lx, &ly, TxtW(label.c_str(), fs), fs + 2, c.H);
+        float w = TxtW(label.c_str(), fs), l2 = p.x - r - 4 - w;
+        if (!PlaceNear(&lx, &ly, w, fs + 2, c.W, c.H) && !PlaceNear(&(lx = l2), &ly, w, fs + 2, c.W, c.H)) {
+            if (!isTarget) return;
+            lx = p.x + r + 4;
+        }
+        LabelPlate(lx, ly, TxtW(label.c_str(), fs), fs, vis);
         Txt(label.c_str(), lx, ly, fs, col);
         return;
     }
@@ -595,33 +607,46 @@ static void DrawMarker(const App& app, int idx) {
     double t = std::min(hw / std::max(std::fabs(x), 1e-9), hh / std::max(std::fabs(y), 1e-9));
     Vector2 e = {(float)(cx + x * t), (float)(cy + y * t)};
     Vector2 dir = {(float)x, (float)y}, nrm = {(float)-y, (float)x};
-    float as = isTarget ? 13.0f : 9.0f;
+    float as = isTarget ? 10.0f : 7.0f;
+    if (!app.voyageOn && g_hudGlobe.width > 0 && e.x < g_hudGlobe.x + g_hudGlobe.width + 14 && e.y > g_hudGlobe.y - 14 &&
+        e.y < g_hudGlobe.y + g_hudGlobe.height + 14) e.x = g_hudGlobe.x + g_hudGlobe.width + 14;   // 球のミニマップの横へ
+    if (app.voyageOn && e.y > c.H - 205 && e.x < std::min(c.W, 1040.0f)) return;   // 旅の文の後ろには出さない
     Vector2 tip = {e.x + dir.x * as, e.y + dir.y * as};
     Vector2 b1 = {e.x - dir.x * as * 0.6f + nrm.x * as * 0.7f, e.y - dir.y * as * 0.6f + nrm.y * as * 0.7f};
     Vector2 b2 = {e.x - dir.x * as * 0.6f - nrm.x * as * 0.7f, e.y - dir.y * as * 0.6f - nrm.y * as * 0.7f};
-    DrawTriangle(tip, b1, b2, col);
-    DrawTriangle(tip, b2, b1, col);
+    if (phase != 1) {
+        DrawTriangle(tip, b1, b2, col);
+        DrawTriangle(tip, b2, b1, col);
+        g_placed.push_back({e.x - as, e.y - as, 2 * as, 2 * as});
+        if (phase == 0) return;
+    }
     float tw = TxtW(label.c_str(), fs);
     float lx = e.x - dir.x * (tw * 0.5f + 16) - tw * 0.5f, ly = e.y - dir.y * 22 - fs * 0.5f;
     lx = std::max(4.0f, std::min(lx, c.W - tw - 4));
     ly = std::max(4.0f, std::min(ly, c.H - fs - 4));
-    PlaceLabel(&lx, &ly, tw, fs + 2, c.H);
-    Txt(label.c_str(), lx, ly, fs, Fade(col, 0.9f));
+    // 矢印のすぐ内側か、その左右
+    float y0 = e.y - fs * 0.5f;
+    bool ok = PlaceNear(&lx, &ly, tw, fs + 2, c.W, c.H);
+    if (!ok) { lx = e.x + as + 8; ly = y0; ok = PlaceNear(&lx, &ly, tw, fs + 2, c.W, c.H); }
+    if (!ok) { lx = e.x - as - 8 - tw; ly = y0; ok = PlaceNear(&lx, &ly, tw, fs + 2, c.W, c.H); }
+    if (!ok) return;   // 空きがなければ矢印だけ
+    LabelPlate(lx, ly, tw, fs, vis);
+    Txt(label.c_str(), lx, ly, fs, Fade(col, 0.9f * vis));
 }
 
 static void DrawMarkers(const App& app) {
     const Cam& c = app.cam;
-    float R = std::min(105.0f, c.H * 0.16f);
-    g_placed = {
-        {0, 0, 432, 158},                                   // 左上パネル
-        {c.W - 390, 0, 390, 112},                           // ターゲット情報
-        {c.W * 0.5f - 290, 0, 580, 100},                    // 方位計
-        {c.W - 2 * R - 44, c.H - 2 * R - 48, 2 * R + 44, 2 * R + 48},  // 速度計
-        {0, c.H - 64, c.W, 64},                             // エンジン表示
-    };
-    if (app.autopilot) g_placed.push_back({c.W * 0.5f - 320, c.H - 118, 640, 40});  // 自動操縦表示
+    g_placed = {{0, 0, c.W * 0.3f, g_hudTopL}, {c.W * 0.7f, 0, c.W * 0.3f, g_hudTopR}, {c.W * 0.5f - 160, 0, 320, 60}, {0, c.H - 94, c.W, 94}};
+    if (HudArc(app)) { float R = HudArcR(c); Vector2 o = HudArcCtr(c); g_placed.push_back({o.x - R - 150, o.y - R * 0.66f, 185, R * 1.32f}); g_placed.push_back({o.x + R - 35, o.y - R * 0.66f, 190, R * 1.32f}); }
+    if (app.tourOn && !app.voyageOn) {   // ツアーの文
+        float low = g_hudTourLow > 0 ? g_hudTourLow : c.H - 124;
+        g_placed.push_back({0, low - 140, std::min(c.W, 700.0f), 140});
+    }
+    if (app.touchUI && !app.voyageOn)
+        for (int i = 0; i < TB_COUNT; i++) g_placed.push_back(TouchButtonRect(c, i));
+    if (app.showInfo) g_placed.push_back({c.W - INFO_W - 60, g_hudTopR, INFO_W + 60, c.H});
     if (app.voyageOn) {   // 探査機の旅の表示
-        g_placed = {{0, 0, 480, 170}, {0, c.H - 210, std::min(c.W, 1040.0f), 210}};
+        g_placed = {{0, 0, 480, 110}, {0, c.H - 210, std::min(c.W, 1040.0f), 210}};
         if (app.voyMap && !app.B[app.voyProbe].d.OwnPath()) {
             Rectangle m = VoyageMapRect(c);
             g_placed.push_back({m.x - 6, 0, m.width + 16, m.height + 20});
@@ -635,7 +660,11 @@ static void DrawMarkers(const App& app) {
             g_placed.push_back({sp.x - r, sp.y - r * 0.7f, 2 * r, r * 1.5f});
         }
     }
-    if (app.B[app.target].active && !ApolloJoined(app, app.target)) DrawMarker(app, app.target);  // ターゲットを優先して配置
+    const bool tgtOn = app.B[app.target].active && !ApolloJoined(app, app.target);
+    if (tgtOn && HudDetail()) DrawMarker(app, app.target);   // ターゲットを優先して配置
+    static std::vector<float> vis;   // 名前の濃さ（選ばれ方が変わったら、ゆっくり入れ替える）
+    vis.resize(app.B.size(), 0);
+    std::vector<int> cand;
     bool farAway = Len(c.pos) > 0.05 * LY_KM;   // 太陽系から遠く離れていると、太陽系の天体は太陽しか出さない（みな同じ所に重なる）
     auto solar = [&](int i) { return HostStar(app.B, i) == B_SUN; };
     for (size_t i = 0; i < app.B.size(); i++) {
@@ -680,7 +709,43 @@ static void DrawMarkers(const App& app) {
                 if (!Project(c, app.B[i].pos - c.pos, &p) || p.x < 0 || p.y < 0 || p.x > c.W || p.y > c.H) continue;
             }
         }
-        DrawMarker(app, (int)i);
+        if (!HudDetail()) cand.push_back((int)i);
+        else DrawMarker(app, (int)i);
+    }
+    if (HudDetail()) return;
+    // ふだんは、見かけの大きい順に、画面の中は 6 つ・外は 3 つまで。ほかの天体の陰になっているものは出さない
+    std::vector<std::pair<double, int>> in, out;
+    std::vector<float> want(app.B.size(), 0);
+    for (int i : cand) {
+        const Body& b = app.B[i];
+        V3 rel = CamRel(c, b.pos);
+        double d = Len(rel), score = b.d.radius / d;
+        int cls = BodyClass(app, i);
+        if (cls == BC_PROBE || cls == BC_SAT) {
+            if (d > 2e5) continue;
+            score = std::max(score, 50 / d);
+        } else if (score < 1e-5 && i != B_SUN && d > 1e7 && b.d.star < 0) continue;   // 点にしか見えない遠い小天体
+        if (i == B_SUN) score = 1e3;
+        if (vis[i] > 0.5f) score *= 1.25;   // 並びが入れ替わる境目でちらつかないように
+        Vector2 p;
+        bool on = Project(c, ViewRel(app, b.pos), &p) && p.x >= 0 && p.y >= 0 && p.x <= c.W && p.y <= c.H;
+        if (on && score > 0.2 && b.d.kind != KIND_PROBE) continue;   // 大きく見えていて、名前は左上にある
+        if (on && Occluded(app, c.pos, b.pos, i, -1)) continue;
+        (on ? in : out).push_back({-score, i});
+    }
+    std::sort(in.begin(), in.end());
+    std::sort(out.begin(), out.end());
+    std::vector<int> order;
+    for (size_t k = 0; k < in.size() && k < 6; k++) want[in[k].second] = 1;
+    for (size_t k = 0; k < out.size() && k < 3; k++) want[out[k].second] = 1;
+    float dt = std::min(0.1f, GetFrameTime());
+    for (auto* v : {&in, &out})
+        for (auto& q : *v) order.push_back(q.second);
+    for (size_t i = 0; i < vis.size(); i++) vis[i] = want[i] > 0 ? std::min(1.0f, vis[i] + dt * 3) : std::max(0.0f, vis[i] - dt * 4);
+    for (int ph = 0; ph < 2; ph++) {   // 先に矢印を全部置き、名前はそれを避ける
+        if (tgtOn) DrawMarker(app, app.target, 1, ph);
+        for (int i : order)
+            if (vis[i] > 0.02f) DrawMarker(app, i, vis[i], ph);
     }
 }
 
@@ -721,144 +786,6 @@ static CompassFrame GetCompass(const App& app) {
     V3 U0 = f.upRef * std::sqrt(1 - sp * sp) - hn * sp;
     f.roll = std::atan2(-Dot(c.right, U0), Dot(c.up, U0)) / DEG;
     return f;
-}
-
-static void DrawCompass(const App& app) {
-    const Cam& c = app.cam;
-    const Ship& s = app.ship;
-    const Body& ref = app.B[SurfaceFrameBody(app)];
-    CompassFrame cf = GetCompass(app);
-    bool local = cf.local;
-    V3 north = cf.north, east = cf.east;
-    auto headingOf = [&](V3 v) { return std::atan2(Dot(v, east), Dot(v, north)) / DEG; };
-    double heading = cf.heading, pitch = cf.pitch, roll = cf.roll;
-
-    // 左右の情報パネル（幅 420 / 380）と重ならない幅にする
-    float W = std::max(240.0f, std::min(560.0f, c.W - 2 * 432)), cx = c.W * 0.5f, y0 = 10, h = 34;
-    const double range = 60;  // 表示幅 ±60°
-    DrawRectangleRounded({cx - W / 2, y0, W, h}, 0.3f, 6, {0, 10, 25, 150});
-    BeginScissorMode((int)((cx - W / 2) * g_uiK), (int)(y0 * g_uiK), (int)(W * g_uiK), (int)((h + 30) * g_uiK));
-    for (int deg = -180; deg <= 540; deg += 5) {
-        double dd = deg - heading;
-        if (dd < -range || dd > range) continue;
-        float x = (float)(cx + dd / range * W / 2);
-        bool major = deg % 15 == 0;
-        DrawLineEx({x, y0 + h}, {x, y0 + h - (major ? 12.0f : 6.0f)}, 1.5f, {170, 200, 230, 200});
-        if (deg % 45 == 0) {
-            int d360 = ((deg % 360) + 360) % 360;
-            char b[16];
-            const char* lab = b;
-            if (local && d360 % 90 == 0) lab = T(d360 == 0 ? UI_N : d360 == 90 ? UI_E : d360 == 180 ? UI_S : UI_W);
-            else snprintf(b, sizeof b, "%d", d360);
-            TxtC(lab, x, y0 + 2, 16, (local && d360 % 90 == 0) ? Color{255, 220, 120, 255} : Color{200, 220, 240, 255});
-        }
-    }
-    // ターゲット方位
-    V3 tdir = app.B[app.target].pos - c.pos;
-    double th = headingOf(tdir) - heading;
-    while (th > 180) th -= 360;
-    while (th < -180) th += 360;
-    float tx = (float)(cx + std::max(-range, std::min(range, th)) / range * W / 2);
-    DrawTriangle({tx, y0 + h + 1}, {tx + 7, y0 + h + 10}, {tx - 7, y0 + h + 10}, {255, 220, 80, 255});
-    EndScissorMode();
-    DrawTriangle({cx, y0 + h - 2}, {cx - 8, y0 + h + 8}, {cx + 8, y0 + h + 8}, {255, 255, 255, 255});
-    DrawTriangle({cx, y0 + h - 2}, {cx + 8, y0 + h + 8}, {cx - 8, y0 + h + 8}, {255, 255, 255, 255});
-
-    char line[160];
-    snprintf(line, sizeof line, "%s %05.1f°   %s %+05.1f°   %s %+06.1f°",
-             local ? T(UI_HEADING) : T(UI_ECL_LON), heading, local ? T(UI_PITCH) : T(UI_ECL_LAT), pitch, T(UI_ROLL), roll);
-    TxtC(line, cx, y0 + h + 12, 16, {200, 225, 255, 255});
-    if (local) {
-        snprintf(line, sizeof line, "(%s)", TR(ref.d.jp, ref.d.en));
-        TxtC(line, cx, y0 + h + 31, 14, {150, 170, 200, 255});
-    }
-
-    // 簡易姿勢指示: 中央の水平線をロールに合わせて傾ける
-    float rr = (float)(roll * DEG);
-    Vector2 ctr = {c.W * 0.5f, c.H * 0.5f};
-    float len = 70, gap = 26;
-    Vector2 dx = {std::cos(rr), -std::sin(rr)};
-    Color hc = {120, 255, 160, 140};
-    DrawLineEx({ctr.x - dx.x * (gap + len), ctr.y - dx.y * (gap + len)}, {ctr.x - dx.x * gap, ctr.y - dx.y * gap}, 1.5f, hc);
-    DrawLineEx({ctr.x + dx.x * gap, ctr.y + dx.y * gap}, {ctr.x + dx.x * (gap + len), ctr.y + dx.y * (gap + len)}, 1.5f, hc);
-}
-
-// 速度計（アナログメーター）
-static void DrawSpeedometer(const App& app) {
-    const Cam& c = app.cam;
-    const Ship& s = app.ship;
-    const Engine& e = ENGINES[s.engine];
-    float R = std::min(105.0f, c.H * 0.16f);
-    Vector2 ctr = {c.W - R - 26, c.H - R - 30};
-    DrawCircleV(ctr, R + 8, {0, 10, 25, 170});
-    DrawRing(ctr, R - 4, R, 135, 405, 90, {90, 120, 160, 200});
-
-    // 目盛の単位
-    double unitScale;  // km/s → 表示単位
-    const char* unit;
-    if (e.dialUnit == 0) { unitScale = 3600; unit = "km/h"; }
-    else if (e.dialUnit == 1) { unitScale = 1; unit = "km/s"; }
-    else if (e.dialUnit == 2) { unitScale = 1.0 / C_KMS; unit = "c"; }
-    else { unitScale = 1.0 / LY_KM; unit = T(UI_LY_PER_S); }
-    double vmax = e.vmax / 1000.0;
-    double vmaxU = vmax * unitScale;
-
-    for (int i = 0; i <= 10; i++) {
-        double u = i / 10.0;
-        float a = (float)((135 + 270 * u) * DEG);
-        Vector2 dir = {std::cos(a), std::sin(a)};
-        float l = i % 2 == 0 ? 14.0f : 7.0f;
-        DrawLineEx({ctr.x + dir.x * (R - 4), ctr.y + dir.y * (R - 4)}, {ctr.x + dir.x * (R - 4 - l), ctr.y + dir.y * (R - 4 - l)}, 2, {200, 220, 240, 230});
-        if (i % 2 == 0) {
-            char b[32];
-            double v = vmaxU * u;
-            if (e.dialUnit >= 2) snprintf(b, sizeof b, "%.1f", v);
-            else if (v >= 10000) snprintf(b, sizeof b, "%.0fk", v / 1000);
-            else snprintf(b, sizeof b, "%.0f", v);
-            float fs = 13;
-            float tw = TxtW(b, fs);
-            Txt(b, ctr.x + dir.x * (R - 32) - tw / 2, ctr.y + dir.y * (R - 32) - fs / 2, fs, {180, 200, 225, 255});
-        }
-    }
-    // 現在速度の円弧と針
-    double u = std::min(1.08, std::fabs(s.speed) / vmax);
-    bool over = !app.physics && std::fabs(s.speed) > vmax * 1.001;   // 重力モードでは最高速度の制限はない
-    Color needle = over ? Color{255, 80, 60, 255} : (s.speed < 0 ? Color{255, 170, 60, 255} : Color{90, 230, 255, 255});
-    if (u > 0.002) DrawRing(ctr, R - 3, R + 4, 135, (float)(135 + 270 * std::min(1.0, u)), 60, Fade(needle, 0.8f));
-    float a = (float)((135 + 270 * u) * DEG);
-    DrawLineEx(ctr, {ctr.x + std::cos(a) * (R - 10), ctr.y + std::sin(a) * (R - 10)}, 3, needle);
-    DrawCircleV(ctr, 6, needle);
-
-    // デジタル表示
-    char b[64];
-    double v = s.speed * unitScale;
-    if (e.dialUnit == 2) snprintf(b, sizeof b, "%.5f", v);
-    else if (e.dialUnit == 3) snprintf(b, sizeof b, "%.4f", v);
-    else snprintf(b, sizeof b, "%s", Grouped(v, std::fabs(v) < 100 ? 1 : 0).c_str());
-    TxtC(b, ctr.x, ctr.y + R * 0.28f, 24, WHITE);
-    TxtC(unit, ctr.x, ctr.y + R * 0.28f + 24, 14, {170, 190, 215, 255});
-    if (over) TxtC(T(UI_OVERSPEED), ctr.x, ctr.y - R * 0.45f, 14, needle);
-    else if (s.speed < 0) TxtC(T(UI_REVERSE), ctr.x, ctr.y - R * 0.45f, 14, needle);
-    TxtC(TR(e.jp, e.en), ctr.x, ctr.y + R + 10, 15, e.flame);
-}
-
-static void DrawEngineBar(const App& app) {
-    const Cam& c = app.cam;
-    float bw = std::min(118.0f, (c.W - 300) / ENGINE_COUNT), bh = 40;
-    float total = bw * ENGINE_COUNT, x0 = (c.W - total) * 0.5f - 60, y0 = c.H - bh - 14;
-    if (x0 < 10) x0 = 10;
-    for (int i = 0; i < ENGINE_COUNT; i++) {
-        const Engine& e = ENGINES[i];
-        bool cur = i == app.ship.engine;
-        Rectangle r = {x0 + i * bw + 2, y0, bw - 4, bh};
-        DrawRectangleRounded(r, 0.2f, 6, cur ? Color{40, 70, 110, 220} : Color{0, 10, 25, 150});
-        if (cur) DrawRectangleRoundedLinesEx(r, 0.2f, 6, 2, e.flame);
-        char b[64];
-        snprintf(b, sizeof b, "%d", i + 1);
-        Txt(b, r.x + 6, r.y + 3, 13, cur ? WHITE : Color{140, 160, 190, 255});
-        float fs = TxtW(TR(e.jp, e.en), 15) > bw - 14 ? 12.0f : 15.0f;
-        TxtC(TR(e.jp, e.en), r.x + r.width / 2, r.y + 18, fs, cur ? e.flame : Color{170, 185, 205, 255});
-    }
 }
 
 // ワープの 2D 演出: 星が放射状の光の筋になり、奥から光の粒が流れ、周辺が青く染まり、移動の瞬間に閃光
@@ -967,7 +894,9 @@ static void DrawWarpEffect(const App& app) {
 static void DrawToast(const App& app) {
     if (app.toastTime <= 0) return;
     float a = (float)std::min(1.0, app.toastTime);
-    TxtC(app.toast.c_str(), app.cam.W * 0.5f, app.cam.H * 0.24f, 24, Fade({255, 240, 200, 255}, a));
+    float fs = std::min(22.0f, 22.0f * (app.cam.W - 40) / std::max(1.0f, TxtW(app.toast.c_str(), 22))), w = TxtW(app.toast.c_str(), fs) + 32;
+    DrawRectangleRounded({app.cam.W * 0.5f - w / 2, app.cam.H * 0.24f - 8, w, fs + 16}, 0.25f, 6, Fade({3, 7, 13, 255}, 0.55f * a));
+    TxtC(app.toast.c_str(), app.cam.W * 0.5f, app.cam.H * 0.24f, fs, Fade(HUD_INK, a));
 }
 
 // ---------------------------------------------------------------- 見え方（明るさ・満ち欠け・見かけの大きさ・月齢）
@@ -1252,7 +1181,6 @@ struct InfoRow {
     std::string label, value;
     bool title, wrapped;
 };
-static const float INFO_W = 380, INFO_LH = 20;
 
 static std::vector<InfoRow> InfoRows(const App& app) {
     std::vector<InfoRow> rows;
@@ -1283,8 +1211,7 @@ static std::vector<InfoRow> InfoRows(const App& app) {
 
 // 右上のターゲット情報の下。タッチ操作の時は右の加速・減速ボタンの列にかからないよう左へずらす
 static Rectangle InfoCardRect(const App& app, const Cam& c, size_t nrows) {
-    float shift = app.touchUI ? TouchButtonRect(c, TB_THRUST).width + 18 : 0;
-    return {c.W - INFO_W - 6 - shift, 118, INFO_W, 34 + nrows * INFO_LH + 22};
+    return {c.W - INFO_W - 14 - (app.touchUI ? TouchButtonRect(c, TB_THRUST).width + 24 : 0), g_hudTopR + 12, INFO_W, 34 + nrows * INFO_LH + 22};
 }
 
 static bool InfoCardHit(const App& app, Vector2 p) {
@@ -1296,8 +1223,8 @@ static void DrawInfoCard(const App& app) {
     const Cam& c = app.cam;
     std::vector<InfoRow> rows = InfoRows(app);
     Rectangle r = InfoCardRect(app, c, rows.size());
-    DrawRectangleRounded(r, 0.04f, 6, {0, 10, 25, 200});
-    DrawRectangleRoundedLinesEx(r, 0.04f, 6, 1.0f, {90, 130, 180, 200});
+    DrawRectangleGradientH((int)r.x - 70, (int)r.y, 70, (int)r.height, {3, 7, 13, 0}, {3, 7, 13, 205});
+    DrawRectangle((int)r.x, (int)r.y, (int)r.width + 15, (int)r.height, {3, 7, 13, 205});
     float y = r.y + 10;
     for (const InfoRow& row : rows) {
         if (row.title) {
@@ -1472,6 +1399,7 @@ static void DrawMeteors(const App& app, V3 up) {
     }
 }
 
+static void GroundTextOut(const std::string& l1, const std::string& place, const std::string& l2, const std::string& l3, bool imagined);
 static void DrawGroundView(const App& app) {
     int g = GroundBody(app);
     if (g < 0 || app.photoMode > 0) return;
@@ -1543,23 +1471,7 @@ static void DrawGroundView(const App& app) {
                      T(lat >= 0 ? UI_GND_TRANSIT_S : UI_GND_TRANSIT_N), tm(rs.transit).c_str(), rs.transitAlt / DEG, T(UI_GND_SET),
                      tm(rs.set).c_str());
     }
-    float dy = place.empty() ? 0.0f : 21.0f;
-    float w = std::max(std::max(TxtW(l1, 15), TxtW(place.c_str(), 15)), std::max(TxtW(l2, 15), TxtW(l3, 14))) + 24,
-          h = (l2[0] ? 76.0f : 30.0f) + dy;
-    bool imagined = b.d.exo >= 0;   // 太陽系の外の惑星の地表は想像図
-    if (imagined) {
-        w = std::max(w, TxtW(T(UI_GND_IMAGINED), 13) + 24);
-        h += 20;
-    }
-    float x = 6, y = c.H - 64 - 44 - h;
-    DrawRectangleRounded({x, y, w, h}, 0.1f, 6, {0, 10, 25, 170});
-    if (imagined) Txt(T(UI_GND_IMAGINED), x + 12, y + h - 22, 13, {255, 190, 140, 255});
-    Txt(l1, x + 12, y + 7, 15, {170, 220, 170, 255});
-    if (!place.empty()) Txt(place.c_str(), x + 12, y + 28, 15, {235, 235, 225, 255});
-    if (l2[0]) {
-        Txt(l2, x + 12, y + 29 + dy, 15, {255, 220, 80, 255});
-        Txt(l3, x + 12, y + 51 + dy, 14, {210, 225, 245, 255});
-    }
+    GroundTextOut(l1, place, l2, l3, b.d.exo >= 0);   // 太陽系の外の惑星の地表は想像図
 }
 
 // 地表の近く（高度が半径の 10% まで）を飛ぶ時、地図のある天体の球のミニマップと今いる所の光点を、左上のパネルの下に出す。
@@ -1589,12 +1501,8 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
     float ctr[4] = {(float)(MapLatDeg(d, o) * DEG), (float)std::atan2(-o.z, o.x), 0,
                     bi == B_MARS ? -1.0f : venus ? -2.0f : !earth ? 0.0f : app.earthMonths.id ? 2.0f + EarthMonth(app.tDays) : 1.0f};
     const Cam& c = app.cam;
-    float D = std::min(150.0f, c.H * 0.24f), x = 10, y = top;
-    if (app.touchUI) {   // 指で操作する時は、左のボタンの列とパネルの下のボタンの段を避ける
-        Rectangle t = TouchButtonRect(c, TB_TARGET), row = TouchButtonRect(c, TB_TOUR);
-        x = t.x + t.width + 12;
-        y = std::max(y, row.y + row.height + 10);
-    }
+    const float D = std::min(120.0f, c.H * 0.19f), x = c.W < 700 ? 14.0f : 26.0f, y = top;
+    g_hudGlobe = {x, y, D, D};
     ctr[2] = D;
     V3 sr = app.B[B_SUN].pos - b.pos, sd = Norm(V3(Dot(sr, X), Dot(sr, b.pole), Dot(sr, Z)));
     float sun[4] = {(float)sd.x, (float)sd.y, (float)sd.z, earth ? 0.105f : 0.02f};   // 地球は薄明（太陽高度 -6° まで）をぼかす
@@ -1655,6 +1563,25 @@ static void DrawMiniGlobe(const App& app, int bi, double alt, float top) {
     DrawCircleLinesV(m, 4.5f, {255, 240, 220, 230});
 }
 
+#include "flight_hud.h"
+
+static void GroundTextOut(const std::string& l1, const std::string& place, const std::string& l2, const std::string& l3, bool imagined) { g_gndText = {l1, place, l2, l3, imagined}; }
+
+static void DrawHudHelp(const App& app) {
+    const Cam& c = app.cam;
+    if (app.showHelp) {
+        const int lines = UI_HELP15 - UI_HELP1 + 1;
+        float w = std::min(c.W - 20, 980.0f), h = 74 + lines * 26.0f + (app.pad >= 0 ? 26 : 0), hx = (c.W - w) / 2, hy = (c.H - h) / 2;
+        DrawRectangleRounded({hx, hy, w, h}, 0.04f, 6, {0, 8, 20, 225});
+        DrawRectangleRoundedLinesEx({hx, hy, w, h}, 0.04f, 6, 1.5f, {90, 130, 180, 255});
+        TxtC(T(UI_HELP_TITLE), c.W * 0.5f, hy + 10, 22, {255, 220, 120, 255});
+        for (int i = 0; i < lines; i++)
+            Txt(T((UiId)(UI_HELP1 + i)), hx + 24, hy + 44 + i * 26.0f, i >= 12 ? 15 : 17, i >= 12 ? Color{170, 220, 190, 255} : Color{215, 228, 245, 255});
+        if (app.pad >= 0) Txt(T(UI_HELP_PAD), hx + 24, hy + 44 + lines * 26.0f, 15, {255, 220, 140, 255});
+        TxtC(CREDIT, c.W * 0.5f, hy + h - 26, 13, {150, 170, 190, 255});
+    }
+}
+
 static void DrawHUD(App& app) {
     const Cam& c = app.cam;
     if (app.photoMode > 0) {   // 写真モード: 一覧・入力欄と、切り替えの知らせだけ
@@ -1668,137 +1595,8 @@ static void DrawHUD(App& app) {
         DrawModalPanels(app);
         return;
     }
-    DrawTouchButtons(app);
-    const Ship& s = app.ship;
-    const Engine& e = ENGINES[s.engine];
-    V3 sw = ShipWorld(app);
-
-    // 中央の照準
-    Vector2 ctr = {c.W * 0.5f, c.H * 0.5f};
-    DrawCircleLinesV(ctr, 12, {120, 255, 160, 160});
-    DrawLineEx({ctr.x - 4, ctr.y}, {ctr.x + 4, ctr.y}, 1, {120, 255, 160, 200});
-    DrawLineEx({ctr.x, ctr.y - 4}, {ctr.x, ctr.y + 4}, 1, {120, 255, 160, 200});
-
-    // 最寄りの天体
-    int nearest = 0;
-    double nearestAlt = 1e300;
-    for (size_t i = 0; i < app.B.size(); i++) {
-        if (!app.B[i].active) continue;   // 打ち上げ前・運用終了後の探査機
-        V3 rel = sw - app.B[i].pos;
-        double d = Len(rel);
-        double alt = d - SurfaceRadius(app.B[i], rel * (1.0 / d));
-        if (alt < nearestAlt) { nearestAlt = alt; nearest = (int)i; }
-    }
-
-    // 左上パネル
-    float x = 14, y = 12, fs = 17, lh = 22;
-    DrawRectangleRounded({6, 6, 420, lh * 6 + 14}, 0.06f, 6, {0, 10, 25, 150});
-    char b[256];
-    snprintf(b, sizeof b, "%s [%d] %s", T(UI_ENGINE), s.engine + 1, TR(e.jp, e.en));
-    Txt(b, x, y, fs + 2, e.flame); y += lh + 2;
-    std::string vmaxS = FmtSpeed(e.vmax / 1000.0);
-    snprintf(b, sizeof b, "%s %s m/s%s   %s %s", T(UI_ACCEL), Grouped(e.accel, e.accel < 100 ? 2 : 0).c_str(), g_jpFont ? "²" : "^2", T(UI_MAXSPD), vmaxS.c_str());
-    Txt(b, x, y, fs - 1, {190, 205, 225, 255}); y += lh;
-    snprintf(b, sizeof b, "%s %s", T(UI_SPEED), FmtSpeed(s.speed).c_str());
-    Txt(b, x, y, fs + 1, WHITE); y += lh;
-    snprintf(b, sizeof b, "%s %s    %s %s  %s %s", T(UI_FRAME), app.frameLock ? T(UI_FRAME_SHIP) : TR(app.B[s.ref].d.jp, app.B[s.ref].d.en), T(UI_NEAREST),
-             TR(app.B[nearest].d.jp, app.B[nearest].d.en), T(UI_ALT), FmtDist(std::max(0.0, nearestAlt)).c_str());
-    Txt(b, x, y, fs, {200, 220, 240, 255}); y += lh;
-    snprintf(b, sizeof b, "%s %s", T(UI_DATE), FmtDate(app.tDays).c_str());
-    if (g_skyEpochYears != 0) {   // 星空の年代を変えている時は、日時の横に出す
-        size_t n = strlen(b);
-        snprintf(b + n, sizeof b - n, "   (%s: %s)", T(UI_SKY_EPOCH_SHORT), SkyEpochText().c_str());
-    }
-    Txt(b, x, y, fs, g_skyEpochYears != 0 ? Color{255, 210, 140, 255} : Color{200, 220, 240, 255}); y += lh;
-    int level = TimeLevel(app);
-    std::string ts = app.paused ? T(UI_PAUSED)
-                     : level == 1 ? std::string("x1 (") + T(UI_REALTIME) + ")"
-                     : level == 0 ? std::string("x0 (") + T(UI_TIME_FROZEN) + ")"
-                     : TimeScaleName(app);
-    snprintf(b, sizeof b, "%s %s", T(UI_TSCALE), ts.c_str());
-    Txt(b, x, y, fs, app.paused ? Color{255, 160, 80, 255} : level == 1 ? Color{140, 230, 160, 255} : level == 0 ? Color{150, 200, 255, 255}
-                     : level < 0 ? Color{255, 190, 140, 255} : Color{255, 210, 120, 255});
-    if (app.physics && Massive(app.B[s.ref])) {
-        // 重力モード: 基準天体のまわりの軌道（パネルの下に）
-        double peri, apo, period;
-        const char* nm = TR(app.B[s.ref].d.jp, app.B[s.ref].d.en);
-        if (OrbitInfo(app, &peri, &apo, &period))
-            snprintf(b, sizeof b, T(UI_PHYS_ORBIT), FmtDist(peri).c_str(), FmtDist(apo).c_str(), FmtDuration(period).c_str(), nm);
-        else
-            snprintf(b, sizeof b, T(UI_PHYS_ESCAPE), nm);
-        float tw = TxtW(b, 15) + 16;
-        DrawRectangleRounded({6, lh * 6 + 24, tw, 26}, 0.3f, 6, {0, 10, 25, 150});
-        Txt(b, 14, lh * 6 + 28, 15, {150, 230, 255, 255});
-    }
-
-    // 右上: ターゲット情報
-    const Body& tb = app.B[app.target];
-    double tdist = std::max(0.0, SurfaceDist(tb, sw));
-    float pw = 380, px = c.W - pw - 6;
-    double scale = ShipTimeScale(app);
-    // 時間倍率をかけている時は、実際に待つ時間も併記
-    auto eta = [&](double simSec) {
-        std::string r = FmtDuration(simSec);
-        if (scale > 1 && std::isfinite(simSec) && r != "---")
-            r += std::string("  (") + T(UI_REAL_TIME_ETA) + " " + FmtDuration(simSec / scale) + ")";
-        return r;
-    };
-    DrawRectangleRounded({px, 6, pw, lh * 4 + 14}, 0.06f, 6, {0, 10, 25, 150});
-    x = px + 10; y = 12;
-    snprintf(b, sizeof b, "%s: %s  (Tab)", T(UI_TARGET), TR(tb.d.jp, tb.d.en));
-    Txt(b, x, y, fs + 1, {255, 220, 80, 255}); y += lh;
-    snprintf(b, sizeof b, "%s %s   (%s %s)", T(UI_DIST), FmtDist(tdist).c_str(), T(UI_LIGHT), FmtDuration(tdist / C_KMS).c_str());
-    Txt(b, x, y, fs, WHITE); y += lh;
-    snprintf(b, sizeof b, "%s %s", T(UI_ETA), s.speed > 0 ? eta(tdist / s.speed).c_str() : "---");
-    Txt(b, x, y, fs - 1, {200, 220, 240, 255}); y += lh;
-    snprintf(b, sizeof b, "%s %s", T(UI_ETA_MAX), eta(tdist / (e.vmax / 1000.0)).c_str());
-    Txt(b, x, y, fs - 1, {200, 220, 240, 255});
-
-    DrawCompass(app);
-    DrawGroundView(app);
-    DrawSpeedometer(app);
-    DrawEngineBar(app);
-    DrawMiniGlobe(app, nearest, nearestAlt, app.physics && Massive(app.B[s.ref]) ? lh * 6 + 58 : lh * 6 + 26);   // 地平線と方位の上に
-
-    if (app.autopilot) {
-        std::string ap = std::string(T(UI_AP)) + " >> " + TR(tb.d.jp, tb.d.en) + "   " + T((UiId)app.apPhase) + "   " +
-                         T(UI_AP_REMAIN) + " " + FmtDist(app.apRemain);
-        if (app.apAutoEngine) ap += std::string("   [") + T(UI_AP_AUTO_ENGINE) + "]";
-        float tw = TxtW(ap.c_str(), 18);
-        float ax = c.W * 0.5f - tw * 0.5f - 12, ay = c.H - 112;
-        float blink = 0.75f + 0.25f * std::sin((float)GetTime() * 4);
-        DrawRectangleRounded({ax, ay, tw + 24, 28}, 0.4f, 6, {0, 40, 20, 190});
-        DrawRectangleRoundedLinesEx({ax, ay, tw + 24, 28}, 0.4f, 6, 1.5f, Fade({120, 255, 160, 255}, blink));
-        Txt(ap.c_str(), ax + 12, ay + 4, 18, {150, 255, 180, 255});
-    }
-
-    // 左下の案内: エンジン欄と重なる時（狭い画面・大きい文字）はエンジン欄の上へ
-    Rectangle eb = EngineButtonRect(c, 0);
-    float hy = eb.x < TxtW(T(UI_HELP_HINT), 15) + 20 ? eb.y - 24 : c.H - 24;
-    Txt(T(UI_HELP_HINT), 12, hy, 15, {150, 170, 200, 220});
-#if defined(__EMSCRIPTEN__)
-    if (int pend = DeferredAssetsPending(); pend > 0) {
-        snprintf(b, sizeof b, T(UI_LOADING), pend);
-        Txt(b, 12, hy - 40, 14, {255, 210, 120, 230});
-    }
-#endif
-    if (app.autoRes < 1) snprintf(b, sizeof b, T(UI_FPS_AUTORES), GetFPS(), (int)(app.autoRes * 100 + 0.5f));
-    else snprintf(b, sizeof b, "%d FPS", GetFPS());
-    Txt(b, 12, hy - 20, 13, {110, 130, 160, 200});
-
-    DrawToast(app);
-
-    if (app.showHelp) {
-        const int lines = UI_HELP15 - UI_HELP1 + 1;
-        float w = std::min(c.W - 20, 980.0f), h = 74 + lines * 26.0f + (app.pad >= 0 ? 26 : 0), hx = (c.W - w) / 2, hy = (c.H - h) / 2;
-        DrawRectangleRounded({hx, hy, w, h}, 0.04f, 6, {0, 8, 20, 225});
-        DrawRectangleRoundedLinesEx({hx, hy, w, h}, 0.04f, 6, 1.5f, {90, 130, 180, 255});
-        TxtC(T(UI_HELP_TITLE), c.W * 0.5f, hy + 10, 22, {255, 220, 120, 255});
-        for (int i = 0; i < lines; i++)
-            Txt(T((UiId)(UI_HELP1 + i)), hx + 24, hy + 44 + i * 26.0f, i >= 12 ? 15 : 17, i >= 12 ? Color{170, 220, 190, 255} : Color{215, 228, 245, 255});
-        if (app.pad >= 0) Txt(T(UI_HELP_PAD), hx + 24, hy + 44 + lines * 26.0f, 15, {255, 220, 140, 255});
-        TxtC(CREDIT, c.W * 0.5f, hy + h - 26, 13, {150, 170, 190, 255});
-    }
+    DrawFlightHud(app);
+    DrawHudHelp(app);
     DrawInfoCard(app);
     DrawTourPanel(app);
     DrawModalPanels(app);

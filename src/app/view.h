@@ -124,6 +124,22 @@ static bool Project(const Cam& c, V3 rel, Vector2* out) {
 // 配置は画面を倍率で割った大きさ（UiCam）で計算する
 static const float UI_SCALES[3] = {1.0f, 1.15f, 1.3f};
 static int g_uiScaleIdx = 0;
+// 計器の表示（flight_hud.h）
+static bool HudDetail() { return IsKeyDown(KEY_PERIOD); }   // 押している間: 全部の名前と細かい数値
+static const Color HUD_INK = {238, 243, 248, 255}, HUD_SUB = {195, 206, 219, 255}, HUD_TGT = {255, 200, 97, 255}, HUD_OWN = {127, 214, 232, 255},
+                   HUD_GO = {143, 227, 168, 255}, HUD_ENG = {255, 154, 77, 255};
+static const float INFO_W = 380, INFO_LH = 20;   // 天体の情報
+static float g_hudArrowTop = 88;   // 矢印を置く枠の上の端
+static float g_hudTourLow = 0;     // 指で操作する時の、ツアーの文の下の端（左のボタンと日時の上。0: 使わない）
+static Rectangle g_hudGlobe = {};  // 球のミニマップの場所（出ていなければ幅 0）
+static float g_hudTopL = 90, g_hudTopR = 90;   // 左上・右上の文字の下の端
+static float HudArcR(const Cam& c) { return std::min(c.H * 0.365f, c.W * 0.22f); }
+static Vector2 HudArcCtr(const Cam& c) { return {c.W * 0.5f, c.H * 0.555f}; }
+// 文字の後ろの、上下の端へ向けて暗くなるぼかし
+static void HudScrim(const Cam& c, float top, float bottom) {
+    DrawRectangleGradientV(0, 0, (int)c.W + 1, (int)top, {3, 7, 13, 165}, {3, 7, 13, 0});
+    DrawRectangleGradientV(0, (int)(c.H - bottom), (int)c.W + 1, (int)bottom + 1, {3, 7, 13, 0}, {3, 7, 13, 190});
+}
 // 画面の表示倍率（Windows の 150% など、高解像度の画面）。2D の表示はこれと文字の大きさを掛けた倍率で描く。
 // macOS は raylib が Retina の倍率を受け持つので 1
 static float g_dpiScale = 1;
@@ -186,12 +202,20 @@ static Matrix BodyMatrix(const Body& b, V3 center, double sEq, double sPol, doub
 }
 
 // ---------------------------------------------------------------- 書式
+static bool g_txtHalo = false;   // 計器を描いている間: 明るい地面や雲の上でも読めるよう、左上にも影を付ける
 static void Txt(const char* s, float x, float y, float size, Color c) {
     float sp = g_jpFont ? 0.5f : size / 10;
+    if (g_txtHalo) DrawTextEx(g_font, s, {x - 1, y - 0.6f}, size, sp, {0, 0, 0, (unsigned char)(c.a * 0.5f)});
     DrawTextEx(g_font, s, {x + 1, y + 1}, size, sp, {0, 0, 0, (unsigned char)(c.a * 0.8f)});
     DrawTextEx(g_font, s, {x, y}, size, sp, c);
 }
 static float TxtW(const char* s, float size) { return MeasureTextEx(g_font, s, size, g_jpFont ? 0.5f : size / 10).x; }
+
+// 幅に収まらない時は文字を小さくする
+static float FitSize(const char* s, float size, float maxw) {
+    float w = TxtW(s, size);
+    return w > maxw ? std::max(10.0f, size * maxw / w) : size;
+}
 static void TxtC(const char* s, float cx, float y, float size, Color c) { Txt(s, cx - TxtW(s, size) / 2, y, size, c); }
 
 static std::string Grouped(double v, int decimals) {

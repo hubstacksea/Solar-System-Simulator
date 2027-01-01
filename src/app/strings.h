@@ -5,26 +5,23 @@
 
 // ---------------------------------------------------------------- 表示文字列
 #define UI_STRINGS(X)                                                                        \
-    X(ENGINE, "エンジン", "Engine")                                                          \
-    X(ACCEL, "加速", "Accel")                                                                \
+    X(FPS_AUTORES, "%d FPS（重いので 3D を %d%% の解像度で描画中）", "%d FPS (heavy: drawing 3D at %d%% resolution)") \
+    X(HUD_HINT, "[H] 操作説明   [.] 押している間 詳しく表示", "[H] Help   [.] Hold for details") \
+    X(HUD_APSIDES, "近点 %s ・ 遠点 %s", "Pe %s · Ap %s") \
+    X(HUD_PERIOD, "周期 %s（%s のまわり）", "Period %s (around %s)") \
     X(MAXSPD, "最高", "Max")                                                                 \
-    X(SPEED, "速度", "Speed")                                                                \
     X(FRAME, "基準系", "Frame")                                                              \
-    X(NEAREST, "最寄り", "Nearest")                                                          \
     X(ALT, "高度", "Alt")                                                                    \
     X(DATE, "日時", "Date")                                                                  \
     X(TSCALE, "時間倍率", "Time")                                                            \
     X(TIME_FROZEN, "時間停止", "time stopped")                                               \
     X(REALTIME, "実時間", "real-time")                                                       \
     X(PAUSED, "停止中", "PAUSED")                                                            \
-    X(TARGET, "ターゲット", "Target")                                                        \
-    X(DIST, "距離", "Dist")                                                                  \
     X(ETA, "到達予想", "ETA")                                                                \
     X(ETA_MAX, "最高速なら", "at max")                                                       \
     X(LIGHT, "光で", "light")                                                                \
     X(DAY, "日", "d")                                                                        \
     X(YEAR, "年", "y")                                                                       \
-    X(HELP_HINT, "[H] 操作説明   [Esc] マウス解放/捕捉", "[H] Help   [Esc] Release/capture mouse") \
     X(VIEW_CHASE, "追尾視点", "Chase view")                                                  \
     X(VIEW_COCKPIT, "コクピット視点", "Cockpit view")                                        \
     X(WARP, "ワープ", "Warp")                                                                \
@@ -44,14 +41,10 @@
     X(ECL_LAT, "黄緯", "Ecl.Lat")                                                            \
     X(PITCH, "ピッチ", "Pitch")                                                              \
     X(ROLL, "ロール", "Roll")                                                                \
-    X(N, "北", "N")                                                                          \
-    X(E, "東", "E")                                                                          \
-    X(S, "南", "S")                                                                          \
-    X(W, "西", "W")                                                                          \
     X(REVERSE, "後退", "REV")                                                                \
     X(OVERSPEED, "減速中", "SLOWING")                                                        \
     X(HELP_TITLE, "操作説明", "Controls")                                                    \
-    X(HELP1, "マウス / 矢印キー : 機首の上下・左右", "Mouse / Arrows : pitch & yaw")         \
+    X(HELP1, "マウス / 矢印キー : 機首の上下・左右      . (押している間) : 詳しい計器と全部の天体の名前", "Mouse / Arrows : pitch & yaw      . (hold) : detailed gauges and all body names")         \
     X(HELP2, "A / D : ヨー      Q / E : ロール", "A / D : yaw      Q / E : roll")            \
     X(HELP3, "W : 加速      S : 減速・後退      X : 停止", "W : accelerate   S : brake/reverse   X : stop") \
     X(HELP4, "1〜8 / マウスホイール : エンジン切替", "1-8 / Mouse wheel : select engine")    \
@@ -73,7 +66,6 @@
     X(AP_OFF, "自動操縦 OFF", "Autopilot OFF") \
     X(AP_ARRIVED, "到着", "Arrived") \
     X(AP_AUTO_ENGINE, "エンジン自動", "auto engine") \
-    X(FPS_AUTORES, "%d FPS（重いので 3D を %d%% の解像度で描画中）", "%d FPS (heavy: drawing 3D at %d%% resolution)") \
     X(AP_TURN, "旋回中", "turning") \
     X(AP_ACCEL, "加速中", "accelerating") \
     X(AP_CRUISE, "巡航中", "cruising") \
@@ -105,11 +97,7 @@
     X(EV_APOLLO_NOTE, "打ち上げから着水まで宇宙船のそばで追います（Enter で開始）。軌道は NASA の飛行記録の位置と速度から計算したもの", "Follow the spacecraft from liftoff to splashdown (Enter to start). Trajectories are computed from the positions and velocities in NASA's flight records") \
     X(EV_ARTEMIS_TITLE, "アルテミス計画", "Artemis program") \
     X(EV_ARTEMIS_NOTE, "打ち上げから着水まで宇宙船のそばで追います（Enter で開始）。軌道は NASA の航法の実際の軌道（JPL Horizons）と、発表の値から組み立てたもの", "Follow the spacecraft from liftoff to splashdown (Enter to start). Trajectories are NASA's as-flown navigation data (JPL Horizons) and reconstructions from published values") \
-    X(VOY_HEAD, "探査機の旅: %s", "Voyage of %s") \
-    X(APOLLO_HEAD, "アポロ計画: %s", "Apollo program: %s") \
-    X(ARTEMIS_HEAD, "アルテミス計画: %s", "Artemis program: %s") \
     X(APOLLO_GET, "打ち上げから %s%d:%02d:%02d  %s", "%s%d:%02d:%02d since launch  %s") \
-    X(VOY_DATE, "日時 %s", "Date %s") \
     X(VOY_SINCE_RELEASE, "切り離しから %d 時間 %02d 分 %02d 秒", "%d h %02d min %02d s since release") \
     X(VOY_TO_LIFTOFF, "離昇まで %d 分 %02d 秒", "%d min %02d s to liftoff") \
     X(VOY_SINCE_LIFTOFF, "離昇から %d 分 %02d 秒", "%d min %02d s since liftoff") \
@@ -419,7 +407,6 @@
     X(SET_GRAVITY, "重力", "Gravity") \
     X(PHYS_ON, "重力モード: 天体の重力を受けて飛びます（W / S で機首の向きに加減速、X で相対停止）", "Gravity mode: you now fall under the bodies' gravity (W / S thrust along the nose, X stops relative motion)") \
     X(PHYS_OFF, "アーケードモード: 機首の向きへ進みます", "Arcade mode: you fly where the nose points") \
-    X(PHYS_ORBIT, "近点 高度 %s / 遠点 高度 %s / 周期 %s（%s のまわり）", "periapsis %s / apoapsis %s / period %s (around %s)") \
     X(PHYS_ESCAPE, "%s の重力から脱出する軌道", "escape trajectory from %s") \
     X(PHYS_SLOW, "重力の計算が追いつかないので、時間の進みを抑えています", "Time is slowed so the gravity calculation can keep up") \
     X(SET_OFF, "オフ", "Off") \

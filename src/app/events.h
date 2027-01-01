@@ -1412,20 +1412,17 @@ static void DrawTourPanel(const App& app) {
         lines.push_back(desc.substr(a, b - a));
         a = b + 1;
     }
-    // 右下の速度計に重ならないよう、左寄せで置く
-    float w = std::min(c.W - 300, 900.0f), h = 84 + lines.size() * 22.0f, x = 12, y = c.H - 96 - h;
-    DrawRectangleRounded({x, y, w, h}, 0.08f, 6, {0, 8, 20, 210});
-    DrawRectangleRoundedLinesEx({x, y, w, h}, 0.08f, 6, 1.5f, {90, 130, 180, 255});
-    char head[96];
-    snprintf(head, sizeof head, T(UI_TOUR), app.tourIdx + 1, (int)app.tourEvents.size());
-    Txt((std::string(head) + "    " + FmtMinute(ev.t) + " UTC").c_str(), x + 18, y + 10, 15, {170, 200, 230, 255});
-    Txt(EventTitle(app, ev).c_str(), x + 18, y + 30, 21, {255, 220, 120, 255});
-    for (size_t i = 0; i < lines.size(); i++) Txt(lines[i].c_str(), x + 18, y + 60 + i * 22.0f, 16, {215, 228, 245, 255});
-    Txt(T(UI_TOUR_KEYS), x + w - 18 - TxtW(T(UI_TOUR_KEYS), 13), y + 12, 13, {150, 170, 190, 255});
-    if (app.warpT < 0) {   // 次の場面までの残り
-        float k = (float)std::min(1.0, app.tourTime / TOUR_STOP_SEC);
-        DrawRectangle((int)(x + 18), (int)(y + h - 10), (int)((w - 36) * k), 3, {255, 220, 120, 200});
-    }
+    const bool touch = g_hudTourLow > 0;
+    const float x = c.W < 700 ? 14 : 26, maxw = c.W - 2 * x;
+    const float y = (touch ? g_hudTourLow - 58 : c.H - 190) - lines.size() * 24.0f;
+    char hd[96];
+    snprintf(hd, sizeof hd, T(UI_TOUR), app.tourIdx + 1, (int)app.tourEvents.size());
+    Txt((std::string(hd) + "   " + FmtMinute(ev.t) + " UTC").c_str(), x, y, 15, HUD_SUB);
+    std::string title = EventTitle(app, ev);
+    Txt(title.c_str(), x, y + 20, FitSize(title.c_str(), 24, maxw), HUD_TGT);
+    for (size_t i = 0; i < lines.size(); i++) Txt(lines[i].c_str(), x, y + 50 + i * 24.0f, FitSize(lines[i].c_str(), 17, maxw), HUD_INK);
+    if (!touch) Txt(T(UI_TOUR_KEYS), x + TxtW(hd, 15) + 220, y, 15, HUD_SUB);
+    if (app.warpT < 0) DrawRectangle((int)x, (int)(y + 56 + lines.size() * 24), (int)(300 * std::min(1.0, app.tourTime / TOUR_STOP_SEC)), 2, HUD_TGT);
 }
 
 static void SetPhysics(App& app, bool on);

@@ -163,6 +163,8 @@ static void TouchToPad(App& app, PadState& pad) {
         return;
     }
     int b = TouchButtonAt(c, app.tapPos);
+    if (app.voyageOn) return;   // 旅の画面にはボタンがない
+    if (g_touchMenu && b != TB_MENU) g_touchMenu = false;
     switch (b) {
         case TB_STOP: pad.stop = true; break;
         case TB_TARGET: pad.nextTarget = true; break;
@@ -176,6 +178,7 @@ static void TouchToPad(App& app, PadState& pad) {
         case TB_SETTINGS: app.settingsOpen = true; app.settingsSel = 0; break;
         case TB_HELP: pad.help = true; break;
         case TB_SHARE: ShareScene(app); break;
+        case TB_MENU: g_touchMenu = !g_touchMenu; break;
         default:
             for (int i = 0; i < ENGINE_COUNT; i++)
                 if (CheckCollisionPointRec(app.tapPos, EngineButtonRect(c, i))) app.ship.engine = i;

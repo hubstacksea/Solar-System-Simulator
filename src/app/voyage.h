@@ -2792,7 +2792,7 @@ static void VoyageGoScene(App& app, int k) {
 
 // 画面下のタイムライン（出発から到着までを時刻で等分した棒）の位置
 static Rectangle VoyageTimelineRect(const Cam& c) {
-    return {24, c.H - 46, c.W - 48, 10};
+    return {c.W < 700 ? 20.0f : 32.0f, c.H - 62, c.W - (c.W < 700 ? 40 : 64), 10};
 }
 static float VoyageTimelineX(const App& app, Rectangle r, double t) {
     double t0 = app.voySteps.front().t, t1 = app.voySteps.back().t;
@@ -2826,17 +2826,17 @@ static void DrawVoyageTimeline(const App& app) {
     const Cam& c = app.cam;
     Rectangle r = VoyageTimelineRect(c);
     float cy = r.y + r.height / 2, now = VoyageTimelineX(app, r, app.tDays);
-    DrawRectangleRounded({r.x - 8, r.y - 6, r.width + 16, r.height + 12}, 0.5f, 6, {0, 8, 20, 190});
-    DrawLineEx({r.x, cy}, {r.x + r.width, cy}, 2.0f, {90, 110, 140, 220});
-    DrawLineEx({r.x, cy}, {now, cy}, 3.0f, {255, 196, 120, 230});
+    DrawLineEx({r.x - 1, cy + 1}, {r.x + r.width + 1, cy + 1}, 4.0f, {0, 0, 0, 90});
+    DrawLineEx({r.x, cy}, {r.x + r.width, cy}, 2.0f, Fade(HUD_SUB, 0.5f));
+    DrawLineEx({r.x, cy}, {now, cy}, 2.0f, HUD_TGT);
     for (size_t k = 0; k < app.voySteps.size(); k++) {
         float x = VoyageTimelineX(app, r, app.voySteps[k].t);
         bool done = app.voySteps[k].t <= app.tDays;
-        Color col = (int)k == app.voyCard ? Color{255, 220, 80, 255} : done ? Color{230, 235, 245, 230} : Color{130, 140, 160, 230};
+        Color col = done ? HUD_TGT : Color{150, 162, 178, 255};
         DrawCircleV({x, cy}, (int)k == app.voyCard ? 5.0f : 3.5f, col);
     }
-    DrawCircleV({now, cy}, 4.0f, {120, 255, 170, 255});
-    DrawCircleLinesV({now, cy}, 7.0f, {120, 255, 170, 200});
+    DrawCircleV({now, cy}, 7.5f, {3, 7, 13, 255});
+    DrawCircleV({now, cy}, 5.5f, HUD_INK);
     // マウスを乗せた場面の見出し
     Vector2 m = Vector2Scale(GetMousePosition(), 1 / UiScale(c));
     int k = app.mouseCaptured || app.touchUI ? -1 : VoyageTimelineScene(app, r, m);
@@ -3164,8 +3164,8 @@ static std::string VoyageRateText(const App& app) {
 // 右上の小さな全体図: 太陽系を真上から見て（右が春分点の方向）、全行程が収まる縮尺で、惑星の軌道と位置、
 // 探査機の通ってきた道（明るく）とこれから通る道（暗く）、場面の場所、今の位置を描く
 static Rectangle VoyageMapRect(const Cam& c) {
-    float s = std::max(150.0f, std::min(280.0f, std::min(c.W * 0.26f, c.H * 0.42f)));
-    return {c.W - s - 10, 10, s, s};
+    float s = std::max(130.0f, std::min(230.0f, std::min(c.W * 0.2f, c.H * 0.34f)));
+    return {c.W - s - 16, c.W < 700 ? 92.0f : 12.0f, s, s};
 }
 
 // 天体の近くの拡大図に切り替える場面（太陽と、天体のない場面は除く）。場面の前後 span 日の間
@@ -3360,8 +3360,7 @@ static void DrawVoyageMapWhole(const App& app, Rectangle r, float fa) {
 static void DrawVoyageMap(const App& app) {
     if (!app.voyMap || app.voyTrack.empty() || app.B[app.voyProbe].d.OwnPath()) return;   // 2 分の飛行は全体図に表せない
     Rectangle r = VoyageMapRect(app.cam);
-    DrawRectangleRounded(r, 0.05f, 6, {0, 8, 20, 250});
-    DrawRectangleRoundedLinesEx(r, 0.05f, 6, 1.2f, {90, 130, 180, 200});
+    DrawRectangleRounded(r, 0.04f, 6, {3, 7, 13, 135});
     // 表示中の図（-1: 全体図, 0 以上: その場面の拡大図）と、フェードで消えていく図。旅が変わったら最初から
     static int shown = -2, fading = -2, key = -1;
     static double fadeStart = -1e9;
@@ -3422,7 +3421,7 @@ static std::vector<std::string> WrapLine(const std::string& s, float size, float
     return out;
 }
 
-static void DrawVoyageTip(const App& app, bool want, float px, float w) {
+static void DrawVoyageTip(const App& app, bool want, float w) {
     std::vector<const VoyageTip*> tips;
     const BodyDef& pr = app.B[VoyageMainBody(app)].d;
     for (const VoyageTip& t : VOYAGE_TIPS)
@@ -3456,47 +3455,39 @@ static void DrawVoyageTip(const App& app, bool want, float px, float w) {
     const VoyageTip& t = *tips[idx % tips.size()];
     // 狭い画面（スマホのブラウザなど）で収まらない時は、改行をつないで枠の幅で折り返し直す
     std::vector<std::string> lines = SplitLines(TR(t.jp, t.en));
+    const float tfs = 18.0f;
     bool fits = true;
-    for (const std::string& l : lines) fits = fits && TxtW(l.c_str(), 16) <= w - 36;
+    for (const std::string& l : lines) fits = fits && TxtW(l.c_str(), tfs) <= w - 36;
     if (!fits) {
         std::string all;
         for (const std::string& l : lines) all += (all.empty() || g_jp ? "" : " ") + l;
-        lines = WrapLine(all, 16, w - 36);
+        lines = WrapLine(all, tfs, w - 36);
     }
     const Cam& c = app.cam;
     char b[96];
     snprintf(b, sizeof b, T(UI_VOY_TIP), TR(pr.jp, pr.en), idx % (int)tips.size() + 1, (int)tips.size());
-    float tw = TxtW(b, 14);
-    for (const std::string& l : lines) tw = std::max(tw, TxtW(l.c_str(), 16));
-    w = std::min(w, tw + 40);   // 短いひとことは枠も狭く
-    float h = 44 + lines.size() * 22.0f, py = c.H - 60 - h;
-    DrawRectangleRounded({px, py, w, h}, 0.08f, 6, Alpha({0, 8, 20, 190}, vis));
-    DrawRectangleRoundedLinesEx({px, py, w, h}, 0.08f, 6, 1.2f, Alpha({70, 100, 140, 220}, vis));
-    Txt(b, px + 18, py + 10, 14, Alpha({150, 185, 225, 255}, a));
-    for (size_t i = 0; i < lines.size(); i++) Txt(lines[i].c_str(), px + 18, py + 34 + i * 22.0f, 16, Alpha({215, 228, 245, 255}, a));
+    float x = VoyageTimelineRect(c).x - 4, y = VoyageTimelineRect(c).y - 14 - lines.size() * 25.0f;
+    Txt(b, x, y - 24, 15, Alpha(HUD_SUB, a));
+    for (size_t i = 0; i < lines.size(); i++) Txt(lines[i].c_str(), x, y + i * 25.0f, 18, Alpha(HUD_INK, a));
 }
 
 static void DrawVoyageHud(const App& app) {
     const Cam& c = app.cam;
     const Body& p = app.B[app.voyProbe];
     char b[320];
-    float fs = 16, lh = 22;
     int nextIdx = -1;
     for (size_t k = 0; k < app.voySteps.size(); k++)
         if (app.voySteps[k].t > app.tDays) { nextIdx = (int)k; break; }
-    float panelH = lh * (nextIdx >= 0 ? 5 : 4) + 34;
-    DrawRectangleRounded({6, 6, 460, panelH}, 0.06f, 6, {0, 10, 25, 170});
-    float x = 16, y = 12;
-    UiId head = app.apolloMission < 0 ? UI_VOY_HEAD : APOLLO_MISSIONS[app.apolloMission].program == PROG_ARTEMIS ? UI_ARTEMIS_HEAD : UI_APOLLO_HEAD;
-    snprintf(b, sizeof b, T(head), VoyageName(app, VoyageMainBody(app), app.voyLeg).c_str());
-    Txt(b, x, y, fs + 3, {255, 220, 120, 255}); y += lh + 6;
+    const Rectangle tl = VoyageTimelineRect(c);
+    const float hx = tl.x - 4;
+    float x = hx, y = 20;
+    Txt(VoyageName(app, VoyageMainBody(app), app.voyLeg).c_str(), x, y - 4, 27, HUD_INK); y += 30;
     // 打ち上げからの経過（延長ミッションなどの 2 番目からの区間も、軌跡の始まりの打ち上げから。軌跡が途中から始まる旅は
     // 打ち上げの時刻から）
     double launch = app.apolloMission < 0 ? VoyageLaunchT(app, VoyageMainBody(app)) : NAN;
     if (!std::isfinite(launch)) launch = app.voySteps.front().t;
     double elapsed = std::max(0.0, app.tDays - launch);
-    snprintf(b, sizeof b, T(UI_VOY_DATE), FmtDate(app.tDays).c_str());
-    Txt(b, x, y, fs, WHITE); y += lh;
+    Txt(FmtDate(app.tDays).c_str(), x, y, 17, HUD_SUB); y += 23;
     if (app.apolloMission >= 0) {   // 打ち上げからの経過時間（時:分:秒）
         double get = (app.tDays - ApolloLaunch(APOLLO_MISSIONS[app.apolloMission])) * 86400;
         int gs = (int)std::floor(std::fabs(get));
@@ -3509,43 +3500,51 @@ static void DrawVoyageHud(const App& app) {
         else if (!app.voySteps.empty() && app.voySteps.back().t - launch < 1) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LAUNCH : UI_VOY_ELAPSED_MIN), es / 60, es % 60);
         else snprintf(b, sizeof b, T(UI_VOY_ELAPSED), ey, (int)(elapsed - ey * 365.25));
     }
-    Txt(b, x, y, fs, {200, 220, 240, 255}); y += lh;
+    Txt(b, x, y, 17, HUD_SUB);
     std::string rate = VoyageRateText(app);
     static const UiId SPEED[3] = {UI_VOY_SPEED_SLOW, UI_VOY_SPEED_NORMAL, UI_VOY_SPEED_FAST};
-    snprintf(b, sizeof b, "%s %s   [%s]", T(UI_TSCALE), rate.c_str(), T(SPEED[app.voySpeed]));
-    Txt(b, x, y, fs, app.paused ? Color{255, 160, 80, 255} : app.voyRate < 1.5 ? Color{140, 230, 160, 255} : Color{255, 210, 120, 255}); y += lh;
+    Txt((rate + "   " + T(SPEED[app.voySpeed])).c_str(), hx, tl.y + 22, 17, app.paused ? Color{255, 160, 80, 255} : app.voyRate < 1.5 ? HUD_GO : HUD_TGT);
     if (nextIdx >= 0) {
         std::string t, d;
         VoyageCardText(app, app.voySteps[nextIdx], &t, &d);
         double left = app.voySteps[nextIdx].t - app.tDays;
         std::string when = left > 1 ? std::to_string((int)left) + T(UI_VOY_DAYS) : FmtDuration(left * 86400);
         snprintf(b, sizeof b, T(UI_VOY_NEXT), t.c_str(), when.c_str());
-        Txt(b, x, y, fs - 1, {170, 200, 230, 255});
+        float rs = std::min(17.0f, std::max(10.0f, 17 * c.W * 0.6f / TxtW(b, 17)));
+        Txt(b, tl.x + tl.width + 4 - TxtW(b, rs), tl.y + 22, rs, HUD_INK);
     }
 
     DrawVoyageMap(app);
 
     // できごとの知らせ（右下の空いた所まで使えるよう、左下に）
     bool showCard = app.voyCard >= 0;
-    float w = std::min(c.W - 24, 880.0f);
-    float px = 12;
     if (showCard) {
         const VoyageStep& st = app.voySteps[app.voyCard];
         std::string title, text;
         VoyageCardText(app, st, &title, &text);
         std::vector<std::string> lines = SplitLines(text);
-        float h = 72 + lines.size() * 22.0f, py = c.H - 60 - h;
-        DrawRectangleRounded({px, py, w, h}, 0.08f, 6, {0, 8, 20, 215});
-        DrawRectangleRoundedLinesEx({px, py, w, h}, 0.08f, 6, 1.5f, {90, 130, 180, 255});
+        // 幅に収まらない行は折り返す
+        std::vector<std::string> wr;
+        for (const std::string& l : lines)
+            for (const std::string& q : WrapLine(l, 18, tl.width)) wr.push_back(q);
+        float ty = tl.y - 14 - wr.size() * 25.0f;
         snprintf(b, sizeof b, T(UI_VOY_STEP), app.voyCard + 1, (int)app.voySteps.size());
-        Txt((std::string(b) + "    " + FmtMinute(st.t) + " UTC").c_str(), px + 18, py + 10, 15, {170, 200, 230, 255});
-        Txt(title.c_str(), px + 18, py + 32, 22, {255, 220, 120, 255});
-        for (size_t i = 0; i < lines.size(); i++) Txt(lines[i].c_str(), px + 18, py + 64 + i * 22.0f, 16, {215, 228, 245, 255});
+        Txt((std::string(b) + "   " + FmtMinute(st.t) + " UTC").c_str(), hx, ty - 57, 15, HUD_SUB);
+        Txt(title.c_str(), hx, ty - 36, 25, HUD_TGT);
+        for (size_t i = 0; i < wr.size(); i++) Txt(wr[i].c_str(), hx, ty + i * 25.0f, 18, HUD_INK);
     }
-    DrawVoyageTip(app, !showCard && !app.voyDone, px, w);
+    DrawVoyageTip(app, !showCard && !app.voyDone, std::min(c.W - 24, 880.0f));
     DrawVoyageTimeline(app);
     const char* keys = T(app.voyDone ? UI_VOY_KEYS_DONE : UI_VOY_KEYS);
-    Txt(keys, 14, c.H - 22, 13, {150, 170, 200, 230});
+    {   // 旅の始めの 12 秒と、終わった後、詳細表示の時だけ
+        static int key = -1;
+        static double since = 0;
+        int k = VoyageMainBody(app) * 16 + app.voyLeg;
+        if (key != k) { key = k; since = GetTime(); }
+        float al = HudDetail() || app.voyDone ? 1.0f : (float)std::max(0.0, std::min(1.0, 12 - (GetTime() - since)));
+        float ks = std::min(14.0f, 14.0f * tl.width / TxtW(keys, 14));
+        if (al > 0 && !app.touchUI && c.W >= 700) Txt(keys, (c.W - TxtW(keys, ks)) / 2, c.H - 17, ks, Alpha(HUD_SUB, al));
+    }
 #if defined(__EMSCRIPTEN__)
     if (int pend = DeferredAssetsPending(); pend > 0) {
         snprintf(b, sizeof b, T(UI_LOADING), pend);
