@@ -115,7 +115,9 @@ static GshGround GshGroundAt(const App& app, V3 p, double r) {
         const double z = Dot(Norm(p - b.pos), b.pole), a = b.d.radius, c = a * (1 - b.d.flattening);
         if (Len(p - b.pos) - g.h < 1.0 / std::sqrt((1 - z * z) / (a * a) + z * z / (c * c)) + 0.0005) return g;
     }
-    g.k = low * cover * (1 - ApolloSmooth((g.h - top * 0.5) / (top * 0.5)));
+    const double lit = b.shape < 0 ? 1 : ShapesSunny(app, p, app.B[HostStar(app.B, host)].pos, r);   // 崖などの影の中にいる機体は、地面に影を落とさない
+    if (lit <= 0) return g;
+    g.k = low * cover * lit * (1 - ApolloSmooth((g.h - top * 0.5) / (top * 0.5)));
     const float a0 = (float)(0.012 / (0.012 + 1.7 * g.sinEl));   // 大気の無い天体: 地面の照らし方（shaders.h）の最低限の明るさ
     g.amb = {a0, a0, a0, 1};
     for (const SkyAtmosphere& a : SKY_ATM)            // 空の光の割合（地面の照らし方と同じ式）

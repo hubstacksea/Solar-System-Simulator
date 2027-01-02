@@ -2794,6 +2794,7 @@ static void DrawBodies(App& app) {
 }
 
 static const int SKIP_CRAFT = -2;   // Occluded の skip: 探査機や宇宙船の機体では隠れない（小さいので一部が隠れるだけ。ドッキングや分離のすぐ後は中心が重なる）
+static const int SKIP_CRAFT_SHAPES = -3;   // 同じく、実際の形の天体も除く（形のまま調べる CraftSunny 用）
 static bool Occluded(const App& app, V3 from, V3 to, int self, int skip = -1);
 
 // 一番明るく見える恒星（太陽系の中では太陽）
@@ -2816,15 +2817,31 @@ static bool UnderHaze(const App& app, V3 p) {
     return false;
 }
 
+// 点 p の機体（大きさ r km）に恒星 star の光が届く割合。実際の形の天体は形のまま調べる（球とみなすと、平均の半径より低い
+// くぼみや夜側の谷では天体の外と間違えて明るいままになる）。地面に置いた機体は、地面に埋まらない高さから調べる
+static double ShapesSunny(const App& app, V3 p, V3 star, double r) {
+    double lit = 1;
+    for (const Body& b : app.B) {
+        if (b.shape < 0 || !b.active) continue;
+        const double R = g_shapes[b.shape].rmax + 2 * r;
+        V3 rel = p - b.pos;
+        const V3 u = Norm(star - p);
+        const double t = -Dot(rel, u), d2 = Dot(rel, rel);
+        if ((t < 0 && d2 > R * R) || d2 - t * t > R * R) continue;
+        PushOutOfGround(b, &rel, r);
+        lit = std::min(lit, ShapeSunny(g_shapes[b.shape], ToBodyAxes(b, rel), ToBodyAxes(b, u), r));
+    }
+    return lit;
+}
 // 自機の照明: 一番明るい恒星（天体の影に入ると消える。恒星の間では暗く）と、近くの天体からの照り返し
 static int BodyNamed(const App& app, const char* en);
-static void SetShipLighting(App& app, V3 shipWorld) {
+static void SetShipLighting(App& app, V3 shipWorld, double size = 0.001) {
     double mag;
     int si = BrightestStar(app, shipWorld, &mag);
     const Body& star = app.B[si];
     V3 sun = Norm(star.pos - shipWorld);
     // 冥王星から見た太陽（−19 等）までは今まで通りの明るさ。恒星の間（0 等ほど）では最低限の明るさ
-    float sunK = Occluded(app, shipWorld, star.pos, si, SKIP_CRAFT) ? 0.0f : 1.05f * (float)std::max(0.12, std::min(1.0, (-mag - 4.0) / 12.0));
+    float sunK = Occluded(app, shipWorld, star.pos, si, SKIP_CRAFT_SHAPES) ? 0.0f : 1.05f * (float)ShapesSunny(app, shipWorld, star.pos, size) * (float)std::max(0.12, std::min(1.0, (-mag - 4.0) / 12.0));
     const Col3 &tc = star.d.c1, &sc = app.B[B_SUN].d.c1;   // 恒星の色（太陽の色との比）
     Vector3 sunDir = ToF(sun), sunColor = {sunK * std::min(1.2f, tc.r / sc.r), sunK * 0.98f * std::min(1.2f, tc.g / sc.g),
                                            sunK * 0.94f * std::min(1.2f, tc.b / sc.b)};
@@ -2916,7 +2933,7 @@ static void DrawShipPass(App& app, double dt) {
         double target = s.thrusting ? 1.0 : (!app.physics && std::fabs(s.speed) > 0 ? 0.25 : 0.0);   // 重力モードの慣性飛行では噴射しない
         app.glow += (target - app.glow) * std::min(1.0, dt * 6);
 
-        SetShipLighting(app, sw);
+        SetShipLighting(app, sw, 0.01);
         UpdateShipPose(app, dt);
         Vector3 engColor = app.flameCol;
         float glow = (float)app.glow;

@@ -212,7 +212,8 @@ static bool Occluded(const App& app, V3 from, V3 to, int self, int skip) {
     d = d * (1.0 / L);
     for (size_t i = 0; i < app.B.size(); i++) {
         if ((int)i == self || (int)i == skip) continue;
-        if (skip == SKIP_CRAFT && (app.B[i].d.probe >= 0 || app.B[i].d.lander >= 0 || app.B[i].d.apollo >= 0)) continue;
+        if (skip == SKIP_CRAFT_SHAPES && app.B[i].shape >= 0) continue;
+        if ((skip == SKIP_CRAFT || skip == SKIP_CRAFT_SHAPES) && (app.B[i].d.probe >= 0 || app.B[i].d.lander >= 0 || app.B[i].d.apollo >= 0)) continue;
         V3 oc = app.B[i].pos - from;
         double t = Dot(oc, d);
         if (t < 0 || t > L) continue;

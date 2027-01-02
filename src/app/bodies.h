@@ -972,6 +972,32 @@ static void ShapeNearest(const Shape& sh, V3 q, double* best, V3* near) {
     }
 }
 
+// 実際の形の天体の、点 q（本体の座標系）から向き u（単位）の日光が届く割合。q のまわり r km の 5 点から調べ、影の縁で急に変わらないようにする
+static double ShapeSunny(const Shape& sh, V3 q, V3 u, double r) {
+    const V3 a = Norm(Cross(std::fabs(u.y) < 0.9 ? V3(0, 1, 0) : V3(1, 0, 0), u)), b = Cross(u, a);
+    const V3 from[5] = {q, q + a * r, q - a * r, q + b * r, q - b * r};
+    bool hid[5] = {};
+    int left = 5;
+    for (size_t k = 0; k * 4 < sh.ball.size() && left > 0; k++) {
+        const float* c = &sh.ball[k * 4];
+        const V3 m = V3(c[0], c[1], c[2]) - q;
+        const double t = Dot(m, u), R = c[3] + r;
+        if (t < -R || Dot(m, m) - t * t > R * R) continue;
+        const V3 A = ShapeVertex(sh, k * 3), E1 = ShapeVertex(sh, k * 3 + 1) - A, E2 = ShapeVertex(sh, k * 3 + 2) - A, H = Cross(u, E2);
+        const double det = Dot(E1, H);
+        if (std::fabs(det) < 1e-15) continue;
+        for (int i = 0; i < 5; i++) {
+            if (hid[i]) continue;
+            const V3 T = from[i] - A, Q = Cross(T, E1);
+            const double U = Dot(T, H) / det, W = Dot(u, Q) / det;
+            if (U < 0 || W < 0 || U + W > 1 || Dot(E2, Q) / det <= 0) continue;
+            hid[i] = true;
+            left--;
+        }
+    }
+    return left / 5.0;
+}
+
 static void LoadShapes() {
     EmbeddedFile f = ShapesBin();
     const unsigned char* p = f.data;

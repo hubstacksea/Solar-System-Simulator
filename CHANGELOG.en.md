@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.55.3 (2027-01-02)
+
+- Fixed your ship staying brightly lit inside the shade of hollows, cliffs and the night side on small bodies with real shapes, such as Phobos and Itokawa. Sunlight is now tested against the real shape instead of a sphere
+- Spacecraft and landers near these bodies also go dark in the shade, and no longer cast a shadow on the ground while they are in it
+
 ## 3.55.2 (2027-01-02)
 
 - Fixed the ground turning transparent when approaching hollows and slopes on small bodies with real shapes, such as Phobos and Deimos. Altitude and collision now use the very surface that is drawn
