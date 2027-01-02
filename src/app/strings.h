@@ -99,6 +99,8 @@
     X(EV_ARTEMIS_NOTE, "打ち上げから着水まで宇宙船のそばで追います（Enter で開始）。軌道は NASA の航法の実際の軌道（JPL Horizons）と、発表の値から組み立てたもの", "Follow the spacecraft from liftoff to splashdown (Enter to start). Trajectories are NASA's as-flown navigation data (JPL Horizons) and reconstructions from published values") \
     X(APOLLO_GET, "打ち上げから %s%d:%02d:%02d  %s", "%s%d:%02d:%02d since launch  %s") \
     X(VOY_SINCE_RELEASE, "切り離しから %d 時間 %02d 分 %02d 秒", "%d h %02d min %02d s since release") \
+    X(VOY_TO_DRIVE, "走り出すまで %d 分 %02d 秒", "%d min %02d s to driving off") \
+    X(VOY_SINCE_DRIVE, "走り出してから %d 分 %02d 秒", "%d min %02d s since driving off") \
     X(VOY_TO_LIFTOFF, "離昇まで %d 分 %02d 秒", "%d min %02d s to liftoff") \
     X(VOY_SINCE_LIFTOFF, "離昇から %d 分 %02d 秒", "%d min %02d s since liftoff") \
     X(VOY_TO_LAUNCH, "打ち上げまで %d 分 %02d 秒", "%d min %02d s to launch") \

@@ -724,7 +724,7 @@ static void DrawMarkers(const App& app) {
         double d = Len(rel), score = b.d.radius / d;
         int cls = BodyClass(app, i);
         if (cls == BC_PROBE || cls == BC_SAT) {
-            if (d > (b.d.lander >= 0 || b.d.heli ? 5e3 : 2e5)) continue;   // 着陸機は、遠くでは衛星の名前の場所を取ってしまうので近くだけ
+            if (d > (b.d.lander >= 0 || b.d.heli || b.d.luno ? 5e3 : 2e5)) continue;   // 着陸機は、遠くでは衛星の名前の場所を取ってしまうので近くだけ
             score = std::max(score, 50 / d);
         } else if (score < 1e-5 && i != B_SUN && d > 1e7 && b.d.star < 0) continue;   // 点にしか見えない遠い小天体
         if (i == B_SUN) score = 1e3;

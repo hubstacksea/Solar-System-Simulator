@@ -122,6 +122,12 @@ static const VoyageGoal VOYAGE_GOALS[] = {
      "インジェニュイティの初飛行（火星）", "Ingenuity's first flight (Mars)", "飛び立つ 1 分前", "One minute before liftoff",
      "2021 年 4 月 19 日、火星のジェゼロ・クレーター。重さ 1.8 kg のヘリコプターを、63 m 東から探査車パーシビアランスが見守る。\n空気の濃さは地球の 100 分の 1 ほどしかない",
      "19 April 2021, Jezero crater, Mars. The rover Perseverance watches the 1.8 kg helicopter from 63 m to the east.\nThe air is only about a hundredth as dense as on Earth"},
+    {"Lunokhod 1", "", "Moon", false, "月の雨の海", "Mare Imbrium on the Moon", "ふたを開けて、太陽の光を受ける", "Opening the lid to the Sun",
+     "おけの形の体のふたを開けると、内側の太陽電池に日が当たる。夜はふたを閉じ、放射性物質の熱で寒さをしのいだ。\n3 か月の予定が 10 か月あまり動き、10.5 km を走った（ふたを開ける速さは推定）",
+     "The lid of its tub-shaped body opens and the solar cells inside face the Sun. At night it closed the lid and kept warm\nwith a radioactive heater. Planned for three months, it worked for more than ten and drove 10.5 km (lid speed estimated)",
+     "ルノホート 1 号（月を走った初めての車）", "Lunokhod 1, the first rover on the Moon", "月へ降りる", "Coming down to the Moon",
+     "1970 年 11 月 17 日、雨の海。ルナ 17 号が、重さ 756 kg の無人の車を載せて降りていく。高さ 20 m・秒速 2.5 m まで\n主エンジンで減速し、そこから小さいエンジン 2 基に替える（それより上の降り方は推定）",
+     "17 November 1970, Mare Imbrium. Luna 17 descends with a 756 kg robot car on top. The main engine brakes to 2.5 m/s\nat 20 m, then two small engines take over (the descent above that is an estimate)"},
     {"SLIM", nullptr, "Moon", false, "月", "the Moon", "神酒の海の西に着陸", "Landing west of Mare Nectaris",
      "2024 年 1 月 19 日 15:20 UTC（日本時間 20 日 0:20）、シオリ・クレーターのそばに着陸し、日本は月に軟着陸した 5 番目の国に\nなった。目標の 100 m 以内に降りたが、降りる途中でエンジンのノズルが 1 つ外れ、接地の後に転んで、\nエンジンを上にした逆立ちの姿勢で止まり、太陽電池が西を向いた。\n直前に放した小型ロボット LEV-1・LEV-2（SORA-Q）が月面で動き、LEV-2 が逆立ちした SLIM を撮った",
      "At 15:20 UTC on 19 January 2024 it touched down beside the crater Shioli, making Japan the fifth country to soft-land on\nthe Moon. It came down within 100 m of its target, but lost an engine nozzle on the way, tumbled after touchdown and came\nto rest upside down, engines up, with its solar cells facing west. The small robots LEV-1 and LEV-2 (SORA-Q), released just before, worked on the surface and\nLEV-2 photographed the upturned SLIM"},
@@ -319,6 +325,14 @@ static const VoyageScene VOYAGE_SCENES[] = {
     {"Philae", 1, "20141112172526", "Churyumov-Gerasimenko", nullptr, 0, "2 回目の接地", "Second touchdown",
      "17:25:26 UTC。今度は秒速数 cm の小さな跳ね返りで、6 分後に止まる",
      "17:25:26 UTC. This time the bounce is only a few centimetres per second, and it comes to rest six minutes later"},
+    {"Lunokhod 1", 1, "19701117034650", "Moon", nullptr, 0, "着陸", "Landing",
+     "03:46:50 UTC、秒速 約 2 m で接地した。この後、まわりを写して、障害物が無いことを確かめる", "At 03:46:50 UTC it touched down at about 2 m/s. Next it photographed its surroundings to check that the way was clear"},
+    {"Lunokhod 1", 1, "19701117062100", "Moon", nullptr, 0, "斜路を降ろす", "Lowering the ramps",
+     "前と後ろの両方に斜路がある。片方に岩があっても、もう片方から降りられる（時刻と動きは推定）", "There are ramps at both ends, so a rock on one side would not trap the rover (time and motion estimated)"},
+    {"Lunokhod 1", 1, "19701117062800", "Moon", nullptr, 0, "月面へ走り出す", "Driving onto the Moon",
+     "06:28 UTC。地球から 5 人の乗員が、3 秒近く遅れて届く白黒の画像を見ながら操縦した（降りた向きは推定）", "06:28 UTC. A crew of five on Earth steered it by black-and-white pictures, with a delay of almost three seconds\n(the direction it drove off is an estimate)"},
+    {"Lunokhod 1", 1, "19701117062840", "Moon", nullptr, 0, "初めてのわだち", "The first wheel tracks",
+     "直径 51 cm の金網の車輪 8 つが、時速 0.8 km で進む。わだちは、今も月を回る探査機の写真に写っている", "Eight wire-mesh wheels 51 cm across roll at 0.8 km/h. The tracks can still be seen in pictures from lunar orbit"},
     {"Ingenuity", 1, "20210419073350", "Mars", nullptr, 0, "ローターを回す", "Spinning up the rotors",
      "直径 1.21 m の 2 組のローターを、互いに逆向きに回す。薄い空気で体を持ち上げるため、毎分 2,537 回転まで上げる\n（回り始める時刻は推定）",
      "Two rotors 1.21 m across turn in opposite directions. To lift off in such thin air they must reach 2,537 rpm\n(the moment they start is an estimate)"},
@@ -1388,6 +1402,7 @@ static int VoyageMainBody(const App& app) { return app.apolloMission < 0 && app.
 
 // 探査機 i の打ち上げの時刻: 旅に書いた打ち上げの時刻か、地球から始まる軌跡の始まり。分からなければ NAN
 static double VoyageLaunchT(const App& app, int i) {
+    if (app.B[i].d.luno) return LUNO_T0;
     if (app.B[i].d.heli) return HELI_T0;
     if (app.B[i].d.philae) return PHILAE_T0;
     if (app.B[i].d.h2cap) return H2C_T0;
@@ -2159,6 +2174,29 @@ static void PlaceVoyageCamera(App& app, V3 dir) {
         s.local = cam - b.pos - ShipUp(s) * 0.0025;
         app.voyLowCam = 1;
     }
+    if (app.apolloMission < 0 && app.B[app.voyProbe].d.luno) {   // ルノホート: 日の当たる側の斜め前の低い所から。走り出したら車について行く
+        const Body& b = app.B[app.voyProbe];
+        const Body& w = app.B[B_MOON];
+        const double t = (app.tDays - LUNO_T0) * 86400, go = LunoSmooth((t + 20) / 50), lid = LunoSmooth((t - LunoStop() + 15) / 25);
+        const LunoState L = LunoAt(w, t);
+        auto W = [&](V3 v) { return BodyFixedToWorld(w, v, w.spin); };
+        const V3 up = W(L.o), base = w.pos + W(L.base);
+        const V3 mid = (base + up * 0.00150) * (1 - go) + (b.pos + up * 0.00075 - W(L.fwd) * (0.0012 * (1 - lid))) * go;
+        const double AZ = 48;
+        const double az = AZ * DEG, R = (0.0098 - 0.0022 * go - 0.0018 * lid);
+        V3 dir = Norm((W(L.fwd) * std::cos(az) + W(L.right) * std::sin(az)) * -1.0 - up * (0.16 + 0.10 * LunoSmooth(LunoHeight(t) / 60)));
+        if (app.voyLookYaw != 0 || app.voyLookPitch != 0) {
+            const V3 f = W(L.fwd), r = W(L.right);
+            const double y = app.voyLookYaw + std::atan2(Dot(dir, r), Dot(dir, f)), p = std::asin(Dot(dir, up)) + app.voyLookPitch;
+            dir = (f * std::cos(y) + r * std::sin(y)) * std::cos(p) + up * std::sin(p);
+        }
+        V3 cam = mid - dir * R;
+        s.q = QuatFromBasis(dir, up);
+        const double low = SurfaceDist(w, cam);
+        if (low < 0.0011) cam = cam + up * (0.0011 - low);
+        s.local = cam - b.pos - ShipUp(s) * 0.0025;
+        app.voyLowCam = 1;
+    }
     if (app.apolloMission < 0 && app.B[app.voyProbe].d.philae) PlacePhilaeCamera(app);
     if (app.apolloMission < 0 && app.B[app.voyProbe].d.h2cap) PlaceH2cCamera(app);
     int lk = app.apolloMission < 0 ? LaunchOf(app, app.voyProbe) : -1;
@@ -2497,6 +2535,11 @@ static void UpdateVoyageRate(App& app, double dt = 0) {
                 chute(t0 + v.gChute / day, 5);
                 chute(t0 + v.gLand / day, 9);
             }
+        }
+        if (app.B[app.voyProbe].d.luno) {   // ルノホート: 斜路が降りる間と、走っている間、ふたが開く間は 4 倍まで
+            const double d = (app.tDays - LUNO_T0) * day;
+            for (const auto& w : {std::pair<double, double>{LUNO_RAMP, LUNO_RAMP + 42}, {-3, LunoStop() + 55}})
+                rate = std::min(rate, std::max(d > 30 && d < LunoStop() - 12 ? 5.0 : 3.0, (d < w.first ? w.first - d : d > w.second ? d - w.second : 0) / VOY_RAMP_SEC));
         }
         if (app.B[app.voyProbe].d.h2cap) chute(H2C_T0 + H2C_CHUTE / day, 4);
     }
@@ -3497,6 +3540,7 @@ static void DrawVoyageHud(const App& app) {
         int ey = (int)(elapsed / 365.25);
         const int es = (int)std::floor(std::fabs(app.tDays - launch) * 86400 + 0.5);
         if (p.d.philae || p.d.h2cap) snprintf(b, sizeof b, T(UI_VOY_SINCE_RELEASE), std::max(0, es) / 3600, std::max(0, es) / 60 % 60, std::max(0, es) % 60);
+        else if (p.d.luno) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_DRIVE : UI_VOY_SINCE_DRIVE), es / 60, es % 60);
         else if (p.d.heli) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LIFTOFF : UI_VOY_SINCE_LIFTOFF), es / 60, es % 60);
         else if (!app.voySteps.empty() && app.voySteps.back().t - launch < 1) snprintf(b, sizeof b, T(app.tDays < launch ? UI_VOY_TO_LAUNCH : UI_VOY_ELAPSED_MIN), es / 60, es % 60);
         else snprintf(b, sizeof b, T(UI_VOY_ELAPSED), ey, (int)(elapsed - ey * 365.25));

@@ -468,6 +468,7 @@ enum ProbeModel {
     PM_SPUT_K, PM_SPUT_K_CORE, PM_SPUTNIK, PM_SPUT_CORE, PM_SPUT_NOSE, PM_SPUT_BOOSTER,   // スプートニク 1 号とロケット（sputnik.h）
     PM_H2C_FRESH, PM_H2C_BURNT, PM_H2C_FRONT, PM_H2C_BACK, PM_H2C_BOX, PM_H2C_CHUTE,   // はやぶさ2 のカプセル（hayabusa2_capsule.h）
     PM_PHILAE_BODY, PM_PHILAE_LEG,   // 切り離した後のフィラエ（philae.h）: 本体と、3 本に使う脚
+    PM_LUNO, PM_LUNO_WHEEL, PM_LUNO_LID, PM_LUNO_STAGE, PM_LUNO_RAMP,   // ルノホート 1 号（lunokhod.h）: 車体、車輪、ふた、着陸段、斜路
     PM_COUNT
 };
 // 科学機器室の扉を捨てた後の形。機械船の無い形なら -1
@@ -2752,6 +2753,7 @@ inline void ThrusterPod(ShipMeshBuilder& mb, Vector3 c, float s, const std::vect
 #include "shuttle.h"
 #include "venera.h"
 #include "ingenuity.h"
+#include "lunokhod.h"
 // 天宮の配置（m）。ドッキング区画の中心が z CSS_HUB、天和はそこから後ろ（+Z）へ、問天は右（+X）、夢天は左（-X）へ伸びる。
 // モジュールの長さ 16.6・17.9 m と直径 4.2 m は公表値。くびれや太陽電池の付け根の位置は公開の図からの目安
 const float CSS_HUB = -2.7f, CSS_PORT = 1.4f, CSS_CORE_WING = CSS_HUB + 4.7f, CSS_LAB_WING = CSS_PORT + 16.9f;
@@ -7963,6 +7965,9 @@ inline Mesh GenProbeMesh(int model) {
         break;
     case PM_PHILAE_BODY: case PM_PHILAE_LEG:
         BuildPhilae(mb, model - PM_PHILAE_BODY);
+        break;
+    case PM_LUNO: case PM_LUNO_WHEEL: case PM_LUNO_LID: case PM_LUNO_STAGE: case PM_LUNO_RAMP:
+        BuildLunokhod(mb, model - PM_LUNO);
         break;
     case PM_HELI: case PM_HELI_UPPER: case PM_HELI_LOWER: case PM_HELI_DISC_U: case PM_HELI_DISC_L:
         BuildIngenuity(mb, model - PM_HELI);

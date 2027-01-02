@@ -75,6 +75,15 @@
 </tr>
 </table>
 
+**ルノホート 1 号の月面走行**
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/lunokhod1_ramp.jpg" alt="斜路を降りるルノホート 1 号" width="100%"><br>1970 年 11 月 17 日、ルナ 17 号の斜路を降りて月面へ向かう、初めての月面車ルノホート 1 号（降りた向きと着陸機の細部は推定）</td>
+<td width="50%" valign="top"><img src="docs/screenshots/lunokhod1_lid.jpg" alt="ふたを開けたルノホート 1 号" width="100%"><br>約 20 m 走った後、ふたを開けて内側の太陽電池に日を当てるところ。後ろに金網の車輪のわだちが残る</td>
+</tr>
+</table>
+
 **スプートニク 1 号**
 
 <table>
@@ -533,7 +542,7 @@ Xbox / PlayStation / Switch Pro など、SDL のコントローラ DB に載っ�
 
 ## 探査機の旅
 
-イベント一覧（K）の「探査機の旅」のページで探査機を選んで Enter を押すと、地球を出発してから目標に着くまでを、探査機のすぐ後ろから追います（地球から出発する軌跡のある 28 機と、2009 年 1 月からのはやぶさの帰り道と、延長ミッション。はやぶさ2・OSIRIS-APEX・スターダスト NExT は試料のカプセルを届けた地球スイングバイから、トリフネ・アポフィス・テンペル第 1 彗星まで、ディープ・インパクトの EPOXI は地球スイングバイからハートレー第 2 彗星まで）。ほかに、決まった時刻から始まる区間として、ガリレオの木星への突入、カッシーニのホイヘンスのタイタン着陸とグランドフィナーレ（土星への突入）、ベネラ 9 号の金星着陸（1975 年。切り離しの 7 時間前から）、インジェニュイティの初飛行（2021 年。離昇の 1 分前から）、スプートニク 1 号の打ち上げ（1957 年）、フィラエの彗星着陸（2014 年。ロゼッタから離れる所から）、はやぶさ2 のカプセルの帰還（2020 年。切り離しから）、ロゼッタの彗星への着地、NEAR シューメーカーのエロスへの着地、メッセンジャーの水星への衝突、ドーンのベスタからケレスへの旅、ユリシーズが運用の終わりまで太陽の両極の上を 3 周する旅があります（`&leg=2`・`&leg=3`）。
+イベント一覧（K）の「探査機の旅」のページで探査機を選んで Enter を押すと、地球を出発してから目標に着くまでを、探査機のすぐ後ろから追います（地球から出発する軌跡のある 28 機と、2009 年 1 月からのはやぶさの帰り道と、延長ミッション。はやぶさ2・OSIRIS-APEX・スターダスト NExT は試料のカプセルを届けた地球スイングバイから、トリフネ・アポフィス・テンペル第 1 彗星まで、ディープ・インパクトの EPOXI は地球スイングバイからハートレー第 2 彗星まで）。ほかに、決まった時刻から始まる区間として、ガリレオの木星への突入、カッシーニのホイヘンスのタイタン着陸とグランドフィナーレ（土星への突入）、ベネラ 9 号の金星着陸（1975 年。切り離しの 7 時間前から）、インジェニュイティの初飛行（2021 年。離昇の 1 分前から）、ルノホート 1 号の月面走行（1970 年。着陸の 30 秒前から）、スプートニク 1 号の打ち上げ（1957 年）、フィラエの彗星着陸（2014 年。ロゼッタから離れる所から）、はやぶさ2 のカプセルの帰還（2020 年。切り離しから）、ロゼッタの彗星への着地、NEAR シューメーカーのエロスへの着地、メッセンジャーの水星への衝突、ドーンのベスタからケレスへの旅、ユリシーズが運用の終わりまで太陽の両極の上を 3 周する旅があります（`&leg=2`・`&leg=3`）。
 
 - 何もない巡航の間は時間を速く進め（ベピコロンボなら 1 秒で約 12 日、全行程で 15 分ほど）、出発・地球の重力圏の脱出・スイングバイ・小惑星や衛星への接近・到着では、時間を等倍まで落として説明を出します。スイングバイでは高度と太陽に対する速さの変化、到着では年数・スイングバイの回数・飛行距離も出します
 - 巡航の間は、左下に探査機のこと（機体の特徴・目的・旅のエピソード）を 14 秒ずつ順に出します
@@ -613,6 +622,7 @@ Xbox / PlayStation / Switch Pro など、SDL のコントローラ DB に載っ�
 - **スペースシャトルの初飛行（STS-1）**: 1981 年 4 月 12 日のコロンビアを、39A からの打ち上げ、固体ロケットと外部タンクの切り離し、地球を 36 周する 2 日間、大気圏突入、エドワーズ空軍基地の乾いた湖への着陸まで追えます（探査機の旅「スペースシャトルの初飛行」。54 時間 21 分）。突入から着陸までの位置と姿勢は、NASA が飛行の記録から求め直した数表です。軌道は公開されている軌道要素に合わせて（ずれは最大で 約 80 km）、上昇は公表の重さと推力、切り離しと主エンジン停止の時の値に合わせて計算しました。上昇中と軌道上の姿勢、離れた後の部品の動き、貨物室の扉（計画の時刻）と車輪を出す時刻、突入の光の広がり方、機体の細部は推定です
 - **ベネラ 9 号の金星着陸**: 1975 年 10 月、ほかの惑星の地表から初めて写真を送ったソ連の着陸機を、母船からの切り離しから、秒速 10.7 km での突入、硫酸の雲の中のパラシュート、円板のブレーキだけの降下、岩だらけの 約 20° の斜面への着地まで追えます（探査機の旅「ベネラ9号（金星の着陸）」。金星に着く 2 日あまり前から）。軌道のデータは公開されていないので、道は、公表されている時刻・突入の角度と速さ・重さと大きさ・着地点・母船の噴射と軌道に合うように計算したものです（最大の減速は 156 G で、記録の 約 170 G より少し小さい）。地球から金星までの道はありません。岩の並びと斜面の向き、地表の色、パラシュートの色と形、機体の細部、降下中の揺れ、切り離しから母船の噴射までの 10 分は推定です
 - **インジェニュイティの初飛行**: 2021 年 4 月 19 日、地球の外での初めての動力飛行を、ローターを回し始める所から着地まで、約 2 分の実時間で追えます（探査機の旅「インジェニュイティの初飛行（火星）」）。離昇と着地の時刻と場所は NASA の地図データ、高さ（3.25 m）と向きの変化は飛行データの図に合わせています。この後は、72 回目の飛行（2024 年 1 月）まで、その日時にいた着陸地点に、記録された機首の向きで置きます（2 回目からの飛行そのものは描かず、着陸の時刻に次の地点へ移します。最後の着陸で壊れた羽根も描いていません。機体の傾きはアプリの地面に合わせていて、記録にある最後の着陸地点での約 20° の傾きは再現していません）。ローターが回り始めてから定速になるまでと止まるまでの長さ、細かい揺れ、機体の細部は推定で、飛行中のローターの影と舞い上がる砂は描いていません
+- **ルノホート 1 号の月面走行**: 1970 年 11 月 17 日、月を走った初めての車ルノホート 1 号を、ルナ 17 号の着陸から、斜路を降りて約 20 m 走り、太陽電池の付いたふたを開ける所まで追えます（探査機の旅「ルノホート 1 号（月を走った初めての車）」）。着陸と走り出しの時刻、着陸地点、車輪と車体の主な寸法、走る速さ（時速 0.8 km）は公表値です。降りた向きと曲がり方、斜路を降ろした時刻、斜路とふたの動く速さ、高さ 20 m より上での降り方、着陸機と斜路の細かい形は推定です。その後 10 か月あまりの走行は描かず、表示は最初の 1 日だけです
 - **スプートニク 1 号**: 1957 年 10 月 4 日 19:28:34 UTC、最初の人工衛星の打ち上げを、バイコヌールの発射台から、4 本の補助ロケットの分離、衛星の放出まで追えます（探査機の旅「スプートニク 1 号の打ち上げ」）。軌道は公表値（高度 223 × 950 km、傾き 65.1°）に合わせて計算しました。上昇中の傾き、ロケットの先端の細部、分離の速さ、衛星の回り方は推定で、夜の街明かりは今のものです
 - **フィラエの彗星着陸**: 2014 年 11 月 12 日、ロゼッタから離れた着陸機フィラエが、7 時間かけてチュリュモフ・ゲラシメンコ彗星に落ち、2 回跳ねて横倒しで止まるまでを追えます。道は、彗星の形のモデルから求めた重力と、公表されている時刻・切り離しの速さ（秒速 18.76 cm）・最後の場所から計算しました（接地の速さは計算で秒速 1.05 m、公表値は約 1.01 m）。最初の接地点は目標の地点に置いていて、実際の場所とは 100 m あまり違います。16:20 に当たった場所、跳ねている間の道と体の向き、止まった時の体の向きは推定です。彗星の自転も、公表されている周期の移り変わり（12.40 時間 → 12.43 時間 → 12.06 時間）に合わせます
 - **はやぶさ2 のカプセルの帰還**: 2020 年 12 月 5 日 05:30 UTC にはやぶさ2 から離れたカプセルが、秒速 11.6 km で大気圏に入って光り、高さ 約 10 km で傘を開き、夜明け前のオーストラリアの砂漠に着地するまでを追えます。道は公表されている突入の高さ・速さ・角度・時刻から計算しました。空気の抵抗、傘の大きさと色、耐熱材の落ち方、着地点（計算では南緯 30.36°・東経 136.02°）は推定で、風は入れていません
@@ -668,6 +678,7 @@ Xbox / PlayStation / Switch Pro など、SDL のコントローラ DB に載っ�
 - スペースシャトルの初飛行: 突入から着陸までは [NASA CR-3561](https://ntrs.nasa.gov/citations/19820020437)（J. T. Findlay ほか）の数表、軌道は [CelesTrak の STS-1 の軌道要素](https://celestrak.org/NORAD/archives/STS/sts-1.txt)、上昇は NASA の[計画書](https://ibiblio.org/apollo/Shuttle/JSC-14483,%2078-FM-51,%20Vol.3%20-%20STS-1%20-%20Operational%20Flight%20Profile%20-%20Ascent,%20Cycle%203.pdf)と[飛行後の発表資料](https://www.ibiblio.org/apollo/Shuttle/STS-1_Symposium_Presentation_Material.pdf)、時刻と寸法は[プレスキット](https://www.nasa.gov/wp-content/uploads/2023/05/sts-001-press-kit.pdf)と Wikipedia の [STS-1](https://en.wikipedia.org/wiki/STS-1)・[Space Shuttle orbiter](https://en.wikipedia.org/wiki/Space_Shuttle_orbiter)。道は `tools/sts1_path.py` で計算しました
 - ベネラ 9 号の飛行: [russianspaceweb.com のベネラ 9 号・10 号](https://www.russianspaceweb.com/venera75.html)、D. P. Mitchell の [ラボーチキンの金星探査機](http://mentallandscape.com/V_Lavochkin2.htm)、[Drew Ex Machina](https://www.drewexmachina.com/venera-9-and-10-to-venus/)（順番・寸法・重さ）、NASA が訳した [Kosmicheskie Issledovaniya 14(5) の論文](https://ntrs.nasa.gov/api/citations/19770020229/downloads/19770020229.pdf)（軌道と、突入・着地の時刻）、Wikipedia の [Venera 9](https://en.wikipedia.org/wiki/Venera_9) と [Atmosphere of Venus](https://en.wikipedia.org/wiki/Atmosphere_of_Venus)（着地点、大気の表）、JPL Horizons（地球と金星の位置）。道は `tools/venera9_path.py` で計算しました
 - インジェニュイティ: 飛行と着陸の時刻・場所・向きは [NASA/JPL の MMGIS の地図データ](https://mars.nasa.gov/mmgis-maps/M20/Layers/json/m20_heli_waypoints.json)、時計の変換は [NAIF の SCLK](https://naif.jpl.nasa.gov/pub/naif/MARS2020/kernels/sclk/)（`tools/ingenuity_sites.py` で `src/ingenuity_sites.h` に変換）。飛行時間は [NASA の飛行記録](https://science.nasa.gov/wp-content/uploads/2024/06/ingenuity-helicopter-flight-log.pdf)、高さと向きの変化は [arXiv:2410.19132](https://arxiv.org/abs/2410.19132) の図、部品の高さは [NASA の 3D モデル](https://science.nasa.gov/3d-resources/ingenuity-mars-helicopter/) から測りました（形は自作）
+- ルノホート 1 号: 時刻と走行は Wikipedia の [Lunokhod 1](https://en.wikipedia.org/wiki/Lunokhod_1)、車輪と車体の寸法は[ロシア語版](https://ru.wikipedia.org/wiki/%D0%9B%D1%83%D0%BD%D0%BE%D1%85%D0%BE%D0%B4-1)、着陸の降り方は同じ着陸段を使った [Luna 16](https://en.wikipedia.org/wiki/Luna_16)、走った跡は [Gusakova ほか 2012](https://www.lpi.usra.edu/meetings/lpsc2012/pdf/1750.pdf)（LRO の画像から）。着陸地点は LROC の座標
 - スプートニク 1 号: russianspaceweb.com の [打ち上げの経過](https://www.russianspaceweb.com/sputnik_mission.html)・[ロケット](https://www.russianspaceweb.com/sputnik_lv.html)・[衛星](https://www.russianspaceweb.com/sputnik_design.html)、Wikipedia の [Sputnik 1](https://en.wikipedia.org/wiki/Sputnik_1)（寸法）。道は `tools/sputnik1_path.py` で計算しました
 - フィラエ: 降下の条件と着地点の座標は [Jurado ほか 2016](https://elib.dlr.de/105274/1/Rosetta-lander-Philae-Flight-Dynamics-analyses-for-landing-site-selectio....pdf)、回り方は [arXiv:1604.04414](https://arxiv.org/abs/1604.04414) と Wikipedia の [Philae (spacecraft)](https://en.wikipedia.org/wiki/Philae_(spacecraft))、彗星の自転の変化は [ESA の発表](https://sci.esa.int/web/rosetta/-/58367-comet-rotation-period)、ロゼッタの位置は JPL Horizons。道は `tools/philae_path.py` で計算しました（ESA の軌道ファイルは使っていません）
 - はやぶさ2 のカプセル: 突入の条件は [J-STAGE の論文](https://www.jstage.jst.go.jp/article/tjsass/67/6/67_T-23-44/_pdf)、光は [arXiv:2611.16291](https://arxiv.org/abs/2611.16291)、飛んだ向きは [arXiv:2111.02235](https://arxiv.org/abs/2111.02235)。道は `tools/hayabusa2_capsule_path.py` で計算しました

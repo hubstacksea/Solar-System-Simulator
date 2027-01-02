@@ -722,6 +722,51 @@ static V3 HeliOnMars(const Body& w, double s, double spin) {
     const V3 o = HeliLocalDir(s);
     return BodyFixedToWorld(w, o, spin) * (LanderSurfR(w, o) + HeliHeight(s) * 0.001);
 }
+// ルノホート 1 号: 走り始めから s 秒の、着陸段の足元を原点とした姿勢（本体に固定した座標。o0: 原点の向き、単位 m は e・n・h）
+struct LunoState {
+    V3 o, oe, on, fwd, right;            // 原点の上・東・北、走る向きと右（着陸段）
+    V3 base, pos, up, nose;              // 着陸段の足元と車の位置 km（月の中心から）、車の上と前
+    double wheel[2][4] = {};             // 車輪の上下 m
+};
+static LunoState LunoAt(const Body& w, double s) {
+    LunoState L;
+    const double lon = LUNO_LON * DEG, lat = LUNO_LAT * DEG, hd = LUNO_HEAD * DEG;
+    L.o = V3(std::cos(lat) * std::cos(lon), std::sin(lat), -std::cos(lat) * std::sin(lon));
+    L.oe = Norm(Cross(V3(0, 1, 0), L.o));
+    L.on = Cross(L.o, L.oe);
+    L.fwd = L.on * std::cos(hd) + L.oe * std::sin(hd);
+    L.right = Cross(L.fwd, L.o);
+    const double R = LanderSurfR(w, L.o);
+    L.base = L.o * (R + LunoHeight(s) * 0.001);
+    auto ground = [&](double f, double r) { return (LanderSurfR(w, Norm(L.o + (L.fwd * f + L.right * r) * (0.001 / R))) - R) * 1000; };
+    const double d = LunoDist(s), end = LUNO_EDGE + LUNO_RUN;
+    auto top = [&](double at, double side, double* f, double* r) {   // 道のり at の、左右に side ずれた点の面の高さ
+        double t;
+        LunoPath(at, f, r, &t);
+        *f += side * -std::sin(t);
+        *r += side * std::cos(t);
+        if (*f >= end) return ground(*f, *r);
+        return *f <= LUNO_EDGE ? LUNO_DECK : LUNO_DECK + (ground(end, side) - LUNO_DECK) * (*f - LUNO_EDGE) / LUNO_RUN;
+    };
+    double f[2][4], r[2][4], h[2][4];
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < 4; i++) h[k][i] = top(d + LUNO_WB * (0.5 - i / 3.0), k ? LUNO_TRACK / 2 : -LUNO_TRACK / 2, &f[k][i], &r[k][i]);
+    auto P = [&](int k, int i) { return L.fwd * f[k][i] + L.right * r[k][i] + L.o * h[k][i]; };
+    const V3 a = (P(0, 0) + P(1, 0)) * 0.5, b = (P(0, 3) + P(1, 3)) * 0.5, side = P(1, 0) + P(1, 3) - P(0, 0) - P(0, 3);
+    L.nose = Norm(a - b);
+    L.up = Norm(Cross(Norm(side), L.nose));
+    V3 c = (a + b) * 0.5;
+    double lift = 0;   // 荷台の端を越える時は、間の車輪が支える
+    for (int k = 0; k < 2; k++)
+        for (int i = 1; i < 3; i++) lift = std::max(lift, Dot(P(k, i) - c, L.up) - 0.09);
+    c = c + L.up * lift;
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < 4; i++) L.wheel[k][i] = std::max(-0.10, std::min(0.10, Dot(P(k, i) - c, L.up)));
+    L.pos = L.base + c * 0.001;
+    return L;
+}
+static V3 LunoOnMoon(const Body& w, double s, double spin) { return BodyFixedToWorld(w, LunoAt(w, s).pos, spin); }
+static bool LunoActive(double s) { return s >= LUNO_FROM && s < 86400; }   // その後の 10 km あまりの走行は描かないので、最初の 1 日だけ
 static bool HeliActive(double s) { return s >= HELI_DEPLOY; }   // 2024 年 1 月に飛べなくなった後も、最後の着陸地点にある
 static int MarsIndex(const std::vector<Body>& B) {
     static int k = -1;
@@ -2548,6 +2593,18 @@ static std::vector<Body> InitBodies() {
             tr.segs.push_back(sg);
             g_probes.push_back(tr);
         }
+    for (Body& b : B)   // ルノホート 1 号: 同じく
+        if (b.d.luno && b.d.probe < 0) {
+            b.d.probe = (int)g_probes.size();
+            b.d.probeModel = PM_LUNO;
+            ProbeTrack tr;
+            tr.name = "Lunokhod 1";
+            ProbeSeg sg;
+            sg.body = B_MOON;
+            for (const double s : {LUNO_FROM, LUNO_TO}) sg.t.push_back(LUNO_T0 + s / 86400), sg.p.push_back(V3(1738, 0, 0)), sg.v.push_back(V3());
+            tr.segs.push_back(sg);
+            g_probes.push_back(tr);
+        }
     for (Body& b : B)
         if (std::strcmp(b.d.en, "Sputnik 1") == 0) b.d.probeModel = PM_SPUTNIK;
     for (Body& b : B)   // はやぶさ2 のカプセル: 同じく
@@ -2670,6 +2727,12 @@ static void UpdateBodies(std::vector<Body>& B, double t) {
                 const Body& w = B[MarsIndex(B)];
                 b.pos = w.pos + HeliOnMars(w, s, w.spin);
                 b.active = HeliActive(s);
+                continue;
+            }
+            if (d.luno) {
+                const double s = (t - LUNO_T0) * 86400;
+                b.pos = B[B_MOON].pos + LunoOnMoon(B[B_MOON], s, B[B_MOON].spin);
+                b.active = LunoActive(s);
                 continue;
             }
             if (d.h2cap) {
@@ -2856,6 +2919,7 @@ static V3 PosAt(const std::vector<Body>& B, int i, double t) {
     if (d.tleN > 0) return PosAt(B, B_EARTH, t) + SatellitePos(d, t);
     if (d.philae) return PhilaePosAt(B, t);
     if (d.h2cap) return H2cPosAt(B, t);
+    if (d.luno) return PosAt(B, B_MOON, t) + LunoOnMoon(B[B_MOON], (t - LUNO_T0) * 86400, SpinAt(B, B_MOON, t));
     if (d.heli) return PosAt(B, MarsIndex(B), t) + HeliOnMars(B[MarsIndex(B)], (t - HELI_T0) * 86400, SpinAt(B, MarsIndex(B), t));
     if (d.apollo >= 0) {
         bool act;

@@ -91,7 +91,8 @@ struct BodyDef {
     bool heli = false;   // インジェニュイティ（動きは ingenuity.h）
     bool philae = false; // フィラエ（動きは philae.h）
     bool h2cap = false;  // はやぶさ2 の再突入カプセル（動きは hayabusa2_capsule.h）
-    bool OwnPath() const { return heli || philae || h2cap; }   // 探査機の軌跡のデータではなく、自分の式で動く小さな機体
+    bool luno = false;   // ルノホート 1 号（動きは lunokhod.h）
+    bool OwnPath() const { return luno || heli || philae || h2cap; }   // 探査機の軌跡のデータではなく、自分の式で動く小さな機体
     bool spinTable = false;   // 自転の速さが変わる（チュリュモフ・ゲラシメンコ彗星。philae.h の表）
     double tleEpoch = 0, tleN = 0, tleNdot = 0;   // 元期（J2000 からの日数）, 平均運動 周/日, その変化の半分 周/日²
     double tleE = 0, tleI = 0, tleNode = 0, tleArgp = 0, tleM = 0;   // 離心率, deg
@@ -554,6 +555,14 @@ inline std::vector<BodyDef> BuildSolarSystem() {
         d.radius = 0.0003; d.mass = 1.8; d.rotPeriod = 1e9;
         d.kind = KIND_PROBE; d.c1 = {0.85f, 0.82f, 0.70f}; d.c2 = d.c1;
         d.heli = true;
+        v.push_back(d);
+    }
+    {   // ---- 月面車
+        BodyDef d{};
+        d.jp = "ルノホート1号"; d.en = "Lunokhod 1"; d.parent = 0;
+        d.radius = 0.0012; d.mass = 756; d.rotPeriod = 1e9;
+        d.kind = KIND_PROBE; d.c1 = {0.85f, 0.82f, 0.70f}; d.c2 = d.c1;
+        d.luno = true;
         v.push_back(d);
     }
     {   // ---- 彗星に降りた着陸機

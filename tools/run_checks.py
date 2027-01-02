@@ -339,7 +339,7 @@ def check_history(exe):
 
 # 最初の場面が「Departing Earth」でない旅（ベネラ 9 号は金星に着く 2 日前から、フィラエはロゼッタから離れる所から、スプートニク 1 号は
 # 専用の見出し「On the launch pad」から。src/app/voyage.h の VoyageGoal の startTitleJp）
-MIDWAY_VOYAGES = {"Hayabusa", "Venera 9", "Philae", "Sputnik 1"}
+MIDWAY_VOYAGES = {"Hayabusa", "Venera 9", "Philae", "Sputnik 1", "Lunokhod 1"}
 
 
 def check_voyages(exe):

@@ -159,6 +159,9 @@ SHOTS = {
     # インジェニュイティの初飛行: 離昇の 1.6 秒後と、空中で静止しているところ（20 秒後）
     "ingenuity_liftoff": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Ingenuity&t=7778.815411517&p=1"], None),
     "ingenuity_hover": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Ingenuity&t=7778.815624479&p=1"], None),
+    # ルノホート 1 号: 斜路を降りるところ（19 秒後）と、走った後にふたを開けたところ（200 秒後）
+    "lunokhod1_ramp": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Lunokhod%201&t=-10637.230347222&p=1"], None),
+    "lunokhod1_lid": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Lunokhod%201&t=-10637.228240741&p=1"], None),
     "sputnik1_launch": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Sputnik%201&t=-15428.688483796&p=1"], None),
     "sputnik1_orbit": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Sputnik%201&t=-15428.653773148&p=1"], None),
     "philae_descent": (lambda: ["--frames", "60", "--photo", "2", "--share", "?voyage=Philae&t=5428.996527778&p=1"], None),

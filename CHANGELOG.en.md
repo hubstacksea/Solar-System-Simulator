@@ -4,6 +4,11 @@
 
 The release workflow copies the section of the version being released into the GitHub release notes.
 
+## 3.56.0 (2027-01-02)
+
+- New spacecraft voyage "Lunokhod 1, the first rover on the Moon". Follow it on 17 November 1970 from the landing of Luna 17, down the ramps and about 20 m across the surface, to the opening of its lid with the solar cells inside
+- The wheels turn with the ground and leave tracks on the Moon. The direction it drove off, how fast the ramps and lid move and the details of the lander are estimates. Its later drives over more than ten months are not drawn
+
 ## 3.55.3 (2027-01-02)
 
 - Fixed your ship staying brightly lit inside the shade of hollows, cliffs and the night side on small bodies with real shapes, such as Phobos and Itokawa. Sunlight is now tested against the real shape instead of a sphere

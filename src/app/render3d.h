@@ -3679,6 +3679,79 @@ static Quaternion PhilaePose(const App& app, double tDays) {
     const double y = s - PHILAE_TD2, T = PHILAE_END - PHILAE_TD2;   // 転がる速さを落としながら、止まった時の向きへ
     return QuaternionSlerp(tumble(PHILAE_TD2 - PHILAE_HIT + y - y * y / (2 * T)), last, (float)PhilaeSmooth(y / T));
 }
+// ルノホート 1 号: わだち、着陸段と斜路、車輪とふた。車体は呼んだ側が描く。rel: 車のカメラからの位置
+static Quaternion LunoPose(const App& app, double s) {
+    const Body& w = app.B[B_MOON];
+    const LunoState L = LunoAt(w, s);
+    return QuatFromBasis(BodyFixedToWorld(w, L.up, w.spin), BodyFixedToWorld(w, L.nose, w.spin));
+}
+static void DrawLuno(App& app, double s, V3 rel, const Matrix& model) {
+    const Body& w = app.B[B_MOON];
+    const LunoState L = LunoAt(w, s);
+    auto W = [&](V3 v) { return BodyFixedToWorld(w, v, w.spin); };
+    const V3 baseRel = rel + W(L.base - L.pos);
+    // わだち: 車輪の爪の跡の濃淡を付けた帯。土が踏み固められて、まわりより暗く見える
+    static std::vector<V3> edge[2];
+    const double d0 = LUNO_EDGE + LUNO_RUN + 0.05, step = 0.08, d1 = std::min(LunoDist(s) + LUNO_WB / 2, LUNO_GOAL + LUNO_WB / 2);
+    // 高さは地形から求めて覚えておく。ブラウザ版は細かい地形を後から読むので、高さが変わったら求め直す
+    static double key[2] = {};
+    const double now[2] = {LanderSurfR(w, L.o), LanderSurfR(w, Norm(L.o + (L.fwd * LUNO_GOAL) * (0.001 / Len(L.base))))};
+    if (now[0] != key[0] || now[1] != key[1]) edge[0].clear(), edge[1].clear(), key[0] = now[0], key[1] = now[1];
+    if (edge[0].empty())
+        for (double d = d0; d < LUNO_GOAL + LUNO_WB; d += step)
+            for (int k = 0; k < 2; k++)
+                for (const double x : {-0.1, 0.1}) {
+                    double f, r, t;
+                    LunoPath(d, &f, &r, &t);
+                    const double side = (k ? 1 : -1) * LUNO_TRACK / 2 + x;
+                    const V3 o = Norm(L.o + (L.fwd * (f - side * std::sin(t)) + L.right * (r + side * std::cos(t))) * (0.001 / Len(L.base)));
+                    edge[k].push_back(o * LanderSurfR(w, o));
+                }
+    const int n = (int)std::min((double)edge[0].size() / 2 - 1, (d1 - d0) / step);
+    if (n > 0) {
+        rlDisableDepthMask();
+        const V3 o = L.base;
+        for (int k = 0; k < 2; k++)
+            for (int i = 0; i < n; i++) {
+                const Vector3 a = ToF(baseRel + W(edge[k][i * 2] - o)), b = ToF(baseRel + W(edge[k][i * 2 + 1] - o)), c = ToF(baseRel + W(edge[k][i * 2 + 3] - o)), e = ToF(baseRel + W(edge[k][i * 2 + 2] - o));
+                const Color col = {12, 11, 10, (unsigned char)(i % 2 ? 120 : 72)};
+                DrawTriangle3D(a, b, c, col);
+                DrawTriangle3D(a, c, e, col);
+            }
+        rlDrawRenderBatchActive();
+        rlEnableDepthMask();
+    }
+    static const float turn = Vector3Transform({0, 0, -1}, MatrixRotateX(0.1f)).y > 0 ? 1.0f : -1.0f;   // 上の点が前へ動く回り方
+    const double a = LunoDist(s) / LUNO_WR;
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < 4; i++) {
+            const Matrix m = MatrixMultiply(MatrixMultiply(MatrixRotateZ(k ? 0 : PI), MatrixRotateX(turn * (float)std::fmod(a + i * 0.7 + k, 2 * PI))),
+                                            MatrixTranslate((float)((k ? 1 : -1) * LUNO_TRACK / 2), (float)(LUNO_WB * (0.5 - i / 3.0)), (float)-(LUNO_WR + L.wheel[k][i])));
+            GshMesh(app.probeMesh[PM_LUNO_WHEEL], app.shipMat, MatrixMultiply(m, model), app.probeOuter[PM_LUNO_WHEEL]);
+        }
+    const Matrix lid = MatrixMultiply(MatrixRotateX(-turn * (float)(LunoLid(s) * 150 * DEG)), MatrixTranslate(0, (float)LUNO_HINGE_Y, (float)-LUNO_HINGE_Z));
+    GshMesh(app.probeMesh[PM_LUNO_LID], app.shipMat, MatrixMultiply(lid, model), app.probeOuter[PM_LUNO_LID]);
+    const Matrix st = MatrixMultiply(MatrixMultiply(MatrixScale(0.001f, 0.001f, 0.001f), QuaternionToMatrix(QuatFromBasis(W(L.o), W(L.fwd)))),
+                                     MatrixTranslate((float)baseRel.x, (float)baseRel.y, (float)baseRel.z));
+    GshMesh(app.probeMesh[PM_LUNO_STAGE], app.shipMat, st, app.probeOuter[PM_LUNO_STAGE]);
+    const float down = (float)std::atan2(LUNO_DECK, LUNO_RUN), up = 82 * (float)DEG, ang = up + (-down - up) * (float)LunoRamp(s);
+    for (int k = 0; k < 2; k++) {
+        const Matrix m = MatrixMultiply(MatrixMultiply(MatrixRotateX(-turn * ang), MatrixTranslate(0, (float)LUNO_EDGE, (float)-LUNO_DECK)), MatrixRotateZ(k ? PI : 0));
+        GshMesh(app.probeMesh[PM_LUNO_RAMP], app.shipMat, MatrixMultiply(m, st), app.probeOuter[PM_LUNO_RAMP]);
+    }
+}
+static void DrawLunoJets(App& app, double s, V3 rel) {
+    const double e = LunoThrust(s);
+    if (e <= 0) return;
+    const Body& w = app.B[B_MOON];
+    const LunoState L = LunoAt(w, s);
+    const V3 baseRel = rel + BodyFixedToWorld(w, L.base - L.pos, w.spin);
+    ApolloNozzle nz[2];
+    int n = 0;
+    if (e >= 1) nz[n++] = {0, 0, -0.34f, 0.27f, JET_HYPER, 1};
+    else for (int k = -1; k <= 1; k += 2) nz[n++] = {k * 0.42f, 0, -0.56f, 0.085f, JET_HYPER, 1};
+    DrawPlumeNozzles(baseRel, QuatFromBasis(BodyFixedToWorld(w, L.o, w.spin), BodyFixedToWorld(w, L.fwd, w.spin)), nz, n, JET_HYPER, V3(0, 0, 1), 1, 1e3, 1);
+}
 // インジェニュイティの向き: 地面にいる間は地面の傾きに、飛んでいる間は風上へ少し傾く
 static Quaternion HeliPose(const App& app, int i, double s) {
     const Body& b = app.B[i];
@@ -3882,6 +3955,7 @@ static void DrawProbes(App& app) {
             if (!venPs.empty()) near = &venPs;
             size = std::max(size, 0.0075);
         }
+        if (b.d.luno) size = 0.045;   // 着陸段と、わだちと、噴流の分
         // 人工衛星: 機体の大きさ（ISS は中心から端まで 57 m。20 m のままだと、近くから見て奥の端が切れる）
         if (b.d.tleN > 0) size = std::max(size, b.outer * 1.1);
         if (near)
@@ -4103,6 +4177,8 @@ static void DrawProbes(App& app) {
         if (ven) q = VeneraPose(app, (int)i, venS);
         const double heliS = (app.tDays - HELI_T0) * 86400;
         if (b.d.heli) q = HeliPose(app, (int)i, heliS);
+        const double lunoS = (app.tDays - LUNO_T0) * 86400;
+        if (b.d.luno) q = LunoPose(app, lunoS);
         if (b.d.philae) q = PhilaePose(app, app.tDays);
         if (b.d.h2cap) {
             const double s = (app.tDays - H2C_T0) * 86400;
@@ -4172,6 +4248,7 @@ static void DrawProbes(App& app) {
         GshMesh(app.probeMesh[bay >= 0 ? bay : pm], app.shipMat, model, app.probeOuter[bay >= 0 ? bay : pm]);
         if (cut.w > 0) setCut({0, 1, 1, 0}, 0);
         if (b.d.heli) HeliRotors(app, heliS, model, locChar);
+        if (b.d.luno) DrawLuno(app, lunoS, rel, model);
         if (b.d.philae) {   // 脚 3 本: 付け根のまわりに、体の横へたたんだ形から開く
             const float fold = (float)((1 - PhilaeLegs((app.tDays - PHILAE_T0) * 86400)) * 1.75);
             for (int k = 0; k < 3; k++) {
@@ -4345,6 +4422,7 @@ static void DrawProbes(App& app) {
         }
         if (apModel >= 0) DrawApolloPlume(app, (int)i, pm, q, rel);
         if (lnModel >= 0) DrawLaunchPlume(app, (int)i, LAUNCHES[lnK], q, rel);
+        if (b.d.luno) DrawLunoJets(app, lunoS, rel);
         if (entry && lnK >= 0) {   // 球形のカプセル: 光は機体の向きと関係なく、進む向きの前に付く
             V3 r, v;
             LaunchState(app, (int)i, app.tDays, &r, &v);
